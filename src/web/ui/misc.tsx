@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { Link, NavLink, type LinkProps } from 'react-router'
+import { Link, NavLink, useLocation, type LinkProps } from 'react-router'
 import { initialsOf } from './initials'
 import { cx } from './internal/cx'
 
@@ -77,14 +77,24 @@ export interface NavItemProps {
   countTone?: CountTone
   /** Only mark as current on this exact path, not below it. */
   end?: boolean
+  /** Paths below `to` that belong to another entry: not current there. */
+  except?: readonly string[]
   className?: string
   style?: ComponentProps<'a'>['style']
 }
 
 /** A sidebar or top-bar link. Marked current (and announced so) when its route is open. */
-export function NavItem({ to, children, icon, count, countTone = 'muted', end, className, style }: NavItemProps) {
+export function NavItem({ to, children, icon, count, countTone = 'muted', end, except, className, style }: NavItemProps) {
+  const { pathname } = useLocation()
+  const elsewhere = except?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ?? false
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => cx('nav-item', isActive && 'on', className)} style={style}>
+    <NavLink
+      to={to}
+      end={end}
+      aria-current={elsewhere ? false : undefined}
+      className={({ isActive }) => cx('nav-item', isActive && !elsewhere && 'on', className)}
+      style={style}
+    >
       {icon}
       <span style={{ flex: 1 }}>{children}</span>
       {count !== undefined && count !== null && ' '}

@@ -5,6 +5,7 @@ import { signOut } from '../../session'
 import { AdminLayout, Button, Text, type NavEntry } from '../../ui'
 import './admin.css'
 import { CaseScreen } from './CaseScreen'
+import { CasesTrackerScreen } from './CasesTrackerScreen'
 import { ConversationsScreen } from './ConversationsScreen'
 import { DemoScreen } from './DemoScreen'
 import { AdminDataProvider } from './AdminDataProvider'
@@ -12,6 +13,7 @@ import { useAdmin } from './data'
 import { casesForDesk, overviewCounts } from './logic/cases'
 import { conversations, isLive } from './logic/conversations'
 import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
+import { openCaseCount } from './logic/tracker'
 import { OverviewScreen } from './OverviewScreen'
 import { PlaybookScreen } from './PlaybookScreen'
 import { WorkByTeamScreen } from './WorkByTeamScreen'
@@ -21,6 +23,7 @@ import { world } from './worldApi'
  * The admin dashboard, for Guest Communication and Guest Experience:
  *   /admin              Overview (Needs you, cases in progress)
  *   /admin/cases        Cases, with the queue on the left
+ *   /admin/cases/all    Cases tracker: every case by stage, board or list
  *   /admin/cases/:id    One case: conversation, timeline, jobs
  *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
  *   /admin/work         Work by team
@@ -35,6 +38,8 @@ export function AdminScreen() {
   )
 }
 
+const TRACKER = '/admin/cases/all'
+
 function AdminShell() {
   const data = useAdmin()
   const { me, connection } = data
@@ -48,8 +53,9 @@ function AdminShell() {
   const nav: NavEntry[] = [
     { to: '/admin', label: 'Overview', icon: 'overview', end: true },
     me.desk === 'guest_experience'
-      ? { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open }
-      : { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl' },
+      ? { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open, except: [TRACKER] }
+      : { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl', except: [TRACKER] },
+    { to: TRACKER, label: me.desk === 'guest_experience' ? 'All cases' : 'Cases', icon: 'cases', count: openCaseCount(data.cases) },
     { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
     { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
@@ -74,6 +80,7 @@ function AdminShell() {
       <Routes>
         <Route index element={<OverviewScreen />} />
         <Route path="cases" element={<CaseScreen />} />
+        <Route path="cases/all" element={<CasesTrackerScreen />} />
         <Route path="cases/:id" element={<CaseScreen />} />
         <Route path="conversations" element={<ConversationsScreen />} />
         <Route path="conversations/:reservationId" element={<ConversationsScreen />} />

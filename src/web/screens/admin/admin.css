@@ -64,3 +64,21 @@
   .ar .adm-rule-block { grid-template-columns: 1fr; gap: 6px; }
   .ar .adm-queue, .ar .adm-case-side { max-width: none; border: 0; }
 }
+
+/* Cases tracker */
+.ar .adm-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; align-items: end; }
+.ar .adm-tracker-board { display: grid; grid-template-columns: repeat(5, minmax(250px, 1fr)); gap: 12px; align-items: start; overflow-x: auto; }
+.ar .adm-tracker-group { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--divider); }
+.ar .adm-tracker-title { font-weight: 500; line-height: 1.3; text-decoration: none; }
+.ar .adm-tracker-title:hover { text-decoration: underline; }
+.ar .adm-ticket { text-transform: none; }
+.ar .adm-ticket[data-overdue] { color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.ar .adm-ticket[data-closed] { text-decoration: line-through; opacity: .6; }
+.ar .adm-progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.ar .adm-progress li { height: 4px; border-radius: 2px; background: var(--divider); }
+.ar .adm-progress li[data-state='done'] { background: var(--text-default); }
+.ar .adm-progress li[data-state='now'] { background: var(--color-brand); }
+.ar .adm-progress li[data-state='skipped'] { background: transparent; box-shadow: inset 0 0 0 1px var(--divider); }
+.ar .adm-tracker-row { display: grid; grid-template-columns: 2.2fr 1fr 2fr 1fr .8fr .8fr; gap: 12px; padding: 12px 20px; align-items: center; min-width: 860px; }
+.ar .adm-tracker-headrow { padding-top: 14px; padding-bottom: 6px; }
+.ar .adm-tracker-grouphead { display: block; padding: 10px 20px 2px; border-top: 1px solid var(--divider); }

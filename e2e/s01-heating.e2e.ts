@@ -67,6 +67,14 @@ test.describe('2. The heating stops on a cold Saturday', () => {
       await world.playUntil(request, '10:20', 'S01')
     })
 
+    const marek = await signedIn(browser, 'marek')
+    const board = (stage: string) => marek.getByRole('region', { name: stage })
+    await test.step('Marek’s Cases board shows Anna’s case with the agent', async () => {
+      await marek.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Cases/ }).click()
+      await expect(marek).toHaveURL(/\/admin\/cases\/all$/)
+      await expect(board('Agent handling').getByRole('article', { name: /Anna Zielińska/ })).toBeVisible()
+    })
+
     const anna = await signedIn(browser, 'anna')
     await test.step('Anna reads on her request that we are booking a heating technician', async () => {
       await expect(await heatingRequest(anna)).toContainText('We are booking a heating technician.')
@@ -93,7 +101,12 @@ test.describe('2. The heating stops on a cold Saturday', () => {
       await expect(await heatingRequest(camille)).toContainText('We are checking the heating for the whole building.')
     })
 
-    const marek = await signedIn(browser, 'marek')
+    await test.step('on the board, Anna’s case moved on its own to Waiting on a team, together with Camille’s under Lindenhof', async () => {
+      const annasCase = board('Waiting on a team').getByRole('article', { name: /Anna Zielińska/ })
+      await expect(annasCase).toBeVisible()
+      await expect(marek.getByRole('group', { name: /^Lindenhof.*: 2 cases share/ }).filter({ hasText: 'Camille Moreau' })).toBeVisible()
+    })
+
     const inbox = marek.getByRole('list', { name: 'Conversations' }).getByRole('listitem')
     await test.step('Marek sees Anna’s and Camille’s conversations as they happen, both with the agent', async () => {
       await marek.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Conversations/ }).click()
@@ -124,6 +137,8 @@ test.describe('2. The heating stops on a cold Saturday', () => {
       await expect(answers.filter({ hasText: 'passing you to a colleague' })).toBeVisible()
       await expect(inbox.first()).toContainText('Anna Zielińska')
       await expect(inbox.first()).toContainText('Asked for a person')
+      await marek.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Cases/ }).click()
+      await expect(board('Needs you').getByRole('article', { name: /Anna Zielińska/ })).toBeVisible()
       await marek.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Overview/ }).click()
       const queue = marek.getByRole('list', { name: 'Needs you queue' })
       const annasCase = queue.getByRole('article').filter({ hasText: 'Anna Zielińska' })
@@ -160,6 +175,16 @@ test.describe('2. The heating stops on a cold Saturday', () => {
       await expect(anna.getByRole('log', { name: 'Conversation' })).toContainText('The repair is done. Is everything working again?')
       await writes(anna, 'Yes, it is warm again, thank you!')
       await expect(await heatingRequest(anna)).toContainText('Your request is resolved.')
+    })
+
+    await test.step('on the board Anna’s case is resolved today; the list groups it under Lindenhof with Camille’s and the building check', async () => {
+      await marek.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Cases/ }).click()
+      await expect(board('Resolved today').getByRole('article', { name: /Anna Zielińska/ })).toBeVisible()
+      await marek.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'List' }).click()
+      const lindenhof = marek.getByRole('list', { name: 'Cases' }).getByRole('group', { name: /^Lindenhof.*: 2 cases share/ })
+      await expect(lindenhof).toContainText('Anna Zielińska')
+      await expect(lindenhof).toContainText('Camille Moreau')
+      await expect(lindenhof.getByRole('listitem').filter({ hasText: 'shared' }).first()).toBeVisible()
     })
   })
 })

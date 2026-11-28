@@ -13,6 +13,8 @@ export interface NavEntry {
   countTone?: CountTone
   /** Only current on this exact path, not below it. */
   end?: boolean
+  /** Paths below `to` that belong to another entry, e.g. /admin/cases/all under /admin/cases. */
+  except?: readonly string[]
 }
 
 export function navIcon(entry: NavEntry, size = 18) {

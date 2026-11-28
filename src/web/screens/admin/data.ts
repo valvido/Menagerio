@@ -6,6 +6,7 @@ import { createContext, useContext } from 'react'
 import type { AdminDesk } from '../../../domain/teams'
 import { useLive, type Connection } from '../../live'
 import type { CaseJobRow, CaseRow, JobRow } from './logic/cases'
+import type { Building } from './logic/tracker'
 import type { EventRow, MessageRow } from './logic/timeline'
 
 export type Person = { id: string; name: string; type: string; parentId: string | null }
@@ -18,6 +19,8 @@ export type Stay = {
   departure: string
   unitId: string
   unitName: string
+  /** The unit's building, by pms id (units.parent_pms_id). */
+  buildingPmsId: string | null
 }
 
 export type AdminData = {
@@ -31,6 +34,8 @@ export type AdminData = {
   /** The teams a job can be handed to, by name. */
   teams: Person[]
   stays: Map<string, Stay>
+  /** Every building, named after its property (Lindenhof), for the Cases tracker. */
+  buildings: Building[]
   now: Date
   connection: Connection
   loading: boolean

@@ -33,7 +33,7 @@ export function AdminLayout({ nav, sections = [], sidebarFooter, user, children 
         </div>
         <nav aria-label="Main" className="ui-nav-list">
           {nav.map((e) => (
-            <NavItem key={e.to} to={e.to} end={e.end} icon={navIcon(e)} count={e.count} countTone={e.countTone}>
+            <NavItem key={e.to} to={e.to} end={e.end} except={e.except} icon={navIcon(e)} count={e.count} countTone={e.countTone}>
               {e.label}
             </NavItem>
           ))}
@@ -42,7 +42,7 @@ export function AdminLayout({ nav, sections = [], sidebarFooter, user, children 
           <nav key={s.title} aria-label={s.title} className="ui-nav-list">
             <span className="mono-sm muted ui-nav-title">{s.title}</span>
             {s.items.map((e) => (
-              <NavItem key={e.to} to={e.to} end={e.end} icon={navIcon(e)} count={e.count} countTone={e.countTone}>
+              <NavItem key={e.to} to={e.to} end={e.end} except={e.except} icon={navIcon(e)} count={e.count} countTone={e.countTone}>
                 {e.label}
               </NavItem>
             ))}
