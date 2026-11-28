@@ -9,7 +9,7 @@ import { createStamps } from './internal/store.ts'
 import { followWorkflowTool, type WorkflowChoice } from './internal/runtime.ts'
 import { CORE_TOOLS, type Tool } from './internal/tools.ts'
 import { mayAsk } from './internal/control.ts'
-import type { AgentToolInfo } from '../../domain/agents/index.ts'
+import { ALWAYS_ON, type AgentToolInfo } from '../../domain/agents/index.ts'
 
 export {
   ensureCase,
@@ -88,5 +88,5 @@ const allTools = (more: Tool[] = []): Tool[] => [...CORE_TOOLS, followWorkflowTo
  * whether it can be set to ask first. Pass the same `tools` as createCasework.
  */
 export function agentToolCatalog(tools?: Tool[]): AgentToolInfo[] {
-  return allTools(tools).map((t) => ({ name: t.name, description: t.description, mayAsk: mayAsk(t) }))
+  return allTools(tools).map((t) => ({ name: t.name, description: t.description, mayAsk: mayAsk(t), alwaysOn: t.name in ALWAYS_ON }))
 }

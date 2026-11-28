@@ -38,9 +38,9 @@ function renderControl(sent: Sent[]) {
     ]),
     switches: ALL_ON.switches,
     catalog: [
-      { name: 'reply', description: 'Write to the guest.', mayAsk: true },
-      { name: 'unlockDoor', description: 'Open a door remotely. More.', mayAsk: true },
-      { name: 'webLookup', description: 'Look something up.', mayAsk: false },
+      { name: 'reply', description: 'Write to the guest.', mayAsk: true, alwaysOn: true },
+      { name: 'unlockDoor', description: 'Open a door remotely. More.', mayAsk: true, alwaysOn: false },
+      { name: 'webLookup', description: 'Look something up.', mayAsk: false, alwaysOn: false },
     ],
     tools: [],
     log: [],
@@ -102,13 +102,18 @@ describe('Agents', () => {
     expect(sent).toEqual([{ type: 'agent.stoppedAll' }])
   })
 
-  it('a tool is set to ask first and given a limit; one that cannot wait offers no Ask', async () => {
+  it('a tool is set to ask first and given a limit; one that cannot wait offers no Ask, and reply is never off or limited', async () => {
     const user = userEvent.setup()
     const sent: Sent[] = []
     renderControl(sent)
     await user.click(within(screen.getByRole('radiogroup', { name: 'reply may' })).getByRole('radio', { name: 'Ask' }))
     await user.type(screen.getByLabelText('unlockDoor max per stay'), '2{Enter}')
     expect(within(screen.getByRole('radiogroup', { name: 'webLookup may' })).queryByRole('radio', { name: 'Ask' })).not.toBeInTheDocument()
+    // reply keeps guests answered: no Off and no limit.
+    expect({
+      off: within(screen.getByRole('radiogroup', { name: 'reply may' })).queryByRole('radio', { name: 'Off' }),
+      limit: screen.queryByLabelText('reply max per stay'),
+    }).toEqual({ off: null, limit: null })
     expect(sent).toEqual([
       { type: 'tool.set', tool: 'reply', mode: 'ask', maxPerStay: null },
       { type: 'tool.set', tool: 'unlockDoor', mode: 'on', maxPerStay: 2 },

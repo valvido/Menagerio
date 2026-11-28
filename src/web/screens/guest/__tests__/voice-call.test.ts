@@ -119,6 +119,19 @@ describe('pausing', () => {
   })
 })
 
+describe('a reply while paused', () => {
+  it('is not spoken, and the orb stays paused; it is not read out after resuming either', () => {
+    const paused = play([{ type: 'paused', paused: true }, { type: 'messages', rows: [EARLIER, REPLY], loading: false }], listening)
+    const resumed = play([{ type: 'paused', paused: false }], paused)
+    expect({ speaking: paused.speaking, queue: paused.queue, orb: orbFor(paused, false), afterResume: resumed.speaking }).toEqual({
+      speaking: null,
+      queue: [],
+      orb: 'idle',
+      afterResume: null,
+    })
+  })
+})
+
 describe('Arbio speaks first', () => {
   it('greets once as the call opens, before any reply', () => {
     const s = play([{ type: 'greet', text: 'Hi Carlos' }, { type: 'greet', text: 'Hi Carlos' }, { type: 'messages', rows: [EARLIER], loading: false }, { type: 'messages', rows: [EARLIER, REPLY], loading: false }])

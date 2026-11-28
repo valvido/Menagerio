@@ -18,7 +18,7 @@
 // and a person takes over once the run is older than handToPersonAfterMinutes.
 import { z } from 'zod'
 import type { JobUpdate } from '../../../domain/events/index.ts'
-import { describeCall } from '../../../domain/agents/index.ts'
+import { describeCallForTimeline } from '../../../domain/agents/index.ts'
 import { STEP_TYPES, levelFor, next, outcomeLabel, toolsFor, type AgentLevel, type Outcome, type Step } from '../../../domain/workflows/index.ts'
 import type { AgentContext, ToolCall } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
@@ -224,7 +224,7 @@ async function runCodeStep(ctx: ToolCtx, run: LoadedRun, step: Step): Promise<St
     }
     if (gate.do === 'hold') return { outcome: 'failed', summary: gate.why }
     const result = await t.step(ctx, parsed.data as never)
-    if (result.outcome === 'worked') await recordCall(ctx, name, describeCall(name, parsed.data), { call: name, args: parsed.data, runId: run.id, stepId: step.id })
+    if (result.outcome === 'worked') await recordCall(ctx, name, describeCallForTimeline(name, parsed.data), { call: name, args: parsed.data, runId: run.id, stepId: step.id })
     return result
   }
   switch (step.type) {

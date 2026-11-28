@@ -26,8 +26,16 @@ export const TICKET_TOOLS: readonly string[] = ['openJob', 'updateJob', 'offerDe
 /** The tool that starts a workflow run: switched off with the workflow runner. */
 export const WORKFLOW_TOOLS: readonly string[] = ['followWorkflow']
 
-/** One of the agent's tools, as the server lists it (GET /api/agents/tools). */
-export type AgentToolInfo = { name: string; description: string; mayAsk: boolean }
+/**
+ * The tools that keep a guest answered: never switched off or limited, or a
+ * guest could be left in silence with nobody told. A reply may still wait for
+ * a person (it is held, and shows as waiting in Agent control); handing the
+ * case to a person never waits.
+ */
+export const ALWAYS_ON: Readonly<Record<string, { mayAsk: boolean }>> = { reply: { mayAsk: true }, handToPerson: { mayAsk: false } }
+
+/** One of the agent's tools, as the server lists it (GET /api/agents/tools). alwaysOn: cannot be switched off or limited. */
+export type AgentToolInfo = { name: string; description: string; mayAsk: boolean; alwaysOn: boolean }
 
 export type ToolSetting = { mode: ToolMode; maxPerStay: number | null }
 
@@ -70,7 +78,13 @@ export function whyOff(controls: Controls, waking: Waking): string | null {
   return null
 }
 
-const settingOf = (controls: Controls, tool: string): ToolSetting => controls.tools[tool] ?? { mode: 'on', maxPerStay: null }
+/** A tool's setting as it applies: a tool that keeps guests answered stays on and unlimited, whatever is stored. */
+const settingOf = (controls: Controls, tool: string): ToolSetting => {
+  const stored = controls.tools[tool] ?? { mode: 'on', maxPerStay: null }
+  const keep = ALWAYS_ON[tool]
+  if (!keep) return stored
+  return { mode: stored.mode === 'ask' && keep.mayAsk ? 'ask' : 'on', maxPerStay: null }
+}
 
 /** Why a tool is switched off right now (its own switch, or the agent it belongs to), or null. */
 export function whySwitchedOff(controls: Controls, tool: string): string | null {
@@ -198,6 +212,18 @@ export function lastUndoable(events: readonly ActionEvent[], openJobIds: Readonl
 }
 
 /** A short line for a tool call: the tool and what it was about, for the log and the timeline. */
+/** Arguments that carry what the guest is told or told us: never on the case timeline, which Property Management reads. */
+const CONVERSATION_KEYS = new Set(['text', 'guestLine', 'note', 'draft'])
+
+/**
+ * A call as one line for the case timeline (`events`), which Property Management
+ * can read on cases their jobs serve: without the words of the conversation.
+ */
+export function describeCallForTimeline(tool: string, args: unknown): string {
+  const a = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
+  return describeCall(tool, Object.fromEntries(Object.entries(a).filter(([k]) => !CONVERSATION_KEYS.has(k))))
+}
+
 export function describeCall(tool: string, args: unknown): string {
   const a = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
   const first = ['title', 'text', 'guestLine', 'note', 'door', 'jobId', 'change', 'until', 'checkOutTime', 'query']

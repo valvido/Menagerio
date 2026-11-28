@@ -50,7 +50,11 @@ describe('what happens to a call', () => {
     ['followWorkflow is off with the workflow runner', controls({ switches: { workflows: false } }), 'followWorkflow', 0, { do: 'refuse', why: 'followWorkflow is off with the Workflow runner' }],
     ['under its limit it runs', controls({ tools: { unlockDoor: { mode: 'on', maxPerStay: 2 } } }), 'unlockDoor', 1, { do: 'run' }],
     ['at its limit it is refused', controls({ tools: { unlockDoor: { mode: 'on', maxPerStay: 2 } } }), 'unlockDoor', 2, { do: 'refuse', why: 'unlockDoor reached its limit of 2 per stay' }],
-    ['a limit of 0 refuses the first call', controls({ tools: { reply: { mode: 'on', maxPerStay: 0 } } }), 'reply', 0, { do: 'refuse', why: 'reply reached its limit of 0 per stay' }],
+    ['a limit of 0 refuses the first call', controls({ tools: { openJob: { mode: 'on', maxPerStay: 0 } } }), 'openJob', 0, { do: 'refuse', why: 'openJob reached its limit of 0 per stay' }],
+    ['a guest is never left without an answer: reply stays on whatever is stored', controls({ tools: { reply: { mode: 'off', maxPerStay: 0 } } }), 'reply', 5, { do: 'run' }],
+    ['reply may still ask a person first', controls({ tools: { reply: { mode: 'ask', maxPerStay: 0 } } }), 'reply', 5, { do: 'hold', why: 'reply asks a person first' }],
+    ['handing to a person always runs, never off, limited or waiting', controls({ tools: { handToPerson: { mode: 'ask', maxPerStay: 0 } } }), 'handToPerson', 3, { do: 'run' }],
+    ['handToPerson switched off still runs', controls({ tools: { handToPerson: { mode: 'off', maxPerStay: null } } }), 'handToPerson', 0, { do: 'run' }],
     ['over its limit it is refused, also when it asks first', controls({ tools: { lateCheckOut: { mode: 'ask', maxPerStay: 1 } } }), 'lateCheckOut', 1, { do: 'refuse', why: 'lateCheckOut reached its limit of 1 per stay' }],
     ['a tool set to ask first is held', controls({ tools: { lateCheckOut: { mode: 'ask', maxPerStay: null } } }), 'lateCheckOut', 0, { do: 'hold', why: 'lateCheckOut asks a person first' }],
     ['Careful holds every message', controls({ case: { paused: false, level: 'careful' } }), 'reply', 0, { do: 'hold', why: 'Careful on this case: every message waits for a person' }],
@@ -61,7 +65,7 @@ describe('what happens to a call', () => {
 
   it('a tool switched off is not offered, one over its limit still is', () => {
     const tools = ['reply', 'openJob', 'unlockDoor', 'followWorkflow'].map((name) => ({ name }))
-    const c = controls({ switches: { workflows: false }, tools: { unlockDoor: { mode: 'off', maxPerStay: null }, reply: { mode: 'on', maxPerStay: 0 } } })
+    const c = controls({ switches: { workflows: false }, tools: { unlockDoor: { mode: 'off', maxPerStay: null }, openJob: { mode: 'on', maxPerStay: 0 }, reply: { mode: 'off', maxPerStay: null } } })
     expect(offeredTools(tools, c).map((t) => t.name)).toEqual(['reply', 'openJob'])
   })
 })

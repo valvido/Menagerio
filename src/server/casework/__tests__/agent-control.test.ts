@@ -132,15 +132,59 @@ describe('tools', () => {
   })
 
   it(
-    'a tool over its limit per stay is refused on the timeline, and nothing reaches the guest',
-    scenario(proposing(call('openCase', { title: 'Noise', guestTitle: 'Noise', urgency: 'low' }), call('reply', { text: 'We are on it.' })), async (casework, pg) => {
-      await casework.handle(control({ type: 'tool.set', tool: 'reply', mode: 'on', maxPerStay: 1 }))
-      const first = await casework.handle(said(ANNA, 'The neighbours are loud.'))
-      const caseId = first.changed.cases[0]
-      const second = await casework.handle(said(ANNA, 'Still loud.'))
-      expect({ first: first.replies.map((r) => r.text), second: second.replies }).toEqual({ first: ['We are on it.'], second: [] })
-      const [refused] = await query<{ summary: string }>(pg, `select summary from events where case_id = $1 and kind = 'agent_tool_refused'`, [caseId])
-      expect(refused.summary).toBe('Refused reply: reply reached its limit of 1 per stay')
+    'a tool over its limit per stay is refused on the timeline',
+    scenario(
+      proposing(
+        call('openCase', { title: 'Noise', guestTitle: 'Noise', urgency: 'low' }),
+        call('openJob', { kind: 'check', title: 'Check the noise', scope: 'unit', team: 'property_management', urgency: 'low' }),
+        call('reply', { text: 'We are on it.' }),
+      ),
+      async (casework, pg) => {
+        await casework.handle(control({ type: 'tool.set', tool: 'openJob', mode: 'on', maxPerStay: 1 }))
+        const first = await casework.handle(said(ANNA, 'The neighbours are loud.'))
+        const caseId = first.changed.cases[0]
+        const second = await casework.handle(said(ANNA, 'Still loud.'))
+        expect({ firstJobs: first.changed.jobs.length, secondJobs: second.changed.jobs.length, secondReply: second.replies.map((r) => r.text) }).toEqual({
+          firstJobs: 1,
+          secondJobs: 0,
+          secondReply: ['We are on it.'],
+        })
+        const [refused] = await query<{ summary: string }>(pg, `select summary from events where case_id = $1 and kind = 'agent_tool_refused'`, [caseId])
+        expect(refused.summary).toBe('Refused openJob: openJob reached its limit of 1 per stay')
+      },
+    ),
+  )
+
+  it(
+    'a guest is never left without an answer: reply and handing to a person cannot be switched off or limited',
+    scenario(scriptedModel, async (casework) => {
+      const set = (tool: string, mode: string, maxPerStay: number | null) => casework.handle(control({ type: 'tool.set', tool, mode, maxPerStay }))
+      const refused = (tool: string) => ({ code: 'conflict', reason: `${tool} always stays on: a guest is never left without an answer` })
+      expect({
+        replyOff: (await set('reply', 'off', null)).refused,
+        replyLimited: (await set('reply', 'on', 3)).refused,
+        replyAsks: (await set('reply', 'ask', null)).refused,
+        handOff: (await set('handToPerson', 'off', null)).refused,
+        handAsks: (await set('handToPerson', 'ask', null)).refused,
+      }).toEqual({ replyOff: refused('reply'), replyLimited: refused('reply'), replyAsks: undefined, handOff: refused('handToPerson'), handAsks: { code: 'conflict', reason: 'handToPerson cannot wait for a person' } })
+    }),
+  )
+
+  it(
+    'what the agent tells the guest stays off the case timeline, which Property Management reads',
+    scenario(scriptedModel, async (casework, pg) => {
+      const { caseId } = await annasCase(casework)
+      const sent = await guestMessagesOn(pg, caseId)
+      await casework.handle(control({ type: 'tool.set', tool: 'reply', mode: 'ask', maxPerStay: null }))
+      await casework.handle(said(ANNA, 'Any news on the heating?'))
+      const [held] = await heldOn(pg, caseId)
+      const timeline = await query<{ summary: string; data: string }>(pg, `select summary, data::text as data from events where case_id = $1 and kind in ('agent_called', 'agent_held')`, [caseId])
+      const words = [...sent, String(held.args.text)].filter((w) => w.length > 20)
+      expect({ calls: timeline.length > 0, held: held.tool, leaked: timeline.filter((e) => words.some((w) => e.summary.includes(w.slice(0, 40)) || e.data.includes(w.slice(0, 40)))) }).toEqual({
+        calls: true,
+        held: 'reply',
+        leaked: [],
+      })
     }),
   )
 

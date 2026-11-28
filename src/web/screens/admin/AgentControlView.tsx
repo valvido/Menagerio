@@ -2,55 +2,99 @@
 // Pause all and Stop all, the live cases with what each needs, the agents and
 // tools switched on and off, and every action. Takes props and reaches no
 // module, so it can be rendered alone; AgentControlScreen wires it.
-import { useState, type KeyboardEvent } from 'react'
-import { AGENT_LABEL, AGENTS, describeCall, type ActionRow, type ActionStatus, type AgentKind, type AgentSwitch, type AgentToolInfo, type ToolMode } from '../../../domain/agents'
-import { LEVELS } from '../../../domain/workflows'
-import { Attn, Button, ButtonLink, Card, Chip, Display, Input, Inverse, Mono, Orb, Panel, Pill, SegmentedToggle, Switch, Tag, Text, TextLink, type PillTone } from '../../ui'
-import { agentCounts, filterLive, toolSettingOf, type LiveCase, type LiveFilter, type LiveStatus, type ToolRow } from './logic/agents'
-import { ago, clockTime, dayAndTime } from './logic/time'
+import { useState, type KeyboardEvent } from "react";
+import {
+  AGENT_LABEL,
+  AGENTS,
+  describeCall,
+  type ActionRow,
+  type ActionStatus,
+  type AgentKind,
+  type AgentSwitch,
+  type AgentToolInfo,
+  type ToolMode,
+} from "../../../domain/agents";
+import { LEVELS } from "../../../domain/workflows";
+import {
+  Attn,
+  Button,
+  ButtonLink,
+  Card,
+  Chip,
+  Display,
+  Input,
+  Inverse,
+  Mono,
+  Orb,
+  Panel,
+  Pill,
+  SegmentedToggle,
+  Switch,
+  Tag,
+  Text,
+  TextLink,
+  type PillTone,
+} from "../../ui";
+import {
+  agentCounts,
+  filterLive,
+  toolSettingOf,
+  type LiveCase,
+  type LiveFilter,
+  type LiveStatus,
+  type ToolRow,
+} from "./logic/agents";
+import { ago, clockTime, dayAndTime } from "./logic/time";
 
-export type CaseLabel = { guest: string; unit: string }
+export type CaseLabel = { guest: string; unit: string };
 
 export type AgentControlViewProps = {
-  now: Date
-  live: LiveCase[]
+  now: Date;
+  live: LiveCase[];
   /** Guest name and unit of each case, by case id. */
-  labels: Map<string, CaseLabel>
-  switches: Record<AgentSwitch, boolean>
-  catalog: AgentToolInfo[]
-  tools: ToolRow[]
+  labels: Map<string, CaseLabel>;
+  switches: Record<AgentSwitch, boolean>;
+  catalog: AgentToolInfo[];
+  tools: ToolRow[];
   /** Every action, newest first. */
-  log: ActionRow[]
-  actionsLastHour: { done: number; undone: number }
-  busy: boolean
-  error: string | null
-  onSwitch(agent: AgentSwitch, on: boolean): void
-  onStopAll(): void
-  onTool(tool: string, mode: ToolMode, maxPerStay: number | null): void
-  onPause(caseId: string): void
-  onResume(caseId: string): void
-  onTakeOver(caseId: string): void
-  onApprove(actionId: string): void
-}
+  log: ActionRow[];
+  actionsLastHour: { done: number; undone: number };
+  busy: boolean;
+  error: string | null;
+  onSwitch(agent: AgentSwitch, on: boolean): void;
+  onStopAll(): void;
+  onTool(tool: string, mode: ToolMode, maxPerStay: number | null): void;
+  onPause(caseId: string): void;
+  onResume(caseId: string): void;
+  onTakeOver(caseId: string): void;
+  onApprove(actionId: string): void;
+};
 
 const STATUS: Record<LiveStatus, { tone: PillTone; label: string }> = {
-  approval: { tone: 'needs', label: 'Needs approval' },
-  paused: { tone: 'wait', label: 'Paused' },
-  off: { tone: 'wait', label: 'Agent off' },
-  needs_you: { tone: 'needs', label: 'Needs you' },
-  waiting: { tone: 'wait', label: 'Waiting on guest' },
-  working: { tone: 'progress', label: 'Working' },
-}
+  approval: { tone: "needs", label: "Needs approval" },
+  paused: { tone: "wait", label: "Paused" },
+  off: { tone: "wait", label: "Agent off" },
+  needs_you: { tone: "needs", label: "Needs you" },
+  waiting: { tone: "wait", label: "Waiting on guest" },
+  working: { tone: "progress", label: "Working" },
+};
 
-const LOG_TONE: Record<ActionStatus, PillTone> = { done: 'done', waiting: 'needs', stopped: 'urgent', undone: 'wait', refused: 'urgent', suggested: 'agent' }
+const LOG_TONE: Record<ActionStatus, PillTone> = {
+  done: "done",
+  waiting: "needs",
+  stopped: "urgent",
+  undone: "wait",
+  refused: "urgent",
+  suggested: "agent",
+};
 
 export function AgentControlView(props: AgentControlViewProps) {
-  const { now, live, switches } = props
-  const counts = agentCounts(live)
-  const [filter, setFilter] = useState<LiveFilter>('all')
-  const [confirmStop, setConfirmStop] = useState(false)
-  const held = live.flatMap((l) => l.held)
-  const rows = filterLive(live, filter)
+  const { now, live, switches } = props;
+  const counts = agentCounts(live);
+  const [filter, setFilter] = useState<LiveFilter>("all");
+  const [confirmStop, setConfirmStop] = useState(false);
+  const held = live.flatMap((l) => l.held);
+  const rows = filterLive(live, filter);
 
   return (
     <div className="agt-page">
@@ -64,18 +108,27 @@ export function AgentControlView(props: AgentControlViewProps) {
           </Display>
         </div>
         <div className="adm-row-8 adm-wrap">
-          <Button disabled={props.busy} onClick={() => props.onSwitch('all', !switches.all)}>
-            {switches.all ? 'Pause all' : 'Resume all'}
+          <Button
+            disabled={props.busy}
+            onClick={() => props.onSwitch("all", !switches.all)}
+          >
+            {switches.all ? "Pause all" : "Resume all"}
           </Button>
           {confirmStop ? (
-            <span className="adm-row-8 adm-wrap" role="group" aria-label="Confirm Stop all">
-              <Text size="sm">Hand all {counts.live} live cases to people?</Text>
+            <span
+              className="adm-row-8 adm-wrap"
+              role="group"
+              aria-label="Confirm Stop all"
+            >
+              <Text size="sm">
+                Hand all {counts.live} live cases to people?
+              </Text>
               <Button
                 variant="danger"
                 disabled={props.busy}
                 onClick={() => {
-                  setConfirmStop(false)
-                  props.onStopAll()
+                  setConfirmStop(false);
+                  props.onStopAll();
                 }}
               >
                 Yes, stop all
@@ -85,7 +138,11 @@ export function AgentControlView(props: AgentControlViewProps) {
               </Button>
             </span>
           ) : (
-            <Button variant="danger" disabled={props.busy} onClick={() => setConfirmStop(true)}>
+            <Button
+              variant="danger"
+              disabled={props.busy}
+              onClick={() => setConfirmStop(true)}
+            >
               Stop all · hand to people
             </Button>
           )}
@@ -100,8 +157,10 @@ export function AgentControlView(props: AgentControlViewProps) {
 
       <section aria-label="Now" className="adm-stats">
         <Inverse className="adm-stat agt-now">
-          <Orb state={switches.all ? 'think' : 'idle'} size={36} />
-          <Mono size="sm">{switches.all ? 'Agent is on' : 'All agents are paused'}</Mono>
+          <Orb state={switches.all ? "think" : "idle"} size={36} />
+          <Mono size="sm">
+            {switches.all ? "Agent is on" : "All agents are paused"}
+          </Mono>
           <Display size={48} as="span">
             {counts.live} live
           </Display>
@@ -129,7 +188,7 @@ export function AgentControlView(props: AgentControlViewProps) {
               {held.length}
             </Display>
             <Text size="sm" tone="sec">
-              {[...new Set(held.map((h) => h.tool))].join(' · ')}
+              {[...new Set(held.map((h) => h.tool))].join(" · ")}
             </Text>
           </Attn>
         ) : (
@@ -150,7 +209,7 @@ export function AgentControlView(props: AgentControlViewProps) {
             Handed to people
           </Mono>
           <Display size={48} as="span">
-            {live.filter((l) => l.status === 'needs_you').length}
+            {live.filter((l) => l.status === "needs_you").length}
           </Display>
           <Text size="sm" tone="sec">
             open, nobody took them yet
@@ -166,20 +225,30 @@ export function AgentControlView(props: AgentControlViewProps) {
           <div className="adm-row-8 adm-wrap" role="group" aria-label="Show">
             {(
               [
-                ['all', 'All', counts.live],
-                ['approval', 'Needs approval', counts.needsYou],
-                ['voice', 'Voice', counts.voice],
-                ['paused', 'Paused', counts.paused],
+                ["all", "All", counts.live],
+                ["approval", "Needs approval", counts.needsYou],
+                ["voice", "Voice", counts.voice],
+                ["paused", "Paused", counts.paused],
               ] as const
             ).map(([value, label, n]) => (
-              <Chip key={value} shape="pill" size="sm" selected={filter === value} count={n} onClick={() => setFilter(value)}>
+              <Chip
+                key={value}
+                shape="pill"
+                size="sm"
+                selected={filter === value}
+                count={n}
+                onClick={() => setFilter(value)}
+              >
                 {label}
               </Chip>
             ))}
           </div>
         </div>
         <Panel className="adm-table">
-          <div className="agt-grid agt-grid-head mono-sm muted" aria-hidden="true">
+          <div
+            className="agt-grid agt-grid-head mono-sm muted"
+            aria-hidden="true"
+          >
             <span>Guest</span>
             <span>Situation</span>
             <span>Doing now</span>
@@ -190,12 +259,19 @@ export function AgentControlView(props: AgentControlViewProps) {
           </div>
           {rows.length === 0 && (
             <Text tone="sec" className="agt-empty">
-              {live.length ? 'No case matches.' : 'The agent is working on no case right now.'}
+              {live.length
+                ? "No case matches."
+                : "The agent is working on no case right now."}
             </Text>
           )}
           <ul className="adm-plain" aria-label="Live cases">
             {rows.map((l) => (
-              <LiveRow key={l.c.id} l={l} label={props.labels.get(l.c.id)} {...props} />
+              <LiveRow
+                key={l.c.id}
+                l={l}
+                label={props.labels.get(l.c.id)}
+                {...props}
+              />
             ))}
           </ul>
         </Panel>
@@ -225,9 +301,19 @@ export function AgentControlView(props: AgentControlViewProps) {
               ask = held for you
             </Text>
           </div>
-          {props.catalog.length === 0 && <Text size="sm" tone="sec">Loading the tools…</Text>}
+          {props.catalog.length === 0 && (
+            <Text size="sm" tone="sec">
+              Loading the tools…
+            </Text>
+          )}
           {props.catalog.map((t) => (
-            <ToolSettingRow key={`${t.name}:${toolSettingOf(props.tools, t.name).maxPerStay}`} info={t} setting={toolSettingOf(props.tools, t.name)} busy={props.busy} onTool={props.onTool} />
+            <ToolSettingRow
+              key={`${t.name}:${toolSettingOf(props.tools, t.name).maxPerStay}`}
+              info={t}
+              setting={toolSettingOf(props.tools, t.name)}
+              busy={props.busy}
+              onTool={props.onTool}
+            />
           ))}
         </Card>
 
@@ -237,17 +323,25 @@ export function AgentControlView(props: AgentControlViewProps) {
           </Mono>
           <ul className="agt-list">
             <li>
-              <Text size="sm">Switches every agent off: no new action, nothing more sent</Text>
+              <Text size="sm">
+                Switches every agent off: no new action, nothing more sent
+              </Text>
             </li>
             <li>
-              <Text size="sm">Tells each guest: “a colleague takes over now”</Text>
+              <Text size="sm">
+                Tells each guest: “a colleague takes over now”
+              </Text>
             </li>
             <li>
-              <Text size="sm">Puts every live case in Needs you with a handover note, and dismisses what was held</Text>
+              <Text size="sm">
+                Puts every live case in Needs you with a handover note, and
+                dismisses what was held
+              </Text>
             </li>
           </ul>
           <Text size="xs" tone="muted">
-            Turn back on per agent above. Every stop is on the case’s timeline with who did it.
+            Turn back on per agent above. Every stop is on the case’s timeline
+            with who did it.
           </Text>
         </Card>
       </div>
@@ -264,35 +358,48 @@ export function AgentControlView(props: AgentControlViewProps) {
           )}
           <ol className="adm-plain" aria-label="Every action">
             {props.log.slice(0, 60).map((r) => {
-              const label = r.caseId ? props.labels.get(r.caseId) : undefined
+              const label = r.caseId ? props.labels.get(r.caseId) : undefined;
               return (
                 <li key={r.key} className="row agt-log-row">
                   <Mono size="sm" className="muted">
                     {clockTime(r.at)}
                   </Mono>
-                  <Mono>{r.tool ?? 'agent'}</Mono>
+                  <Mono>{r.tool ?? "agent"}</Mono>
                   <Text size="sm" tone="sec">
-                    {label ? `${label.guest} · ` : r.caseId ? `${r.caseId} · ` : ''}
+                    {label
+                      ? `${label.guest} · `
+                      : r.caseId
+                        ? `${r.caseId} · `
+                        : ""}
                     {r.summary}
                   </Text>
                   <span>
                     <Pill tone={LOG_TONE[r.status]}>{r.status}</Pill>
                   </span>
                 </li>
-              )
+              );
             })}
           </ol>
         </Panel>
       </section>
     </div>
-  )
+  );
 }
 
-function LiveRow({ l, label, now, busy, onPause, onResume, onTakeOver, onApprove }: { l: LiveCase; label: CaseLabel | undefined } & AgentControlViewProps) {
-  const guest = label?.guest ?? 'Guest'
-  const watch = `/admin/agents/${l.c.id}`
-  const first = l.held[0]
-  const Wrap = l.status === 'approval' ? Attn : 'div'
+function LiveRow({
+  l,
+  label,
+  now,
+  busy,
+  onPause,
+  onResume,
+  onTakeOver,
+  onApprove,
+}: { l: LiveCase; label: CaseLabel | undefined } & AgentControlViewProps) {
+  const guest = label?.guest ?? "Guest";
+  const watch = `/admin/agents/${l.c.id}`;
+  const first = l.held[0];
+  const Wrap = l.status === "approval" ? Attn : "div";
   return (
     <li>
       <Wrap className="agt-grid agt-row">
@@ -300,17 +407,18 @@ function LiveRow({ l, label, now, busy, onPause, onResume, onTakeOver, onApprove
           <TextLink to={watch}>{guest}</TextLink>
           <Text size="xs" tone="muted">
             {l.c.id}
-            {label ? ` · ${label.unit}` : ''}
+            {label ? ` · ${label.unit}` : ""}
           </Text>
         </span>
         <span className="adm-stack-2">
           <Text size="sm">{l.c.title}</Text>
           <Text size="xs" tone="muted">
-            {l.channel === 'voice' ? 'Voice' : 'Chat'} · <Tag>{LEVELS[l.c.agent_level ?? 'balanced'].label}</Tag>
+            {l.channel === "voice" ? "Voice" : "Chat"} ·{" "}
+            <Tag>{LEVELS[l.c.agent_level ?? "balanced"].label}</Tag>
           </Text>
         </span>
         <Text size="sm" tone="sec">
-          {l.doing ?? '—'}
+          {l.doing ?? "—"}
         </Text>
         <span className="adm-stack-4">
           {first ? (
@@ -320,17 +428,31 @@ function LiveRow({ l, label, now, busy, onPause, onResume, onTakeOver, onApprove
                 {first.why}
               </Text>
               <span className="adm-row-8">
-                <Button size="sm" variant="brand" disabled={busy} onClick={() => onApprove(first.id)} aria-label={`Approve ${first.tool} for ${guest}`}>
+                <Button
+                  size="sm"
+                  variant="brand"
+                  disabled={busy}
+                  onClick={() => onApprove(first.id)}
+                  aria-label={`Approve ${first.tool} for ${guest}`}
+                >
                   Approve
                 </Button>
-                <ButtonLink size="sm" to={watch} aria-label={`Change ${first.tool} for ${guest}`}>
+                <ButtonLink
+                  size="sm"
+                  to={watch}
+                  aria-label={`Change ${first.tool} for ${guest}`}
+                >
                   Change
                 </ButtonLink>
               </span>
             </>
           ) : (
             <Text size="sm" tone="sec">
-              {l.status === 'paused' ? 'Paused, does nothing' : l.status === 'off' ? 'Agent off, cases go to people' : '—'}
+              {l.status === "paused"
+                ? "Paused, does nothing"
+                : l.status === "off"
+                  ? "Agent off, cases go to people"
+                  : "—"}
             </Text>
           )}
         </span>
@@ -345,26 +467,53 @@ function LiveRow({ l, label, now, busy, onPause, onResume, onTakeOver, onApprove
             Watch
           </ButtonLink>
           {l.c.agent_paused_at ? (
-            <Button size="sm" disabled={busy} onClick={() => onResume(l.c.id)} aria-label={`Resume the agent for ${guest}`}>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => onResume(l.c.id)}
+              aria-label={`Resume the agent for ${guest}`}
+            >
               Resume
             </Button>
           ) : (
-            <Button size="sm" disabled={busy} onClick={() => onPause(l.c.id)} aria-label={`Pause the agent for ${guest}`}>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => onPause(l.c.id)}
+              aria-label={`Pause the agent for ${guest}`}
+            >
               Pause
             </Button>
           )}
-          <Button size="sm" variant="danger" disabled={busy} onClick={() => onTakeOver(l.c.id)} aria-label={`Stop and take over ${guest}`}>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={busy}
+            onClick={() => onTakeOver(l.c.id)}
+            aria-label={`Stop and take over ${guest}`}
+          >
             Take over
           </Button>
         </span>
       </Wrap>
     </li>
-  )
+  );
 }
 
-function AgentSwitchRow({ agent, live, switches, busy, onSwitch }: { agent: AgentKind } & AgentControlViewProps) {
-  const label = AGENT_LABEL[agent]
-  const n = agent === 'guest_chat' ? live.filter((l) => l.channel === 'chat').length : agent === 'voice' ? live.filter((l) => l.channel === 'voice').length : null
+function AgentSwitchRow({
+  agent,
+  live,
+  switches,
+  busy,
+  onSwitch,
+}: { agent: AgentKind } & AgentControlViewProps) {
+  const label = AGENT_LABEL[agent];
+  const n =
+    agent === "guest_chat"
+      ? live.filter((l) => l.channel === "chat").length
+      : agent === "voice"
+        ? live.filter((l) => l.channel === "voice").length
+        : null;
   return (
     <div className="agt-setting">
       <span className="adm-stack-2" style={{ flex: 1 }}>
@@ -380,54 +529,88 @@ function AgentSwitchRow({ agent, live, switches, busy, onSwitch }: { agent: Agen
           </Mono>
         )}
       </span>
-      <Switch label={label.name} on={switches[agent]} disabled={busy} onChange={(on) => onSwitch(agent, on)} />
+      <Switch
+        label={label.name}
+        on={switches[agent]}
+        disabled={busy}
+        onChange={(on) => onSwitch(agent, on)}
+      />
     </div>
-  )
+  );
 }
 
-const firstSentence = (text: string) => text.split(/(?<=\.)\s/)[0]
+const firstSentence = (text: string) => text.split(/(?<=\.)\s/)[0];
 
-function ToolSettingRow({ info, setting, busy, onTool }: { info: AgentToolInfo; setting: { mode: ToolMode; maxPerStay: number | null }; busy: boolean; onTool: AgentControlViewProps['onTool'] }) {
-  const [limit, setLimit] = useState(setting.maxPerStay === null ? '' : String(setting.maxPerStay))
-  const saved = setting.maxPerStay === null ? '' : String(setting.maxPerStay)
-  const valid = limit === '' || (/^\d{1,3}$/.test(limit) && Number(limit) <= 100)
+function ToolSettingRow({
+  info,
+  setting,
+  busy,
+  onTool,
+}: {
+  info: AgentToolInfo;
+  setting: { mode: ToolMode; maxPerStay: number | null };
+  busy: boolean;
+  onTool: AgentControlViewProps["onTool"];
+}) {
+  const [limit, setLimit] = useState(
+    setting.maxPerStay === null ? "" : String(setting.maxPerStay),
+  );
+  const saved = setting.maxPerStay === null ? "" : String(setting.maxPerStay);
+  const valid =
+    limit === "" || (/^\d{1,3}$/.test(limit) && Number(limit) <= 100);
   const saveLimit = () => {
-    if (!valid || limit === saved) return
-    onTool(info.name, setting.mode, limit === '' ? null : Number(limit))
-  }
-  const modes = info.mayAsk
-    ? ([
-        { value: 'on', label: 'On' },
-        { value: 'ask', label: 'Ask' },
-        { value: 'off', label: 'Off' },
-      ] as const)
-    : ([
-        { value: 'on', label: 'On' },
-        { value: 'off', label: 'Off' },
-      ] as const)
+    if (!valid || limit === saved) return;
+    onTool(info.name, setting.mode, limit === "" ? null : Number(limit));
+  };
+  // A tool that keeps guests answered (reply, handToPerson) is never off or limited.
+  const modes = [
+    { value: "on", label: "On" },
+    ...(info.mayAsk ? [{ value: "ask", label: "Ask" }] : []),
+    ...(info.alwaysOn ? [] : [{ value: "off", label: "Off" }]),
+  ] as { value: ToolMode; label: string }[];
   return (
     <div className="agt-setting agt-tool">
-      <span className="adm-stack-2" style={{ flex: '1 1 160px' }}>
+      <span className="adm-stack-2" style={{ flex: "1 1 160px" }}>
         <Mono>{info.name}</Mono>
         <Text size="xs" tone="muted">
           {firstSentence(info.description)}
-          {setting.maxPerStay !== null ? ` · max ${setting.maxPerStay} per stay` : ''}
+          {info.alwaysOn
+            ? " · always on, so no guest is left without an answer"
+            : setting.maxPerStay !== null
+              ? ` · max ${setting.maxPerStay} per stay`
+              : ""}
         </Text>
       </span>
-      <SegmentedToggle<ToolMode> label={`${info.name} may`} size="sm" value={setting.mode} options={modes} onChange={(mode) => !busy && mode !== setting.mode && onTool(info.name, mode, setting.maxPerStay)} />
-      <Input
-        label={`${info.name} max per stay`}
-        hideLabel
-        size="sm"
-        inputMode="numeric"
-        placeholder="no limit"
-        className="agt-limit"
-        value={limit}
-        error={valid ? undefined : '0 to 100'}
-        onChange={(e) => setLimit(e.target.value.trim())}
-        onBlur={saveLimit}
-        onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && saveLimit()}
-      />
+      {modes.length > 1 && (
+        <SegmentedToggle<ToolMode>
+          label={`${info.name} may`}
+          size="sm"
+          value={setting.mode}
+          options={modes}
+          onChange={(mode) =>
+            !busy &&
+            mode !== setting.mode &&
+            onTool(info.name, mode, setting.maxPerStay)
+          }
+        />
+      )}
+      {!info.alwaysOn && (
+        <Input
+          label={`${info.name} max per stay`}
+          hideLabel
+          size="sm"
+          inputMode="numeric"
+          placeholder="no limit"
+          className="agt-limit"
+          value={limit}
+          error={valid ? undefined : "0 to 100"}
+          onChange={(e) => setLimit(e.target.value.trim())}
+          onBlur={saveLimit}
+          onKeyDown={(e: KeyboardEvent<HTMLInputElement>) =>
+            e.key === "Enter" && saveLimit()
+          }
+        />
+      )}
     </div>
-  )
+  );
 }

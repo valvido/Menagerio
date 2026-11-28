@@ -2,7 +2,7 @@
 // pause, stop, tell, switch and approve, and what happens to a wake while the
 // agent is off. Only Guest Communication controls the agent, as only it talks
 // to guests.
-import { ACTION_EVENTS, lastUndoable, whySwitchedOff } from '../../../domain/agents/index.ts'
+import { ACTION_EVENTS, ALWAYS_ON, lastUndoable, whySwitchedOff } from '../../../domain/agents/index.ts'
 import { LEVELS } from '../../../domain/workflows/index.ts'
 import type { Trigger } from '../../agent/index.ts'
 import { actorRow, AGENT, type Ctx, type EventOf } from './context.ts'
@@ -167,6 +167,7 @@ export async function toolSet(ctx: Ctx<EventOf<'tool.set'>>) {
   const tool = ctx.agent.tools.find((t) => t.name === event.tool)
   if (!tool) return refuse('not_found', `no tool ${event.tool}`)
   if (event.mode === 'ask' && !mayAsk(tool)) refuse('conflict', `${tool.name} cannot wait for a person`)
+  if (ALWAYS_ON[tool.name] && (event.mode === 'off' || event.maxPerStay !== null)) refuse('conflict', `${tool.name} always stays on: a guest is never left without an answer`)
   await ctx.tx`
     insert into agent_tools (tool, mode, max_per_stay, changed_by_id, changed_at)
     values (${tool.name}, ${event.mode}::agent_tool_mode, ${event.maxPerStay}, ${colleagueOf(ctx).personId}, ${ctx.stamp()})
@@ -184,11 +185,13 @@ export async function toolSet(ctx: Ctx<EventOf<'tool.set'>>) {
 export async function actionApproved(ctx: Ctx<EventOf<'action.approved'>>) {
   const { event } = ctx
   await mustTalkToGuests(ctx)
+  // The case first, then the held row: the same order as Stop all and an instruction instead, so they never deadlock.
+  const [where] = await ctx.tx<{ case_id: string }[]>`select case_id from agent_held_actions where id = ${event.actionId}`
+  if (!where) return refuse('not_found', `no held action ${event.actionId}`)
+  const kase = await caseFor(ctx, where.case_id)
   const [held] = await ctx.tx<{ id: string; case_id: string; tool: string; args: unknown; wake: HeldWake; status: string }[]>`
     select id::text, case_id, tool, args, wake, status::text from agent_held_actions where id = ${event.actionId} for update`
-  if (!held) return refuse('not_found', `no held action ${event.actionId}`)
   if (held.status !== 'held') refuse('conflict', `the action was already ${held.status}`)
-  const kase = await caseFor(ctx, held.case_id)
   const tool = ctx.agent.tools.find((t) => t.name === held.tool)
   if (!tool) return refuse('not_found', `no tool ${held.tool}`)
   const args = tool.parameters.safeParse(event.args ?? held.args)
@@ -204,7 +207,7 @@ export async function actionApproved(ctx: Ctx<EventOf<'action.approved'>>) {
     partnerIds: held.wake.partnerIds,
     lockId: held.wake.lockId,
     now: new Date(event.at),
-    controls: await loadControls(ctx.tx, kase.id),
+    controls: await loadControls(ctx.tx, kase.id, { beforeActing: true }),
   }
   const toolCtx: ToolCtx = { ...ctx, session }
   const off = whySwitchedOff(session.controls, tool.name)

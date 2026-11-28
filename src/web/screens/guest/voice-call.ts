@@ -106,7 +106,8 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       const fresh = all.filter((r) => !known.has(r.id))
       if (fresh.length === 0) return s
       const withKnown = { ...s, known: [...s.known, ...fresh.map((r) => r.id)] }
-      return s.canSpeak ? next({ ...withKnown, queue: [...s.queue, ...fresh] }) : withKnown
+      // Paused: the reply shows on screen but is not read out, now or after resuming.
+      return s.canSpeak && !s.paused ? next({ ...withKnown, queue: [...s.queue, ...fresh] }) : withKnown
     }
     case 'spoken':
       return next({ ...s, speaking: null })

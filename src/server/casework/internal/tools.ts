@@ -3,7 +3,7 @@
 // Package 8 adds its door tools (unlock, backup key) through createCasework({ tools }).
 import { z } from 'zod'
 import { tool } from './tool.ts'
-import { describeCall, type Controls } from '../../../domain/agents/index.ts'
+import { describeCallForTimeline, type Controls } from '../../../domain/agents/index.ts'
 import { decisionOptionsSchema, type JobDraft, type JobUpdate, type Refusal } from '../../../domain/events/index.ts'
 import type { Limits, Outcome } from '../../../domain/workflows/index.ts'
 import type { AgentContext, ToolCall, Trigger } from '../../agent/index.ts'
@@ -278,7 +278,7 @@ async function jobFor(ctx: ToolCtx, args: OpenJobArgs, kase: CaseRow | null, sta
 }
 
 /** Opens the job (or links the building's open one); answers its id and whether it is new, or null when there is no stay. */
-async function openJobFor(ctx: ToolCtx, args: OpenJobArgs): Promise<{ id: string; created: boolean } | null> {
+async function openJobFor(ctx: ToolCtx, args: OpenJobArgs): Promise<{ id: string; created: boolean; shared?: boolean } | null> {
   const { session } = ctx
   const stay = session.stay
   if (!stay) return null
@@ -304,7 +304,7 @@ async function openJobFor(ctx: ToolCtx, args: OpenJobArgs): Promise<{ id: string
   const jobId = await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine, data: session.lockId ? { lockId: session.lockId } : undefined })
   // Other guests' cases now have open work too. A case another event holds right now works its status out itself.
   for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
-  return { id: jobId, created: true }
+  return { id: jobId, created: true, shared: others.length > 0 }
 }
 
 const openJob = tool({
@@ -322,8 +322,8 @@ const openJob = tool({
   },
   async run(ctx, args) {
     const job = await openJobFor(ctx, args)
-    // Only a job this call opened can be undone: a linked building job serves other guests too.
-    return job?.created ? { undo: { jobId: job.id } } : undefined
+    // Only a job this call opened for this case alone can be undone: a job that also serves other guests' cases stays.
+    return job?.created && !job.shared ? { undo: { jobId: job.id } } : undefined
   },
   async step(ctx, args) {
     const job = await openJobFor(ctx, args)
@@ -603,7 +603,7 @@ export async function runAndRecord(ctx: ToolCtx, tool: Tool, args: unknown, fetc
   const ran = await tool.run(ctx, args as never, fetched)
   const declined = ctx.session.declined
   if (declined && declined.count > before) return { acted: false, why: declined.last }
-  await recordCall(ctx, tool.name, describeCall(tool.name, args), { call: tool.name, args, ...(ran?.undo ? { undo: ran.undo } : {}), ...more })
+  await recordCall(ctx, tool.name, describeCallForTimeline(tool.name, args), { call: tool.name, args, ...(ran?.undo ? { undo: ran.undo } : {}), ...more })
   return { acted: true }
 }
 

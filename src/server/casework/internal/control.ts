@@ -1,7 +1,7 @@
 // Agent control as casework reads and enforces it: the switches, the tool
 // settings and the case's pause and level (src/domain/agents decides what they
 // mean), calls held for a person, and the record of every call that ran.
-import { ACTION_EVENTS, ALL_ON, AGENT_SWITCHES, describeCall, gateCall, type AgentSwitch, type Controls, type Gate, type ToolSetting } from '../../../domain/agents/index.ts'
+import { ACTION_EVENTS, ALL_ON, ALWAYS_ON, AGENT_SWITCHES, describeCallForTimeline, gateCall, type AgentSwitch, type Controls, type Gate, type ToolSetting } from '../../../domain/agents/index.ts'
 import type { AgentLevel } from '../../../domain/workflows/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { AGENT } from './context.ts'
@@ -9,8 +9,12 @@ import { insertEvent } from './store.ts'
 import type { ToolCtx } from './tools.ts'
 
 /** What agent control says for one decision, read in the transaction `tx`; `caseId` null without a case. */
-export async function loadControls(tx: Tx, caseId: string | null): Promise<Controls> {
-  const switches = await tx<{ agent: string; is_on: boolean }[]>`select agent, is_on from agent_switches`
+export async function loadControls(tx: Tx, caseId: string | null, options: { beforeActing?: boolean } = {}): Promise<Controls> {
+  // Before the agent acts (after its case lock): read the switches FOR SHARE, so a Stop all or a switch
+  // still committing is waited for and seen. Stop all never waits on a case lock (skip locked): no deadlock.
+  const switches = options.beforeActing
+    ? await tx<{ agent: string; is_on: boolean }[]>`select agent, is_on from agent_switches for share`
+    : await tx<{ agent: string; is_on: boolean }[]>`select agent, is_on from agent_switches`
   const tools = await tx<{ tool: string; mode: ToolSetting['mode']; max_per_stay: number | null }[]>`select tool, mode::text, max_per_stay from agent_tools`
   const [kase] = caseId
     ? await tx<{ paused: boolean; level: AgentLevel | null }[]>`select agent_paused_at is not null as paused, agent_level::text as level from cases where id = ${caseId}`
@@ -25,7 +29,7 @@ export async function loadControls(tx: Tx, caseId: string | null): Promise<Contr
 }
 
 /** A tool that fetches from outside before deciding, or ends the decision, cannot wait for a person. */
-export const mayAsk = (tool: { fetch?: unknown; endsDecision?: boolean }) => !tool.fetch && !tool.endsDecision
+export const mayAsk = (tool: { name: string; fetch?: unknown; endsDecision?: boolean }) => !tool.fetch && !tool.endsDecision && (ALWAYS_ON[tool.name]?.mayAsk ?? true)
 
 /** How often the agent used `tool` for this stay so far: its recorded calls on the stay's cases. */
 export async function usedThisStay(tx: Tx, reservationId: string | null, tool: string): Promise<number> {
@@ -66,7 +70,7 @@ export async function holdCall(ctx: ToolCtx, tool: string, args: Record<string, 
   await ctx.tx`
     insert into agent_held_actions (case_id, tool, args, why, wake, created_at)
     values (${kase.id}, ${tool}, ${ctx.tx.json(args as never)}, ${why}, ${ctx.tx.json(wake as never)}, ${at})`
-  await insertEvent(ctx.tx, { caseId: kase.id, kind: 'agent_held', actor: AGENT, visibility: 'internal', summary: `Waiting for a person: ${describeCall(tool, args)}`, why, data: { call: tool } }, at)
+  await insertEvent(ctx.tx, { caseId: kase.id, kind: 'agent_held', actor: AGENT, visibility: 'internal', summary: `Waiting for a person: ${describeCallForTimeline(tool, args)}`, why, data: { call: tool } }, at)
   ctx.out.changedCase(kase.id)
   return true
 }
@@ -77,7 +81,10 @@ export async function recordCall(ctx: ToolCtx, tool: string, summary: string, da
   const undo = data.undo as { jobId?: string } | undefined
   const jobId = caseId ? null : (undo?.jobId ?? null)
   if (!caseId && !jobId) return
-  await insertEvent(ctx.tx, { caseId, jobId, kind: ACTION_EVENTS.called, actor: AGENT, visibility: 'internal', summary, data: { ...data, call: tool } }, ctx.stamp())
+  // The timeline is read by Property Management on cases their jobs serve: no call arguments there (a reply's words).
+  const { args, ...safe } = data
+  void args
+  await insertEvent(ctx.tx, { caseId, jobId, kind: ACTION_EVENTS.called, actor: AGENT, visibility: 'internal', summary, data: { ...safe, call: tool } }, ctx.stamp())
 }
 
 /** The held calls of a case that wait for a person: dismissed by `personId` (a stop, or an instruction instead). */

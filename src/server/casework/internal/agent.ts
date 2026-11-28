@@ -306,7 +306,7 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
     lockId: wake.lockId ?? null,
     now: new Date(ctx.event.at),
     // Read again here: a colleague may have paused the agent or switched a tool while the model thought.
-    controls: await loadControls(tx, kase?.id ?? null),
+    controls: await loadControls(tx, kase?.id ?? null, { beforeActing: true }),
   }
   const toolCtx: ToolCtx = { ...ctx, session }
 
