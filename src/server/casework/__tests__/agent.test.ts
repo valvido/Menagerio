@@ -319,3 +319,50 @@ describe('lock reports', () => {
     }),
   )
 })
+
+describe('every case opens properly, also when the model skips openCase', () => {
+  const caseOf = async (pg: Pg, caseId: string) =>
+    (await query<{ title: string; guest_title: string; urgency: string }>(pg, `select title, guest_title, urgency::text from cases where id = $1`, [caseId]))[0]
+  const heatingJob = (urgency: string) =>
+    call('openJob', { kind: 'repair', title: 'Heating technician for Lindenhof Loft 31', scope: 'unit', team: 'property_management', urgency })
+  const heatingRule = async (pg: Pg) => (await query<{ id: string }>(pg, `select id::text from rules where title = 'No heating or hot water in the unit'`))[0].id
+
+  it(
+    'a job opened without openCase names the case after the job, at the job urgency',
+    scenario(proposing(heatingJob('urgent'), call('reply', { text: 'We are booking a technician.' })), async (casework, pg) => {
+      const outcome = await casework.handle(said(ANNA, 'hi so the heating is dead and my son is freezing, can someone come??'))
+      expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'Heating technician for Lindenhof Loft 31', guest_title: 'Heating', urgency: 'urgent' })
+    }),
+  )
+
+  it(
+    'openCase proposed after the job still names the case, never less urgent than the job',
+    scenario(
+      proposing(heatingJob('urgent'), call('openCase', { title: 'No heating in Loft 31, child on site', guestTitle: 'Heating', urgency: 'medium' })),
+      async (casework, pg) => {
+        const outcome = await casework.handle(said(ANNA, 'The heating is off.'))
+        expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'No heating in Loft 31, child on site', guest_title: 'Heating', urgency: 'urgent' })
+      },
+    ),
+  )
+
+  it('a rule followed without openCase names the case after the rule', async () => {
+    await rolledBack(root, async (pg) => {
+      const ruleId = await heatingRule(pg)
+      const casework = createCasework({ pg, model: proposing(call('followRule', { ruleId }), call('handToPerson', { reason: 'agent_unsure', note: 'Unsure about the boiler' })) })
+      const outcome = await casework.handle(said(ANNA, 'there is a weird number on the thing on the wall, F28?'))
+      expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'No heating or hot water in the unit', guest_title: 'Heating', urgency: 'medium' })
+    })
+  })
+
+  it(
+    'a more urgent job opened later for the case raises the case urgency',
+    scenario(proposing(heatingJob('high')), async (casework, pg) => {
+      const first = await createCasework({ pg, model: proposing(call('openCase', { title: 'Noise', guestTitle: 'Noise', urgency: 'low' })) }).handle(
+        said(ANNA, 'The neighbours are loud.'),
+      )
+      await casework.handle(said(ANNA, 'And now the heating is off too.'))
+      expect((await caseOf(pg, first.changed.cases[0])).urgency).toEqual('high')
+    }),
+  )
+})
