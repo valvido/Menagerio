@@ -1,0 +1,27 @@
+import type { ReactNode } from 'react'
+import { Icon, type IconName } from '../Icon'
+import type { CountTone } from '../misc'
+
+/** One link in a layout's navigation. The layout marks it current when its route is open. */
+export interface NavEntry {
+  to: string
+  label: string
+  icon?: IconName
+  /** Shown after the label, e.g. how many cases need you. */
+  count?: ReactNode
+  /** `hl` (lime) only for Needs you. Default `muted`. */
+  countTone?: CountTone
+  /** Only current on this exact path, not below it. */
+  end?: boolean
+}
+
+export function navIcon(entry: NavEntry, size = 18) {
+  return entry.icon ? <Icon name={entry.icon} size={size} /> : undefined
+}
+
+/** Who is signed in, shown in the layout's corner. */
+export interface LayoutUser {
+  name: string
+  /** Team and city, e.g. "Guest Communication · Berlin". */
+  detail?: string
+}

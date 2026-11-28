@@ -1,0 +1,43 @@
+/* What the ui kit adds on top of design/arbio.css. Keep it small. */
+
+/* The page behind the app follows the theme (set by ThemeProvider). */
+html[data-theme='light'] { background: #ffffff; color-scheme: light; }
+html[data-theme='dark'] { background: #161616; color-scheme: dark; }
+
+.ui-root { min-height: 100dvh; }
+.ar a { color: inherit; }
+
+/* Visually hidden, still read by screen readers. */
+.ui-vh {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+/* A whole surface or row that is a link. */
+.ui-surface-link { display: block; text-decoration: none; color: inherit; }
+
+/* Keyboard focus, for every control in the kit. */
+.ar :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--text-default); outline-offset: 2px;
+}
+.ar .input:focus-visible { outline: none; }
+
+.ar .btn:disabled, .ar .chip:disabled { opacity: .45; cursor: not-allowed; }
+
+.ar .ui-error { color: var(--danger); }
+.ar .input[aria-invalid='true'] { border-color: var(--danger); }
+
+/* Native select with the design's field look. */
+.ar .ui-select {
+  appearance: none; padding-right: 40px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size: 5px 5px; background-repeat: no-repeat;
+}
+
+/* kbd inherits a browser font otherwise */
+.ar kbd.kbd { font-weight: 400; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar .orb, .ar .orb * { animation: none !important; }
+}
