@@ -9,6 +9,7 @@ import type { Ctx } from './context.ts'
 import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver } from './conversation.ts'
 import { helpRequested } from './help.ts'
 import { jobChanged, jobOpened, ownerAnswered, type OnJobUpdate } from './jobs.ts'
+import { moneyDone, moneyRequested } from './money.ts'
 import { guestAnswered } from './moves.ts'
 import { moveHeld } from './relocate.ts'
 import { outcomeFor, Refused } from './outcome.ts'
@@ -105,6 +106,10 @@ function run(ctx: Ctx): Promise<void> {
       return ownerAnswered(as<typeof event>(), tellCase)
     case 'move.held':
       return moveHeld(as<typeof event>(), tellCase)
+    case 'money.requested':
+      return moneyRequested(as<typeof event>())
+    case 'money.done':
+      return moneyDone(as<typeof event>())
     case 'device.reported':
       return deviceReported(as<typeof event>())
     case 'partner.reported':

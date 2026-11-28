@@ -26,6 +26,8 @@ const RAISED_BY: Record<EventType, readonly string[]> = {
   'job.changed': ['admin', 'management', 'central_ops'], // Central Ops: its move jobs
   'move.held': ['central_ops'], // the calendar's Relocate
   'owner.answered': ['owner'],
+  'money.requested': ['admin', 'management'],
+  'money.done': ['finops'],
   'device.reported': ['system'],
   'partner.reported': ['partner', 'system'],
   'time.passed': ['system'],

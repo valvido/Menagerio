@@ -1,0 +1,17 @@
+/* Layout of the FinOps desk. Looks come from the ui kit. */
+.fo-page { padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+.fo-head { display: flex; flex-direction: column; gap: 4px; }
+.fo-desk { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.fo-table-wrap { flex: 999 1 560px; min-width: 0; overflow-x: auto; padding: 0; }
+.fo-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.fo-table th, .fo-table td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--divider); vertical-align: middle; }
+.fo-table thead th { font-family: var(--font-mono); font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.fo-table tbody tr:last-child > * { border-bottom: 0; }
+.fo-table tr[data-done] { color: var(--text-muted); }
+.fo-table tr[aria-current='true'] { background: var(--background-secondary); }
+.fo-guest { font-weight: 500; }
+.fo-when { white-space: nowrap; color: var(--text-secondary); }
+.fo-action { text-align: right; white-space: nowrap; }
+.fo-claim { flex: 1 1 280px; max-width: 380px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.fo-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 640px) { .fo-page { padding: 16px; } }
