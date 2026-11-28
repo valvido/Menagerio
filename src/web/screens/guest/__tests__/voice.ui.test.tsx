@@ -95,7 +95,7 @@ describe('talking to the agent', () => {
     const voice = fakeVoice()
     const { sent, answer } = setup(voice)
     await orbIs('speaking')
-    expect({ spoken: voice.spoken, listening: voice.listening(), shown: screen.queryByText(GREETING) }).toEqual({ spoken: [GREETING], listening: false, shown: null })
+    expect({ spoken: voice.spoken, listening: voice.listening(), line: screen.getByText(GREETING).tagName }).toEqual({ spoken: [GREETING], listening: false, line: 'P' })
 
     act(() => voice.finishSpeaking())
     await orbIs('ready')
