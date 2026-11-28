@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { cx } from './internal/cx'
 
 export interface SegmentOption<T extends string> {
@@ -45,7 +45,15 @@ export function SegmentedToggle<T extends string>({ label, options, value, onCha
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={cx('seg', size === 'sm' && 'seg-sm', className)} onKeyDown={onKeyDown}>
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={cx('seg', 'ui-seg', size === 'sm' && 'seg-sm', className)}
+      style={{ '--seg-n': options.length, '--seg-i': tabStop } as CSSProperties}
+      onKeyDown={onKeyDown}
+    >
+      {/* The chosen look, drawn once and slid to the chosen option. */}
+      {chosen >= 0 && <span className="ui-seg-thumb" aria-hidden="true" />}
       {options.map((o, i) => {
         const on = i === chosen
         return (
@@ -58,7 +66,6 @@ export function SegmentedToggle<T extends string>({ label, options, value, onCha
             role="radio"
             aria-checked={on}
             tabIndex={i === tabStop ? 0 : -1}
-            className={on ? 'on' : undefined}
             onClick={() => choose(i)}
           >
             {o.label}

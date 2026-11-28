@@ -43,3 +43,22 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) {
   .ar .orb, .ar .orb * { animation: none !important; }
 }
+
+/* Segmented toggle: one thumb slides under the chosen option (SegmentedToggle). */
+.ar .ui-seg { position: relative; isolation: isolate; }
+.ar .ui-seg > .ui-seg-thumb {
+  position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; height: auto; padding: 0;
+  width: calc((100% - 8px - (var(--seg-n) - 1) * 4px) / var(--seg-n));
+  transform: translateX(calc(var(--seg-i) * (100% + 4px)));
+  transition: transform .28s cubic-bezier(.3, .7, .2, 1);
+  background: var(--background); box-shadow: 0 1px 2px rgba(0,0,0,.08); pointer-events: none;
+}
+.ar.dark .ui-seg > .ui-seg-thumb { background: var(--color-dark-20); }
+.ar:not(.dark) .glass .ui-seg > .ui-seg-thumb { background: #fff; box-shadow: 0 1px 3px rgba(18,18,18,.1); }
+.ar.dark .glass .ui-seg > .ui-seg-thumb { background: rgba(255,255,255,.16); box-shadow: none; }
+.ar .ui-seg > button { transition: color .2s ease; }
+.ar .ui-seg > [aria-checked='true'] { color: var(--text-default); }
+.ar.dark .glass .ui-seg > [aria-checked='true'] { color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .ar .ui-seg > .ui-seg-thumb, .ar .ui-seg > button { transition: none; }
+}
