@@ -141,3 +141,94 @@ insert into rules (category, title, applies_when, agent_does, tell_guest, hand_t
   'The cleaning partner cannot do the new date.',
   'waiting_for_approval', 'learned'
 );
+
+-- Workflows -----------------------------------------------------------------------
+--
+-- Two published workflows for the scenarios (documentation/user-scenarios.md),
+-- live and linked to their rules, so the Playbook screens have something to
+-- show. Each version's columns are one JSON document in dollar quotes tagged
+-- "workflow": src/domain/workflows/__tests__/seed.test.ts checks that each one
+-- passes validate, so keep that shape when editing them.
+
+insert into workflows (id, name, rule_id) values
+  ('8a0c1f3e-5b1d-4c2a-9f00-000000000001', 'Guest can''t get in',          (select id from rules where title = 'Locked out')),
+  ('8a0c1f3e-5b1d-4c2a-9f00-000000000002', 'No heating or hot water',     (select id from rules where title = 'No heating or hot water in the unit'));
+
+insert into workflow_versions (id, workflow_id, number, status, trigger, graph, level, time_budget_seconds, limits, note, published_by_id, published_at)
+select v.id::uuid, v.workflow_id::uuid, 1, 'published', d.doc -> 'trigger', d.doc -> 'graph', (d.doc ->> 'level')::agent_level,
+       (d.doc ->> 'time_budget_seconds')::integer, d.doc -> 'limits', v.note,
+       (select id from people where type = 'Employee' and name = 'Lena Hartmann' limit 1), now()
+from (values
+  -- S02, late arrival: remote unlock, then the key box, then an urgent job and a person.
+  ('8a0c1f3e-5b1d-4c2a-9f00-000000000101', '8a0c1f3e-5b1d-4c2a-9f00-000000000001', 'Arbio''s process for a guest who cannot get in', $workflow$
+{
+  "trigger": { "event": "guest.said", "topic": "access", "condition": "The guest cannot get into the building or the apartment: a code does not work or the lock does not react." },
+  "level": "balanced",
+  "time_budget_seconds": 30,
+  "limits": { "unlocksPerStay": 2, "maxCompensationEur": 0, "handToPersonAfterMinutes": 30 },
+  "graph": {
+    "start": "unlock",
+    "steps": [
+      { "id": "unlock", "type": "unlock_door", "title": "Unlock the door", "fields": { "door": "apartment_door" },
+        "next": { "worked": "guest_inside", "failed": "key_box" } },
+      { "id": "key_box", "type": "give_key_box_code", "title": "Give the key box code", "fields": {},
+        "next": { "worked": "guest_inside", "failed": "urgent_job" } },
+      { "id": "guest_inside", "type": "wait", "title": "Guest confirms they are in",
+        "fields": { "for": "guest.said", "what": "the guest says they are inside", "minutes": 10 },
+        "next": { "worked": "resolve", "timed_out": "hand_over" } },
+      { "id": "urgent_job", "type": "open_job", "title": "Urgent job for Property Management",
+        "fields": { "kind": "repair", "team": "property_management", "urgency": "urgent", "scope": "unit",
+                    "title": "Guest cannot get in: remote unlock and key box failed",
+                    "guestLine": "A colleague is on the way to let you in." },
+        "next": { "worked": "night_phone" } },
+      { "id": "night_phone", "type": "notify_on_call", "title": "Wake the night phone",
+        "fields": { "who": "night_phone", "message": "Guest locked out: remote unlock and key box failed. Urgent job for Property Management is open." },
+        "next": { "worked": "hand_over", "failed": "hand_over" } },
+      { "id": "hand_over", "type": "hand_to_person", "title": "Hand to a person",
+        "fields": { "reason": "rule", "note": "what was tried, which job is open, how the guest is doing" }, "next": {} },
+      { "id": "resolve", "type": "resolve_case", "title": "Resolve the case",
+        "fields": { "guestLine": "Glad you are in. Have a good stay!" }, "next": {} }
+    ]
+  }
+}
+$workflow$),
+  -- S01, heating: the reset first, then a repair job Property Management decides on, until it is checked.
+  ('8a0c1f3e-5b1d-4c2a-9f00-000000000102', '8a0c1f3e-5b1d-4c2a-9f00-000000000002', 'From the rule "No heating or hot water in the unit"', $workflow$
+{
+  "trigger": { "event": "guest.said", "topic": "heating, hot water", "condition": "The heating or the hot water is off in the guest's unit, or the boiler shows an error code." },
+  "level": "balanced",
+  "time_budget_seconds": 30,
+  "limits": { "unlocksPerStay": 0, "maxCompensationEur": 0, "handToPersonAfterMinutes": 1440 },
+  "graph": {
+    "start": "reset",
+    "steps": [
+      { "id": "reset", "type": "tell_guest", "title": "Walk through the reset",
+        "fields": { "message": "Please hold the boiler's reset button for 5 seconds, wait two minutes, then feel the radiators. Does the heating come back?" },
+        "next": { "worked": "reset_answer" } },
+      { "id": "reset_answer", "type": "wait", "title": "Guest says if it is warm",
+        "fields": { "for": "guest.said", "what": "the guest says whether the heating works again", "minutes": 15 },
+        "next": { "worked": "warm_again", "timed_out": "repair_job" } },
+      { "id": "warm_again", "type": "branch", "title": "Warm again?",
+        "fields": { "condition": "The guest says the heating and hot water work again after the reset." },
+        "next": { "worked": "resolve", "failed": "repair_job" } },
+      { "id": "repair_job", "type": "agent_decides", "title": "Repair job for a heating technician", "level": "careful",
+        "fields": { "goal": "Open a repair job for Property Management, dispatched to a heating technician: urgent when a small child, an older or ill guest is in the cold, high otherwise. Put the technician's offers up for Property Management to decide, and tell the guest we are booking a technician.",
+                    "tools": ["openJob", "offerDecision", "reply"] },
+        "next": { "worked": "repair_checked", "failed": "hand_over" } },
+      { "id": "repair_checked", "type": "wait", "title": "Repair checked",
+        "fields": { "for": "job.changed", "what": "Property Management checked the technician's repair", "minutes": 1440 },
+        "next": { "worked": "resolve", "timed_out": "hand_over" } },
+      { "id": "hand_over", "type": "hand_to_person", "title": "Hand to a person",
+        "fields": { "reason": "rule", "note": "what was tried, which jobs are open, who is staying" }, "next": {} },
+      { "id": "resolve", "type": "resolve_case", "title": "Resolve the case",
+        "fields": { "guestLine": "The heating works again. Tell us if anything is still cold." }, "next": {} }
+    ]
+  }
+}
+$workflow$)
+) as v (id, workflow_id, note, doc)
+cross join lateral (select v.doc::jsonb as doc) d;
+
+update workflows set live_version_id = v.id
+from workflow_versions v
+where v.workflow_id = workflows.id and v.status = 'published';

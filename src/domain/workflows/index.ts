@@ -1,0 +1,49 @@
+// Workflows: what Arbio's team writes so the agent knows what to do in a case.
+// A workflow is a trigger, steps connected by outcomes, an agent level and
+// limits; it is edited only through `applyEdit`, checked with `validate`, and
+// a run moves through it with `next`. Pure, shared by the web (canvas, builder
+// diff) and the server (runs, the builder chat). Words follow GLOSSARY.md;
+// see "Workflows" in documentation/implementation-plan.md.
+
+export {
+  ACTS,
+  ACTS_LABEL,
+  AGENT_LEVELS,
+  AGENT_TOOLS,
+  LEVELS,
+  OUTCOMES,
+  STEP_TYPES,
+  STEP_TYPE_NAMES,
+  TRIGGER_EVENTS,
+  TRIGGER_LABEL,
+  outcomeLabel,
+  type Acts,
+  type AgentLevel,
+  type AgentTool,
+  type FieldSpec,
+  type FieldValue,
+  type Outcome,
+  type StepFields,
+  type StepType,
+  type TriggerEvent,
+} from './internal/catalog.ts'
+export {
+  DEFAULT_LIMITS,
+  emptyWorkflow,
+  fromVersionColumns,
+  toVersionColumns,
+  type Limits,
+  type Parsed,
+  type RunStep,
+  type Step,
+  type Trigger,
+  type VersionColumns,
+  type Workflow,
+  type WorkflowRunStatus,
+  type WorkflowSource,
+  type WorkflowStatus,
+} from './internal/model.ts'
+export { firstStep, levelFor, next, outcomesOf, requiredOutcomes, toolsFor, type Next } from './internal/graph.ts'
+export { validate, type Issue, type IssueCode } from './internal/validate.ts'
+export { applyEdit, parseEdits, type Edit, type EditResult } from './internal/edit.ts'
+export { describeStep, describeTrigger, diff, summary, type Change } from './internal/describe.ts'
