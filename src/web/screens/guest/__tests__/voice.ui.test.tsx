@@ -2,7 +2,8 @@
 // the agent says is recorded, not played) and a stand-in casework behind the
 // real outbox: each turn sent comes back as the guest's message and the
 // agent's reply, the way Realtime brings them. Can the guest talk, be heard
-// back, pause, ask for a person, and read the transcript, by keyboard and screen reader too.
+// back, end their turn by tapping the orb, interrupt and pause, ask for a
+// person, and read the transcript, by keyboard and screen reader too.
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, useSyncExternalStore } from 'react'
@@ -72,6 +73,18 @@ const GREETING = 'Hi Carlos, I’m Arbio. What can I help you with?'
 const orbIs = (doing: 'listening' | 'thinking' | 'speaking' | 'paused') =>
   waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(`Arbio is ${doing}`))
 
+/** The guest says `text` and taps the orb to send it. */
+async function sayAndSend(voice: FakeVoice, text: string) {
+  act(() => voice.say(text))
+  await userEvent.click(screen.getByRole('button', { name: /tap when you’re done/ }))
+}
+
+/** Arbio has finished its greeting: the mic opens (or fails to) only then. */
+async function afterGreeting(voice: FakeVoice) {
+  await orbIs('speaking')
+  act(() => voice.finishSpeaking())
+}
+
 /** Arbio has greeted the guest and listens. */
 async function greeted(voice: FakeVoice) {
   await orbIs('speaking')
@@ -80,48 +93,52 @@ async function greeted(voice: FakeVoice) {
 }
 
 describe('talking to the agent', () => {
-  it('Arbio speaks first with the mic already open, then a spoken turn goes to casework as voice and the reply is spoken', async () => {
+  it('Arbio speaks first with the mic closed, then listens; the guest’s turn goes to casework as voice when they tap the orb, and the reply is spoken', async () => {
     const voice = fakeVoice()
     const { sent, answer } = setup(voice)
     await orbIs('speaking')
-    expect({ spoken: voice.spoken, listening: voice.listening(), line: screen.getByText(GREETING).tagName }).toEqual({ spoken: [GREETING], listening: true, line: 'P' })
+    expect({ spoken: voice.spoken, listening: voice.listening(), line: screen.getByText(GREETING).tagName }).toEqual({ spoken: [GREETING], listening: false, line: 'P' })
     act(() => voice.finishSpeaking())
     await orbIs('listening')
+    expect(voice.listening()).toBe(true)
 
     act(() => voice.say('The heating is off'))
-    expect(sent).toEqual([{ text: 'The heating is off', channel: 'voice' }])
+    expect(sent).toEqual([])
+    act(() => voice.goQuiet())
+    expect(await screen.findByRole('status')).toHaveTextContent('Done? Tap the orb to send')
+
+    await userEvent.click(screen.getByRole('button', { name: /tap when you’re done/ }))
+    await waitFor(() => expect(sent).toEqual([{ text: 'The heating is off', channel: 'voice' }]))
     await orbIs('thinking')
+    expect(voice.listening()).toBe(false)
 
     await answer()
     await orbIs('speaking')
-    expect({ spoken: voice.spoken.at(-1), line: screen.getByText(REPLY).tagName, ownWords: screen.queryByText('The heating is off') }).toEqual({ spoken: REPLY, line: 'P', ownWords: null })
+    expect({ spoken: voice.spoken.at(-1), line: screen.getByText(REPLY).tagName, ownWords: screen.queryByText('The heating is off'), listening: voice.listening() }).toEqual({
+      spoken: REPLY,
+      line: 'P',
+      ownWords: null,
+      listening: false,
+    })
 
     act(() => voice.finishSpeaking())
     await orbIs('listening')
   })
 
-  it('talking over the agent stops it and listens again', async () => {
-    const voice = fakeVoice()
-    const { answer } = setup(voice)
-    await greeted(voice)
-    act(() => voice.say('Hello?'))
-    await answer()
-    await orbIs('speaking')
-
-    act(() => voice.startTalking())
-    await orbIs('listening')
-  })
-
-  it('tapping the orb by keyboard pauses, closing the mic and stopping Arbio, and tapping again listens', async () => {
+  it('tapping the orb by keyboard while Arbio speaks stops it and listens; tapping with nothing said pauses, and tapping again listens', async () => {
     const user = userEvent.setup()
     const voice = fakeVoice()
     setup(voice)
     await orbIs('speaking')
 
-    screen.getByRole('button', { name: 'Speaking · tap to pause' }).focus()
+    screen.getByRole('button', { name: 'Speaking · tap to interrupt' }).focus()
     await user.keyboard(' ')
+    await orbIs('listening')
+    expect(voice.listening()).toBe(true)
+
+    await user.keyboard('{Enter}')
     await orbIs('paused')
-    const orb = screen.getByRole('button', { name: 'Paused · tap to talk again' })
+    const orb = screen.getByRole('button', { name: 'Paused · tap to talk' })
     expect({ pressed: orb.getAttribute('aria-pressed'), listening: voice.listening() }).toEqual({ pressed: 'true', listening: false })
 
     await user.keyboard('{Enter}')
@@ -134,7 +151,8 @@ describe('talking to the agent', () => {
     const voice = fakeVoice()
     const { answer } = setup(voice)
     await greeted(voice)
-    act(() => voice.say('The heating is off'))
+    await sayAndSend(voice, 'The heating is off')
+    await orbIs('thinking')
     await answer()
     expect(screen.queryByRole('log', { name: 'Conversation' })).toBeNull()
 
@@ -152,13 +170,17 @@ describe('talk to a person', () => {
     await greeted(voice)
 
     for (const turn of ['The heating is off', 'It is still cold']) {
-      act(() => voice.say(turn))
+      await sayAndSend(voice, turn)
+      await orbIs('thinking')
       await answer()
+      await orbIs('speaking')
       act(() => voice.finishSpeaking())
+      await orbIs('listening')
     }
     expect(screen.queryByRole('button', { name: 'Talk to a person' })).toBeNull()
 
-    act(() => voice.say('Nothing works here'))
+    await sayAndSend(voice, 'Nothing works here')
+    await orbIs('thinking')
     await answer()
     await user.click(await screen.findByRole('button', { name: 'Talk to a person' }))
     expect(sent.at(-1)).toEqual({ text: 'I’d like to talk to a person, please.', channel: 'voice' })
@@ -176,20 +198,25 @@ describe('typing instead', () => {
     expect(screen.getByText('The chat')).toBeVisible()
   })
 
-  it('without the microphone Arbio says so and offers typing, and does not listen', async () => {
+  it('after its greeting, without the microphone Arbio says so and offers typing, and does not listen', async () => {
     const voice = fakeVoice({ refuse: 'no_mic' })
     setup(voice)
+    await afterGreeting(voice)
     expect(await screen.findByText(/microphone is off/)).toBeVisible()
     expect({ typing: screen.getByRole('link', { name: 'Type instead' }).getAttribute('href'), listening: voice.listening() }).toEqual({ typing: '/stay/chat', listening: false })
   })
 
   it('when the voice connection dropped the guest can try again; without voice on the server, not', async () => {
-    setup(fakeVoice({ refuse: 'unavailable' }))
+    const voice = fakeVoice({ refuse: 'unavailable' })
+    setup(voice)
+    await afterGreeting(voice)
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible()
   })
 
   it('without voice on the server there is no trying again', async () => {
-    setup(fakeVoice({ refuse: 'off' }))
+    const voice = fakeVoice({ refuse: 'off' })
+    setup(voice)
+    await afterGreeting(voice)
     await screen.findByText(/isn’t available/)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })

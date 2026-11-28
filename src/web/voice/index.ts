@@ -1,6 +1,7 @@
 // Voice: the guest talks to the agent out loud and hears it answer.
 //
 //   const listening = await voice.listen({ onPartial, onTurn, onSpeech })   // mic → Gradium speech to text, turn by turn
+//   const listening = await voice.listen({ …, onQuiet }, { manual: true })  // the guest ends each turn: await listening.finish()
 //   const speaking = voice.speak('The cleaner is on her way.')              // Gradium text to speech → speaker
 //   speaking.stop()                                                         // the guest talked over it
 //
@@ -12,7 +13,7 @@ import { createGradiumVoice } from './internal/gradium.ts'
 import { VoiceError, type VoicePass } from './types.ts'
 
 export { VoiceError } from './types.ts'
-export type { Listening, ListenHandlers, Speaking, Voice, VoiceErrorReason, VoicePass } from './types.ts'
+export type { Listening, ListenHandlers, ListenOptions, Speaking, Voice, VoiceErrorReason, VoicePass } from './types.ts'
 
 /** A fresh pass from our server, for one Gradium socket. Throws VoiceError. */
 async function getPass(): Promise<VoicePass> {

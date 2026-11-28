@@ -9,7 +9,7 @@ import { createPassKeeper } from '../pass.ts'
 import { base64ToFloat, createMicEncoder, TTS_RATE } from '../pcm.ts'
 import { spokenPart } from '../spoken.ts'
 import { createTurnDetector, type SttMessage } from '../turns.ts'
-import { VoiceError, type Listening, type ListenHandlers, type Speaking, type Voice, type VoicePass } from '../types.ts'
+import { VoiceError, type Listening, type ListenHandlers, type ListenOptions, type Speaking, type Voice, type VoicePass } from '../types.ts'
 
 /** Collects the mic's samples on the audio thread and posts them in ~20 ms batches. */
 const WORKLET = `
@@ -37,6 +37,10 @@ const MAX_HELD_FRAMES = 25
 const CONNECT_TIMEOUT_MS = 10_000
 /** A reply with no audio this long after its socket opened is given up. */
 const FIRST_AUDIO_TIMEOUT_MS = 5_000
+/** After the guest taps "done", the turn closes with what was heard by then even if Gradium never answers the flush. */
+const FINISH_TIMEOUT_MS = 2_500
+/** A speaker the browser keeps suspended (no tap yet) is given up rather than waited on forever. */
+const RESUME_TIMEOUT_MS = 1_500
 
 type Deps = {
   /** A fresh pass for one socket; throws VoiceError. */
@@ -61,7 +65,7 @@ export function createGradiumVoice(deps: Deps): Voice {
       void speaker().resume().catch(() => {})
     },
 
-    async listen(handlers: ListenHandlers): Promise<Listening> {
+    async listen(handlers: ListenHandlers, options: ListenOptions = {}): Promise<Listening> {
       // Told before the mic prompt when voice is off; the socket gets a fresh pass if the guest took long to allow the mic.
       const passes = createPassKeeper(deps.getPass)
       await passes.check()
@@ -76,9 +80,19 @@ export function createGradiumVoice(deps: Deps): Voice {
       let stopped = false
       let socket: WebSocket | null = null
       let workletUrl: string | null = null
+      // The guest tapped "done": resolved with the turn once Gradium flushed it.
+      let finishing: ((text: string) => void) | null = null
+      let finishTimer: ReturnType<typeof setTimeout> | undefined
+      const settleFinish = (text: string) => {
+        clearTimeout(finishTimer)
+        const resolve = finishing
+        finishing = null
+        resolve?.(text)
+      }
       const stop = () => {
         if (stopped) return
         stopped = true
+        settleFinish('')
         stream.getTracks().forEach((t) => t.stop())
         void context.close().catch(() => {})
         if (workletUrl) URL.revokeObjectURL(workletUrl)
@@ -110,7 +124,7 @@ export function createGradiumVoice(deps: Deps): Voice {
       }
       const ws = openSocket(pass, pass.sttUrl)
       socket = ws
-      const turns = createTurnDetector()
+      const turns = createTurnDetector({ manual: options.manual ?? false })
       const encode = createMicEncoder(context.sampleRate)
       let ready = false
       const held: string[] = []
@@ -145,17 +159,38 @@ export function createGradiumVoice(deps: Deps): Voice {
           held.splice(0).forEach(sendAudio)
           return
         }
-        for (const action of turns.feed(message)) {
+        act(turns.feed(message))
+      }
+      const act = (actions: ReturnType<typeof turns.feed>) => {
+        for (const action of actions) {
           if (action.kind === 'speech') handlers.onSpeech?.()
           else if (action.kind === 'partial') handlers.onPartial(action.text)
+          else if (action.kind === 'quiet') handlers.onQuiet?.()
           else if (action.kind === 'flush') ws.send(JSON.stringify({ type: 'flush', flush_id: action.id }))
-          else if (action.kind === 'turn') handlers.onTurn(action.text)
-          else if (action.kind === 'error') {
+          else if (action.kind === 'turn') {
+            if (finishing) settleFinish(action.text)
+            else if (action.text) handlers.onTurn(action.text)
+          } else if (action.kind === 'error') {
             stop()
             handlers.onLost?.('unavailable')
           }
         }
       }
+      const finish = () =>
+        new Promise<string>((resolve) => {
+          if (stopped) return resolve('')
+          const previous = finishing
+          finishing = (text) => {
+            previous?.(text)
+            resolve(text)
+          }
+          clearTimeout(finishTimer)
+          finishTimer = setTimeout(() => {
+            act(turns.close())
+            settleFinish('')
+          }, FINISH_TIMEOUT_MS)
+          act(turns.finish())
+        })
       ws.onerror = null
       ws.onclose = () => {
         if (stopped) return
@@ -173,7 +208,7 @@ export function createGradiumVoice(deps: Deps): Voice {
       }
       context.createMediaStreamSource(stream).connect(tap)
 
-      return { stop }
+      return { stop, finish }
     },
 
     speak(text: string): Speaking {
@@ -216,7 +251,9 @@ export function createGradiumVoice(deps: Deps): Voice {
 
       void (async () => {
         try {
-          await ctx.resume()
+          // Without a tap first the browser may keep the speaker suspended: resume() would never settle.
+          await Promise.race([ctx.resume(), new Promise((resolve) => setTimeout(resolve, RESUME_TIMEOUT_MS))])
+          if (ctx.state !== 'running') throw new VoiceError('unavailable')
           const pass = await deps.getPass()
           if (stopped) return
           const ws = openSocket(pass, pass.ttsUrl)
