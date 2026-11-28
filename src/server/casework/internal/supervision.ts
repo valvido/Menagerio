@@ -243,7 +243,7 @@ export async function actionUndone(ctx: Ctx<EventOf<'action.undone'>>) {
   )
   if (!target) return refuse('conflict', 'nothing the agent did on this case can be undone')
   const name = await nameOf(ctx)
-  const refusal = await updateJob(ctx, { jobId: target.jobId, update: { kind: 'cancel', reason: `${name} undid the agent's action` }, actor: actorRow(ctx.event.actor), ownCaseId: kase.id })
+  const refusal = await updateJob(ctx, { jobId: target.jobId, update: { kind: 'cancel', reason: `${name} undid the agent's action` }, actor: actorRow(ctx.event.actor), ownCaseId: kase.id, by: 'colleague' })
   if (refusal) refuse(refusal.code, refusal.reason)
   await line(ctx, kase.id, ACTION_EVENTS.undone, `${name} undid: ${target.summary}`, { eventId: target.eventId, jobId: target.jobId })
   ctx.out.changedJob(target.jobId)

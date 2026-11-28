@@ -62,9 +62,25 @@ describe('what an update does', () => {
       { kind: 'cancel', reason: 'The guest found a place' },
       { status: 'cancelled', waitingFor: null, cancelledAt: AT, cancelReason: 'The guest found a place' },
     ],
+    [
+      'a move the guest accepted is cancelled on the guest\'s word, also while Central Ops has it in hand',
+      job({ kind: 'move', status: 'in_progress', heldById: JONAS, stage: 'accepted' }),
+      { kind: 'cancel', reason: 'The guest stays after all' },
+      { status: 'cancelled', waitingFor: null, cancelledAt: AT, cancelReason: 'The guest stays after all' },
+    ],
     ['linking changes nothing on the job itself', job(), { kind: 'link', caseId: 'C-2041' }, {}],
   ])('%s', (_, j, update, expected) => {
     expect(patchOf(j, update)).toEqual(expected)
+  })
+})
+
+describe('a colleague undoing what the agent did', () => {
+  it.each<[string, AgentJobState]>([
+    ['cancels a job an outside company was sent for', job({ status: 'waiting', waitingFor: 'parts', dispatchedToId: KOWALCZYK })],
+    ['cancels a job a colleague holds', job({ heldById: JONAS, stage: 'accepted' })],
+  ])('%s', (_, j) => {
+    const result = updateByAgent(j, { kind: 'cancel', reason: 'Lena undid the agent\'s action' }, AT, 'colleague')
+    expect(result.ok && result.patch.status).toBe('cancelled')
   })
 })
 
