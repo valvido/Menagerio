@@ -7,6 +7,8 @@ import './admin.css'
 import { CaseScreen } from './CaseScreen'
 import { ConversationsScreen } from './ConversationsScreen'
 import { DemoScreen } from './DemoScreen'
+import { LiveAssistScreen } from './LiveAssistScreen'
+import { callIsOn } from './logic/calls'
 import { AdminDataProvider } from './AdminDataProvider'
 import { useAdmin } from './data'
 import { casesForDesk, overviewCounts } from './logic/cases'
@@ -25,6 +27,7 @@ import { world } from './worldApi'
  *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
  *   /admin/work         Work by team
  *   /admin/playbook     Playbook rules, learned rules to approve
+ *   /admin/assist(/:id) Live assist: a call with a guest, the agent helping (package 15)
  *   /admin/demo         The demo control for the world player, only when the server has one (WORLD=on)
  */
 export function AdminScreen() {
@@ -52,6 +55,8 @@ function AdminShell() {
       : { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl' },
     { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
+    // The dot while a call rings or you are on one.
+    { to: '/admin/assist', label: 'Live assist', icon: 'call', ...(callIsOn(data.calls, me.personId) ? { count: <span aria-label="Call on">●</span>, countTone: 'hl' as const } : {}) },
     { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
     ...(demo ? [{ to: '/admin/demo', label: 'Demo', icon: 'clock' } as const] : []),
   ]
@@ -79,6 +84,8 @@ function AdminShell() {
         <Route path="conversations/:reservationId" element={<ConversationsScreen />} />
         <Route path="work" element={<WorkByTeamScreen />} />
         <Route path="playbook" element={<PlaybookScreen />} />
+        <Route path="assist" element={<LiveAssistScreen />} />
+        <Route path="assist/:id" element={<LiveAssistScreen />} />
         {demo && <Route path="demo" element={<DemoScreen />} />}
         <Route path="*" element={<OverviewScreen />} />
       </Routes>
