@@ -40,7 +40,7 @@ async function agentDraft(pg: Pg, workflowId: string, number: number, complete =
     pg,
     `insert into workflow_versions (workflow_id, number, status, source, trigger, graph)
      values ($1, $2, 'waiting_for_approval', 'drafted_by_agent', $3::jsonb, $4::jsonb)`,
-    [workflowId, number, JSON.stringify({ event: 'guest.said', topic: 'smoke', condition: 'A smoke detector beeps.' }), JSON.stringify(graph)],
+    [workflowId, number, { event: 'guest.said', topic: 'smoke', condition: 'A smoke detector beeps.' }, graph],
   )
 }
 
