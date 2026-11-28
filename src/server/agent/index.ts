@@ -1,0 +1,69 @@
+// The model seam: the agent's reasoning, in domain words. Casework hands it
+// what it knows about a case and the tools it may use; the model answers with
+// the tool calls it proposes. Casework checks every call before it acts.
+import type { z } from 'zod'
+import { geminiModel } from './internal/gemini.ts'
+import { scriptedModel } from './internal/scripted.ts'
+
+export { scriptedModel } from './internal/scripted.ts'
+
+/** A tool the agent may call: its name, what it does, and its arguments. */
+export type ToolSpec = { name: string; description: string; parameters: z.ZodType }
+
+/** One tool call the model proposes. The arguments are unchecked until casework parses them. */
+export type ToolCall = { name: string; args: unknown }
+
+/** What woke the agent. */
+export type Trigger =
+  | { kind: 'guest_message'; text: string; channel: 'chat' | 'voice' }
+  /** A job serving the case moved on; guestLine is what the guest may hear. */
+  | { kind: 'job_update'; jobTitle: string; guestLine: string | null; allJobsDone: boolean }
+  /** A smart lock reported a problem. */
+  | { kind: 'device'; lockName: string; report: 'battery_critical' | 'code_used' | 'unreachable'; batteryLevel: number | null }
+
+export type AgentJob = { id: string; kind: string; title: string; scope: string; status: string; urgency: string; dueAt: string; handedTo: string; bookedFor: string | null }
+
+/** Everything the agent may know for one decision. Internal: never shown to guests as is. */
+export type AgentContext = {
+  now: string
+  trigger: Trigger
+  /**
+   * reply: the agent talks to the guest. draft: a colleague holds the
+   * conversation, or the case waits for one; the agent's words become drafts.
+   */
+  mode: 'reply' | 'draft'
+  stay: {
+    reservationId: string
+    guestName: string
+    unitId: string
+    unitName: string
+    buildingId: string | null
+    city: 'Berlin' | 'Vienna'
+    arrivalDate: string
+    departureDate: string
+    lifecycleState: string
+  } | null
+  case: { id: string; title: string; status: string; urgency: string; ruleId: string | null; handoverNote: string | null } | null
+  jobs: AgentJob[]
+  /** The latest messages of the conversation, oldest first. */
+  messages: { from: 'guest' | 'agent' | 'colleague' | 'system'; text: string; at: string }[]
+  /** Open cases of other guests in the same building, with their jobs: one building problem may already be known. */
+  nearby: { caseId: string; title: string; unitName: string; jobs: AgentJob[] }[]
+  /** The Playbook's active rules. */
+  rules: { id: string; category: string; title: string; appliesWhen: string; agentDoes: string; tellGuest: string | null; handToPerson: string | null }[]
+  /** Outside companies in the stay's city the agent may dispatch a job to. */
+  partners: { id: string; name: string; description: string }[]
+}
+
+export type AgentModel = {
+  name: string
+  /** One decision: the tool calls the agent proposes, in order. */
+  decide(context: AgentContext, tools: ToolSpec[]): Promise<ToolCall[]>
+}
+
+/** The real Gemini model when GEMINI_API_KEY is set, the scripted one otherwise. */
+export function createAgentModel(env: NodeJS.ProcessEnv = process.env): AgentModel {
+  return env.GEMINI_API_KEY
+    ? geminiModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.8-flash', fallback: scriptedModel })
+    : scriptedModel
+}

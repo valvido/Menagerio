@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { scriptedModel } from '../../agent/index.ts'
 import { createCasework } from '../../casework/index.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { createPg } from '../../postgres/index.ts'
@@ -53,7 +54,7 @@ afterAll(() => root.end())
 async function post(body: unknown, token: string | null) {
   let answer: { status: number; body: Record<string, unknown> } | undefined
   await rolledBack(root, async (pg) => {
-    const app = new Hono().route('/', eventRoutes({ sessions, casework: createCasework({ pg }), clock: fixedClock('2026-11-28T22:10:00+01:00') }))
+    const app = new Hono().route('/', eventRoutes({ sessions, casework: createCasework({ pg, model: scriptedModel }), clock: fixedClock('2026-11-28T22:10:00+01:00') }))
     const res = await app.request('/events', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -79,7 +80,7 @@ describe('POST /events', () => {
       status: 200,
       body: expect.objectContaining({
         repeated: false,
-        replies: [{ reservationId: DANIEL.reservationId, caseId: expect.stringMatching(/^C-/), text: expect.any(String) }],
+        replies: [{ reservationId: DANIEL.reservationId, text: expect.any(String) }],
       }),
     })
   })

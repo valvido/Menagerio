@@ -1,15 +1,18 @@
 import type { Actor, CaseEvent } from '../../../domain/events/index.ts'
+import type { AgentModel } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import type { OutcomeBuilder } from './outcome.ts'
 import type { ActorRow, Stamp } from './store.ts'
+import type { Tool } from './tools.ts'
 
-/** Everything a handler needs for one event: its transaction, its outcome and its clock. */
+/** Everything a handler needs for one event: its transaction, its outcome, its clock and the agent. */
 export type Ctx<E extends CaseEvent = CaseEvent> = {
   tx: Tx
   event: E
   out: OutcomeBuilder
   /** The time for the next row this event writes. */
   stamp: Stamp
+  agent: { model: AgentModel; tools: Tool[] }
 }
 
 export type EventOf<T extends CaseEvent['type']> = Extract<CaseEvent, { type: T }>

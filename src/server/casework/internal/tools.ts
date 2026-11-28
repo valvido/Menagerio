@@ -1,0 +1,267 @@
+// The agent's tools. The model proposes calls; each call's arguments are
+// parsed here and checked against the rules before anything is written.
+// Package 8 adds its door tools (unlock, backup key) through createCasework({ tools }).
+import { z } from 'zod'
+import { decisionOptionsSchema, type JobDraft } from '../../../domain/events/index.ts'
+import type { Trigger } from '../../agent/index.ts'
+import type { Tx } from '../../postgres/index.ts'
+import { AGENT, type Ctx } from './context.ts'
+import { createJob, linkJob } from './jobs.ts'
+import type { Stay, TeamRole } from './stay.ts'
+import { teamFor } from './stay.ts'
+import { insertCase, insertEvent, insertMessage, type CaseRow } from './store.ts'
+
+/** One decision of the agent: what it knows, and the case it works on (opened on demand). */
+export type AgentSession = {
+  trigger: Trigger
+  mode: 'reply' | 'draft'
+  stay: Stay | null
+  kase: CaseRow | null
+  /** The guest message that woke the agent; joins the case when the agent opens one. */
+  guestMessageId: string | null
+  /** Partner ids the agent was shown, the only ones it may dispatch to. */
+  partnerIds: string[]
+  now: Date
+}
+
+export type ToolCtx = Ctx & { session: AgentSession }
+
+export type Tool<A = never> = {
+  name: string
+  description: string
+  parameters: z.ZodType<A>
+  /** While a colleague holds the conversation: run the call, or only suggest it on the timeline. */
+  whileColleagueHolds: 'run' | 'suggest'
+  run(ctx: ToolCtx, args: A): Promise<void>
+}
+
+/** A tool, with its argument type checked against its parameters. */
+export const tool = <A>(t: Tool<A>): Tool => t as unknown as Tool
+
+const text = z.string().trim().min(1).max(4000)
+const urgency = z.enum(['urgent', 'high', 'medium', 'low'])
+const caseId = z.string().regex(/^C-[0-9]+$/)
+
+/** The case the agent works on, opened from the guest's message if it has none yet. */
+export async function ensureCase(
+  ctx: ToolCtx,
+  input: { title?: string; guestTitle?: string; urgency?: z.infer<typeof urgency> } = {},
+): Promise<CaseRow | null> {
+  const { session } = ctx
+  if (session.kase) return session.kase
+  if (!session.stay || session.trigger.kind !== 'guest_message') return null
+  const title = input.title ?? shorten(session.trigger.text)
+  const id = await insertCase(
+    ctx.tx,
+    { reservationId: session.stay.reservationId, title, guestTitle: input.guestTitle ?? 'Your request', urgency: input.urgency ?? 'medium' },
+    ctx.stamp(),
+  )
+  if (session.guestMessageId) await ctx.tx`update messages set case_id = ${id} where id = ${session.guestMessageId}`
+  await insertEvent(ctx.tx, { caseId: id, kind: 'case_opened', actor: AGENT, visibility: 'guest', guestLine: 'We got your request.' }, ctx.stamp())
+  await insertEvent(ctx.tx, { caseId: id, kind: 'case_opened', actor: AGENT, visibility: 'internal', summary: `Opened: ${title}` }, ctx.stamp())
+  ctx.out.changedCase(id)
+  session.kase = { id, reservation_resource_id: session.stay.reservationId, status: 'in_progress', taken_over_by_id: null, needs_you_reason: null, handover_note: null }
+  return session.kase
+}
+
+/** A case title from the guest's first words. */
+export function shorten(value: string, max = 80): string {
+  const line = value.replace(/\s+/g, ' ').trim()
+  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`
+}
+
+/** Records on the timeline what the agent wanted to do but did not, and why. */
+export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_refused', summary: string, data: Record<string, unknown>) {
+  const caseId = ctx.session.kase?.id
+  if (!caseId) return
+  await insertEvent(ctx.tx, { caseId, kind, actor: AGENT, visibility: 'internal', summary, data }, ctx.stamp())
+}
+
+async function writeDraft(ctx: ToolCtx, kase: CaseRow, body: string) {
+  const draftId = await insertMessage(
+    ctx.tx,
+    { reservationId: kase.reservation_resource_id, caseId: kase.id, author: AGENT, visibility: 'internal', body, draftStatus: 'open' },
+    ctx.stamp(),
+  )
+  ctx.out.drafts.push({ caseId: kase.id, draftId, text: body })
+  ctx.out.changedCase(kase.id)
+}
+
+const reply = tool({
+  name: 'reply',
+  description: 'Write to the guest. While a colleague holds the conversation this becomes a draft for them.',
+  parameters: z.object({ text }),
+  whileColleagueHolds: 'run',
+  async run(ctx, { text: body }) {
+    const { session } = ctx
+    if (!session.stay || session.trigger.kind === 'device') return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
+    if (session.mode === 'draft' && session.kase) return writeDraft(ctx, session.kase, body)
+    const channel = session.trigger.kind === 'guest_message' ? session.trigger.channel : 'chat'
+    await insertMessage(
+      ctx.tx,
+      { reservationId: session.stay.reservationId, caseId: session.kase?.id ?? null, author: AGENT, channel, visibility: 'guest', body },
+      ctx.stamp(),
+    )
+    ctx.out.replies.push({ reservationId: session.stay.reservationId, ...(session.kase ? { caseId: session.kase.id } : {}), text: body })
+  },
+})
+
+const openCase = tool({
+  name: 'openCase',
+  description: 'Open a case for the guest\'s problem. title is for colleagues; guestTitle is how the guest sees it (e.g. "Heating"). Ignored if the guest already has an open case.',
+  parameters: z.object({ title: text.max(200), guestTitle: text.max(80), urgency }),
+  whileColleagueHolds: 'run',
+  async run(ctx, args) {
+    await ensureCase(ctx, args)
+  },
+})
+
+const followRule = tool({
+  name: 'followRule',
+  description: 'Say which Playbook rule you follow for this case (its id from the context).',
+  parameters: z.object({ ruleId: z.uuid() }),
+  whileColleagueHolds: 'run',
+  async run(ctx, { ruleId }) {
+    const kase = await ensureCase(ctx)
+    if (!kase) return
+    const [rule] = await ctx.tx<{ title: string }[]>`select title from rules where id = ${ruleId} and status = 'active'`
+    if (!rule) return note(ctx, 'agent_tool_refused', 'No active rule with this id', { ruleId })
+    const [current] = await ctx.tx<{ rule_id: string | null }[]>`select rule_id from cases where id = ${kase.id}`
+    if (current.rule_id === ruleId) return
+    await ctx.tx`update rules set times_used = times_used + 1 where id = ${ruleId}`
+    await ctx.tx`update cases set rule_id = ${ruleId} where id = ${kase.id}`
+    await insertEvent(ctx.tx, { caseId: kase.id, kind: 'rule_followed', actor: AGENT, visibility: 'internal', summary: `Following "${rule.title}"`, ruleId }, ctx.stamp())
+    ctx.out.changedCase(kase.id)
+  },
+})
+
+const openJobArgs = z.object({
+  kind: z.enum(['repair', 'check', 'cleaning', 'bring_item']),
+  title: text.max(200),
+  details: text.optional(),
+  scope: z.enum(['reservation', 'unit', 'building']).describe('What the job covers: this stay, this unit, or the whole building'),
+  team: z.enum(['property_management', 'cleaning_partner', 'guest_experience']),
+  urgency,
+  dispatchedToId: z.string().optional().describe('An outside company from partners, when one does the work'),
+  decisionOptions: decisionOptionsSchema.optional().describe('Options for Property Management to choose from; the job waits for the decision'),
+  alsoForCaseIds: z.array(caseId).max(20).optional().describe("Other guests' open cases in the same building this job also serves"),
+  guestLine: text.max(200).optional().describe('What the guest reads on their request status, e.g. "We are booking a heating technician."'),
+})
+
+/** Other guests' open cases in the same building as the stay, among `ids`. */
+async function casesInBuilding(tx: Tx, stay: Stay, ids: string[]) {
+  if (!ids.length || !stay.buildingId) return []
+  const rows = await tx<{ id: string }[]>`
+    select c.id from cases c
+    join reservations r on r.resource_id = c.reservation_resource_id
+    join units u on u.resource_id = r.unit_resource_id
+    join properties b on b.pms_id = u.parent_pms_id
+    where c.id = any(${ids}) and c.status <> 'resolved' and b.resource_id = ${stay.buildingId}`
+  return rows.map((r) => r.id)
+}
+
+const openJob = tool({
+  name: 'openJob',
+  description:
+    'Open a job for the team that does the work. For a problem in several units of one building use scope "building"; an open building job of the same kind is linked instead of opening a second one.',
+  parameters: openJobArgs,
+  whileColleagueHolds: 'suggest',
+  async run(ctx, args) {
+    const { session } = ctx
+    const stay = session.stay
+    if (!stay) return
+    const kase = session.trigger.kind === 'guest_message' ? await ensureCase(ctx) : session.kase
+    const caseIds = [...(kase ? [kase.id] : []), ...(await casesInBuilding(ctx.tx, stay, args.alsoForCaseIds ?? []))]
+    const scope = args.scope === 'building' && stay.buildingId ? 'multi_unit' : args.scope === 'reservation' ? 'reservation' : args.scope === 'building' ? 'unit' : args.scope
+
+    if (scope === 'multi_unit') {
+      const [open] = await ctx.tx<{ id: string }[]>`
+        select id from jobs where scope = 'multi_unit' and property_resource_id = ${stay.buildingId} and kind = ${args.kind} and status <> 'done'
+        order by created_at limit 1`
+      if (open) {
+        await linkJob(ctx, open.id, caseIds)
+        await insertEvent(ctx.tx, { jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'internal', summary: `Linked ${caseIds.join(', ')}`, data: { caseIds } }, ctx.stamp())
+        return
+      }
+    }
+    const dispatchedToId = args.dispatchedToId && session.partnerIds.includes(args.dispatchedToId) ? args.dispatchedToId : undefined
+    const draft: JobDraft = {
+      kind: args.kind,
+      title: args.title,
+      details: args.details,
+      target:
+        scope === 'multi_unit'
+          ? { scope, propertyId: stay.buildingId! }
+          : scope === 'reservation'
+            ? { scope, reservationId: stay.reservationId }
+            : { scope: 'unit', unitId: stay.unitId },
+      handedToId: await teamFor(ctx.tx, stay.city, args.team as TeamRole),
+      urgency: args.urgency,
+      dispatchedToId,
+      decisionOptions: args.decisionOptions,
+    }
+    await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine: args.guestLine })
+  },
+})
+
+const handToPerson = tool({
+  name: 'handToPerson',
+  description:
+    'Hand the case to a person in Guest Communication (Needs you). note is the handover note: what you tried, what you opened, why you stop. draft is a first message the colleague can send.',
+  parameters: z.object({ reason: z.enum(['guest_asked', 'agent_unsure', 'rule']), note: text, draft: text.optional() }),
+  whileColleagueHolds: 'suggest',
+  async run(ctx, { reason, note: handoverNote, draft }) {
+    const kase = await ensureCase(ctx)
+    if (!kase) return
+    await ctx.tx`
+      update cases set status = 'needs_you', needs_you_reason = ${reason}, handover_note = ${handoverNote}, resolved_at = null
+      where id = ${kase.id}`
+    await insertEvent(ctx.tx, { caseId: kase.id, kind: 'needs_you', actor: AGENT, visibility: 'internal', summary: 'Handed to a person', why: handoverNote, data: { reason } }, ctx.stamp())
+    ctx.session.kase = { ...kase, status: 'needs_you', needs_you_reason: reason, handover_note: handoverNote }
+    ctx.out.changedCase(kase.id)
+    ctx.out.handedToPerson.push({ caseId: kase.id, reason })
+    if (draft) await writeDraft(ctx, ctx.session.kase, draft)
+  },
+})
+
+const proposeRule = tool({
+  name: 'proposeRule',
+  description: 'When no Playbook rule fits, propose a rule for next time. Guest Communication approves it before it is used.',
+  parameters: z.object({
+    category: z.enum(['access', 'building', 'cleaning', 'compensation', 'move', 'repair', 'stay']),
+    title: text.max(200),
+    appliesWhen: text,
+    agentDoes: text,
+    tellGuest: text.optional(),
+    handToPerson: text.optional(),
+  }),
+  whileColleagueHolds: 'run',
+  async run(ctx, rule) {
+    const [row] = await ctx.tx<{ id: string }[]>`
+      insert into rules (category, title, applies_when, agent_does, tell_guest, hand_to_person, status, source)
+      values (${rule.category}, ${rule.title}, ${rule.appliesWhen}, ${rule.agentDoes}, ${rule.tellGuest ?? null}, ${rule.handToPerson ?? null},
+              'waiting_for_approval', 'learned')
+      returning id::text`
+    const kase = await ensureCase(ctx)
+    if (kase) {
+      await insertEvent(ctx.tx, { caseId: kase.id, kind: 'rule_proposed', actor: AGENT, visibility: 'internal', summary: `Proposed a rule: ${rule.title}`, data: { ruleId: row.id } }, ctx.stamp())
+    }
+  },
+})
+
+const guestConfirmed = tool({
+  name: 'guestConfirmed',
+  description: 'The guest says the problem is fixed. The case is resolved once every job is done too.',
+  parameters: z.object({}),
+  whileColleagueHolds: 'run',
+  async run(ctx) {
+    const kase = ctx.session.kase
+    if (!kase) return
+    await ctx.tx`update cases set guest_confirmed_at = ${ctx.stamp()} where id = ${kase.id}`
+    await insertEvent(ctx.tx, { caseId: kase.id, kind: 'guest_confirmed', actor: AGENT, visibility: 'internal', summary: 'The guest confirmed the fix' }, ctx.stamp())
+    ctx.out.changedCase(kase.id)
+  },
+})
+
+/** The agent's own tools. Door tools come from package 8. */
+export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, handToPerson, proposeRule, guestConfirmed]

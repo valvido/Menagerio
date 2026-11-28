@@ -1,0 +1,237 @@
+// Jobs: opening them, linking them to cases, and every change to them, under
+// the job rules in src/domain/jobs. A job's guest-visible lines reach the
+// guests of every case it serves.
+import type { DecisionOption, JobDraft } from '../../../domain/events/index.ts'
+import { caseStatus, type CaseStatus } from '../../../domain/cases/index.ts'
+import { applyChange, dueAt, openingStatus, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
+import type { Tx } from '../../postgres/index.ts'
+import { actorRow, type Ctx, type EventOf } from './context.ts'
+import { refuse } from './outcome.ts'
+import { insertEvent, type ActorRow } from './store.ts'
+
+const OPENED_LINE: Record<JobDraft['kind'], string> = {
+  repair: 'We are arranging a repair.',
+  check: 'We are sending someone to check.',
+  cleaning: 'We are arranging a cleaning.',
+  bring_item: 'We are arranging to bring it to you.',
+}
+
+/**
+ * Opens a job for the cases it serves, due by its urgency, waiting for a
+ * decision when it comes with options. Writes the timeline: an internal line,
+ * and the guest line when the job serves at least one case.
+ */
+export async function createJob(
+  ctx: Ctx,
+  input: { draft: JobDraft; caseIds: string[]; actor: ActorRow; guestLine?: string },
+): Promise<string> {
+  const { tx, stamp } = ctx
+  const { draft } = input
+  const at = stamp()
+  const target = draft.target
+  const opening = openingStatus(Boolean(draft.decisionOptions))
+  const [row] = await tx<{ id: string }[]>`
+    insert into jobs (kind, title, details, scope, reservation_resource_id, unit_resource_id, property_resource_id,
+                      handed_to_id, dispatched_to_id, follows_job_id, urgency, due_at, status, waiting_for,
+                      decision_options, created_at, updated_at)
+    values (${draft.kind}, ${draft.title}, ${draft.details ?? null}, ${target.scope},
+            ${target.scope === 'reservation' ? target.reservationId : null},
+            ${target.scope === 'unit' ? target.unitId : null},
+            ${target.scope === 'multi_unit' ? target.propertyId : null},
+            ${draft.handedToId}, ${draft.dispatchedToId ?? null}, ${draft.followsJobId ?? null}, ${draft.urgency},
+            ${dueAt(draft.urgency, new Date(ctx.event.at))}, ${opening.status}, ${opening.waitingFor},
+            ${draft.decisionOptions ? tx.json(draft.decisionOptions as never) : null}, ${at}, ${at})
+    returning id`
+  const jobId = row.id
+  ctx.out.changedJob(jobId)
+  await insertEvent(
+    tx,
+    { jobId, kind: 'job_opened', actor: input.actor, visibility: 'internal', summary: `Opened: ${draft.title}`, data: { urgency: draft.urgency, caseIds: input.caseIds } },
+    at,
+  )
+  await linkJob(ctx, jobId, input.caseIds)
+  if (input.caseIds.length > 0) {
+    await insertEvent(tx, { jobId, kind: 'job_opened', actor: input.actor, visibility: 'guest', guestLine: input.guestLine ?? OPENED_LINE[draft.kind] }, stamp())
+  }
+  return jobId
+}
+
+/** Links a job to more cases; a link that exists already is kept as is. */
+export async function linkJob(ctx: Ctx, jobId: string, caseIds: string[]) {
+  for (const caseId of caseIds) {
+    await ctx.tx`insert into case_jobs (case_id, job_id, created_at) values (${caseId}, ${jobId}, ${ctx.stamp()}) on conflict do nothing`
+    ctx.out.changedCase(caseId)
+  }
+  if (caseIds.length) ctx.out.changedJob(jobId)
+}
+
+/** The cases a job serves that are not resolved yet. */
+export async function openCasesOf(tx: Tx, jobId: string): Promise<string[]> {
+  const rows = await tx<{ id: string }[]>`
+    select c.id from case_jobs cj join cases c on c.id = cj.case_id
+    where cj.job_id = ${jobId} and c.status <> 'resolved' order by c.id`
+  return rows.map((r) => r.id)
+}
+
+/**
+ * Works out a case's status again (rule in src/domain/cases) and stores it.
+ * Resolving tells the guest. Answers the status before and after.
+ */
+export async function refreshCase(ctx: Ctx, caseId: string): Promise<{ before: CaseStatus; after: CaseStatus }> {
+  const [kase] = await ctx.tx<{ status: CaseStatus; guest_confirmed: boolean }[]>`
+    select status, guest_confirmed_at is not null as guest_confirmed from cases where id = ${caseId} for update`
+  const jobs = await ctx.tx<{ status: JobState['status'] }[]>`
+    select j.status from case_jobs cj join jobs j on j.id = cj.job_id where cj.case_id = ${caseId}`
+  const after = caseStatus({ current: kase.status, jobs: jobs.map((j) => j.status), guestConfirmed: kase.guest_confirmed })
+  if (after !== kase.status) {
+    const at = ctx.stamp()
+    await ctx.tx`update cases set status = ${after}, resolved_at = ${after === 'resolved' ? at : null} where id = ${caseId}`
+    ctx.out.changedCase(caseId)
+    if (after === 'resolved') {
+      await insertEvent(ctx.tx, { caseId, kind: 'case_resolved', actor: { kind: 'agent' }, visibility: 'internal', summary: 'Resolved: every job done and the guest confirmed' }, at)
+      await insertEvent(ctx.tx, { caseId, kind: 'case_resolved', actor: { kind: 'agent' }, visibility: 'guest', guestLine: 'Your request is resolved.' }, ctx.stamp())
+    }
+  }
+  return { before: kase.status, after }
+}
+
+type JobRow = {
+  id: string
+  kind: JobState['kind']
+  status: JobState['status']
+  waiting_for: JobState['waitingFor']
+  stage: JobState['stage']
+  handed_to_id: string
+  held_by_id: string | null
+  dispatched_to_id: string | null
+  booked_for: Date | null
+  decision_options: DecisionOption[] | null
+  decision: string | null
+  owner_consent: JobState['ownerConsent']
+  reported_at: Date | null
+  checked_at: Date | null
+  title: string
+}
+
+const iso = (d: Date | null) => (d ? d.toISOString() : null)
+
+/** The job, locked until the transaction ends, as the job rules see it. */
+export async function lockJob(tx: Tx, jobId: string): Promise<(JobState & { title: string }) | undefined> {
+  const [r] = await tx<JobRow[]>`
+    select id, kind, status, waiting_for, stage, handed_to_id, held_by_id, dispatched_to_id, booked_for,
+           decision_options, decision, owner_consent, reported_at, checked_at, title
+    from jobs where id = ${jobId} for update`
+  if (!r) return undefined
+  return {
+    id: r.id,
+    kind: r.kind,
+    status: r.status,
+    waitingFor: r.waiting_for,
+    stage: r.stage,
+    handedToId: r.handed_to_id,
+    heldById: r.held_by_id,
+    dispatchedToId: r.dispatched_to_id,
+    bookedFor: iso(r.booked_for),
+    decisionOptions: r.decision_options,
+    decision: r.decision,
+    ownerConsent: r.owner_consent,
+    reportedAt: iso(r.reported_at),
+    checkedAt: iso(r.checked_at),
+    title: r.title,
+  }
+}
+
+const COLUMNS: Record<Exclude<keyof JobPatch, 'addMember'>, string> = {
+  handedToId: 'handed_to_id',
+  heldById: 'held_by_id',
+  dispatchedToId: 'dispatched_to_id',
+  bookedFor: 'booked_for',
+  plannedFor: 'planned_for',
+  status: 'status',
+  waitingFor: 'waiting_for',
+  stage: 'stage',
+  decision: 'decision',
+  decidedById: 'decided_by_id',
+  decidedAt: 'decided_at',
+  ownerConsent: 'owner_consent',
+  ownerConsentAt: 'owner_consent_at',
+  outcome: 'outcome',
+  report: 'report',
+  reportedAt: 'reported_at',
+  checkedById: 'checked_by_id',
+  checkedAt: 'checked_at',
+}
+
+/** Is `personId` a person of one of these types, and (when given) in this team? */
+async function isPerson(tx: Tx, personId: string, types: string[], teamId?: string) {
+  const [row] = await tx`
+    select 1 from people where id = ${personId} and type = any(${types})
+      and (${teamId ?? null}::text is null or parent_id = ${teamId ?? null})`
+  return Boolean(row)
+}
+
+/** Checks the people a change names exist and fit: a colleague in the job's team, a team, an outside company. */
+async function checkPeople(tx: Tx, job: JobState, change: EventOf<'job.changed'>['change']) {
+  switch (change.kind) {
+    case 'handOver':
+      if (!(await isPerson(tx, change.toPersonId, ['Employee'], job.handedToId))) refuse('not_found', 'no colleague with this id in the team the job is handed to')
+      return
+    case 'askToJoin':
+      if (!(await isPerson(tx, change.personId, ['Employee']))) refuse('not_found', 'no colleague with this id')
+      return
+    case 'handTo':
+      if (!(await isPerson(tx, change.teamId, ['Team']))) refuse('not_found', 'no team with this id')
+      return
+    case 'dispatch':
+      if (!(await isPerson(tx, change.toId, ['Technician', 'Team', 'Cleaner']))) refuse('not_found', 'no outside company with this id')
+      return
+  }
+}
+
+/** A colleague opens a job, for the cases it serves. */
+export async function jobOpened(ctx: Ctx<EventOf<'job.opened'>>) {
+  const { tx, event } = ctx
+  const caseIds = [...new Set(event.caseIds)]
+  const found = await tx<{ id: string }[]>`select id from cases where id = any(${caseIds}) and status <> 'resolved' for update`
+  if (found.length !== caseIds.length) refuse('not_found', 'every case must exist and be open')
+  if (!(await isPerson(tx, event.job.handedToId, ['Team']))) refuse('not_found', 'a job is handed to a team')
+  if (event.job.dispatchedToId && !(await isPerson(tx, event.job.dispatchedToId, ['Technician', 'Team', 'Cleaner']))) {
+    refuse('not_found', 'no outside company with this id')
+  }
+  await createJob(ctx, { draft: event.job, caseIds, actor: actorRow(event.actor) })
+  for (const caseId of caseIds) await refreshCase(ctx, caseId)
+}
+
+/** What to do for each case a changed job serves: the agent tells the guest, or drafts it for the colleague. */
+export type OnJobUpdate = (ctx: Ctx, caseId: string, update: { jobTitle: string; guestLine: string | null; allJobsDone: boolean }) => Promise<void>
+
+/** A job moves on, under the job rules. The cases it serves are worked out again, and their guests told what they need to know. */
+export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJobUpdate) {
+  const { tx, event } = ctx
+  const job = await lockJob(tx, event.jobId)
+  if (!job) return refuse('not_found', `no job ${event.jobId}`)
+  const at = ctx.stamp()
+  const result = applyChange(job, event.change, event.actor, at.toISOString())
+  if (!result.ok) return refuse(result.refusal.code, result.refusal.reason)
+  await checkPeople(tx, job, event.change)
+
+  const { addMember, ...fields } = result.patch
+  const columns = Object.fromEntries(Object.entries(fields).map(([k, v]) => [COLUMNS[k as keyof typeof COLUMNS], v]))
+  if (Object.keys(columns).length) await tx`update jobs set ${tx(columns as never)} where id = ${job.id}`
+  if (addMember) await tx`insert into job_members (job_id, person_id) values (${job.id}, ${addMember}) on conflict do nothing`
+  ctx.out.changedJob(job.id)
+
+  const actor = actorRow(event.actor)
+  await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor, visibility: 'internal', summary: result.line.summary, data: { change: event.change } }, at)
+  const cases = await openCasesOf(tx, job.id)
+  if (result.line.guestLine && cases.length) {
+    await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor: { kind: 'system' }, visibility: 'guest', guestLine: result.line.guestLine }, ctx.stamp())
+  }
+  for (const caseId of cases) {
+    const { before, after } = await refreshCase(ctx, caseId)
+    const allJobsDone = after === 'waiting_on_guest' && before !== 'waiting_on_guest'
+    if (result.line.guestLine || allJobsDone) {
+      await onUpdate(ctx, caseId, { jobTitle: job.title, guestLine: result.line.guestLine ?? null, allJobsDone })
+    }
+  }
+}

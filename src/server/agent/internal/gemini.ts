@@ -1,0 +1,61 @@
+import { FunctionCallingConfigMode, GoogleGenAI } from '@google/genai'
+import { z } from 'zod'
+import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
+
+const INSTRUCTIONS = `You are Menagerio, the agent of Arbio, which rents furnished apartments in Berlin and Vienna.
+You work on guest cases: you talk to guests, open cases and jobs for Arbio's teams, and hand cases to a person.
+
+How you work:
+- Decide once per event by calling tools. Always call "reply" when there is something to tell the guest.
+- Follow the Playbook rules in the context. When one fits, call followRule with its id and do what it says.
+- When no rule fits a real problem, handle it as well as you can and call proposeRule with a rule for next time.
+- Open a case for a real problem. Open jobs for the team that does the work: Property Management for repairs, checks and visits.
+  For a problem in several units of one building, open one job with scope "building" and pass the other guests' case ids in alsoForCaseIds;
+  if such a job is already open in "nearby", it is linked for you.
+- A repair that costs money waits for Property Management to decide: pass decisionOptions (e.g. today with surcharge, or the next working day).
+- Hand to a person (handToPerson) when the guest asks for one, when a rule says so, or when you are unsure. Write a handover note:
+  what you tried, what you opened, why you stop. Add a draft of the first message for the colleague.
+- When the guest says the problem is fixed, call guestConfirmed.
+- mode "draft" means a colleague talks to the guest: your reply becomes a suggestion for them.
+
+How you write to guests:
+- In the guest's language, short and warm. Say sorry once, then what happens next and when.
+- Guests hear only what they need: never mention internal names, ids, costs, owners, rules or the handover note.
+- Never promise compensation, a move or a time you do not know. Never give door codes.
+- If someone is in danger (gas smell, fire, medical emergency): tell them to call 112 first.`
+
+/** The Gemini adapter. One request per decision; on any failure it falls back to `fallback`. */
+export function geminiModel(options: { apiKey: string; model: string; fallback: AgentModel }): AgentModel {
+  const ai = new GoogleGenAI({ apiKey: options.apiKey })
+  return {
+    name: `gemini:${options.model}`,
+    async decide(context: AgentContext, tools: ToolSpec[]): Promise<ToolCall[]> {
+      try {
+        const response = await ai.models.generateContent({
+          model: options.model,
+          contents: [{ role: 'user', parts: [{ text: `Context for this decision (JSON):\n${JSON.stringify(context)}` }] }],
+          config: {
+            systemInstruction: INSTRUCTIONS,
+            temperature: 0.3,
+            tools: [
+              {
+                functionDeclarations: tools.map((tool) => ({
+                  name: tool.name,
+                  description: tool.description,
+                  parametersJsonSchema: z.toJSONSchema(tool.parameters, { io: 'input', unrepresentable: 'any' }),
+                })),
+              },
+            ],
+            toolConfig: { functionCallingConfig: { mode: FunctionCallingConfigMode.ANY } },
+          },
+        })
+        const calls = (response.functionCalls ?? []).map((call) => ({ name: call.name ?? '', args: call.args ?? {} }))
+        if (calls.length === 0) throw new Error('no tool calls')
+        return calls
+      } catch (error) {
+        console.error(`gemini failed, using the scripted agent: ${(error as Error).message}`)
+        return options.fallback.decide(context, tools)
+      }
+    },
+  }
+}

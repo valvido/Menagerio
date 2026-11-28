@@ -1,31 +1,51 @@
 import { actorKey, type CaseEvent, type CaseOutcome } from '../../../domain/events/index.ts'
+import type { AgentModel } from '../../agent/index.ts'
 import type { Pg } from '../../postgres/index.ts'
+import { askAgent } from './agent.ts'
 import type { Ctx } from './context.ts'
-import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver, type Answer } from './conversation.ts'
-import { outcomeFor, Refused, refusedOutcome } from './outcome.ts'
-import type { Stamp } from './store.ts'
+import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver } from './conversation.ts'
+import { jobChanged, jobOpened, type OnJobUpdate } from './jobs.ts'
+import { outcomeFor, Refused } from './outcome.ts'
+import { loadStay } from './stay.ts'
+import { lockCase, type Stamp } from './store.ts'
+import type { Tool } from './tools.ts'
+import { deviceReported, partnerReported, timePassed } from './world.ts'
 
-type Handler = (ctx: Ctx) => Promise<void>
+/** A job serving a case moved on: the agent tells that case's guest (or drafts it for the colleague). */
+const tellCase: OnJobUpdate = async (ctx, caseId, update) => {
+  const kase = await lockCase(ctx.tx, caseId)
+  if (!kase) return
+  await askAgent(ctx, { trigger: { kind: 'job_update', ...update }, stay: await loadStay(ctx.tx, kase.reservation_resource_id), kase })
+}
 
-/** The handler for each event type casework knows so far; null for the rest. */
-function handlerFor(event: CaseEvent, answer: Answer): Handler | null {
+function run(ctx: Ctx): Promise<void> {
+  const event = ctx.event
+  const as = <T extends CaseEvent>() => ctx as Ctx<T>
   switch (event.type) {
     case 'guest.said':
-      return (ctx) => guestSaid(ctx as Ctx<typeof event>, answer)
+      return guestSaid(as<typeof event>())
     case 'staff.said':
-      return (ctx) => staffSaid(ctx as Ctx<typeof event>)
+      return staffSaid(as<typeof event>())
     case 'staff.tookOver':
-      return (ctx) => staffTookOver(ctx as Ctx<typeof event>)
+      return staffTookOver(as<typeof event>())
     case 'staff.handedBack':
-      return (ctx) => staffHandedBack(ctx as Ctx<typeof event>)
+      return staffHandedBack(as<typeof event>())
     case 'draft.sent':
-      return (ctx) => draftSent(ctx as Ctx<typeof event>)
+      return draftSent(as<typeof event>())
     case 'draft.dismissed':
-      return (ctx) => draftDismissed(ctx as Ctx<typeof event>)
+      return draftDismissed(as<typeof event>())
     case 'staff.resolved':
-      return (ctx) => staffResolved(ctx as Ctx<typeof event>)
-    default:
-      return null
+      return staffResolved(as<typeof event>())
+    case 'job.opened':
+      return jobOpened(as<typeof event>())
+    case 'job.changed':
+      return jobChanged(as<typeof event>(), tellCase)
+    case 'device.reported':
+      return deviceReported(as<typeof event>())
+    case 'partner.reported':
+      return partnerReported(as<typeof event>())
+    case 'time.passed':
+      return timePassed(as<typeof event>())
   }
 }
 
@@ -35,14 +55,7 @@ function handlerFor(event: CaseEvent, answer: Answer): Handler | null {
  * and changes nothing. A refusal rolls back what the handler wrote and is
  * stored as the outcome, so a retry is refused the same way.
  */
-export async function handleEvent(
-  pg: Pg,
-  event: CaseEvent,
-  deps: { answer: Answer; stamps: (at: string) => Stamp },
-): Promise<CaseOutcome> {
-  const { answer } = deps
-  const handler = handlerFor(event, answer)
-  if (!handler) return refusedOutcome(event.id, { code: 'conflict', reason: `${event.type} is not handled yet` })
+export async function handleEvent(pg: Pg, agent: { model: AgentModel; tools: Tool[]; stamps: (at: string) => Stamp }, event: CaseEvent): Promise<CaseOutcome> {
   const actor = actorKey(event.actor)
 
   return pg.transaction(async (tx) => {
@@ -58,11 +71,11 @@ export async function handleEvent(
     const out = outcomeFor(event.id)
     let outcome: CaseOutcome
     try {
-      await tx.savepoint((sp) => handler({ tx: sp, event, out, stamp: deps.stamps(event.at) }))
+      await tx.savepoint((sp) => run({ tx: sp, event, out, stamp: agent.stamps(event.at), agent }))
       outcome = out.build()
     } catch (error) {
       if (!(error instanceof Refused)) throw error
-      outcome = refusedOutcome(event.id, error.refusal)
+      outcome = { ...outcomeFor(event.id).build(), refused: error.refusal }
     }
     await tx`update handled_events set outcome = ${tx.json(outcome as never)} where actor = ${actor} and id = ${event.id}`
     return outcome

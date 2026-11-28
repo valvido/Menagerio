@@ -1,0 +1,171 @@
+// The scripted agent: keyword rules that play Arbio's demo situations (S01
+// heating, S02 lock battery) sensibly without a model. Used in tests, and
+// whenever no GEMINI_API_KEY is set, so the app works end to end without one.
+import { atBerlin, berlinDate } from '../../../domain/time/index.ts'
+import type { AgentContext, AgentModel, ToolCall } from '../index.ts'
+
+const call = (name: string, args: Record<string, unknown> = {}): ToolCall => ({ name, args })
+const reply = (text: string) => call('reply', { text })
+
+const WANTS_PERSON = /\b(a person|a human|real person|someone real|talk to (someone|somebody|a)|speak to (someone|somebody|a)|call me|manager|mensch|mitarbeiter)\b/i
+const CONFIRMS = /\b(works again|working again|warm again|is fixed|it works|all good now|problem solved|funktioniert wieder)\b/i
+const HEATING = /\b(heat|heating|heater|radiator|boiler|hot water|cold shower|freezing|f\.?28|heizung|kalt)\b/i
+const CHILD = /\b(child|son|daughter|baby|kid|toddler|kind|sohn|tochter)\b/i
+const DOOR = /\b(door|lock|keypad|code|locked out|can't get in|cannot get in|key box|tür|schloss)\b/i
+const WIFI = /\b(wifi|wi-fi|wlan|internet|router)\b/i
+const NO_RULE = /\b(dog|pet|cat|travel cot|baby cot|crib|high chair|parking|garage|bike)\b/i
+
+const firstName = (context: AgentContext) => context.stay?.guestName.split(/\s+/)[0] ?? ''
+const ruleId = (context: AgentContext, title: RegExp) => context.rules.find((r) => title.test(r.title))?.id
+
+/** The next Monday at or after `date` (YYYY-MM-DD), as YYYY-MM-DD. */
+function nextMonday(now: Date): string {
+  const d = new Date(`${berlinDate(now)}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + ((8 - d.getUTCDay()) % 7 || 7))
+  return d.toISOString().slice(0, 10)
+}
+
+function heating(context: AgentContext, text: string): ToolCall[] {
+  const stay = context.stay!
+  const name = firstName(context)
+  if (context.case && HEATING.test(context.case.title)) {
+    const booked = context.jobs.find((j) => j.bookedFor)
+    return [
+      reply(
+        booked
+          ? `I am sorry it is still cold, ${name}. The technician is booked and we keep you posted here.`
+          : `I am sorry it is still cold, ${name}. Our local team is arranging the technician right now; I will update you within 30 minutes.`,
+      ),
+    ]
+  }
+  const sameBuilding = context.nearby.filter((c) => HEATING.test(c.title))
+  if (sameBuilding.length > 0) {
+    return [
+      call('openCase', { title: `No heating in ${stay.unitName}, same building as ${sameBuilding[0].unitName}`, guestTitle: 'Heating', urgency: 'high' }),
+      ...(ruleId(context, /building emergency/i) ? [call('followRule', { ruleId: ruleId(context, /building emergency/i) })] : []),
+      call('openJob', {
+        kind: 'check',
+        title: 'Check the heating for the whole building',
+        details: `Several units without heating: ${[stay.unitName, ...sameBuilding.map((c) => c.unitName)].join(', ')}.`,
+        scope: 'building',
+        team: 'property_management',
+        urgency: 'urgent',
+        alsoForCaseIds: sameBuilding.map((c) => c.caseId),
+        guestLine: 'We are checking the heating for the whole building.',
+      }),
+      reply(
+        `I am sorry, ${name}. Other apartments in your building have no heating either, so our local team is checking the building's heating now. I will update you at least every 30 minutes.`,
+      ),
+    ]
+  }
+  const urgent = CHILD.test(text) || context.messages.some((m) => m.from === 'guest' && CHILD.test(m.text))
+  const heatingTechnician = context.partners.find((p) => /heating/i.test(p.description))
+  const now = new Date(context.now)
+  const today = berlinDate(now)
+  return [
+    call('openCase', { title: `No heating in ${stay.unitName}`, guestTitle: 'Heating', urgency: urgent ? 'urgent' : 'high' }),
+    ...(ruleId(context, /heating/i) ? [call('followRule', { ruleId: ruleId(context, /heating/i) })] : []),
+    call('openJob', {
+      kind: 'repair',
+      title: `Heating technician for ${stay.unitName}`,
+      details: `Guest reports no heating${urgent ? ', a small child is staying' : ''}. "${text}"`,
+      scope: 'unit',
+      team: 'property_management',
+      urgency: urgent ? 'urgent' : 'high',
+      ...(heatingTechnician ? { dispatchedToId: heatingTechnician.id } : {}),
+      decisionOptions: [
+        { id: 'today', label: 'Today 16:00, weekend surcharge', costEur: 180, when: atBerlin(today, '16:00').toISOString(), needsOwnerConsent: false },
+        { id: 'monday', label: 'Monday 08:00, normal rate', costEur: 95, when: atBerlin(nextMonday(now), '08:00').toISOString(), needsOwnerConsent: false },
+      ],
+      guestLine: 'We are booking a heating technician.',
+    }),
+    reply(
+      `I am sorry, ${name}, that must be very uncomfortable. Please do not touch the boiler. We are booking a heating technician now and I will tell you the time as soon as we have it. If there is a spare electric heater in the apartment, please use it in the meantime.`,
+    ),
+  ]
+}
+
+function handToPerson(context: AgentContext): ToolCall[] {
+  const opened = context.jobs.map((j) => `${j.title} (${j.status.replace('_', ' ')})`).join('; ')
+  const note = [
+    context.case ? `Case: ${context.case.title}.` : 'No case open yet.',
+    opened ? `Jobs: ${opened}.` : 'No jobs open.',
+    'The guest asked for a person.',
+  ].join(' ')
+  const booked = context.jobs.find((j) => j.bookedFor)
+  return [
+    ...(context.case ? [] : [call('openCase', { title: 'Guest asked for a person', guestTitle: 'Your request', urgency: 'medium' })]),
+    reply('Of course. I am passing you to a colleague from our guest team, who will write to you here shortly.'),
+    call('handToPerson', {
+      reason: 'guest_asked',
+      note,
+      draft: `Hi ${firstName(context)}, this is your Arbio guest team. ${booked ? 'The technician is booked and on the way. ' : ''}How can I help?`,
+    }),
+  ]
+}
+
+function guestMessage(context: AgentContext, text: string): ToolCall[] {
+  const name = firstName(context)
+  if (WANTS_PERSON.test(text)) return handToPerson(context)
+  if (CONFIRMS.test(text) && context.case) return [call('guestConfirmed'), reply(`That is good to hear, ${name}. Thank you for letting us know!`)]
+  if (HEATING.test(text)) return heating(context, text)
+  if (DOOR.test(text)) {
+    return [
+      call('openCase', { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' }),
+      ...(ruleId(context, /locked out/i) ? [call('followRule', { ruleId: ruleId(context, /locked out/i) })] : []),
+      reply('I am sorry. Which door is it: the gate, the house door or the apartment door? And what does the keypad show? A colleague is looking at it with me.'),
+      call('handToPerson', { reason: 'rule', note: 'Guest cannot get in. Remote unlock is not available to the agent yet.', draft: `Hi ${name}, we are on it. Which door is it?` }),
+    ]
+  }
+  if (WIFI.test(text)) {
+    return [
+      call('openCase', { title: 'Wifi not working', guestTitle: 'Wifi', urgency: 'medium' }),
+      ...(ruleId(context, /wifi/i) ? [call('followRule', { ruleId: ruleId(context, /wifi/i) })] : []),
+      call('openJob', { kind: 'repair', title: `Wifi in ${context.stay?.unitName}`, scope: 'unit', team: 'property_management', urgency: 'medium', guestLine: 'We asked our local team to look at the wifi.' }),
+      reply('I am sorry about the wifi. Please unplug the router for 30 seconds, wait until the lights are steady and connect again. If it still does not work, our local team will look at it, usually the next working day.'),
+    ]
+  }
+  if (NO_RULE.test(text)) {
+    const topic = text.match(NO_RULE)![0].toLowerCase()
+    return [
+      ...(context.case ? [] : [call('openCase', { title: `Guest asks about a ${topic}`, guestTitle: 'Your question', urgency: 'low' })]),
+      reply('Good question. I am checking this with a colleague and will get back to you here.'),
+      call('proposeRule', {
+        category: 'stay',
+        title: `Guest asks about a ${topic}`,
+        appliesWhen: `The guest asks whether a ${topic} is possible or available.`,
+        agentDoes: `1. Check the unit's and the building's rules for a ${topic}.\n2. If allowed, say so and how; if it costs extra, send a payment link.\n3. If the sources disagree, hand to a person.`,
+        tellGuest: 'Say clearly what is possible and what it costs, before the guest relies on it.',
+        handToPerson: 'The sources disagree, or the guest asks for an exception.',
+      }),
+      call('handToPerson', { reason: 'agent_unsure', note: `The guest asks about a ${topic}. No rule covers it; a learned rule is proposed.` }),
+    ]
+  }
+  return [reply(context.case ? `Thank you, ${name}. I added this to your request.` : `Hello ${name}! How can I help with your stay?`)]
+}
+
+export const scriptedModel: AgentModel = {
+  name: 'scripted',
+  async decide(context) {
+    const trigger = context.trigger
+    switch (trigger.kind) {
+      case 'guest_message':
+        return guestMessage(context, trigger.text)
+      case 'job_update':
+        if (trigger.allJobsDone) return [reply(`${trigger.guestLine ?? 'Everything is done.'} Is everything working again?`)]
+        return trigger.guestLine ? [reply(trigger.guestLine)] : []
+      case 'device':
+        if (trigger.report !== 'battery_critical' || !context.stay) return []
+        return [
+          call('openJob', {
+            kind: 'repair',
+            title: `Change lock batteries (${trigger.batteryLevel ?? '?'}%) · ${context.stay.unitName}`,
+            details: `${trigger.lockName} reports battery critical. Guest ${context.stay.guestName} arrives ${context.stay.arrivalDate}; must be done before arrival.`,
+            scope: 'unit',
+            team: 'property_management',
+            urgency: 'urgent',
+          }),
+        ]
+    }
+  },
+}
