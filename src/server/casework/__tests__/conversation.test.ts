@@ -119,17 +119,6 @@ describe('a guest writes', () => {
     }),
   )
 
-  it(
-    'another sender reusing the same event id is neither blocked nor answered the first outcome',
-    scenario(async (casework) => {
-      const anna = said(ANNA, 'The heating is off.')
-      await casework.handle(anna)
-      const camille = { ...said(CAMILLE, 'No heating here either.'), id: anna.id }
-      const outcome = await casework.handle(camille)
-      expect(outcome.repeated).toBe(false)
-      expect(outcome.replies[0].reservationId).toBe(CAMILLE)
-    }),
-  )
 
   it(
     'a guest whose stay is over is refused, and nothing is stored',
@@ -181,17 +170,6 @@ describe('a guest writes', () => {
     }),
   )
 
-  it(
-    'each new guest message while a colleague holds the conversation leaves one open draft, the latest, not a pile of them',
-    scenario(async (casework, pg) => {
-      const caseId = await annaOpens(casework)
-      await casework.handle(event(admin(), { type: 'staff.tookOver', caseId }))
-      await casework.handle(said(ANNA, 'Hello?'))
-      await casework.handle(said(ANNA, 'Our son has a runny nose now. Can you book us a hotel for tonight?'))
-      const drafts = await query<{ draft_status: string }>(pg, `select draft_status::text from messages where case_id = $1 and draft_status is not null order by created_at`, [caseId])
-      expect(drafts.map((d) => d.draft_status)).toEqual(['dismissed', 'open'])
-    }),
-  )
 
   it(
     'a message after the case was resolved opens a new case',

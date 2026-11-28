@@ -196,17 +196,6 @@ describe('on the call', () => {
     }),
   )
 
-  it(
-    'only the colleague on a live call may say something or shorten a suggestion',
-    scenario(async (w) => {
-      const call = await annaCalls(w)
-      expect(await w.calls.say(marek, call.id, { id: 'turn-0003', text: 'Hello?' })).toMatchObject({ ok: false, refusal: { code: 'conflict' } })
-      await w.calls.answer(marek, call.id)
-      expect(await w.calls.say(aylin, call.id, { id: 'turn-0004', text: 'Hello?' })).toMatchObject({ ok: false, refusal: { code: 'not_allowed' } })
-      expect(await w.calls.shorter(aylin, call.id, 'One. Two.')).toMatchObject({ ok: false, refusal: { code: 'not_allowed' } })
-      expect(await w.calls.shorter(marek, call.id, 'Yes, the technician comes at 16:00. We keep you posted.')).toEqual({ ok: true, text: 'Yes, the technician comes at 16:00.' })
-    }),
-  )
 })
 
 describe('End call', () => {

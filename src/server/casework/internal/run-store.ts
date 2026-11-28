@@ -19,6 +19,8 @@ export type RunRow = {
   waiting_until: Date | null
   steps: RunStep[]
   started_at: Date
+  /** Last change to the run: a step recorded, a wait or a model step parked. */
+  updated_at: Date
 }
 
 /** A run with the workflow version it follows. */
@@ -43,10 +45,10 @@ async function versionOf(tx: Tx, versionId: string): Promise<{ workflow: Workflo
 export async function runningRun(tx: Tx, caseId: string, lock = false): Promise<LoadedRun | null> {
   const rows = lock
     ? await tx<RunRow[]>`
-        select id::text, case_id, workflow_id::text, version_id::text, status, current_step_id, waiting_until, steps, started_at
+        select id::text, case_id, workflow_id::text, version_id::text, status, current_step_id, waiting_until, steps, started_at, updated_at
         from workflow_runs where case_id = ${caseId} and status = 'running' for update`
     : await tx<RunRow[]>`
-        select id::text, case_id, workflow_id::text, version_id::text, status, current_step_id, waiting_until, steps, started_at
+        select id::text, case_id, workflow_id::text, version_id::text, status, current_step_id, waiting_until, steps, started_at, updated_at
         from workflow_runs where case_id = ${caseId} and status = 'running'`
   const run = rows[0]
   if (!run) return null
@@ -79,7 +81,7 @@ export async function insertRun(tx: Tx, caseId: string, workflowId: string, at: 
   const [run] = await tx<RunRow[]>`
     insert into workflow_runs (case_id, workflow_id, version_id, started_at, updated_at)
     values (${caseId}, ${workflowId}, ${live.id}, ${at}, ${at})
-    returning id::text, case_id, workflow_id::text, version_id::text, status, current_step_id, waiting_until, steps, started_at`
+    returning id::text, case_id, workflow_id::text, version_id::text, status, current_step_id, waiting_until, steps, started_at, updated_at`
   return { ...run, ...version }
 }
 

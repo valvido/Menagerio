@@ -26,6 +26,16 @@ export type Next =
   /** Nothing leads on from here (a draft, or an outcome this step type does not have): hand the case to a person. */
   | { kind: 'no_path' }
 
+/**
+ * When a step the model works has waited too long for its decision: the model
+ * or the server gave up on it (no answer came back). From then on the step
+ * counts as timed out, so the run moves on instead of waiting for its
+ * hand-over limit. Twice the time budget, and at least 5 minutes.
+ */
+export function modelStepGivenUpAt(lastChange: Date, timeBudgetSeconds: number): Date {
+  return new Date(lastChange.getTime() + Math.max(5 * 60, 2 * timeBudgetSeconds) * 1000)
+}
+
 /** The step a run starts with, or null when the workflow has none. */
 export function firstStep(workflow: Workflow): Step | null {
   return workflow.steps.find((s) => s.id === workflow.start) ?? null

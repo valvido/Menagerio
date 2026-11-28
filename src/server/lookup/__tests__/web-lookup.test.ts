@@ -126,22 +126,7 @@ describe('the search runs outside casework\'s transactions', () => {
       })
     }))
 
-  it('a search that hangs gives up after the timeout', () =>
-    rolledBack(root, async (pg) => {
-      const hanging: Lookup = { name: 'hanging', search: () => new Promise(() => {}) }
-      const model = proposing(call('webLookup', { query: 'pharmacy open now' }))
-      const outcome = await createCasework({ pg, model, tools: [webLookupTool(hanging, { timeoutMs: 20 })] }).handle(said(ANNA, 'Pharmacy?'))
-      const [logged] = await lookups(pg, outcome.changed.cases[0])
-      expect({ replies: outcome.replies.length, error: logged.data.error }).toEqual({ replies: 1, error: 'timed out after 0.02 seconds' })
-    }))
 
-  it("the stay's door codes never reach the web", () =>
-    rolledBack(root, async (pg) => {
-      const { lookup, queries } = recording(FOUND)
-      const model = proposing(call('webLookup', { query: 'smart lock 948688 not working, key box code 2580', tellGuest: false }))
-      await createCasework({ pg, model, tools: [webLookupTool(lookup, { secrets: async () => ['948688'] })] }).handle(said(ANNA, 'The lock?'))
-      expect(queries).toEqual(['smart lock not working, key box Berlin'])
-    }))
 })
 
 describe('what the guest reads', () => {

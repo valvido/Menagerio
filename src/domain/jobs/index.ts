@@ -368,15 +368,18 @@ const because = (reason: string | undefined) => (reason ? `: ${reason}` : '')
  * - close: work the agent finished itself (the guest fixed it with its help).
  * - handTo, cancel and close are for work nobody has in hand yet: not a job a
  *   colleague holds (they decide), one an outside company was dispatched to
- *   (done means checked), or one waiting for a decision or consent. A job
- *   waiting for the guest's answer may be cancelled: the guest's word ends it.
+ *   (done means checked), or one waiting for a decision or consent. A move is
+ *   the guest's own request: the guest's word ends it, so the agent may cancel
+ *   it at any point (an offer waiting for their answer, or a move under way).
  * - link: serve one more case; the job itself does not change (casework checks the case).
+ *
+ * `by`: 'colleague' when a person makes the change through the same path
+ * (Undo of the agent's action): they decide, so work in hand does not stop them.
  */
-export function updateByAgent(job: AgentJobState, update: JobUpdate, at: string): ChangeResult {
+export function updateByAgent(job: AgentJobState, update: JobUpdate, at: string, by: 'agent' | 'colleague' = 'agent'): ChangeResult {
   if (isClosed(job.status)) return { ok: false, refusal: closedRefusal(job.status) }
-  // A job waiting for the guest's answer (a move offered to them) ends with the guest's word: the agent may cancel it.
-  const guestsCall = update.kind === 'cancel' && job.waitingFor === 'guest'
-  if ((update.kind === 'handTo' || update.kind === 'cancel' || update.kind === 'close') && !guestsCall) {
+  const guestsCall = update.kind === 'cancel' && (job.waitingFor === 'guest' || job.kind === 'move')
+  if (by === 'agent' && (update.kind === 'handTo' || update.kind === 'cancel' || update.kind === 'close') && !guestsCall) {
     if (job.heldById) return refused('not_allowed', 'a colleague holds this job; they decide')
     if (job.dispatchedToId) return refused('conflict', 'an outside company works on this job')
     if (job.status === 'waiting') return refused('conflict', 'the job is waiting')

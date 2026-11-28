@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyWorkflow, firstStep, levelFor, next, outcomesOf, toolsFor, type Next } from '../index.ts'
+import { emptyWorkflow, firstStep, levelFor, modelStepGivenUpAt, next, outcomesOf, toolsFor, type Next } from '../index.ts'
 import { edited, lockout } from './fixtures.ts'
 
 const to = (result: Next) => (result.kind === 'step' ? result.step.id : result)
@@ -59,5 +59,15 @@ describe('what a step may use', () => {
     ])
     const byId = (id: string) => workflow.steps.find((s) => s.id === id)!
     expect([outcomesOf(byId('pause')), outcomesOf(byId('reply'))]).toEqual([['worked'], ['worked', 'timed_out']])
+  })
+})
+
+describe('a step the model works whose decision never came back', () => {
+  const parked = new Date('2026-11-28T22:00:00Z')
+  it.each([
+    ['a fast or balanced workflow gives up after 5 minutes', 30, '2026-11-28T22:05:00.000Z'],
+    ['a workflow with a long time budget waits twice its budget', 600, '2026-11-28T22:20:00.000Z'],
+  ])('%s', (_, budget, givenUp) => {
+    expect(modelStepGivenUpAt(parked, budget).toISOString()).toBe(givenUp)
   })
 })

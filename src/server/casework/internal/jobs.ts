@@ -386,14 +386,14 @@ async function caseFitsJob(tx: Tx, caseId: string, jobId: string): Promise<boole
  */
 export async function updateJob(
   ctx: Ctx,
-  input: { jobId: string; update: JobUpdate; actor: ActorRow; ownCaseId?: string | null },
+  input: { jobId: string; update: JobUpdate; actor: ActorRow; ownCaseId?: string | null; by?: 'agent' | 'colleague' },
 ): Promise<Refusal | null> {
   const { tx } = ctx
   const { update } = input
   const job = await lockJob(tx, input.jobId)
   if (!job) return { code: 'not_found', reason: `no job ${input.jobId}` }
   const at = ctx.stamp()
-  const result = updateByAgent(job, update, at.toISOString())
+  const result = updateByAgent(job, update, at.toISOString(), input.by)
   if (!result.ok) return result.refusal
   if (update.kind === 'handTo' && !(await isPerson(tx, update.teamId, ['Team']))) return { code: 'not_found', reason: 'no team with this id' }
   if (update.kind === 'cancel') {
