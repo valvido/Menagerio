@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(20);
+select plan(21);
 
 create function pg_temp.as_user(claims jsonb) returns void language sql as $$
   select set_config('request.jwt.claims', claims::text, true);
@@ -72,6 +72,7 @@ set local role authenticated;
 select is((select count(*) from workflow_versions)::int, 3, 'management: reads the playbook''s workflows');
 select is((select count(*) from workflow_versions where source = 'drafted_by_agent')::int, 0,
   'management: not a version the agent drafted from a case');
+select is((select count(*) from workflows)::int, 2, 'management: not the workflow the agent drafted, named after its case');
 select is((select count(*) from workflow_runs)::int, 0, 'management: no run of a case none of its jobs serves');
 
 reset role;

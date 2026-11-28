@@ -345,7 +345,9 @@ export async function applyRun(ctx: ToolCtx, decision: RunDecision) {
   // What the run does not take (it moved on meanwhile, or the guest's message does not count) goes to the agent as usual.
   const freeAgent = () => {
     // A 'step' wake came after the event was handed to the run already: nothing more to answer.
-    if (wake.run.do !== 'step' && wake.trigger.kind !== 'workflow_timer') ctx.wakes.push({ trigger: wake.trigger, reservationId: wake.reservationId, caseId: wake.caseId, guestMessageId: wake.guestMessageId ?? null })
+    // A lock's or a partner's report already woke the agent beside the run (world.ts): not twice.
+    const agentWokenToo = wake.trigger.kind === 'workflow_timer' || wake.trigger.kind === 'device' || wake.trigger.kind === 'partner_report'
+    if (wake.run.do !== 'step' && !agentWokenToo) ctx.wakes.push({ trigger: wake.trigger, reservationId: wake.reservationId, caseId: wake.caseId, guestMessageId: wake.guestMessageId ?? null })
   }
   if (!run || run.id !== runId || (run.current_step_id ?? '') !== stepId) return freeAgent()
   if (wake.run.do === 'resume' && wake.run.outcome === 'deadline') {
