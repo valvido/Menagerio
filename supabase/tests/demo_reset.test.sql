@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(20);
+select plan(19);
 
 create function pg_temp.as_server() returns void language sql as $$
   select set_config('request.jwt.claims', '{"role": "service_role"}', true);

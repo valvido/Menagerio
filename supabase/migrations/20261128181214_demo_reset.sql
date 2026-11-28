@@ -105,9 +105,12 @@ begin
   perform private.restore_demo_rows('rules');
   perform private.restore_demo_rows('workflows', array['live_version_id']);
   perform private.restore_demo_rows('workflow_versions');
+  -- Linking the live version is not an edit: updated_at stays as seeded.
+  alter table public.workflows disable trigger touch_updated_at;
   update public.workflows w set live_version_id = (s.doc ->> 'live_version_id')::uuid
   from private.demo_seed s
   where s.table_name = 'workflows' and (s.doc ->> 'id')::uuid = w.id and s.doc ->> 'live_version_id' is not null;
+  alter table public.workflows enable trigger touch_updated_at;
 
   update public.smart_locks l
   set status = s.doc ->> 'status', battery_level = (s.doc ->> 'battery_level')::int, doc = s.doc -> 'doc'
