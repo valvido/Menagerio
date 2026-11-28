@@ -7,7 +7,7 @@ const API_PORT = '8790'
 const NO_PARTNERS = Object.fromEntries(
   ['GEMINI_API_KEY', 'TAVILY_API_KEY', 'VONAGE_API_KEY', 'VONAGE_API_SECRET', 'GRADIUM_API_KEY', 'CLICKHOUSE_URL', 'CLICKHOUSE_USER', 'CLICKHOUSE_PASSWORD'].map((key) => [key, '']),
 )
-const WORLD_SCENARIOS = '**/s02-*.e2e.ts'
+const WORLD_SCENARIOS = '**/s0[12]-*.e2e.ts'
 
 // End-to-end tests live in e2e/ and are named *.e2e.ts so Vitest
 // (which picks up *.test.ts / *.spec.ts) never runs them.
