@@ -1,18 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import { useServerNow } from '../../api'
 import { adminDeskOf } from '../../../domain/teams'
 import { useLive, useLiveQuery, type Connection } from '../../live'
 import { supabase, useSession } from '../../session'
 import { AdminContext, type AdminData, type Person, type Stay } from './data'
-
-/** The time, moving on every 30 seconds, so due times and overdue jobs stay right. */
-function useNow(everyMs = 30_000) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), everyMs)
-    return () => clearInterval(timer)
-  }, [everyMs])
-  return now
-}
 
 async function loadPeople(): Promise<Person[]> {
   const { data, error } = await supabase.from('people').select('id, name, type, parent_id').in('type', ['Team', 'Employee'])
@@ -60,7 +51,8 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     [cases.rows, jobs.rows],
   )
   const stays = useLiveQuery(`stays:${stayIds.join(',')}`, () => loadStays(stayIds), [], enabled)
-  const now = useNow()
+  // The server's time: in a demo the world player moves it, and due times follow.
+  const now = useServerNow()
 
   const value = useMemo<AdminData | null>(() => {
     if (!staff) return null
