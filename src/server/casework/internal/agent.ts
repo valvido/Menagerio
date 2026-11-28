@@ -64,7 +64,7 @@ export async function fetchFor(tools: Tool[], calls: ToolCall[], context: AgentC
 async function jobsOf(tx: Tx, caseIds: string[]): Promise<(AgentJob & { caseId: string })[]> {
   if (!caseIds.length) return []
   return tx<(AgentJob & { caseId: string })[]>`
-    select cj.case_id as "caseId", j.id, j.kind::text, j.title, j.scope::text, j.status::text, j.urgency::text,
+    select cj.case_id as "caseId", j.id, j.kind::text, j.title, j.scope::text, j.status::text, j.waiting_for::text as "waitingFor", j.urgency::text,
            j.due_at as "dueAt", t.name as "handedTo", j.booked_for as "bookedFor"
     from case_jobs cj join jobs j on j.id = cj.job_id join people t on t.id = j.handed_to_id
     where cj.case_id = any(${caseIds}) order by j.created_at`

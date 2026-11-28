@@ -6,7 +6,8 @@ import { decisionOptionsSchema, type JobDraft } from '../../../domain/events/ind
 import type { AgentContext, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { AGENT, type Ctx } from './context.ts'
-import { createJob, linkJob, refreshCase } from './jobs.ts'
+import { offerDecision as offerDecisionRule } from '../../../domain/jobs/index.ts'
+import { createJob, linkJob, lockJob, openCasesOf, refreshCase } from './jobs.ts'
 import type { Stay, TeamRole } from './stay.ts'
 import { teamFor } from './stay.ts'
 import { insertCase, insertEvent, insertMessage, type CaseRow } from './store.ts'
@@ -124,7 +125,11 @@ const reply = tool({
   whileColleagueHolds: 'run',
   async run(ctx, { text: body }) {
     const { session } = ctx
-    if (!session.stay || session.trigger.kind === 'device') return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
+    // A lock's or an outside company's report never reaches the guest straight away: prices and internal
+    // details stay with colleagues, who can pass on what the guest needs.
+    if (!session.stay || session.trigger.kind === 'device' || session.trigger.kind === 'partner_report') {
+      return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
+    }
     if (session.mode === 'draft' && session.kase) return writeDraft(ctx, session.kase, body)
     const channel = session.trigger.kind === 'guest_message' ? session.trigger.channel : 'chat'
     await insertMessage(
@@ -243,6 +248,29 @@ const openJob = tool({
   },
 })
 
+const offerDecision = tool({
+  name: 'offerDecision',
+  description:
+    'An outside company offered times or prices for a job serving this case (e.g. "today 16:00 with surcharge, or Monday 08:00"): put the job up for Property Management to choose, one option per offer. Not for a job already decided or booked.',
+  parameters: z.object({ jobId: z.string().regex(/^J-[0-9]+$/), options: decisionOptionsSchema }),
+  whileColleagueHolds: 'run',
+  async run(ctx, { jobId, options }) {
+    const kase = ctx.session.kase
+    if (!kase || !(await openCasesOf(ctx.tx, jobId)).includes(kase.id)) return note(ctx, 'agent_tool_refused', `${jobId} does not serve this case`, { call: 'offerDecision', jobId })
+    const job = await lockJob(ctx.tx, jobId)
+    if (!job) return note(ctx, 'agent_tool_refused', `No job ${jobId}`, { call: 'offerDecision', jobId })
+    const result = offerDecisionRule(job, options)
+    if (!result.ok) return note(ctx, 'agent_tool_refused', `Did not offer a decision on ${jobId}: ${result.refusal.reason}`, { call: 'offerDecision', jobId })
+    const { status, waitingFor, decisionOptions } = result.patch
+    await ctx.tx`
+      update jobs set status = ${status}, waiting_for = ${waitingFor}, decision_options = ${ctx.tx.json(decisionOptions as never)}
+      where id = ${jobId}`
+    await insertEvent(ctx.tx, { jobId, kind: result.line.kind, actor: AGENT, visibility: 'internal', summary: result.line.summary, data: { options } }, ctx.stamp())
+    ctx.out.changedJob(jobId)
+    for (const caseId of await openCasesOf(ctx.tx, jobId)) await refreshCase(ctx, caseId, { skipLocked: caseId !== kase.id })
+  },
+})
+
 const handToPerson = tool({
   name: 'handToPerson',
   description:
@@ -342,4 +370,4 @@ export const openJobAsAgent = async (
 }
 
 /** The agent's own tools. Door tools come from package 8. */
-export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, handToPerson, proposeRule, guestConfirmed]
+export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, offerDecision, handToPerson, proposeRule, guestConfirmed]
