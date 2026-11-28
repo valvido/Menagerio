@@ -1,6 +1,7 @@
 import { useParams } from 'react-router'
 import { useLive } from '../../live'
 import { ButtonLink, Icon, Mono } from '../../ui'
+import { BuildingEmailCard } from './BuildingEmailScreen'
 import { nameOf, placeOf, useManagement, type CaseRow } from './data'
 import { JobReportView } from './JobReportView'
 import { JobTrackerView } from './JobTrackerView'
@@ -41,6 +42,7 @@ export function JobScreen() {
   else {
     const members = data.members.filter((m) => m.job_id === job.id)
     body = (
+      <>
       <JobTrackerView
         job={job}
         place={placeOf(job, data.places)}
@@ -59,6 +61,8 @@ export function JobScreen() {
         error={changer.error}
         onChange={(change) => void changer.change(job.id, change)}
       />
+      <BuildingEmailCard jobId={job.id} />
+      </>
     )
   }
   return <FieldLayout header={<JobHeader jobId={jobId} back="/management" label="Job tracker" />}>{body}</FieldLayout>
