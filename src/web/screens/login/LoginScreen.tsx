@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
 import { Button, Display, Glass, Input, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
 import loginPhoto from './login-photo.webp'
+import './login.css'
 
 type Mode = 'guest' | 'team'
 
@@ -46,32 +47,22 @@ export function LoginScreen() {
 
   const copy = COPY[mode]
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap' }}>
-      <main
-        style={{
-          flex: '1 1 460px',
-          maxWidth: 640,
-          padding: 'clamp(20px, 5vw, 56px)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 32,
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
+    <div className="login">
+      <main className="login-main">
         {/* The photo, blurred and tinted behind the form (design: .backdrop + .backdrop-tint). */}
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            inset: '-10%',
-            backgroundImage: `url(${loginPhoto})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            filter: 'blur(70px) saturate(130%)',
-            opacity: 0.9,
-          }}
-        />
+        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+          <div
+            style={{
+              position: 'absolute',
+              inset: '-10%',
+              backgroundImage: `url(${loginPhoto})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              filter: 'blur(70px) saturate(130%)',
+              opacity: 0.9,
+            }}
+          />
+        </div>
         <div
           aria-hidden="true"
           style={{ position: 'absolute', inset: 0, background: 'var(--background)', opacity: theme === 'dark' ? 0.72 : 0.9 }}
@@ -83,17 +74,17 @@ export function LoginScreen() {
           <ThemeToggle />
         </div>
 
-        <div style={{ position: 'relative', margin: 'auto 0', display: 'flex', flexDirection: 'column', gap: 28, width: '100%', maxWidth: 480 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="login-hero" style={{ position: 'relative', margin: 'auto 0', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 480 }}>
+          <div className="login-intro" style={{ display: 'flex', flexDirection: 'column' }}>
             <TagBrand style={{ alignSelf: 'flex-start' }}>{copy.eyebrow}</TagBrand>
-            <Display size={64} as="h1">
+            <Display size={64} as="h1" className="login-heading">
               {copy.heading}
               <span style={{ color: 'var(--color-brand)' }}>.</span>
             </Display>
-            <p style={{ margin: 0, fontSize: 18, lineHeight: 1.5, opacity: 0.75 }}>{copy.sub}</p>
+            <p className="login-sub">{copy.sub}</p>
           </div>
 
-          <Glass style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <Glass className="login-card" style={{ display: 'flex', flexDirection: 'column' }}>
             <SegmentedToggle<Mode>
               label="Who are you"
               value={mode}
@@ -112,24 +103,8 @@ export function LoginScreen() {
         </Text>
       </main>
 
-      <aside
-        role="img"
-        aria-label="Whitewashed apartment terrace under a blue sky"
-        style={{
-          flex: '999 1 520px',
-          minHeight: 520,
-          margin: 12,
-          borderRadius: 20,
-          padding: 32,
-          display: 'flex',
-          alignItems: 'flex-end',
-          color: '#fff',
-          backgroundImage: `url(${loginPhoto})`,
-          backgroundSize: 'cover',
-          backgroundPosition: '30% 50%',
-        }}
-      >
-        <Display size={48} as="p" style={{ maxWidth: 460, textShadow: '0 2px 20px rgba(0,0,0,.15)' }}>
+      <aside role="img" aria-label="Whitewashed apartment terrace under a blue sky" className="login-photo" style={{ backgroundImage: `url(${loginPhoto})` }}>
+        <Display size={48} as="p" className="login-photo-caption">
           Arrive and feel right at home.
         </Display>
       </aside>
@@ -156,7 +131,7 @@ function GuestForm() {
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <form onSubmit={submit} className="login-form" style={{ display: 'flex', flexDirection: 'column' }}>
       <Input
         label="Booking code"
         code
@@ -207,7 +182,7 @@ function TeamForm() {
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <form onSubmit={submit} className="login-form" style={{ display: 'flex', flexDirection: 'column' }}>
       <Input
         label="Work email"
         type="email"

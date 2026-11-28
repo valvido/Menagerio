@@ -1,0 +1,78 @@
+/* The sign-in page always fits the viewport: sizes and spacing shrink with the window's height
+   instead of the page growing a scrollbar. Only a very short window scrolls, and then only the form column. */
+.login {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  overflow: hidden;
+}
+
+.login-main {
+  flex: 1 1 460px;
+  max-width: 640px;
+  min-height: 0;
+  padding: clamp(16px, 3.5vh, 56px) clamp(20px, 5vw, 56px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 3vh, 32px);
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.login-hero {
+  gap: clamp(14px, 2.6vh, 28px);
+}
+
+.login-intro {
+  gap: clamp(8px, 1.4vh, 14px);
+}
+
+.login .login-heading {
+  font-size: clamp(36px, 6.5vh, 64px);
+  line-height: 1.05;
+}
+
+.login-sub {
+  margin: 0;
+  font-size: clamp(15px, 2.2vh, 18px);
+  line-height: 1.45;
+  opacity: 0.75;
+}
+
+.login .login-card {
+  padding: clamp(16px, 2.6vh, 24px);
+  gap: clamp(12px, 2vh, 20px);
+}
+
+.login-form {
+  gap: clamp(10px, 1.6vh, 16px);
+}
+
+.login-photo {
+  flex: 999 1 520px;
+  margin: 12px;
+  border-radius: 20px;
+  padding: 32px;
+  display: flex;
+  align-items: flex-end;
+  color: #fff;
+  background-size: cover;
+  background-position: 30% 50%;
+}
+
+.login .login-photo-caption {
+  max-width: 460px;
+  font-size: clamp(32px, 5.5vh, 48px);
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.15);
+}
+
+/* Too narrow for two columns: the form takes the whole screen, the photo stays behind it as the blurred backdrop. */
+@media (max-width: 860px) {
+  .login-photo {
+    display: none;
+  }
+  .login-main {
+    max-width: none;
+  }
+}
