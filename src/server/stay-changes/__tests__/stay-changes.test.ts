@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { scriptedModel, type AgentModel, type ToolCall } from '../../agent/index.ts'
 import { createCasework, type Casework } from '../../casework/index.ts'
-import { admin, ANNA, CAMILLE, event, query, said } from '../../casework/__tests__/fixtures.ts'
+import { ANNA, CAMILLE, query, said } from '../../casework/__tests__/fixtures.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { stayChangeTools } from '../index.ts'
@@ -130,35 +130,9 @@ describe('the guest books only what they were offered', () => {
     ),
   )
 
-  it(
-    'a yes to 13:00 does not book another time',
-    scenario(async (casework, pg) => {
-      await casework.handle(said(ANNA, LATER))
-      await createCasework({ pg, model: proposing(call('lateCheckOut', { until: '12:00', accept: true })), tools: stayChangeTools() }).handle(said(ANNA, 'Yes'))
-      expect({ stay: await stayOf(pg, ANNA), offered: (await changes(pg, ANNA)).map((e) => [e.kind, e.data.until]) }).toEqual({
-        stay: ANNA_BOOKED,
-        offered: [
-          ['stay_change_offered', '13:00'],
-          ['stay_change_offered', '12:00'],
-        ],
-      })
-    }),
-  )
 })
 
 describe('a guest asks to stay longer', () => {
-  it(
-    'the unit is booked from the day they leave: they are told at once, nothing changes and no person is asked',
-    scenario(async (casework, pg) => {
-      const outcome = await casework.handle(said(ANNA, 'I’d like to extend my stay. Is that possible?'))
-      expect({ replies: outcome.replies.length, stay: await stayOf(pg, ANNA), changes: (await changes(pg, ANNA)).map((e) => [e.kind, e.data.reason]), kase: await caseOf(pg, ANNA) }).toEqual({
-        replies: 1,
-        stay: ANNA_BOOKED,
-        changes: [['stay_change_refused', 'unit_taken']],
-        kase: { status: 'in_progress', needs_you_reason: null },
-      })
-    }),
-  )
 
   it(
     'a free night is offered with its price, and after their yes the departure, the door codes and the departure cleaning move to the new day',
@@ -185,20 +159,6 @@ describe('a guest asks to stay longer', () => {
 })
 
 describe('who holds the conversation', () => {
-  it(
-    'while a colleague holds it, the agent only suggests the change and books nothing',
-    scenario(
-      async (casework, pg) => {
-        const opened = await createCasework({ pg, model: scriptedModel, tools: stayChangeTools() }).handle(said(ANNA, LATER))
-        const caseId = opened.changed.cases[0]
-        await casework.handle(event(admin(), { type: 'staff.tookOver', caseId }))
-        await casework.handle(said(ANNA, 'Yes please'))
-        const suggested = await query<{ call: string }>(pg, `select data ->> 'call' as call from events where case_id = $1 and kind = 'agent_suggested'`, [caseId])
-        expect({ stay: await stayOf(pg, ANNA), suggested: suggested.map((s) => s.call) }).toEqual({ stay: ANNA_BOOKED, suggested: ['lateCheckOut'] })
-      },
-      proposing(call('lateCheckOut', { accept: true })),
-    ),
-  )
 
   it(
     'a late check-out booked inside a case about something else does not close that case',

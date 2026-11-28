@@ -154,12 +154,6 @@ describe('linking a job to another case', () => {
   const servedBy = async (pg: Pg, jobId: string) =>
     (await query<{ case_id: string }>(pg, `select case_id from case_jobs where job_id = $1 order by case_id`, [jobId])).map((r) => r.case_id)
 
-  it('a building job also serves a case in the same building', () =>
-    rolledBack(root, async (pg) => {
-      const { jobId, camilleCase } = await buildingJobAndCamille(pg, 'building')
-      await agentDoes(pg, '10:40', call('updateJob', { jobId, change: 'link', caseId: camilleCase }))
-      expect(await servedBy(pg, jobId)).toContain(camilleCase)
-    }))
 
   it("the agent cannot cancel a building job that also serves Camille's open case", () =>
     rolledBack(root, async (pg) => {

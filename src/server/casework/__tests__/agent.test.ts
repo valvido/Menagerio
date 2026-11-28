@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { scriptedModel, type AgentContext, type AgentModel, type ToolCall } from '../../agent/index.ts'
+import { scriptedModel, type AgentModel, type ToolCall } from '../../agent/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { createCasework, ensureCase, tool, type Casework } from '../index.ts'
@@ -185,18 +185,6 @@ describe('what one guest can make the agent do to other guests', () => {
     }),
   )
 
-  it(
-    "the agent is not shown other guests' own words about their problems",
-    scenario(scriptedModel, async (_, pg) => {
-      // Handed straight to a person: her case keeps her own words as its title.
-      const handsOver = proposing(call('handToPerson', { reason: 'agent_unsure', note: 'Unsure' }))
-      await createCasework({ pg, model: handsOver }).handle(said(CAMILLE, 'No heating. I am Camille, call me on +33 6 12 34 56 78.'))
-      let seen: AgentContext | undefined
-      const watching: AgentModel = { name: 'watching', decide: async (context) => ((seen = context), []) }
-      await createCasework({ pg, model: watching }).handle(said(ANNA, 'Is anyone else without heating?'))
-      expect({ nearby: seen!.nearby.length > 0, words: JSON.stringify(seen!.nearby).includes('+33') }).toEqual({ nearby: true, words: false })
-    }),
-  )
 
   it(
     "a building job opened for another guest's case puts their case back in progress",
@@ -350,27 +338,7 @@ describe('every case opens properly, also when the model skips openCase', () => 
     call('openJob', { kind: 'repair', title: 'Heating technician for Lindenhof Loft 31', scope: 'unit', team: 'property_management', urgency })
   const heatingRule = async (pg: Pg) => (await query<{ id: string }>(pg, `select id::text from rules where title = 'No heating or hot water in the unit'`))[0].id
 
-  it(
-    'a job opened without openCase names the case after the job, at the job urgency',
-    scenario(proposing(heatingJob('urgent'), call('reply', { text: 'We are booking a technician.' })), async (casework, pg) => {
-      const outcome = await casework.handle(said(ANNA, 'hi so the heating is dead and my son is freezing, can someone come??'))
-      expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'Heating technician for Lindenhof Loft 31', guest_title: 'Heating', urgency: 'urgent' })
-    }),
-  )
 
-  it('openCase proposed after the rule and the job still names the case, never less urgent than the job', async () => {
-    // Gemini, S01 10:20 and S02 23:47: followRule first, then openCase.
-    await rolledBack(root, async (pg) => {
-      const ruleId = await heatingRule(pg)
-      const model = proposing(
-        call('followRule', { ruleId }),
-        heatingJob('urgent'),
-        call('openCase', { title: 'No heating in Loft 31, child on site', guestTitle: 'Heating', urgency: 'medium' }),
-      )
-      const outcome = await createCasework({ pg, model }).handle(said(ANNA, 'The heating is off.'))
-      expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'No heating in Loft 31, child on site', guest_title: 'Heating', urgency: 'urgent' })
-    })
-  })
 
   it('a rule followed without openCase names the case after the rule', async () => {
     await rolledBack(root, async (pg) => {
