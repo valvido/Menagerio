@@ -137,7 +137,7 @@ export function WorkflowScreen() {
             </fieldset>
           </div>
         )}
-        <Button disabled title="Trying a draft against S01 or S02 arrives with the workflow runtime" onClick={() => setView('runs')}>
+        <Button disabled={!workflow} onClick={() => setView('runs')}>
           Try it
         </Button>
         {canEdit && making?.status === 'waiting_for_approval' ? (
@@ -186,7 +186,7 @@ export function WorkflowScreen() {
           onDecide={(decision) => void act(() => workflowsApi.decide(id, decision), decision === 'reject' ? () => navigate('/admin/workflows') : undefined)}
         />
       )}
-      {view === 'runs' && <RunsView workflowId={id} versions={versions} />}
+      {view === 'runs' && <RunsView workflowId={id} versions={versions} workflow={workflow} />}
       {view === 'canvas' && shown && (
         <div className="wf-work">
           <div className="wf-canvas-col">
