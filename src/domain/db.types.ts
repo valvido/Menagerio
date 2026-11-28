@@ -1005,6 +1005,201 @@ export type Database = {
           },
         ]
       }
+      workflow_runs: {
+        Row: {
+          case_id: string
+          current_step_id: string | null
+          finished_at: string | null
+          id: string
+          started_at: string
+          status: Database["public"]["Enums"]["workflow_run_status"]
+          steps: Json
+          updated_at: string
+          version_id: string
+          waiting_until: string | null
+          workflow_id: string
+        }
+        Insert: {
+          case_id: string
+          current_step_id?: string | null
+          finished_at?: string | null
+          id?: string
+          started_at?: string
+          status?: Database["public"]["Enums"]["workflow_run_status"]
+          steps?: Json
+          updated_at?: string
+          version_id: string
+          waiting_until?: string | null
+          workflow_id: string
+        }
+        Update: {
+          case_id?: string
+          current_step_id?: string | null
+          finished_at?: string | null
+          id?: string
+          started_at?: string
+          status?: Database["public"]["Enums"]["workflow_run_status"]
+          steps?: Json
+          updated_at?: string
+          version_id?: string
+          waiting_until?: string | null
+          workflow_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflow_runs_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workflow_runs_version_id_workflow_id_fkey"
+            columns: ["version_id", "workflow_id"]
+            isOneToOne: false
+            referencedRelation: "workflow_versions"
+            referencedColumns: ["id", "workflow_id"]
+          },
+          {
+            foreignKeyName: "workflow_runs_workflow_id_fkey"
+            columns: ["workflow_id"]
+            isOneToOne: false
+            referencedRelation: "workflows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workflow_versions: {
+        Row: {
+          created_at: string
+          created_by_id: string | null
+          drafted_from_case_id: string | null
+          graph: Json
+          id: string
+          level: Database["public"]["Enums"]["agent_level"]
+          limits: Json
+          note: string | null
+          number: number
+          published_at: string | null
+          published_by_id: string | null
+          source: Database["public"]["Enums"]["workflow_source"]
+          status: Database["public"]["Enums"]["workflow_status"]
+          time_budget_seconds: number
+          trigger: Json
+          updated_at: string
+          workflow_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by_id?: string | null
+          drafted_from_case_id?: string | null
+          graph: Json
+          id?: string
+          level?: Database["public"]["Enums"]["agent_level"]
+          limits?: Json
+          note?: string | null
+          number: number
+          published_at?: string | null
+          published_by_id?: string | null
+          source?: Database["public"]["Enums"]["workflow_source"]
+          status?: Database["public"]["Enums"]["workflow_status"]
+          time_budget_seconds?: number
+          trigger: Json
+          updated_at?: string
+          workflow_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by_id?: string | null
+          drafted_from_case_id?: string | null
+          graph?: Json
+          id?: string
+          level?: Database["public"]["Enums"]["agent_level"]
+          limits?: Json
+          note?: string | null
+          number?: number
+          published_at?: string | null
+          published_by_id?: string | null
+          source?: Database["public"]["Enums"]["workflow_source"]
+          status?: Database["public"]["Enums"]["workflow_status"]
+          time_budget_seconds?: number
+          trigger?: Json
+          updated_at?: string
+          workflow_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflow_versions_created_by_id_fkey"
+            columns: ["created_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workflow_versions_drafted_from_case_id_fkey"
+            columns: ["drafted_from_case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workflow_versions_published_by_id_fkey"
+            columns: ["published_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workflow_versions_workflow_id_fkey"
+            columns: ["workflow_id"]
+            isOneToOne: false
+            referencedRelation: "workflows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workflows: {
+        Row: {
+          created_at: string
+          id: string
+          live_version_id: string | null
+          name: string
+          rule_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          live_version_id?: string | null
+          name: string
+          rule_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          live_version_id?: string | null
+          name?: string
+          rule_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflows_live_version"
+            columns: ["live_version_id", "id"]
+            isOneToOne: false
+            referencedRelation: "workflow_versions"
+            referencedColumns: ["id", "workflow_id"]
+          },
+          {
+            foreignKeyName: "workflows_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1024,6 +1219,7 @@ export type Database = {
     }
     Enums: {
       actor_kind: "guest" | "agent" | "colleague" | "partner" | "system"
+      agent_level: "fast" | "balanced" | "careful"
       case_status: "needs_you" | "in_progress" | "waiting_on_guest" | "resolved"
       draft_status: "open" | "sent" | "dismissed"
       job_kind: "repair" | "check" | "cleaning" | "bring_item"
@@ -1061,6 +1257,13 @@ export type Database = {
       rule_status: "active" | "draft" | "waiting_for_approval"
       urgency: "urgent" | "high" | "medium" | "low"
       visibility: "guest" | "internal"
+      workflow_run_status:
+        | "running"
+        | "resolved"
+        | "handed_to_person"
+        | "stopped"
+      workflow_source: "written" | "drafted_by_agent"
+      workflow_status: "draft" | "published" | "waiting_for_approval"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1192,6 +1395,7 @@ export const Constants = {
   public: {
     Enums: {
       actor_kind: ["guest", "agent", "colleague", "partner", "system"],
+      agent_level: ["fast", "balanced", "careful"],
       case_status: ["needs_you", "in_progress", "waiting_on_guest", "resolved"],
       draft_status: ["open", "sent", "dismissed"],
       job_kind: ["repair", "check", "cleaning", "bring_item"],
@@ -1233,6 +1437,14 @@ export const Constants = {
       rule_status: ["active", "draft", "waiting_for_approval"],
       urgency: ["urgent", "high", "medium", "low"],
       visibility: ["guest", "internal"],
+      workflow_run_status: [
+        "running",
+        "resolved",
+        "handed_to_person",
+        "stopped",
+      ],
+      workflow_source: ["written", "drafted_by_agent"],
+      workflow_status: ["draft", "published", "waiting_for_approval"],
     },
   },
 } as const
