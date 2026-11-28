@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 import { signOut } from '../../session'
 import { Button, Display, DeskLayout, Text, type NavEntry } from '../../ui'
 import { MovesScreen } from './MovesScreen'
+import { DemoLauncher } from '../../demo'
 
 const NAV: NavEntry[] = [
   { to: '/central-ops', label: 'Calendar', icon: 'clock', end: true },
@@ -15,7 +16,7 @@ const NAV: NavEntry[] = [
  */
 export function CentralOpsScreen() {
   return (
-    <DeskLayout nav={NAV} team="Central Ops">
+    <DeskLayout nav={NAV} team="Central Ops" tools={<DemoLauncher />}>
       <Routes>
         <Route path="moves" element={<MovesScreen />} />
         <Route path="moves/:jobId" element={<MovesScreen />} />

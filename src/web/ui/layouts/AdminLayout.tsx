@@ -18,11 +18,13 @@ export interface AdminLayoutProps {
   /** Above the user at the bottom of the sidebar, e.g. the agent status card. */
   sidebarFooter?: ReactNode
   user?: LayoutUser
+  /** Small controls next to the theme switch, e.g. the Demo button. */
+  tools?: ReactNode
   children: ReactNode
 }
 
 /** The admin dashboard on desktop: sidebar on the left (as Nav-Admin), page on the right. */
-export function AdminLayout({ nav, sections = [], sidebarFooter, user, children }: AdminLayoutProps) {
+export function AdminLayout({ nav, sections = [], sidebarFooter, user, tools, children }: AdminLayoutProps) {
   return (
     <div className="ui-admin">
       <SkipLink />
@@ -66,6 +68,7 @@ export function AdminLayout({ nav, sections = [], sidebarFooter, user, children 
                 </span>
               </>
             )}
+            {tools}
             <ThemeToggle />
           </div>
         </div>

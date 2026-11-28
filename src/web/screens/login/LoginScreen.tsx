@@ -5,6 +5,7 @@ import { Button, Display, Glass, Input, Orb, SegmentedToggle, TagBrand, Text, Th
 import { DemoAutopilot } from './DemoAutopilot'
 import loginPhoto from './login-photo.webp'
 import './login.css'
+import { DemoLauncher } from '../../demo'
 
 type Mode = 'guest' | 'team'
 
@@ -74,6 +75,7 @@ export function LoginScreen() {
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <DemoAutopilot />
+            <DemoLauncher />
             <ThemeToggle />
           </div>
         </div>

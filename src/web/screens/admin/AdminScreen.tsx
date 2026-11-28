@@ -24,6 +24,7 @@ import { WorkByTeamScreen } from './WorkByTeamScreen'
 import { WorkflowScreen } from './workflows/WorkflowScreen'
 import { WorkflowsScreen } from './workflows/WorkflowsScreen'
 import { world } from './worldApi'
+import { DemoLauncher } from '../../demo'
 
 /**
  * The admin dashboard, for Guest Communication and Guest Experience:
@@ -79,6 +80,7 @@ function AdminShell() {
   return (
     <AdminLayout
       nav={nav}
+      tools={<DemoLauncher opens="up" />}
       user={{ name: me.name, detail: team ? teamLabel(team.name) : undefined }}
       sidebarFooter={
         <div className="adm-foot">
