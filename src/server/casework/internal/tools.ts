@@ -89,7 +89,18 @@ export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_r
   await insertEvent(ctx.tx, { caseId, kind, actor: AGENT, visibility: 'internal', summary, data }, ctx.stamp())
 }
 
+/**
+ * Writes the agent's draft for the colleague. One open draft per case: a
+ * newer one replaces what the agent drafted before (the guest wrote again),
+ * so the colleague sends an answer to the latest message.
+ */
 async function writeDraft(ctx: ToolCtx, kase: CaseRow, body: string) {
+  const replaced = await ctx.tx<{ id: string }[]>`
+    update messages set draft_status = 'dismissed'
+    where case_id = ${kase.id} and author_kind = 'agent' and draft_status = 'open' returning id::text`
+  for (const old of replaced) {
+    await insertEvent(ctx.tx, { caseId: kase.id, kind: 'draft_replaced', actor: AGENT, visibility: 'internal', summary: 'A newer agent draft replaced this one', data: { draftId: old.id } }, ctx.stamp())
+  }
   const draftId = await insertMessage(
     ctx.tx,
     { reservationId: kase.reservation_resource_id, caseId: kase.id, author: AGENT, visibility: 'internal', body, draftStatus: 'open' },
