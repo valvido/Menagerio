@@ -12,7 +12,8 @@ import type { Ctx } from './context.ts'
 import { refreshCase } from './jobs.ts'
 import { loadStay, partnersIn } from './stay.ts'
 import { insertEvent, lockCase, lockOpenCase, lockReservation, type CaseRow } from './store.ts'
-import { note, type AgentSession, type Fetched, type Tool, type ToolCtx } from './tools.ts'
+import { withCaseOpening, type Planned } from './opening.ts'
+import { CORE_TOOLS, note, type AgentSession, type Fetched, type Tool, type ToolCtx } from './tools.ts'
 
 /**
  * What woke the agent, stored with the event until the agent has acted.
@@ -70,6 +71,8 @@ async function jobsOf(tx: Tx, caseIds: string[]): Promise<(AgentJob & { caseId: 
     left join people h on h.id = j.held_by_id left join people d on d.id = j.dispatched_to_id
     where cj.case_id = any(${caseIds}) order by j.created_at`
 }
+
+const CORE_TOOL_NAMES = new Set(CORE_TOOLS.map((t) => t.name))
 
 /**
  * The agent talks to the guest until a colleague takes over. A case in Needs
@@ -248,7 +251,12 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
   const tools = ctx.agent.tools
   const toolCtx: ToolCtx = { ...ctx, session }
 
-  for (const [i, call] of calls.entries()) {
+  // A guest without a case gets one opened properly first, also when the model skipped openCase.
+  const proposed: Planned[] = calls.map((call, i) => ({ call, fetched: decision.fetched?.[i] }))
+  const planned =
+    !kase && wake.trigger.kind === 'guest_message' ? await withCaseOpening(tx, proposed, wake.trigger.text, CORE_TOOL_NAMES) : proposed
+
+  for (const { call, fetched } of planned) {
     const tool = tools.find((t) => t.name === call.name)
     if (!tool) {
       await note(toolCtx, 'agent_tool_refused', `Unknown tool ${call.name}`, { call: call.name })
@@ -264,7 +272,7 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
       await note(toolCtx, 'agent_suggested', `Agent suggests: ${call.name}`, { call: call.name, args: args.data as Record<string, unknown>, ...more })
       continue
     }
-    await tool.run(toolCtx, args.data as never, decision.fetched?.[i])
+    await tool.run(toolCtx, args.data as never, fetched)
   }
   if (session.kase) await refreshCase(ctx, session.kase.id)
 }

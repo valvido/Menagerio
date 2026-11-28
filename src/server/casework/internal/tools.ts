@@ -72,7 +72,13 @@ export async function ensureCase(
   input: { title?: string; guestTitle?: string; urgency?: z.infer<typeof urgency> } = {},
 ): Promise<CaseRow | null> {
   const { session } = ctx
-  if (session.kase) return session.kase
+  if (session.kase) {
+    // A tool that needs the case more urgent than it is (a guest locked out) raises it, never lowers it.
+    if (input.urgency) {
+      await ctx.tx`update cases set urgency = ${input.urgency}::urgency where id = ${session.kase.id} and urgency > ${input.urgency}::urgency`
+    }
+    return session.kase
+  }
   if (!session.stay || session.trigger.kind !== 'guest_message') return null
   const title = input.title ?? shorten(session.trigger.text)
   const id = await insertCase(
@@ -152,10 +158,13 @@ const reply = tool({
   },
 })
 
+/** openCase's arguments: casework checks a proposed openCase against them before it relies on it. */
+export const openCaseArgs = z.object({ title: text.max(200), guestTitle: text.max(80), urgency })
+
 const openCase = tool({
   name: 'openCase',
-  description: 'Open a case for the guest\'s problem. title is for colleagues; guestTitle is how the guest sees it (e.g. "Heating"). Ignored if the guest already has an open case.',
-  parameters: z.object({ title: text.max(200), guestTitle: text.max(80), urgency }),
+  description: 'Open a case for the guest\'s problem. title is for colleagues; guestTitle is how the guest sees it (e.g. "Heating"). If the guest already has an open case, it only raises its urgency.',
+  parameters: openCaseArgs,
   whileColleagueHolds: 'run',
   async run(ctx, args) {
     await ensureCase(ctx, args)

@@ -76,6 +76,12 @@ export async function createJob(
 export async function linkJob(ctx: Ctx, jobId: string, caseIds: string[]) {
   for (const caseId of caseIds) {
     await ctx.tx`insert into case_jobs (case_id, job_id, created_at) values (${caseId}, ${jobId}, ${ctx.stamp()}) on conflict do nothing`
+    // A case is never less urgent than the work open for it (urgent sorts first in the enum). Another
+    // guest's case that another event holds right now is skipped, as refreshCase does, so two events never wait on each other.
+    await ctx.tx`
+      update cases c set urgency = j.urgency from jobs j
+      where j.id = ${jobId} and c.urgency > j.urgency
+        and c.id = (select id from cases where id = ${caseId} for no key update skip locked)`
     ctx.out.changedCase(caseId)
   }
   if (caseIds.length) ctx.out.changedJob(jobId)
