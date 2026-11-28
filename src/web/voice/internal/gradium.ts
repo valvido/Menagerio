@@ -55,14 +55,44 @@ const openSocket = (pass: VoicePass, url: string) => {
   return new WebSocket(u)
 }
 
+function rmsOf(samples: Float32Array): number {
+  if (samples.length === 0) return 0
+  let sum = 0
+  for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i]
+  return Math.sqrt(sum / samples.length)
+}
+
 export function createGradiumVoice(deps: Deps): Voice {
-  // One output context for the whole page, made on first use (after the guest tapped through to the voice screen).
+  // One output context + analyser for the whole page, made on first use (after the guest tapped through to the voice screen).
   let output: AudioContext | null = null
-  const speaker = () => (output ??= new AudioContext())
+  let outAnalyser: AnalyserNode | null = null
+  let outBuf: Float32Array<ArrayBuffer> | null = null
+  let activeSources = 0
+  let micLevel = 0
+
+  const speaker = () => {
+    if (!output) {
+      output = new AudioContext()
+      outAnalyser = output.createAnalyser()
+      outAnalyser.fftSize = 256
+      outAnalyser.smoothingTimeConstant = 0.78
+      outAnalyser.connect(output.destination)
+      outBuf = new Float32Array(new ArrayBuffer(outAnalyser.fftSize * Float32Array.BYTES_PER_ELEMENT))
+    }
+    return { ctx: output, sink: outAnalyser ?? output.destination }
+  }
 
   return {
     prepare() {
-      void speaker().resume().catch(() => {})
+      void speaker().ctx.resume().catch(() => {})
+    },
+
+    level(): number {
+      if (activeSources > 0 && outAnalyser && outBuf) {
+        outAnalyser.getFloatTimeDomainData(outBuf)
+        return Math.min(1, rmsOf(outBuf) * 4.8)
+      }
+      return micLevel
     },
 
     async listen(handlers: ListenHandlers, options: ListenOptions = {}): Promise<Listening> {
@@ -92,6 +122,7 @@ export function createGradiumVoice(deps: Deps): Voice {
       const stop = () => {
         if (stopped) return
         stopped = true
+        micLevel = 0
         settleFinish('')
         stream.getTracks().forEach((t) => t.stop())
         void context.close().catch(() => {})
@@ -201,6 +232,8 @@ export function createGradiumVoice(deps: Deps): Voice {
       const tap = new AudioWorkletNode(context, 'mic-tap')
       tap.port.onmessage = (event: MessageEvent<Float32Array>) => {
         if (stopped || ws.readyState !== WebSocket.OPEN) return
+        const rms = Math.min(1, rmsOf(event.data) * 7.5)
+        micLevel = micLevel * 0.45 + rms * 0.55
         for (const frame of encode(event.data)) {
           if (ready) sendAudio(frame)
           else if (held.push(frame) > MAX_HELD_FRAMES) held.shift()
@@ -212,7 +245,7 @@ export function createGradiumVoice(deps: Deps): Voice {
     },
 
     speak(text: string): Speaking {
-      const ctx = speaker()
+      const { ctx, sink } = speaker()
       const sources = new Set<AudioBufferSourceNode>()
       let socket: WebSocket | null = null
       let stopped = false
@@ -235,6 +268,8 @@ export function createGradiumVoice(deps: Deps): Voice {
             // Not started yet.
           }
         })
+        activeSources = Math.max(0, activeSources - sources.size)
+        sources.clear()
       }
       const stop = () => {
         if (stopped) return
@@ -295,13 +330,14 @@ export function createGradiumVoice(deps: Deps): Voice {
               buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0)
               const source = ctx.createBufferSource()
               source.buffer = buffer
-              source.connect(ctx.destination)
+              source.connect(sink)
               playAt = Math.max(playAt, ctx.currentTime + 0.05)
               source.start(playAt)
               playAt += buffer.duration
               sources.add(source)
+              activeSources += 1
               source.onended = () => {
-                sources.delete(source)
+                if (sources.delete(source)) activeSources = Math.max(0, activeSources - 1)
                 maybeDone()
               }
             } else if (message?.type === 'end_of_stream') {

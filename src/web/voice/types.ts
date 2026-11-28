@@ -55,4 +55,6 @@ export type Voice = {
   listen(handlers: ListenHandlers, options?: ListenOptions): Promise<Listening>
   /** Speaks `text`. stop() cuts it off (when the guest talks over it). */
   speak(text: string): Speaking
+  /** Live 0..1 audio energy (mic RMS when listening, speaker RMS when speaking) for the orb. */
+  level?(): number
 }
