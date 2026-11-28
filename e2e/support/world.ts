@@ -31,7 +31,17 @@ async function post(request: APIRequestContext, path: string, body?: unknown) {
   return res.json()
 }
 
+/** Fails at once when this situation's events were already handled: they are handled once, so the scenario needs a fresh database. */
+async function requireFresh(situation: 'S01' | 'S02') {
+  const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { count, error } = await db.from('handled_events').select('id', { count: 'exact', head: true }).like('id', `world:${situation}-%`)
+  if (error) throw new Error(`checking for a fresh database failed: ${error.message}`)
+  if (count) throw new Error(`${situation} was already played into this database. Run npm run db:reset before the world scenarios.`)
+}
+
 export const world = {
+  /** Fails unless the situation was never played into this database (run npm run db:reset before the world scenarios). */
+  requireFresh,
   /** Nothing played, the locks as they were, the server's clock back at the snapshot. */
   reset: (request: APIRequestContext) => post(request, 'reset'),
   /** Plays a situation's rows up to `until` ('HH:MM' on Saturday 28 Nov, or an ISO time) and moves the server's clock there. */

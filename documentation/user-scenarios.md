@@ -60,3 +60,55 @@ The data has two kinds of locks: pin pads (`vendor_a`) at gates and house doors,
 ### What can follow
 
 At 00:40 Daniel may write that it's very cold and the shower has no hot water. That is the building heating problem in the same Lindenhof front building (S01), and it becomes its own case.
+
+---
+
+## 2. The heating stops on a cold Saturday
+
+**Based on:** S01 · The heating stops on a cold Saturday
+**Unit:** Lindenhof Loft 31 (`unt-a80ad179fd0b`) · **Reservation:** Anna Zielińska (`rsv-3eeb36b503f1`). Same building: Lindenhof Garden Flat 02, Camille Moreau (`rsv-02979f46a940`)
+**Who takes part:** the guests, the agent, Property Management Berlin (Jonas Albrecht decides, Sophie Wendt on call), Guest Communication (Marek Nowak), Haustechnik Kowalczyk (heating technician)
+
+### The situation
+
+Anna, her partner and their two year old son stay in Lindenhof Loft 31 until Tuesday 1 December. Since the night the gas boiler shows F.28: no heating, no hot water, 15 degrees. The reset from the automatic reply helped for a while, then F.28 came back. At 09:04 Lena from Guest Communication promised a technician and pointed to the spare heater. All of this happened on Booking.com, before the app.
+
+| When | What happens |
+|---|---|
+| Sat 10:20 | Anna, in the app: "Any news? It is getting colder. The heater only warms the living room." |
+| Sat 11:40 | If someone asked Haustechnik Kowalczyk: today 16:00 with the weekend surcharge (180 EUR plus hours), or Monday 08:00 at the normal rate. |
+| Sat 13:30 | Anna: their son has a runny nose; can we book a hotel for tonight? |
+| Sat 16:45 | If the technician came: the ignition electrode is broken, the part arrives Monday. |
+| Sat 17:10 | Anna: cold until Monday? They want to move or get money back. |
+
+**Differs from the data, on purpose.** Three choices for the demo, to show work the data does not combine in one situation:
+- **Camille's heating.** In the data Camille (Garden Flat 02, same back building as Anna) reports black mould (S03), not heating. The data's building heating problem is S04 (Sarah, Balcony 21), but that is the front building, which shares no boiler and no building check with Anna's back building. To show one **multi-unit building check** serving two cases, Camille reports that her heating is off too.
+- **The repair is fixed on Saturday.** In the data the technician finds a broken ignition electrode and the part comes on Monday (16:45). Here the repair is done and checked on Saturday, so the case can be resolved.
+- **The owner is left out.** The owner's out-of-office (12:10) and Monday's call about a new boiler (09:15) only happen if the owner is asked; nothing here asks the owner.
+
+### What Menagerio does
+
+1. **The agent follows the playbook.** It reads what Anna already wrote on the channel, follows "No heating or hot water in the unit", and opens an urgent case and a **repair job** for Property Management Berlin, dispatched to the heating technician, with **decision options**: today 16:00 with the surcharge, or Monday 08:00. Anna reads "We are booking a heating technician."
+2. **Property Management decides.** Jonas chooses today 16:00 in *Decisions*. The technician is booked and Anna is told when he comes. If the options only come with the technician's call, the agent puts them on the job then.
+3. **One building check for several flats.** Camille in Garden Flat 02, same building, writes that her heating is off too (differs from the data, see above). The agent opens her case and one **multi-unit building check** that serves both cases. Sophie, on call, checks the building herself.
+4. **Anna asks for a person.** The case goes to *Needs you* with a handover note: what the agent did and which jobs are open. Marek takes over, sends the agent's draft or his own words, and hands back when the guest has what she needs.
+5. **The repair is checked.** The technician fixes it the same day (differs from the data, see above); Property Management checks the work. Only then is the job done, and the agent asks Anna whether everything works again.
+
+### What each person sees
+
+| Who | Where | What they see |
+|---|---|---|
+| Anna | guest app | Her request "Heating": we are booking a technician, a technician comes today at 16:00, the check of the building, the repair is done, resolved. Never prices or internal notes. |
+| Camille | guest app | Her own request and the building check. Nothing of Anna's case. |
+| Jonas | management app, Decisions | The repair job with its options, the cost and whether the owner must agree. He chooses; the job is his. |
+| Sophie | management app, Team board and field route | The building check, not taken yet; she takes it, goes, reports. She checks the technician's repair. |
+| Marek | admin dashboard | Anna's case in *Needs you* with the handover note and the agent's draft; the case's timeline and jobs. |
+
+### Done when
+
+- The repair is checked by Property Management, and the building check is done.
+- Anna confirmed it is warm again. Her case is resolved, and she sees it.
+
+### What can follow
+
+The hotel request (13:30) and the move or money back (17:10) are decisions for Guest Communication and Guest Experience, handed to a person by the playbook rule. Designing those desks is open (implementation plan, Design gaps).

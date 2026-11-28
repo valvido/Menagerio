@@ -7,7 +7,7 @@ const API_PORT = '8790'
 const NO_PARTNERS = Object.fromEntries(
   ['GEMINI_API_KEY', 'TAVILY_API_KEY', 'VONAGE_API_KEY', 'VONAGE_API_SECRET', 'GRADIUM_API_KEY', 'CLICKHOUSE_URL', 'CLICKHOUSE_USER', 'CLICKHOUSE_PASSWORD'].map((key) => [key, '']),
 )
-const WORLD_SCENARIOS = '**/s02-*.e2e.ts'
+const WORLD_SCENARIOS = '**/s0[12]-*.e2e.ts'
 
 // End-to-end tests live in e2e/ and are named *.e2e.ts so Vitest
 // (which picks up *.test.ts / *.spec.ts) never runs them.
@@ -24,8 +24,19 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: WORLD_SCENARIOS },
-    // Scenarios played by the world player move the server's clock: they run after the others, one at a time.
-    { name: 'world', use: { ...devices['Desktop Chrome'] }, testMatch: WORLD_SCENARIOS, dependencies: ['chromium'], fullyParallel: false },
+    // Scenarios played by the world player move the server's one clock and world: they run after the
+    // others, one file at a time (workers: 1). No retries: the world handles each of its events once
+    // (event ids world:<row>), so a retry after a partial run cannot pass. They need a fresh
+    // npm run db:reset, and say so at the start (e2e/support/world.ts, world.requireFresh).
+    {
+      name: 'world',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: WORLD_SCENARIOS,
+      dependencies: ['chromium'],
+      fullyParallel: false,
+      workers: 1,
+      retries: 0,
+    },
   ],
   webServer: {
     command: 'npm run dev',
