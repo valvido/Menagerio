@@ -58,12 +58,14 @@ export function transcript(lines: readonly CallLineRow[], guestFirstName: string
     })
 }
 
-const LANGUAGES: Record<string, string> = { en: 'English', de: 'German', pl: 'Polish', it: 'Italian', fr: 'French', es: 'Spanish', nl: 'Dutch' }
+const LANGUAGES: Record<string, string> = { en: 'English', de: 'German', pl: 'Polish', it: 'Italian', fr: 'French', es: 'Spanish', nl: 'Dutch', pt: 'Portuguese' }
+
+/** "Italian" for "it"; the code in capitals for a language without a name here. */
+export const languageName = (code: string): string => LANGUAGES[code] ?? code.toUpperCase()
 
 /** "Polish → English", or "English" when the guest speaks English. */
 export function languageLine(code: string): string {
-  const name = LANGUAGES[code] ?? code.toUpperCase()
-  return code === 'en' ? 'English' : `${name} → English`
+  return code === 'en' ? 'English' : `${languageName(code)} → English`
 }
 
 /** A call's length as m:ss (or h:mm:ss). */

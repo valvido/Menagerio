@@ -1,16 +1,19 @@
-import { useMemo, useState } from 'react'
-import { useParams } from 'react-router'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
 import { ApiError, send, type EventToSend } from '../../api'
 import { Attn, Avatar, Card, Display, Mono, Row, SegmentedToggle, Text } from '../../ui'
+import { callsApi } from './callsApi'
 import { CaseJobs } from './CaseJobs'
-import { CaseView } from './CaseView'
+import { CaseView, type DraftChange } from './CaseView'
 import { CaseWorkflow } from './CaseWorkflow'
 import { useAdmin, useCaseThread, type AdminData } from './data'
 import { caseActions } from './logic/caseActions'
 import { casesForDesk, casesInProgress, needsYouQueue, type CaseRow } from './logic/cases'
 import { signInTrouble } from './logic/signIn'
 import { ago } from './logic/time'
-import { caseTimeline, openDraft } from './logic/timeline'
+import { guestLanguage, messagesToTranslate, translatedById } from './logic/language'
+import { caseTimeline, openDraft, type MessageRow } from './logic/timeline'
+import { languageApi } from './languageApi'
 
 type Queue = 'needs' | 'open'
 
@@ -113,6 +116,35 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
   const jobs = data.jobs.filter((j) => jobIds.has(j.id))
   const guestLine = [...thread.events].reverse().find((e) => e.visibility === 'guest')?.guest_line
   const signIn = signInTrouble(thread.events)
+  const language = guestLanguage(thread.messages)
+  const translations = useTranslations(thread.messages, language)
+  const navigate = useNavigate()
+
+  /** Call guest: the call starts in Live assist, yours. */
+  async function callGuest() {
+    setBusy(true)
+    setError(null)
+    const answer = await callsApi.dial(c.id)
+    setBusy(false)
+    if (answer.ok) void navigate(`/admin/assist/${answer.value.call.id}`)
+    else setError(answer.error)
+  }
+
+  /** The agent's draft rewritten: shorter, warmer, or in the guest's language. Null when it could not (the error shows). */
+  async function changeDraft(text: string, how: DraftChange): Promise<string | null> {
+    setError(null)
+    if (how === 'translate') {
+      if (!language) return null
+      const answer = await languageApi.translate([text], language)
+      if (answer.ok) return answer.value.translations[0]?.text ?? null
+      setError(answer.error)
+      return null
+    }
+    const answer = await languageApi.rewrite(text, how)
+    if (answer.ok) return answer.value.text
+    setError(answer.error)
+    return null
+  }
 
   /** Sends one event; true when casework did it, false when it refused or the send failed. */
   async function run(event: EventToSend): Promise<boolean> {
@@ -142,6 +174,8 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
         actions={actions}
         timeline={timeline}
         draft={draft}
+        guestLanguage={language}
+        translations={translations}
         busy={busy}
         error={error}
         onTakeOver={() => void run({ type: 'staff.tookOver', caseId: c.id })}
@@ -149,6 +183,8 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
         onSendDraft={(draftId, edited) => void run({ type: 'draft.sent', caseId: c.id, draftId, ...(edited ? { edited } : {}) })}
         onDismissDraft={(draftId) => void run({ type: 'draft.dismissed', caseId: c.id, draftId })}
         onReply={(text) => void run({ type: 'staff.said', caseId: c.id, text })}
+        onCallGuest={() => void callGuest()}
+        onChangeDraft={changeDraft}
       />
       <aside aria-label="Case details" className="adm-case-side">
         {signIn && (
@@ -209,4 +245,30 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
       </aside>
     </>
   )
+}
+
+/**
+ * The guest's messages in English, by timeline key, when she writes another
+ * language (Admin-Ticket: "translated"). Asked once per set of messages; a
+ * message the model could not translate shows as she wrote it.
+ */
+function useTranslations(messages: readonly MessageRow[], language: string | null): ReadonlyMap<string, string> {
+  const wanted = messagesToTranslate(messages, language)
+  const key = wanted.map((m) => m.id).join(',')
+  const [done, setDone] = useState<{ key: string; english: Map<string, string> }>({ key: '', english: new Map() })
+  useEffect(() => {
+    if (!key) return
+    let live = true
+    void languageApi.translate(wanted.map((m) => m.body), 'en').then((answer) => {
+      if (!live || !answer.ok) return
+      const byId = translatedById(wanted, answer.value.translations)
+      setDone({ key, english: new Map([...byId].map(([id, text]) => [`m-${id}`, text])) })
+    })
+    return () => {
+      live = false
+    }
+    // `key` names exactly the messages in `wanted`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return done.english
 }

@@ -17,9 +17,11 @@ export type CaseActions = {
   answerDraft: boolean
   /** Hand work to a team: open a job for this case. */
   openJob: boolean
+  /** Call the guest in Live assist: the call is yours and you hold the conversation. */
+  callGuest: boolean
 }
 
-const NOTHING = { takeOver: false, handBack: false, reply: false, answerDraft: false, openJob: false }
+const NOTHING = { takeOver: false, handBack: false, reply: false, answerDraft: false, openJob: false, callGuest: false }
 
 export function heldBy(c: Pick<CaseRow, 'taken_over_by_id'>, me: string): HeldBy {
   if (c.taken_over_by_id === null) return 'agent'
@@ -40,6 +42,9 @@ export function heldBy(c: Pick<CaseRow, 'taken_over_by_id'>, me: string): HeldBy
  * - An unverified contact (no reservation, from "Can't get in?") has no chat:
  *   take it over and reach them by phone or email; no replies, drafts or
  *   handing back to the agent.
+ * - Call guest: whoever may answer the guest now or take over from the agent
+ *   (calling takes the conversation over); not while a colleague holds it, and
+ *   not an unverified contact, who has no stay to call.
  */
 export function caseActions(
   c: Pick<CaseRow, 'status' | 'taken_over_by_id'> & { reservation_resource_id?: string | null },
@@ -51,9 +56,9 @@ export function caseActions(
   if (c.reservation_resource_id === null) return { heldBy: held, ...NOTHING, takeOver: held !== 'me', openJob: true }
   switch (held) {
     case 'agent':
-      return { heldBy: held, ...NOTHING, takeOver: true, openJob: true }
+      return { heldBy: held, ...NOTHING, takeOver: true, openJob: true, callGuest: true }
     case 'me':
-      return { heldBy: held, takeOver: false, handBack: true, reply: true, answerDraft: true, openJob: true }
+      return { heldBy: held, takeOver: false, handBack: true, reply: true, answerDraft: true, openJob: true, callGuest: true }
     case 'colleague':
       return { heldBy: held, ...NOTHING, takeOver: true, openJob: true }
   }

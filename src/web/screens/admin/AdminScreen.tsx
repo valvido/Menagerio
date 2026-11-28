@@ -41,7 +41,7 @@ import { useRun } from './useRun'
  *   /admin/cases/:id    One case: conversation, timeline, jobs
  *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
  *   /admin/moves/:id?   Moves: Guest Experience sends the refunds guests said yes to (Central Ops decides in /central-ops/moves)
- *   /admin/work         Work by team
+ *   /admin/work(/:teamId)  Work by team, or one team's column (the sidebar's Teams)
  *   /admin/workflows    Workflows: the list, the agent's drafts to approve
  *   /admin/workflows/:id One workflow: canvas and builder chat, versions, runs
  *   /admin/playbook     Playbook rules, learned rules to approve
@@ -67,7 +67,8 @@ function AdminShell() {
   const { me, connection } = data
   const mine = casesForDesk(me.desk, me.teamId, data)
   const counts = overviewCounts(mine, me.personId, data.now)
-  const openJobs = workByTeam(data.jobs, DEFAULT_FILTER, data.now).reduce((n, t) => n + t.open, 0)
+  const teamColumns = workByTeam(data.jobs, DEFAULT_FILTER, data.now)
+  const openJobs = teamColumns.reduce((n, t) => n + t.open, 0)
   const team = data.people.get(me.teamId)
   const liveConversations = conversations(data.messages, data.cases).filter((c) => isLive(c, data.now)).length
   const agents = useAgents()
@@ -84,7 +85,7 @@ function AdminShell() {
     { to: TRACKER, label: me.desk === 'guest_experience' ? 'All cases' : 'Cases', icon: 'cases', count: openCaseCount(data.cases) },
     ...(me.desk === 'guest_experience' ? [{ to: '/admin/moves', label: 'Moves', icon: 'forward', count: movesFor(data.jobs, me.teamId).length } as const] : []),
     { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations },
-    { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
+    { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs, end: true },
     // The dot while a call rings or you are on one.
     { to: '/admin/assist', label: 'Live assist', icon: 'call', ...(callIsOn(data.calls, me.personId) ? { count: <span aria-label="Call on">●</span>, countTone: 'hl' as const } : {}) },
     // The dot while a call rings for you at night.
@@ -92,10 +93,18 @@ function AdminShell() {
     { to: '/admin/workflows', label: 'Workflows', icon: 'workflows' },
     { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
   ]
+  // Teams (Nav-Admin): each team with jobs and how many are open, opening Work by team on that team.
+  const sections = [
+    {
+      title: 'Teams',
+      items: teamColumns.map((t) => ({ to: `/admin/work/${encodeURIComponent(t.teamId)}`, label: teamLabel(data.people.get(t.teamId)?.name ?? t.teamId), count: t.open })),
+    },
+  ]
 
   return (
     <AdminLayout
       nav={nav}
+      sections={sections}
       tools={<DemoLauncher opens="up" />}
       sidebarTop={
         controlsAgent ? (
@@ -131,6 +140,7 @@ function AdminShell() {
         <Route path="moves" element={<MovesScreen />} />
         <Route path="moves/:jobId" element={<MovesScreen />} />
         <Route path="work" element={<WorkByTeamScreen />} />
+        <Route path="work/:teamId" element={<WorkByTeamScreen />} />
         <Route path="workflows" element={<WorkflowsScreen />} />
         <Route path="workflows/:id" element={<WorkflowScreen />} />
         <Route path="playbook" element={<PlaybookScreen />} />

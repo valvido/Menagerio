@@ -4,11 +4,15 @@
 import { useState, type FormEvent } from 'react'
 import { Avatar, Bubble, Button, Card, CaseStatusPill, Display, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
 import type { Stay } from './data'
+import { languageLine, languageName } from './logic/calls'
 import type { CaseActions } from './logic/caseActions'
 import type { CaseRow } from './logic/cases'
 import { NEEDS_YOU_REASON } from './logic/labels'
 import { clockTime } from './logic/time'
 import type { MessageRow, TimelineItem } from './logic/timeline'
+
+/** How a colleague asks the agent to change its draft: Shorter, Warmer, or into the guest's language. */
+export type DraftChange = 'shorter' | 'warmer' | 'translate'
 
 export type CaseViewProps = {
   c: CaseRow
@@ -20,6 +24,10 @@ export type CaseViewProps = {
   timeline: TimelineItem[]
   /** The agent's open draft, offered once you hold the conversation. */
   draft: MessageRow | null
+  /** The language the guest writes in (ISO 639-1); null when unsure. */
+  guestLanguage: string | null
+  /** The guest's messages in English, by timeline key, when she writes another language. */
+  translations: ReadonlyMap<string, string>
   busy: boolean
   error: string | null
   onTakeOver(): void
@@ -28,6 +36,10 @@ export type CaseViewProps = {
   onSendDraft(draftId: string, edited: string | undefined): void
   onDismissDraft(draftId: string): void
   onReply(text: string): void
+  /** Call guest: starts a call in Live assist. */
+  onCallGuest(): void
+  /** The draft's text changed by the agent; null when it could not. */
+  onChangeDraft(text: string, how: DraftChange): Promise<string | null>
 }
 
 export function CaseView(props: CaseViewProps) {
@@ -44,10 +56,16 @@ export function CaseView(props: CaseViewProps) {
           <Text size="sm" tone="sec">
             {c.id} · {guest}
             {stay ? ` · ${stay.unitName}` : ''}
+            {props.guestLanguage ? ` · ${languageLine(props.guestLanguage)}` : ''}
           </Text>
         </span>
         <CaseStatusPill status={c.status} />
         <UrgencyPill urgency={c.urgency} />
+        {actions.callGuest && (
+          <Button size="sm" disabled={props.busy} onClick={props.onCallGuest}>
+            Call guest
+          </Button>
+        )}
         {actions.takeOver && (
           <Button variant="primary" size="sm" disabled={props.busy} onClick={props.onTakeOver}>
             {actions.heldBy === 'colleague' ? `Take over from ${holderName ?? 'a colleague'}` : 'Take over'}
@@ -69,7 +87,7 @@ export function CaseView(props: CaseViewProps) {
       <ol className="adm-thread" aria-label="Conversation and timeline">
         {props.timeline.map((item) => (
           <li key={item.key} className="adm-thread-item">
-            <TimelineEntry item={item} />
+            <TimelineEntry item={item} english={props.translations.get(item.key)} language={props.guestLanguage} />
           </li>
         ))}
         {c.handover_note && (
@@ -102,7 +120,7 @@ export function CaseView(props: CaseViewProps) {
   )
 }
 
-function TimelineEntry({ item }: { item: TimelineItem }) {
+function TimelineEntry({ item, english, language }: { item: TimelineItem; english: string | undefined; language: string | null }) {
   if (item.type === 'event') {
     return (
       <SysLine>
@@ -119,7 +137,7 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
       </SysLine>
     )
   }
-  const label = [item.author, item.internal ? 'internal' : null, item.draft ? `draft ${item.draft}` : null, clockTime(item.at)]
+  const label = [item.author, english ? 'translated' : null, item.internal ? 'internal' : null, item.draft ? `draft ${item.draft}` : null, clockTime(item.at)]
     .filter(Boolean)
     .join(' · ')
   return (
@@ -128,8 +146,13 @@ function TimelineEntry({ item }: { item: TimelineItem }) {
         {label}
       </Text>
       <Bubble from={item.from === 'guest' ? 'guest' : item.from === 'agent' ? 'agent' : 'human'} className={item.draft ? 'adm-draft' : undefined}>
-        {item.body}
+        {english ?? item.body}
       </Bubble>
+      {english && (
+        <Text size="xs" tone="muted" lang={language ?? undefined}>
+          {item.body}
+        </Text>
+      )}
     </div>
   )
 }
@@ -141,8 +164,21 @@ function Composer(props: CaseViewProps) {
   return null
 }
 
-function DraftComposer({ draft, myName, busy, onSendDraft, onDismissDraft }: CaseViewProps & { draft: MessageRow }) {
+function DraftComposer({ draft, myName, busy, guestLanguage, onSendDraft, onDismissDraft, onChangeDraft }: CaseViewProps & { draft: MessageRow }) {
   const [text, setText] = useState(draft.body)
+  const [changing, setChanging] = useState<DraftChange | null>(null)
+  const change = async (how: DraftChange) => {
+    if (!text.trim()) return
+    setChanging(how)
+    const changed = await onChangeDraft(text.trim(), how)
+    setChanging(null)
+    if (changed) setText(changed)
+  }
+  const changes: { how: DraftChange; label: string }[] = [
+    { how: 'shorter', label: 'Shorter' },
+    { how: 'warmer', label: 'Warmer' },
+    ...(guestLanguage && guestLanguage !== 'en' ? [{ how: 'translate' as const, label: languageName(guestLanguage) }] : []),
+  ]
   const edited = text.trim() !== draft.body.trim()
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -153,10 +189,17 @@ function DraftComposer({ draft, myName, busy, onSendDraft, onDismissDraft }: Cas
     <form className="adm-composer" onSubmit={submit} aria-label="Answer with the draft">
       <TextArea label="Agent draft" hint="Edit before sending. Internal until you send it." rows={4} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="adm-between">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDismissDraft(draft.id)}>
-          Dismiss draft
-        </Button>
-        <Button type="submit" variant="primary" disabled={busy || !text.trim()}>
+        <span className="adm-row-8 adm-wrap" role="group" aria-label="Change the draft">
+          {changes.map((c) => (
+            <Button key={c.how} size="sm" disabled={busy || changing !== null || !text.trim()} onClick={() => void change(c.how)}>
+              {changing === c.how ? `${c.label}…` : c.label}
+            </Button>
+          ))}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onDismissDraft(draft.id)}>
+            Dismiss draft
+          </Button>
+        </span>
+        <Button type="submit" variant="primary" disabled={busy || changing !== null || !text.trim()}>
           Send as {firstName(myName)}
         </Button>
       </div>
