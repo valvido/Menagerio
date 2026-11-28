@@ -84,3 +84,7 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) {
   .ar .ui-typing > span { animation: none; opacity: .7; }
 }
+/* Workflow canvas: a node is a button; groups of controls are fieldsets. */
+.ar .ui-node { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.ar .ui-fieldgroup { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ar .ui-fieldgroup > legend { padding: 0; margin-bottom: 6px; }

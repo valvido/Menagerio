@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router'
 import type { Tables } from '../../../domain/db.types'
 import { mayDecideLearnedRules } from '../../../domain/teams'
 import { useLive } from '../../live'
-import { Attn, Button, Chip, Display, Mono, Orb, Panel, Pill, SegmentedToggle, Tag, Text } from '../../ui'
+import { Attn, Button, ButtonLink, Chip, Display, Mono, Orb, Panel, Pill, SegmentedToggle, Tag, Text } from '../../ui'
 import { BrainView } from './BrainView'
 import { useAdmin } from './data'
 import { RULE_CATEGORY } from './logic/labels'
@@ -40,6 +40,7 @@ type View = (typeof VIEWS)[number]['value']
 export function PlaybookScreen() {
   const { me } = useAdmin()
   const rules = useLive('rules', { order: { column: 'title' } })
+  const workflows = useLive('workflows')
   const [category, setCategory] = useState<Category>('all')
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('rule')
@@ -92,7 +93,7 @@ export function PlaybookScreen() {
           </Text>
         )
       ) : (
-        <RulesView {...{ loading: rules.loading, waiting, categories, shown, selected, category, setCategory, busy, error, canDecide, decide }} />
+        <RulesView {...{ loading: rules.loading, waiting, categories, shown, selected, category, setCategory, busy, error, canDecide, decide, workflows: workflows.rows }} />
       )}
     </>
   )
@@ -110,9 +111,11 @@ type RulesViewProps = {
   error: string | null
   canDecide: boolean
   decide: (rule: Rule, decision: 'approve' | 'reject') => Promise<void>
+  /** Workflows, to link a rule to the one it runs as. */
+  workflows: Tables<'workflows'>[]
 }
 
-function RulesView({ loading, waiting, categories, shown, selected, category, setCategory, busy, error, canDecide, decide }: RulesViewProps) {
+function RulesView({ loading, waiting, categories, shown, selected, category, setCategory, busy, error, canDecide, decide, workflows }: RulesViewProps) {
   return (
     <>
 
@@ -209,6 +212,20 @@ function RulesView({ loading, waiting, categories, shown, selected, category, se
             <RuleBlock label="Agent does" text={selected.agent_does} />
             {selected.tell_guest && <RuleBlock label="Tell the guest" text={selected.tell_guest} />}
             {selected.hand_to_person && <RuleBlock label="Hand to a person" text={selected.hand_to_person} />}
+            {workflows
+              .filter((w) => w.rule_id === selected.id)
+              .map((w) => (
+                <div key={w.id} className="adm-rule-block">
+                  <Mono size="sm" className="muted">
+                    Runs as
+                  </Mono>
+                  <span>
+                    <ButtonLink to={`/admin/workflows/${w.id}`} size="sm">
+                      Workflow · {w.name} →
+                    </ButtonLink>
+                  </span>
+                </div>
+              ))}
           </Panel>
         )}
       </div>
