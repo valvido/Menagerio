@@ -1,5 +1,6 @@
 // Events from outside: smart locks, outside companies and building
 // management, and timers. Package 8 plays them from Arbio's situations.
+import { readAnswer } from '../../../domain/building/index.ts'
 import { isClosed, type JobStatus } from '../../../domain/jobs/index.ts'
 import { berlinDate } from '../../../domain/time/index.ts'
 import { openLockJob, wakeAgent } from './agent.ts'
@@ -85,7 +86,16 @@ export async function partnerReported(ctx: Ctx<EventOf<'partner.reported'>>) {
   )
   if (event.jobId) ctx.out.changedJob(event.jobId)
   if (event.caseId) ctx.out.changedCase(event.caseId)
-  const trigger = { kind: 'partner_report', from: event.from, channel: event.channel, text: event.text, jobId: event.jobId ?? null } as const
+  // Only the building service's own event carries the building management's answer for the guest; a partner's text that merely starts the same way does not.
+  const fromBuilding = event.actor.kind === 'system' && event.actor.source === 'building' ? readAnswer(event.text) : null
+  const trigger = {
+    kind: 'partner_report',
+    from: event.from,
+    channel: event.channel,
+    text: event.text,
+    jobId: event.jobId ?? null,
+    ...(fromBuilding ? { buildingAnswer: fromBuilding } : {}),
+  } as const
   if (kase && kase.status !== 'resolved') {
     wakeAgent(ctx, { trigger, reservationId: kase.reservation_resource_id, caseId: event.caseId! })
   }

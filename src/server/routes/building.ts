@@ -44,7 +44,8 @@ export function buildingRoutes(deps: { sessions: Pick<Sessions, 'actorFor'>; bui
 
   /** Counts the request against the caller's address; a response when over the limit. */
   const limited = (c: Context) => {
-    const ip = c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || c.req.header('x-real-ip') || 'unknown'
+    // The last hop is the one our proxy added; the first can be anything the client sent.
+    const ip = c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim() || c.req.header('x-real-ip') || 'unknown'
     const waitMs = limiter.begin(`building-reply:${ip}`)
     if (!waitMs) return null
     c.header('retry-after', String(Math.ceil(waitMs / 1000)))

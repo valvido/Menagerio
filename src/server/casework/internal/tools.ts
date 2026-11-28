@@ -4,7 +4,7 @@
 import { z } from 'zod'
 import { tool } from './tool.ts'
 import { describeCallForTimeline, type Controls } from '../../../domain/agents/index.ts'
-import { readAnswer } from '../../../domain/building/index.ts'
+import { guestLineFor } from '../../../domain/building/index.ts'
 import { decisionOptionsSchema, type JobDraft, type JobUpdate, type Refusal } from '../../../domain/events/index.ts'
 import type { Limits, Outcome } from '../../../domain/workflows/index.ts'
 import type { AgentContext, ToolCall, Trigger } from '../../agent/index.ts'
@@ -170,15 +170,18 @@ const reply = tool({
   description: 'Write to the guest. While a colleague holds the conversation this becomes a draft for them.',
   parameters: z.object({ text }),
   whileColleagueHolds: 'run',
-  async run(ctx, { text: body }) {
+  async run(ctx, { text: written }) {
     const { session } = ctx
     // A lock's or an outside company's report never reaches the guest straight away: prices and internal
     // details stay with colleagues, who can pass on what the guest needs. The building management's answer
     // to our emergency email (package 22) is the exception: the guests are told when it should work again.
-    const buildingAnswer = session.trigger.kind === 'partner_report' && readAnswer(session.trigger.text) !== null
+    const buildingAnswer = session.trigger.kind === 'partner_report' ? session.trigger.buildingAnswer : undefined
     if (!session.stay || session.trigger.kind === 'device' || (session.trigger.kind === 'partner_report' && !buildingAnswer) || session.trigger.kind === 'job_timer') {
-      return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
+      return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${written}`, {})
     }
+    // The building management's answer reaches the guest in our own words: the company's name, person and
+    // note (free text from whoever holds the reply link) never reach the model's reply to the guest.
+    const body = buildingAnswer ? guestLineFor(buildingAnswer) : written
     if (session.mode === 'draft' && session.kase) return writeDraft(ctx, session.kase, session.stay.reservationId, body)
     const channel = session.trigger.kind === 'guest_message' ? session.trigger.channel : 'chat'
     await insertMessage(

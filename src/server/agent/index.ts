@@ -2,6 +2,7 @@
 // what it knows about a case and the tools it may use; the model answers with
 // the tool calls it proposes. Casework checks every call before it acts.
 import type { z } from 'zod'
+import type { ReplyStatus } from '../../domain/building/index.ts'
 import type { AgentLevel, Limits } from '../../domain/workflows/index.ts'
 import { geminiModel } from './internal/gemini.ts'
 import { scriptedModel } from './internal/scripted.ts'
@@ -23,7 +24,18 @@ export type Trigger =
   /** A smart lock reported a problem. */
   | { kind: 'device'; lockName: string; report: 'battery_critical' | 'code_used' | 'unreachable'; batteryLevel: number | null }
   /** An outside company called, texted or emailed about the case, e.g. a technician offering times for a job. */
-  | { kind: 'partner_report'; from: string; channel: 'phone' | 'sms' | 'email'; text: string; jobId: string | null }
+  | {
+      kind: 'partner_report'
+      from: string
+      channel: 'phone' | 'sms' | 'email'
+      text: string
+      jobId: string | null
+      /**
+       * Set only when our own building service reported the building management's answer
+       * (actor system/building), never from the text: the one partner report the guest hears.
+       */
+      buildingAnswer?: { status: ReplyStatus; when: string | null }
+    }
   /** A job serving the case ran past its due time, or an urgent or high job nobody took within 15 minutes. */
   | { kind: 'job_timer'; jobId: string; jobTitle: string; reason: 'overdue' | 'not_taken' }
   /** A workflow step's wait ran out (or the workflow ran too long), and the run goes on. */
