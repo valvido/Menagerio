@@ -27,7 +27,21 @@ export function isCurrent(reservation: ReservationForSignIn, today: string): boo
  * "HM93 TZX QF8" and "DIR 90257" match "HM93TZXQF8" and "DIR-90257".
  */
 export function normalizeBookingCode(code: string): string {
-  return code.toUpperCase().replace(/[\s\-–—_.]/g, '')
+  return code.toUpperCase().replace(BOOKING_CODE_SEPARATORS, '')
+}
+
+const BOOKING_CODE_SEPARATORS = /[\s\-–—_.]/g
+
+/**
+ * A case-insensitive Postgres regex for the stored booking codes that
+ * normalize to the same code as `code`, so the database hands back only those
+ * rows instead of every current reservation. Null when no stored code can
+ * match (stored codes are letters, digits and separators).
+ */
+export function bookingCodePattern(code: string): string | null {
+  const normalized = normalizeBookingCode(code)
+  if (!/^[A-Z0-9]+$/.test(normalized)) return null
+  return `^${[...normalized].join('[-–—_.[:space:]]*')}$`
 }
 
 // Letters NFKD does not split into a base letter and a mark.

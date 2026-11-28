@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fixedClock, type FixedClock } from '../../clock/index.ts'
 import { createSessions, type AttemptLimits } from '../../sessions/index.ts'
-import { createServiceClient } from '../../supabase/index.ts'
+import { createServiceClient, type Db } from '../../supabase/index.ts'
 import { sessionRoutes } from '../session.ts'
 
 // Runs against the local Supabase with Arbio's data loaded (npm run db:reset).
@@ -34,10 +34,21 @@ let anonymousToken: string
 let clock: FixedClock
 let app: Hono
 
-const build = (limits?: AttemptLimits) => {
+const build = (limits?: AttemptLimits, db: Db = createServiceClient()) => {
   clock = fixedClock()
-  app = new Hono().route('/', sessionRoutes(createSessions({ db: createServiceClient(), clock, limits })))
+  app = new Hono().route('/', sessionRoutes(createSessions({ db, clock, limits })))
 }
+
+/**
+ * The server's client, but the database hands back at most one row per read,
+ * as it hands back at most max_rows (1000) once Arbio has more current
+ * reservations than that.
+ */
+const oneRowPerRead = () =>
+  createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { 'Range-Unit': 'items', Range: '0-0' } },
+  }) as unknown as Db
 
 const post = (body: unknown, token: string | null = anonymousToken) =>
   app.request('/session/guest', {
@@ -66,6 +77,16 @@ describe('POST /session/guest', () => {
       body: { reservationId: DANIEL.reservationId },
       claims: { is_anonymous: true, app_metadata: { role: 'guest', reservation_id: DANIEL.reservationId } },
     })
+  })
+
+  it('a guest signs in even when there are more current reservations than one read returns', async () => {
+    build(undefined, oneRowPerRead())
+    const daniel = await post(DANIEL)
+    const lund = await post({ bookingCode: 'dir 90257', lastName: 'lund' }) // stored as DIR-90257
+    expect([await daniel.json(), await lund.json()]).toEqual([
+      { reservationId: DANIEL.reservationId },
+      { reservationId: 'rsv-c3c3c18f9dec' },
+    ])
   })
 
   it.each([

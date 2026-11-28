@@ -35,7 +35,9 @@ coverage
 .claude/settings.local.json
 
 # Arbio mock data (shared outside git), and the seed built from it
+# data/ for the folder in the main checkout, /data for the symlink in a worktree
 data/
+/data
 supabase/seed.sql
 
 # Playwright
