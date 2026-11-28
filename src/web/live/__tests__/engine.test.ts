@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { byColumn, createLive, mergeRow, type LiveState, type RowChange, type RowRules, type Transport } from '../engine.ts'
+import { byColumn, createLive, keepJoined, mergeRow, type ChannelEvents, type LiveState, type RowChange, type RowRules, type Transport } from '../engine.ts'
 
 type Msg = { id: string; body: string; at: string; visibility: 'guest' | 'internal' }
 
@@ -195,5 +195,82 @@ describe('keeping a query live', () => {
     t.loads[1].resolve(['new'])
     await settle()
     expect(states[states.length - 1].value).toEqual(['new'])
+  })
+})
+
+// Realtime answers a join first and subscribes to the tables after. When that
+// fails it only sends a system message: the channel stays joined but silent.
+describe('keeping a channel joined', () => {
+  function startChannel() {
+    const opened: { events: ChannelEvents; closed: boolean }[] = []
+    const timers: { ms: number; run(): void; cancelled: boolean }[] = []
+    const statuses: boolean[] = []
+    const stop = keepJoined(
+      (events) => {
+        const channel = { events, closed: false }
+        opened.push(channel)
+        return { close: () => void (channel.closed = true) }
+      },
+      (up) => statuses.push(up),
+      (run, ms) => {
+        const timer = { ms, run, cancelled: false }
+        timers.push(timer)
+        return () => void (timer.cancelled = true)
+      },
+    )
+    const current = () => opened[opened.length - 1].events
+    return { opened, timers, statuses, stop, current }
+  }
+
+  it('a channel whose tables Realtime refused is not live, and joins again', () => {
+    const { opened, timers, statuses, current } = startChannel()
+    current().joined(true)
+    current().refused()
+    expect({ statuses, closed: opened[0].closed, waits: timers.map((t) => t.ms) }).toEqual({ statuses: [true, false], closed: true, waits: [1000] })
+    timers[0].run()
+    current().joined(true)
+    expect({ channels: opened.length, statuses }).toEqual({ channels: 2, statuses: [true, false, true] })
+  })
+
+  it('waits longer after each refusal, at most 30 seconds, and starts over once live', () => {
+    const { timers, current } = startChannel()
+    for (let i = 0; i < 7; i++) {
+      current().refused()
+      timers[timers.length - 1].run()
+    }
+    current().joined(true)
+    current().refused()
+    expect(timers.map((t) => t.ms)).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000, 1000])
+  })
+
+  it('a channel that drops is reported down and left to reconnect on its own', () => {
+    const { opened, timers, statuses, current } = startChannel()
+    current().joined(true)
+    current().joined(false)
+    expect({ statuses, channels: opened.length, timers: timers.length }).toEqual({ statuses: [true, false], channels: 1, timers: 0 })
+  })
+
+  it('stopping closes the channel, cancels a pending join and ignores what still arrives', () => {
+    const { opened, timers, statuses, stop } = startChannel()
+    const first = opened[0].events
+    first.refused()
+    stop()
+    first.joined(true)
+    expect({ statuses, cancelled: timers[0].cancelled, closed: opened[0].closed, channels: opened.length }).toEqual({
+      statuses: [false],
+      cancelled: true,
+      closed: true,
+      channels: 1,
+    })
+  })
+
+  it('a refusal from a channel already replaced changes nothing', () => {
+    const { opened, timers, statuses, current } = startChannel()
+    const first = current()
+    first.refused()
+    timers[0].run()
+    first.refused()
+    current().joined(true)
+    expect({ statuses, channels: opened.length, timers: timers.length }).toEqual({ statuses: [false, true], channels: 2, timers: 1 })
   })
 })

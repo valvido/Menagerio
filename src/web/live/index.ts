@@ -5,8 +5,9 @@
 //   useLive('messages', { filter: { reservation_resource_id: id }, order: { column: 'created_at' } })
 //   useLiveQuery('requests', loadRequests, [{ table: 'events' }])
 //
-// Tables outside the Realtime publication (cases, jobs, job_members, messages,
-// events, case_jobs and rules are in it) load once and never change.
+// Tables outside the Realtime publication (`alter publication supabase_realtime`
+// in supabase/migrations) load once and never change; Realtime refuses them,
+// so their connection never shows live.
 
 export { useLive, useLiveQuery } from './internal/hooks.ts'
 export type { LiveOptions, LiveRows, LiveValue, Row, Table, Watch } from './internal/hooks.ts'

@@ -195,3 +195,65 @@ export function byColumn<R>(column: keyof R, ascending: boolean, key: (row: Part
     return kx === ky ? 0 : kx < ky ? -1 : 1
   }
 }
+
+// Channels ---------------------------------------------------------------------------
+
+/** What one joined Realtime channel reports. */
+export type ChannelEvents = {
+  /** The join came up (true) or went down (false); the client rejoins a dropped channel by itself. */
+  joined(up: boolean): void
+  /** Realtime refused to send changes for the channel's tables. It stays joined but silent, and never recovers on its own. */
+  refused(): void
+}
+
+/** Runs `run` after `ms` milliseconds; returns the function that cancels it. */
+export type Schedule = (run: () => void, ms: number) => () => void
+
+const FIRST_RETRY_MS = 1000
+const LAST_RETRY_MS = 30_000
+
+/**
+ * Keeps a channel joined and says whether its changes flow. Realtime answers
+ * a join before it subscribes to the tables, and when that subscription fails
+ * (a table not in the publication, the database restarting) it only sends a
+ * system message: the join still counts as up. Such a channel is reported
+ * down, closed and opened again, after 1 s, then twice as long each time up
+ * to 30 s, back to 1 s once a join comes up. Returns the function that stops.
+ */
+export function keepJoined(open: (events: ChannelEvents) => { close(): void }, status: (up: boolean) => void, schedule: Schedule): () => void {
+  let stopped = false
+  let attempt = 0
+  let channel: { close(): void } | null = null
+  /** The events of the open channel; a replaced channel's events are ignored. */
+  let current: ChannelEvents | null = null
+  let cancel: (() => void) | null = null
+
+  const join = () => {
+    cancel = null
+    const events: ChannelEvents = {
+      joined(up) {
+        if (stopped || events !== current) return
+        if (up) attempt = 0
+        status(up)
+      },
+      refused() {
+        if (stopped || events !== current) return
+        status(false)
+        channel?.close()
+        channel = null
+        current = null
+        cancel = schedule(join, Math.min(FIRST_RETRY_MS * 2 ** attempt++, LAST_RETRY_MS))
+      },
+    }
+    current = events
+    channel = open(events)
+  }
+  join()
+
+  return () => {
+    stopped = true
+    cancel?.()
+    channel?.close()
+    channel = null
+  }
+}
