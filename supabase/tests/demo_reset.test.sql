@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(19);
+select plan(20);
 
 create function pg_temp.as_server() returns void language sql as $$
   select set_config('request.jwt.claims', '{"role": "service_role"}', true);
@@ -59,10 +59,29 @@ select is((select count(*) from cases)::int > 0, true, 'a refused reset changes 
 
 -- Reset ----------------------------------------------------------------------------
 
+-- Realtime streams every deleted row to the screens and stops delivering changes for a while once
+-- too many arrive at once (MessagePerSecondRateLimitReached): the day's rows must go without row deletes.
+select pg_temp.as_postgres();
+create temporary table row_deletes (tbl text);
+grant insert on row_deletes to service_role;
+create function pg_temp.count_row_delete() returns trigger language plpgsql as $$
+begin
+  insert into row_deletes values (tg_table_name);
+  return old;
+end $$;
+create trigger count_row_delete after delete on cases for each row execute function pg_temp.count_row_delete();
+create trigger count_row_delete after delete on messages for each row execute function pg_temp.count_row_delete();
+create trigger count_row_delete after delete on case_jobs for each row execute function pg_temp.count_row_delete();
+select pg_temp.as_server();
+
 select set_config('menagerio.world', 'on', true);
 select lives_ok('select private.reset_demo_day()', 'the server running the world resets the day');
 select pg_temp.as_postgres();
 
+select is((select count(*) from row_deletes)::int, 0, 'the played day goes without a row delete per row, so Realtime is not flooded');
+drop trigger count_row_delete on cases;
+drop trigger count_row_delete on messages;
+drop trigger count_row_delete on case_jobs;
 select is((select count(*) from cases)::int, 0, 'no cases');
 select is((select count(*) from jobs)::int + (select count(*) from case_jobs)::int + (select count(*) from job_members)::int, 0, 'no jobs');
 select is((select count(*) from messages)::int, 0, 'no messages');

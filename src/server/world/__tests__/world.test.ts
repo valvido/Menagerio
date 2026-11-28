@@ -9,7 +9,7 @@ import { createWorld, type Condition, type SeededDay, type WorldFacts, type Worl
 
 const STUDIO_11_LOCK = 'sml-a8eb8ee4c426'
 
-function setup(options: { holds?: Partial<Record<Condition, boolean>>; script?: WorldRow[]; withCase?: boolean; day?: SeededDay } = {}) {
+function setup(options: { holds?: Partial<Record<Condition, boolean>>; script?: WorldRow[]; withCase?: boolean; day?: SeededDay; pause?: () => Promise<void> } = {}) {
   const clock = fixedClock(SNAPSHOT)
   const locks = simulatedLocks({
     store: memoryLockStore([
@@ -30,7 +30,7 @@ function setup(options: { holds?: Partial<Record<Condition, boolean>>; script?: 
     target: async () => (options.withCase === false ? { caseId: null, jobId: null } : { caseId: 'C-1', jobId: 'J-1' }),
     holds: async (condition) => options.holds?.[condition] ?? false,
   }
-  const world = createWorld({ casework, locks, clock, facts, ...(options.script ? { script: options.script } : {}), ...(options.day ? { day: options.day } : {}) })
+  const world = createWorld({ casework, locks, clock, facts, ...(options.script ? { script: options.script } : {}), ...(options.day ? { day: options.day } : {}), ...(options.pause ? { pause: options.pause } : {}) })
   return { world, sent, clock, locks }
 }
 
@@ -167,4 +167,12 @@ it('when the database cannot be reset, nothing is: the played events, the clock 
   const before = { played: world.state().played.length, clock: clock.now(), lock: await locks.status(STUDIO_11_LOCK) }
   await expect(world.reset()).rejects.toThrow('no seed to return to')
   expect({ played: world.state().played.length, clock: clock.now(), lock: await locks.status(STUDIO_11_LOCK) }).toEqual(before)
+})
+
+it('playing several rows in one go pauses between them, never before the first, so Realtime keeps up', async () => {
+  const rowsDoneAtPause: number[] = []
+  let world: ReturnType<typeof setup>['world'] | null = null
+  world = setup({ pause: async () => void rowsDoneAtPause.push(world!.state().played.length) }).world
+  const played = await world.playUntil(SAT_2346, { situation: 'S02' })
+  expect(rowsDoneAtPause).toEqual(played.slice(1).map((_, i) => i + 1))
 })

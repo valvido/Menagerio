@@ -59,6 +59,12 @@ export function createWorld(deps: {
   script?: WorldRow[]
   /** Where reset puts the clock: the snapshot, Sat 28 Nov 2026 10:00 in Berlin. */
   start?: Date
+  /**
+   * Awaited between two rows of one playUntil. The server waits a little: played at full speed,
+   * a stretch of rows writes more than Realtime passes on per second (100 locally), and Realtime
+   * then stops sending changes to the screens for about 30 seconds.
+   */
+  pause?: () => Promise<void>
 }): World {
   const { casework, locks, clock, facts } = deps
   // Time order; rows at the same time keep the script's order.
@@ -133,6 +139,7 @@ export function createWorld(deps: {
         const out: Played[] = []
         for (const row of remaining(options.situation)) {
           if (new Date(row.at) > until) break
+          if (out.length) await deps.pause?.()
           out.push(await play(row))
         }
         moveClockTo(until)

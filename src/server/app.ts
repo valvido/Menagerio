@@ -42,6 +42,9 @@ import { tryWorkflow } from './workflow-try/index.ts'
  * Function, where a scheduler calls GET /api/timers/tick instead. Both hand it
  * the environment.
  */
+/** Between two rows the world plays in one go: keeps Realtime under its 100 changes per second. */
+const WORLD_PAUSE_MS = 1000
+
 export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // CLOCK_FIXED_AT (an ISO time) freezes the server's clock, e.g. at the snapshot for a demo.
   const clock = env.CLOCK_FIXED_AT ? fixedClock(env.CLOCK_FIXED_AT) : systemClock
@@ -72,7 +75,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // Timers send time.passed into casework. Built here, started by whoever runs the app.
   const timers = createTimers({ pg, casework, clock })
   // The world player plays Arbio's situations into the real database: only for a demo or e2e (WORLD=on, with CLOCK_FIXED_AT).
-  const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg), day: databaseSeededDay(pg) }) : null
+  const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg), day: databaseSeededDay(pg), pause: () => new Promise((done) => setTimeout(done, WORLD_PAUSE_MS)) }) : null
   // "Can't get in?" on the sign-in page: help for someone who cannot sign in.
   const helpdesk = createHelpdesk({ sessions, casework, clock })
   const stay = createStay({ db, clock })

@@ -2,7 +2,7 @@
 --
 -- private.reset_demo_day() returns Menagerio's own data to the seeded state:
 -- cases, jobs and everything hanging off them, messages, events, handled
--- events, notifications, workflow runs, the Playbook (rules with their times
+-- events, notifications, calls, workflow runs, the Playbook (rules with their times
 -- used, learned rules, workflows and their versions) and the simulated locks'
 -- state in smart_locks. Arbio's other mirrored tables and the sign-in accounts
 -- stay as they are.
@@ -16,7 +16,7 @@
 --     is never seeded, so there it refuses.
 --
 -- Events are append-only (events_append_only, events_no_truncate). Only this
--- function, owned by the table owner, switches the delete guard off, inside
+-- function, owned by the table owner, switches the truncate guard off, inside
 -- its own transaction, and on again before it returns.
 --
 -- The seed is kept as one JSON document per row, so a column added to a table
@@ -81,26 +81,22 @@ begin
     raise exception 'reset_demo_day has no seed to return to: supabase/seed_app.sql never ran on this database';
   end if;
 
-  -- Delete, not truncate: open screens hear the deletes through Realtime. Event ids keep counting
-  -- (the insights sync ships events by id).
-  alter table public.events disable trigger events_append_only;
-  delete from public.events;
-  alter table public.events enable trigger events_append_only;
-  delete from public.notifications;
-  delete from public.messages;
-  delete from public.workflow_runs;
-  delete from public.job_members;
-  delete from public.case_jobs;
-  delete from public.jobs;
-  delete from public.cases;
-  delete from public.handled_events;
+  -- Truncate, not delete: Realtime streams every deleted row to the open screens, and after a
+  -- played day that many rows at once trip its rate limit (MessagePerSecondRateLimitReached), so
+  -- it stops delivering changes for a while and screens stop updating after a write. Truncate is
+  -- not streamed: screens show the clean day once reloaded. Event ids keep counting (no restart
+  -- identity: the insights sync ships events by id). Workflows and their versions are emptied too:
+  -- an agent's draft points at a case. They come back from the seed below.
+  alter table public.events disable trigger events_no_truncate;
+  truncate public.events, public.handled_events, public.notifications, public.messages,
+           public.call_lines, public.calls, public.workflow_runs, public.workflow_versions, public.workflows,
+           public.job_members, public.case_jobs, public.jobs, public.cases;
+  alter table public.events enable trigger events_no_truncate;
   -- Case and job numbers start again at C-2040 and J-5120, as after a fresh seed.
   alter sequence public.case_number_seq restart;
   alter sequence public.job_number_seq restart;
 
-  -- The Playbook: workflows point at rules and at their live version, so they go first and come back last.
-  update public.workflows set live_version_id = null;
-  delete from public.workflows; -- and their versions
+  -- The Playbook: rules first, then the workflows that point at them, then their versions and which one is live.
   delete from public.rules;
   perform private.restore_demo_rows('rules');
   perform private.restore_demo_rows('workflows', array['live_version_id']);
