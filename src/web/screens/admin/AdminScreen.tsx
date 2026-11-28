@@ -5,10 +5,12 @@ import { signOut } from '../../session'
 import { AdminLayout, Button, Text, type NavEntry } from '../../ui'
 import './admin.css'
 import { CaseScreen } from './CaseScreen'
+import { ConversationsScreen } from './ConversationsScreen'
 import { DemoScreen } from './DemoScreen'
 import { AdminDataProvider } from './AdminDataProvider'
 import { useAdmin } from './data'
 import { casesForDesk, overviewCounts } from './logic/cases'
+import { conversations, isLive } from './logic/conversations'
 import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
 import { OverviewScreen } from './OverviewScreen'
 import { PlaybookScreen } from './PlaybookScreen'
@@ -20,6 +22,7 @@ import { world } from './worldApi'
  *   /admin              Overview (Needs you, cases in progress)
  *   /admin/cases        Cases, with the queue on the left
  *   /admin/cases/:id    One case: conversation, timeline, jobs
+ *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
  *   /admin/work         Work by team
  *   /admin/playbook     Playbook rules, learned rules to approve
  *   /admin/demo         The demo control for the world player, only when the server has one (WORLD=on)
@@ -39,6 +42,7 @@ function AdminShell() {
   const counts = overviewCounts(mine, me.personId, data.now)
   const openJobs = workByTeam(data.jobs, DEFAULT_FILTER, data.now).reduce((n, t) => n + t.open, 0)
   const team = data.people.get(me.teamId)
+  const liveConversations = conversations(data.messages, data.cases).filter((c) => isLive(c, data.now)).length
   const demo = useWorldPlayer()
 
   const nav: NavEntry[] = [
@@ -46,6 +50,7 @@ function AdminShell() {
     me.desk === 'guest_experience'
       ? { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open }
       : { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl' },
+    { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
     { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
     ...(demo ? [{ to: '/admin/demo', label: 'Demo', icon: 'clock' } as const] : []),
@@ -70,6 +75,8 @@ function AdminShell() {
         <Route index element={<OverviewScreen />} />
         <Route path="cases" element={<CaseScreen />} />
         <Route path="cases/:id" element={<CaseScreen />} />
+        <Route path="conversations" element={<ConversationsScreen />} />
+        <Route path="conversations/:reservationId" element={<ConversationsScreen />} />
         <Route path="work" element={<WorkByTeamScreen />} />
         <Route path="playbook" element={<PlaybookScreen />} />
         {demo && <Route path="demo" element={<DemoScreen />} />}

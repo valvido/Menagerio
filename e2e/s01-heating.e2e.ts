@@ -93,6 +93,16 @@ test.describe('2. The heating stops on a cold Saturday', () => {
       await expect(await heatingRequest(camille)).toContainText('We are checking the heating for the whole building.')
     })
 
+    const marek = await signedIn(browser, 'marek')
+    const inbox = marek.getByRole('list', { name: 'Conversations' }).getByRole('listitem')
+    await test.step('Marek sees Anna’s and Camille’s conversations as they happen, both with the agent', async () => {
+      await marek.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Conversations/ }).click()
+      await expect(marek).toHaveURL(/\/admin\/conversations$/)
+      for (const guest of ['Anna Zielińska', 'Camille Moreau']) {
+        await expect(inbox.filter({ hasText: guest })).toContainText('Agent')
+      }
+    })
+
     const sophie = await signedIn(browser, 'sophie')
     await test.step('Sophie, on call, takes the building check and reports the building heating fine', async () => {
       await sophie.goto('/management/team')
@@ -112,7 +122,9 @@ test.describe('2. The heating stops on a cold Saturday', () => {
     await test.step('Anna asks for a person; Marek finds her case in Needs you with the handover note', async () => {
       const answers = await writes(anna, 'I want to talk to a person please.')
       await expect(answers.filter({ hasText: 'passing you to a colleague' })).toBeVisible()
-      const marek = await signedIn(browser, 'marek')
+      await expect(inbox.first()).toContainText('Anna Zielińska')
+      await expect(inbox.first()).toContainText('Asked for a person')
+      await marek.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /Overview/ }).click()
       const queue = marek.getByRole('list', { name: 'Needs you queue' })
       const annasCase = queue.getByRole('article').filter({ hasText: 'Anna Zielińska' })
       await expect(annasCase).toBeVisible()

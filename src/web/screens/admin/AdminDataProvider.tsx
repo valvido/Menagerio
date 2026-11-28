@@ -42,13 +42,22 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const cases = useLive('cases', { order: { column: 'created_at' }, enabled })
   const jobs = useLive('jobs', { order: { column: 'due_at' }, enabled })
   const caseJobs = useLive('case_jobs', { key: (l) => `${l.case_id}:${l.job_id}`, enabled })
+  // Every guest conversation, for the Conversations inbox and its live count.
+  const messages = useLive('messages', { order: { column: 'created_at' }, enabled })
   const people = useLiveQuery('people', loadPeople, [], enabled)
 
   const stayIds = useMemo(
-    () => [...new Set([...cases.rows.map((c) => c.reservation_resource_id), ...jobs.rows.map((j) => j.reservation_resource_id)])]
-      .filter((id): id is string => id !== null)
-      .sort(),
-    [cases.rows, jobs.rows],
+    () =>
+      [
+        ...new Set([
+          ...cases.rows.map((c) => c.reservation_resource_id),
+          ...jobs.rows.map((j) => j.reservation_resource_id),
+          ...messages.rows.map((m) => m.reservation_resource_id),
+        ]),
+      ]
+        .filter((id): id is string => id !== null)
+        .sort(),
+    [cases.rows, jobs.rows, messages.rows],
   )
   const stays = useLiveQuery(`stays:${stayIds.join(',')}`, () => loadStays(stayIds), [], enabled)
   // The server's time: in a demo the world player moves it, and due times follow.
@@ -63,14 +72,15 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       cases: cases.rows,
       jobs: jobs.rows,
       caseJobs: caseJobs.rows,
+      messages: messages.rows,
       people: byId,
       teams: (people.value ?? []).filter((p) => p.type === 'Team').sort((a, b) => a.name.localeCompare(b.name)),
       stays: new Map((stays.value ?? []).map((s) => [s.id, s])),
       now,
-      connection: worst([cases.connection, jobs.connection, caseJobs.connection]),
+      connection: worst([cases.connection, jobs.connection, caseJobs.connection, messages.connection]),
       loading: cases.loading || jobs.loading || people.loading,
     }
-  }, [staff, cases.rows, jobs.rows, caseJobs.rows, people.value, people.loading, stays.value, now, cases.connection, jobs.connection, caseJobs.connection, cases.loading, jobs.loading])
+  }, [staff, cases.rows, jobs.rows, caseJobs.rows, messages.rows, messages.connection, people.value, people.loading, stays.value, now, cases.connection, jobs.connection, caseJobs.connection, cases.loading, jobs.loading])
 
   if (!value) return null
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>
