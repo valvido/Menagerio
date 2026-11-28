@@ -59,6 +59,12 @@ describe('knowledge entries that may be out of date', () => {
     expect(found(world({ knowledge: [doorCode], emails: [announces] }), 'out_of_date')).toEqual([[IDS.kanalblick, ['kne-code', 'email:e1']]])
   })
 
+  it('an email the database hands over in UTC is still newer than a note written minutes before it', () => {
+    const note1130 = note('kne-code', 'Kanalblick: building door code', 'The code changes monthly.', '2026-11-27T11:30:00+01:00', [IDS.kanalblick])
+    const at1145 = email('e1', 'Neuer Türcode Am Kanalbogen 7 ab 01.12.2026', 'Ab dem 01.12.2026 gilt ein neuer Code.', '2026-11-27T10:45:00+00:00', SOMMER)
+    expect(found(world({ knowledge: [note1130], emails: [at1145] }), 'out_of_date')).toEqual([[IDS.kanalblick, ['kne-code', 'email:e1']]])
+  })
+
   it('an email that names no day changes no fact', () => {
     const asks = email('e1', 'Haustür Am Kanalbogen 7', 'Die Haustür klemmt, bitte fest zuziehen.', '2026-11-27T11:02:00+01:00', SOMMER)
     expect(found(world({ knowledge: [doorCode], emails: [asks] }), 'out_of_date')).toEqual([])
@@ -92,6 +98,7 @@ describe('problems that keep coming back', () => {
     ['two jobs months apart are two episodes', { cleaningAndRepairs: [mould(1, '2026-01-20'), mould(2, '2026-10-16')] }, [[IDS.loft31, ['job:1', 'job:2']]]],
     ['three jobs in one week are one episode', { cleaningAndRepairs: [cleaning(1, IDS.loft31, 'Extra cleaning: mould', '2026-10-15', 'Cleaned.'), mould(2, '2026-10-16'), mould(3, '2026-10-21')] }, []],
     ['one repair', { cleaningAndRepairs: [mould(1, '2026-10-16')] }, []],
+    ['a repair and a job that is only planned', { cleaningAndRepairs: [mould(1, '2026-10-16'), { ...mould(2, '2026-12-10'), status: 'not_started' }] }, []],
   ])('%s', (_, extra, expected) => {
     expect(found(world(extra), 'keeps_coming_back')).toEqual(expected)
   })

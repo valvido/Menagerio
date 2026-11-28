@@ -7,7 +7,8 @@ export type ActorRow = { kind: 'guest' | 'agent' | 'colleague' | 'partner' | 'ow
 
 export type CaseRow = {
   id: string
-  reservation_resource_id: string
+  /** Null for an unverified contact (the "Can't get in?" chat): no guest conversation. */
+  reservation_resource_id: string | null
   status: 'needs_you' | 'in_progress' | 'waiting_on_guest' | 'resolved'
   taken_over_by_id: string | null
   needs_you_reason: string | null

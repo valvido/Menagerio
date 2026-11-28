@@ -56,3 +56,24 @@ export async function retryOnDeadlock<T>(fn: () => Promise<T>, attempts = 3): Pr
     }
   }
 }
+
+const ROLLBACK = Symbol('rollback')
+
+/**
+ * Runs `fn` against a Pg whose transactions are savepoints inside one outer
+ * transaction, answers what it answered, and rolls everything back: nothing
+ * it wrote is ever seen by anyone else (e.g. trying a workflow on a scenario).
+ * Rows it changes stay locked until it ends, so keep it short.
+ */
+export async function sandbox<T>(pg: Pg, fn: (pg: Pg) => Promise<T>): Promise<T> {
+  let result: T
+  try {
+    await pg.transaction(async (outer) => {
+      result = await fn({ transaction: (inner) => outer.savepoint((tx) => inner(tx)) as never, end: async () => {} })
+      throw ROLLBACK
+    })
+  } catch (error) {
+    if (error !== ROLLBACK) throw error
+  }
+  return result!
+}

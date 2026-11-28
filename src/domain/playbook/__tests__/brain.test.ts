@@ -14,7 +14,8 @@ describe('the ontology', () => {
     ['a knowledge entry is about a unit', 'about', 'note', 'unit', true],
     ['a past job is about equipment', 'about', 'history', 'equipment', true],
     ['a past job is done by an outside company', 'done_by', 'history', 'partner', true],
-    ['a past job is not done by an owner', 'done_by', 'history', 'owner', false],
+    ['a past job can be done by the owner or a team', 'done_by', 'history', 'owner', true],
+    ['a past job is not done by a place', 'done_by', 'history', 'unit', false],
     ['a team is not part of a place', 'part_of', 'team', 'city', false],
     ['only a knowledge entry is written by somebody', 'written_by', 'history', 'person', false],
     ['an email is sent by any kind of actor', 'sent_by', 'notice', 'building_management', true],
@@ -113,6 +114,49 @@ describe('building the brain', () => {
       }),
     )
     expect(brain.nodes.filter((n) => n.class === 'history').map((n) => n.id)).toEqual(['job:1', 'job:3'])
+  })
+
+  it.each([
+    ['a password after "is"', 'The wifi password is Kastanie-2203.', 'Kastanie-2203'],
+    ['a password after PW', 'Wifi: Lindenhof-11 / PW: Kastanie-2203', 'Kastanie-2203'],
+    ['a door code without a hash', 'Code December 2026: 8124', '8124'],
+    ['a code after a date', 'Neuer Türcode ab 01.12.2026: 8124', '8124'],
+    ['a code after a month and year', 'Türcode ab Dezember 2026 ist 8124', '8124'],
+    ['a code on its own line', 'Ab morgen gilt folgender Türcode:\n\n8124', '8124'],
+    ['two key box codes in a list', 'Key box codes: 4.1 = 7731, 1.2 = 6620', '6620'],
+    ['a lockbox', 'Backup key in the lockbox in the bike room: 2580', '2580'],
+    ['a German key box', 'Schlüsselkasten im Fahrradraum, Kombination 2580', '2580'],
+    ['a code followed by a colon', 'Keybox code 2580: bike room, left side', '2580'],
+    ['a three digit code', 'Key box in the bike room, code 372', '372'],
+  ])('hides %s', (_, body, secret) => {
+    const brain = buildBrain(world({ knowledge: [note('kne-1', 'Studio 11: getting in', body, '2026-10-29T10:00:00+01:00', [IDS.studio11])] }))
+    expect(JSON.stringify(brain).includes(secret)).toBe(false)
+  })
+
+  it('hides a code in a title too, where findings quote it', () => {
+    const brain = buildBrain(
+      world({
+        cleaningAndRepairs: [repair(1, IDS.studio11, 'Set the backup keybox code to 5566', '2026-11-20')],
+        emails: [email('e1', 'Am Kanalbogen 7: neuer Türcode 8124 ab 01.12.2026', 'Siehe Betreff.', '2026-11-27T11:02:00+01:00', BRANDL)],
+      }),
+    )
+    expect(['5566', '8124'].filter((code) => JSON.stringify(brain).includes(code))).toEqual([])
+  })
+
+  it('leaves text that only mentions a password or a number readable', () => {
+    const brain = buildBrain(
+      world({
+        knowledge: [note('kne-1', 'Wifi', 'Network and password: in the check-in guide and on the fridge. Send the wifi name and password again. Speed 500 Mbit, router FRITZ!Box 5590 Fiber, repairs over 300 EUR need the owner. Installed 2019, quiet from 22:00.', '2026-10-29T10:00:00+01:00', [IDS.studio11])],
+      }),
+    )
+    expect(node(brain, 'kne-1')?.text).toBe('Network and password: in the check-in guide and on the fridge. Send the wifi name and password again. Speed 500 Mbit, router FRITZ!Box 5590 Fiber, repairs over 300 EUR need the owner. Installed 2019, quiet from 22:00.')
+  })
+
+  it('a job done by a cleaning team or by the owner, or a team inside a team, does not break the brain', () => {
+    const sources = world({ cleaningAndRepairs: [repair(1, IDS.loft31, 'Dripping tap', '2026-11-18', 'Fixed.', ['Lindenhof Grundbesitz GmbH', 'property_management_de'])] })
+    sources.people = [...sources.people, { id: 'team-sub', type: 'Team', name: 'Field Ops Berlin', parent_id: IDS.pmBerlin, status: 'active', doc: {} }]
+    const brain = buildBrain(sources)
+    expect({ doneBy: linksFrom(brain, 'job:1', 'done_by').sort(), teamInTeam: linksFrom(brain, 'team-sub', 'member_of') }).toEqual({ doneBy: [IDS.owner, IDS.pmBerlin].sort(), teamInTeam: [] })
   })
 
   it('never shows a door code, a key box code or a wifi password, and keeps the other numbers', () => {

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
-import { Button, Display, Glass, Input, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
+import { Button, Display, Glass, Input, Orb, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
+import { DemoAutopilot } from './DemoAutopilot'
 import loginPhoto from './login-photo.webp'
 import './login.css'
 
@@ -71,7 +72,10 @@ export function LoginScreen() {
           <span className="disp" style={{ fontSize: 32, letterSpacing: '-0.04em' }}>
             Arbio
           </span>
-          <ThemeToggle />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <DemoAutopilot />
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="login-hero" style={{ position: 'relative', margin: 'auto 0', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 480 }}>
@@ -96,6 +100,18 @@ export function LoginScreen() {
             />
             {mode === 'guest' ? <GuestForm /> : <TeamForm />}
           </Glass>
+
+          {mode === 'guest' && (
+            <Glass to="/help" className="login-help">
+              <Orb state="listen" size={40} />
+              <span style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 15, fontWeight: 500 }}>Can’t get in? Talk to us now</span>
+                <Text size="sm" tone="sec">
+                  No booking code needed · 24/7
+                </Text>
+              </span>
+            </Glass>
+          )}
         </div>
 
         <Text size="xs" tone="sec" style={{ position: 'relative' }}>

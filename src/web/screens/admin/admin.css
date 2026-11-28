@@ -108,7 +108,23 @@
 .ar .adm-brain-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--divider); }
 .ar .adm-brain-entry[data-check] { border-left: 2px solid var(--danger); padding-left: 10px; }
 .ar .adm-brain-open { height: auto; min-height: 0; padding: 2px 0; text-align: left; white-space: normal; font: 500 15px/1.35 var(--font-sans); text-transform: none; letter-spacing: 0; text-decoration: underline; text-decoration-color: var(--divider); text-underline-offset: 3px; }
+.ar .adm-onto { display: flex; flex-direction: column; gap: 32px; }
+.ar .adm-onto-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; align-items: start; }
+.ar .adm-onto-group { padding: 16px 18px; border-radius: 16px; display: flex; flex-direction: column; gap: 8px; }
+.ar .adm-onto-class { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ar .adm-onto-class[data-depth='1'] { padding-left: 18px; }
+.ar .adm-onto-class[data-depth='0'] { font-weight: 600; padding-bottom: 6px; border-bottom: 1px solid var(--divider); }
+.ar .adm-onto-name { display: inline-flex; align-items: center; gap: 8px; }
+.ar .adm-onto-links { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; }
+.ar .adm-onto-ends { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar .adm-onto-ends[data-side='from'] { justify-content: flex-end; }
+.ar .adm-onto-arrow { white-space: nowrap; }
+.ar .adm-onto-topics { overflow-x: auto; }
+.ar .adm-onto-topic { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(220px, 3fr) minmax(160px, 1.4fr) 60px; gap: 16px; padding: 12px 18px; align-items: baseline; min-width: 640px; }
+.ar .adm-onto-topic + .adm-onto-topic { border-top: 1px solid var(--divider); }
 @media (max-width: 700px) {
+  .ar .adm-onto-links { grid-template-columns: 1fr; }
+  .ar .adm-onto-ends[data-side='from'] { justify-content: flex-start; }
   .ar .adm-brain-side { max-width: none; max-height: none; }
   .ar .adm-rule-block { grid-template-columns: 1fr; gap: 6px; }
   .ar .adm-queue, .ar .adm-case-side { max-width: none; border: 0; }

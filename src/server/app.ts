@@ -7,18 +7,21 @@ import { createDispatcher, dispatchFromEnv } from './dispatch/index.ts'
 import { doorTools } from './doors/index.ts'
 import { createInsights, eventLogFromEnv } from './insights/index.ts'
 import { databaseLockStore, simulatedLocks } from './locks/index.ts'
+import { createHelpdesk } from './helpdesk/index.ts'
 import { createLanguage } from './language/index.ts'
 import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
 import { callRoutes } from './routes/calls.ts'
 import { eventRoutes } from './routes/events.ts'
+import { helpRoutes } from './routes/help.ts'
 import { insightsRoutes } from './routes/insights.ts'
 import { playbookRoutes } from './routes/playbook.ts'
 import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
 import { timerRoutes } from './routes/timers.ts'
 import { voiceRoutes } from './routes/voice.ts'
+import { workflowTryRoutes } from './routes/workflow-try.ts'
 import { workflowRoutes } from './routes/workflows.ts'
 import { worldRoutes } from './routes/world.ts'
 import { createSessions } from './sessions/index.ts'
@@ -30,6 +33,7 @@ import { createVoice } from './voice/index.ts'
 import { builderModelFromEnv, createWorkflowBuilder } from './workflow-builder/index.ts'
 import { createWorkflows } from './workflows/index.ts'
 import { createWorld, databaseFacts, SCRIPTED_PHRASES } from './world/index.ts'
+import { tryWorkflow } from './workflow-try/index.ts'
 
 /**
  * Composition root: builds adapters, wires modules, maps routes to them.
@@ -69,6 +73,8 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const timers = createTimers({ pg, casework, clock })
   // The world player plays Arbio's situations into the real database: only for a demo or e2e (WORLD=on, with CLOCK_FIXED_AT).
   const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg) }) : null
+  // "Can't get in?" on the sign-in page: help for someone who cannot sign in.
+  const helpdesk = createHelpdesk({ sessions, casework, clock })
   const stay = createStay({ db, clock })
   const playbook = createPlaybook({ db })
   // Workflows (package 12): versions edited through the canvas and the builder chat (Gemini with GEMINI_API_KEY, scripted otherwise).
@@ -99,11 +105,14 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // The server's time, so screens count due times from it (a demo's clock is fixed and moved by the world player).
   app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !env.CLOCK_FIXED_AT }))
   app.route('/', sessionRoutes(sessions))
+  app.route('/', helpRoutes(helpdesk))
   app.route('/', eventRoutes({ sessions, casework, clock }))
   app.route('/', stayRoutes({ db, stay }))
   app.route('/', voiceRoutes({ sessions, voice, clock }))
   app.route('/', callRoutes({ sessions, calls }))
   if (world) app.route('/', worldRoutes({ sessions, world }))
+  // Try a workflow on a scenario before publishing it (package 12a; the Playbook canvas calls it).
+  app.route('/', workflowTryRoutes({ db, pg, tryWorkflow: (input) => tryWorkflow({ pg }, input) }))
   app.route('/', playbookRoutes({ db, playbook }))
   app.route('/', workflowRoutes({ sessions, workflows, builder }))
   app.route('/', insightsRoutes({ sessions, insights, clock, onError: (e) => console.error('insights:', e) }))

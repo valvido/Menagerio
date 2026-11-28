@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { ApiError, send, type EventToSend } from '../../api'
-import { Avatar, Card, Display, Mono, Row, SegmentedToggle, Text } from '../../ui'
+import { Attn, Avatar, Card, Display, Mono, Row, SegmentedToggle, Text } from '../../ui'
 import { CaseJobs } from './CaseJobs'
 import { CaseView } from './CaseView'
 import { CaseWorkflow } from './CaseWorkflow'
 import { useAdmin, useCaseThread, type AdminData } from './data'
 import { caseActions } from './logic/caseActions'
 import { casesForDesk, casesInProgress, needsYouQueue, type CaseRow } from './logic/cases'
+import { signInTrouble } from './logic/signIn'
 import { ago } from './logic/time'
 import { caseTimeline, openDraft } from './logic/timeline'
 
@@ -111,6 +112,7 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
   const jobIds = new Set(data.caseJobs.filter((l) => l.case_id === c.id).map((l) => l.job_id))
   const jobs = data.jobs.filter((j) => jobIds.has(j.id))
   const guestLine = [...thread.events].reverse().find((e) => e.visibility === 'guest')?.guest_line
+  const signIn = signInTrouble(thread.events)
 
   /** Sends one event; true when casework did it, false when it refused or the send failed. */
   async function run(event: EventToSend): Promise<boolean> {
@@ -149,6 +151,23 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
         onReply={(text) => void run({ type: 'staff.said', caseId: c.id, text })}
       />
       <aside aria-label="Case details" className="adm-case-side">
+        {signIn && (
+          <Attn className="adm-stack-8" style={{ padding: 16 }} aria-label="Couldn’t sign in">
+            <Mono size="sm" className="muted">
+              Couldn’t sign in
+            </Mono>
+            <Text size="sm">{signIn.summary}.</Text>
+            {signIn.why && (
+              <Text size="sm" tone="sec">
+                {signIn.why}
+              </Text>
+            )}
+            <Text size="sm" tone="sec">
+              Gave: last name {signIn.lastName ?? '(none)'} · booking code {signIn.bookingCode ?? '(none)'}
+              {signIn.contact ? ` · reach them at ${signIn.contact}` : ''}
+            </Text>
+          </Attn>
+        )}
         {stay && (
           <Card className="adm-stack-8" style={{ padding: 16 }}>
             <div className="adm-between">

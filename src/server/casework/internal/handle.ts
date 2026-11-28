@@ -5,6 +5,7 @@ import { apply, fetchFor, prepare, wakeAgent, type AgentDecision, type AgentWake
 import { planStep, runWaitingFor, type WorkflowChoice } from './runtime.ts'
 import type { Ctx } from './context.ts'
 import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver } from './conversation.ts'
+import { helpRequested } from './help.ts'
 import { jobChanged, jobOpened, ownerAnswered, type OnJobUpdate } from './jobs.ts'
 import { outcomeFor, Refused } from './outcome.ts'
 import type { Stamp } from './store.ts'
@@ -22,7 +23,7 @@ type Stored = CaseOutcome & { agentPending?: AgentWake[] }
  * moves on instead, once every job is.
  */
 const tellCase: OnJobUpdate = async (ctx, caseId, update) => {
-  const [kase] = await ctx.tx<{ reservation_resource_id: string }[]>`select reservation_resource_id from cases where id = ${caseId}`
+  const [kase] = await ctx.tx<{ reservation_resource_id: string | null }[]>`select reservation_resource_id from cases where id = ${caseId}`
   if (!kase) return
   const waiting = update.allJobsDone ? await runWaitingFor(ctx.tx, caseId, 'job.changed') : null
   wakeAgent(ctx, { trigger: { kind: 'job_update', ...update }, reservationId: kase.reservation_resource_id, caseId, ...(waiting ? { run: waiting.wake } : {}) })
@@ -88,6 +89,8 @@ function run(ctx: Ctx): Promise<void> {
       return partnerReported(as<typeof event>())
     case 'time.passed':
       return timePassed(as<typeof event>())
+    case 'help.requested':
+      return helpRequested(as<typeof event>())
   }
 }
 
