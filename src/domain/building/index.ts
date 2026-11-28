@@ -86,16 +86,15 @@ const PREFIX = 'Building management answered: '
 /**
  * The answer as colleagues and the agent read it on the case (the text of the
  * partner.reported event), e.g. "Building management answered: planned · back
- * on Monday 30 November at 12:00. Company: Heizung Nord GmbH. Name: Frau Kaiser."
+ * on Monday 30 November at 12:00. Company, name and note are on the building
+ * email." Only the status and the expected time, which the form fixes: the
+ * free text anyone with the link typed (company, name, note) never reaches the
+ * model, so it cannot steer the agent. Colleagues read it on the email.
  * The expected time is said as seen from `now`.
  */
 export function answerText(reply: BuildingReply, now: Date): string {
   const when = reply.backOn ? ` · back ${whenForGuest(new Date(reply.backOn), now)}` : ''
-  const parts = [`${PREFIX}${STATUS_WORDS[reply.status]}${when}.`]
-  if (reply.company) parts.push(`Company: ${reply.company}.`)
-  parts.push(`Name: ${reply.name}.`)
-  if (reply.note) parts.push(`Note: ${reply.note}`)
-  return parts.join(' ')
+  return `${PREFIX}${STATUS_WORDS[reply.status]}${when}. Company, name and note are on the building email.`
 }
 
 /** What answerText said: the status and the expected time in words ("on Monday 30 November at 12:00"). Null for any other text. */
