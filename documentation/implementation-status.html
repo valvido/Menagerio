@@ -343,7 +343,7 @@
 <tr><td>S3</td><td>Who holds a job</td><td colspan="2">Handed to a team, held by a colleague, dispatched to an outside company. A dispatched job is done only once Property Management checked it.</td><td></td><td><span class="tag done">decided</span></td></tr>
 <tr><td>S4</td><td>Where staff roles come from</td><td colspan="2">The access token hook reads <code>people</code> by email at every sign-in; nothing is stored on the account. Sign-ups are off.</td><td></td><td><span class="tag done">decided</span></td></tr>
 <tr><td>S5</td><td>Agent drafts</td><td colspan="2">An internal agent message with <code>draft_status</code>. What the colleague sends is a new message pointing at it, so both stay on record.</td><td></td><td><span class="tag done">decided</span></td></tr>
-<tr id="d-idem"><td>D1</td><td>Idempotency for incoming events</td><td colspan="2"><code>handled_events (id, type, outcome, handled_at)</code>, server only. <code>casework.handle</code> inserts the event id first, in its transaction, with <code>on conflict do nothing</code>; no row back means handled before. Migration <code>handled_events</code>.</td><td></td><td><span class="tag done">decided</span></td></tr>
+<tr id="d-idem"><td>D1</td><td>Idempotency for incoming events</td><td colspan="2"><code>handled_events (actor, id, type, outcome, handled_at)</code>, server only, keyed on sender and event id so one sender cannot block or read another's. <code>casework.handle</code> inserts the key first, in its transaction, with <code>on conflict do nothing</code>; no row back means handled before. Migration <code>handled_events</code>.</td><td></td><td><span class="tag done">decided</span></td></tr>
 <tr><td>D5</td><td>Default privileges</td><td colspan="2">Changed once in migration <code>handled_events</code>: new tables and sequences in <code>public</code> give <code>anon</code> and <code>authenticated</code> nothing. Every migration grants what it needs.</td><td></td><td><span class="tag done">decided</span></td></tr>
 <tr><td>S6</td><td>Rule usage counts</td><td colspan="2">Seeded rules start at <code>times_used</code> 0 rather than the design's invented numbers.</td><td></td><td><span class="tag done">decided</span></td></tr>
 </table></div>
@@ -360,7 +360,7 @@
     <li>The seed runs without <code>data/</code></li></ul></div>
   <div class="card"><h4><span class="tag done">passed</span> Current version (v2), repeatable</h4><ul>
     <li><code>npm run db:reset</code> applies all three migrations; <code>npm run db:types</code>, <code>typecheck</code>, <code>lint</code></li>
-    <li><code>npm run test:db</code>: <code>supabase/tests/access.test.sql</code> (57) and <code>s01.test.sql</code> (43) pass</li>
+    <li><code>npm run test:db</code>: <code>supabase/tests/access.test.sql</code> (59) and <code>s01.test.sql</code> (43) pass</li>
     <li>S01 steps 1 to 6 with the new job model, written as <code>service_role</code> and read back as Anna, Camille, Sophie, Katharina and Aylin</li>
     <li>The hook gives each of the 7 demo accounts admin or management (called directly, not over HTTP)</li>
     <li>Not covered here: anonymous sign-in with sign-ups off (<a href="#d-signup">D2</a>, package 1)</li></ul></div>

@@ -377,18 +377,21 @@ export type Database = {
       }
       handled_events: {
         Row: {
+          actor: string
           handled_at: string
           id: string
           outcome: Json | null
           type: string
         }
         Insert: {
+          actor: string
           handled_at?: string
           id: string
           outcome?: Json | null
           type: string
         }
         Update: {
+          actor?: string
           handled_at?: string
           id?: string
           outcome?: Json | null

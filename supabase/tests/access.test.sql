@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(57);
+select plan(59);
 
 -- Fixtures ------------------------------------------------------------------------
 -- Guest A: rsv-198d6c3f0eda (Daniel, Lindenhof Studio 11). Guest B: another reservation.
@@ -178,15 +178,19 @@ select is(
 
 -- Handled events: server only ------------------------------------------------------------------
 
-select throws_ok($$insert into handled_events (id, type) values ('evt 1', 'guest.said')$$, '23514', null,
+select throws_ok($$insert into handled_events (actor, id, type) values ('system', 'evt 1', 'guest.said')$$, '23514', null,
   'handled event: the id is a plain token');
-select throws_ok($$insert into handled_events (id, type) values ('evt-1', 'guest_said')$$, '23514', null,
+select throws_ok($$insert into handled_events (actor, id, type) values ('system', 'evt-1', 'guest_said')$$, '23514', null,
   'handled event: the type is an incoming event type, like guest.said');
 
 select pg_temp.as_user('{"role": "service_role"}');
 set local role service_role;
-select lives_ok($$insert into handled_events (id, type) values ('evt-1', 'guest.said')$$, 'server: records a handled event');
-select lives_ok($$update handled_events set outcome = '{"replies": []}' where id = 'evt-1'$$, 'server: stores the outcome');
+select lives_ok($$insert into handled_events (actor, id, type) values ('guest:rsv-198d6c3f0eda', 'evt-1', 'guest.said')$$, 'server: records a handled event');
+select throws_ok($$insert into handled_events (actor, id, type) values ('guest:rsv-198d6c3f0eda', 'evt-1', 'guest.said')$$,
+  '23505', null, 'server: the same sender''s event id is handled once');
+select lives_ok($$insert into handled_events (actor, id, type) values ('guest:rsv-3eeb36b503f1', 'evt-1', 'guest.said')$$,
+  'server: another sender reusing the id is not taken for a repeat');
+select lives_ok($$update handled_events set outcome = '{"replies": []}' where actor = 'guest:rsv-198d6c3f0eda' and id = 'evt-1'$$, 'server: stores the outcome');
 select throws_ok($$delete from handled_events$$, '42501', null, 'server: never forgets a handled event');
 
 reset role;

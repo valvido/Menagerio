@@ -45,7 +45,7 @@ $$;
 
 select pg_temp.as_server();
 
-with h as (insert into handled_events (id, type) values ('s01-evt-1', 'guest.said') on conflict (id) do nothing returning id)
+with h as (insert into handled_events (actor, id, type) values ('guest:rsv-3eeb36b503f1', 's01-evt-1', 'guest.said') on conflict (actor, id) do nothing returning id)
 select is((select id from h), 's01-evt-1', '1: the server records the incoming event');
 
 with c as (
@@ -72,7 +72,7 @@ update rules set times_used = times_used + 1 where title = 'No heating or hot wa
 
 select ok(pg_temp.id('anna_case') ~ '^C-[0-9]+$' and substr(pg_temp.id('anna_case'), 3)::int >= 2040,
   '1: case ids are C- and a number from 2040');
-with h as (insert into handled_events (id, type) values ('s01-evt-1', 'guest.said') on conflict (id) do nothing returning id)
+with h as (insert into handled_events (actor, id, type) values ('guest:rsv-3eeb36b503f1', 's01-evt-1', 'guest.said') on conflict (actor, id) do nothing returning id)
 select is((select count(*) from h)::int, 0, '1: the same event again is recognised as handled');
 select is((select times_used from rules where title = 'No heating or hot water in the unit'), 1,
   '1: following the rule counts it as used');
