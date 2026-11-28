@@ -34,10 +34,11 @@ console.log(`agent: ${model.name}`)
 // Locks: simulated over smart_locks until a real vendor's adapter replaces it.
 const locks = simulatedLocks({ store: databaseLockStore(pg), clock })
 const casework = createCasework({ pg, model, tools: [...doorTools({ locks })] })
-// Timers send time.passed into casework; the world player plays Arbio's situations (move the clock with CLOCK_FIXED_AT).
+// Timers send time.passed into casework.
 const timers = createTimers({ pg, casework, clock })
 if (process.env.TIMERS !== 'off') timers.start()
-const world = createWorld({ casework, locks, clock, facts: databaseFacts(pg) })
+// The world player plays Arbio's situations into the real database: only for a demo or e2e (WORLD=on, with CLOCK_FIXED_AT).
+const world = process.env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg) }) : null
 const stay = createStay({ db, clock })
 
 const app = new Hono().basePath('/api')
@@ -46,7 +47,7 @@ app.get('/health', (c) => c.json({ ok: true }))
 app.route('/', sessionRoutes(sessions))
 app.route('/', eventRoutes({ sessions, casework, clock }))
 app.route('/', stayRoutes({ db, stay }))
-app.route('/', worldRoutes({ sessions, world }))
+if (world) app.route('/', worldRoutes({ sessions, world }))
 
 const port = Number(process.env.PORT ?? 8787)
 

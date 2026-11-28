@@ -40,7 +40,7 @@ it('S02 played through the night: the battery job at 18:30, the backup key at 23
       ['S02-2358-daniel', 'skipped'],
       ['S02-0015-daniel', 'played'],
     ])
-    const jobs = await query<{ title: string; status: string }>(pg, `select title, status::text from jobs where unit_resource_id = 'unt-04d1cfc2733a' order by created_at`)
+    const jobs = await query<{ title: string; status: string }>(pg, `select title, status::text from jobs where unit_resource_id = 'unt-04d1cfc2733a' and status <> 'done' order by created_at`)
     expect(jobs).toEqual([
       { title: 'Change lock batteries (5%) · Lindenhof Studio 11', status: 'to_do' },
       { title: 'Backup key must go back · Lindenhof Studio 11', status: 'to_do' },

@@ -154,7 +154,7 @@ describe('when the lock still answers', () => {
         jobs: await jobsOfCase(pg, caseId),
         battery: (await locks.status(APARTMENT_LOCK))?.battery,
         kinds: (await timeline(pg, caseId)).map((e) => e.kind).filter((k) => k !== 'case_opened' && k !== 'rule_followed'),
-      }).toEqual({ jobs: [], battery: 8, kinds: ['door_unlock', 'agent_tool_refused'] })
+      }).toEqual({ jobs: [], battery: 8, kinds: ['door_unlock'] })
     }),
   )
 
@@ -197,6 +197,58 @@ describe('when the lock still answers', () => {
         battery: (await locks.status(APARTMENT_LOCK))?.battery,
         unlock: (await timeline(pg, caseId)).find((e) => e.kind === 'door_unlock')?.data.reason,
       }).toEqual({ replies: false, needsYou: 'rule', battery: 9, unlock: 'before_check_in' })
+    }),
+  )
+
+  it(
+    'while the case waits for a person in Needs you, the agent only suggests opening the door: nothing opens, the guest is told nothing',
+    s02(async ({ pg, casework, locks }) => {
+      const early = await casework.handle(said(DANIEL, STUCK, at('10:30'))) // before check-in: to a person
+      const caseId = early.changed.cases[0]
+      const later = await casework.handle(said(DANIEL, STUCK, at('22:30')))
+      const guestLines = await query<{ guest_line: string }>(pg, `select guest_line from events where case_id = $1 and visibility = 'guest' and kind = 'door_unlock'`, [caseId])
+      expect({
+        replies: later.replies,
+        battery: (await locks.status(APARTMENT_LOCK))?.battery,
+        unlocks: (await timeline(pg, caseId)).filter((e) => e.kind === 'door_unlock').map((e) => e.data.result),
+        suggested: (await timeline(pg, caseId)).filter((e) => e.kind === 'agent_suggested').map((e) => e.data.call),
+        guestLines,
+      }).toEqual({ replies: [], battery: 9, unlocks: ['refused'], suggested: ['unlockDoor'], guestLines: [] })
+    }),
+  )
+})
+
+describe('when no way in is left', () => {
+  it(
+    'the gate\'s pin pad does not answer and has no backup key: a person takes over at once',
+    s02(async ({ pg, casework, locks }) => {
+      await locks.play(GATE_LOCK, 'unreachable')
+      const outcome = await casework.handle(said(DANIEL, 'The code does not work at the courtyard gate.', at('23:41')))
+      const caseId = outcome.changed.cases[0]
+      const [kase] = await query(pg, `select status, needs_you_reason from cases where id = $1`, [caseId])
+      expect({ kase, codeGiven: outcome.replies.some((r) => r.text.includes('2580')), jobs: await jobsOfCase(pg, caseId) }).toEqual({
+        kase: { status: 'needs_you', needs_you_reason: 'rule' },
+        codeGiven: false,
+        jobs: [],
+      })
+    }),
+  )
+
+  it(
+    'the backup key is still out from an earlier stay: no code, a person takes over',
+    s02(async (world) => {
+      const { pg, casework } = world
+      const [earlier] = await query<{ id: string }>(
+        pg,
+        `insert into jobs (kind, title, scope, unit_resource_id, handed_to_id, urgency, due_at, status)
+         values ('check', 'Backup key must go back · Lindenhof Studio 11', 'unit', $1, $2, 'low', now(), 'to_do') returning id`,
+        [STUDIO_11, PM_BERLIN],
+      )
+      await query(pg, `insert into events (job_id, kind, summary, actor_kind, data) values ($1, 'job_opened', 'Opened', 'agent', $2)`, [earlier.id, { backupKeyFor: STUDIO_11 }])
+      await batteryDies(world)
+      const outcome = await casework.handle(said(DANIEL, STUCK, at('23:47')))
+      const [kase] = await query(pg, `select status from cases where id = $1`, [outcome.changed.cases[0]])
+      expect({ kase, codeGiven: outcome.replies.some((r) => r.text.includes('2580')) }).toEqual({ kase: { status: 'needs_you' }, codeGiven: false })
     }),
   )
 })

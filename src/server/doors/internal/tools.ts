@@ -63,14 +63,39 @@ async function queueSms(tx: Tx, input: { to: { id: string; phone: string | null 
     on conflict (dedupe_key) do nothing`
 }
 
+/**
+ * While the case waits for a person (Needs you) or a colleague holds it, the
+ * agent's words are drafts: a door tool then only suggests what it would do,
+ * so nothing physical happens and no guest line claims what the guest never read.
+ */
+async function onlySuggest(ctx: ToolCtx, call: string, args: Record<string, unknown>) {
+  if (ctx.session.mode !== 'draft') return false
+  await note(ctx, 'agent_suggested', `Agent suggests: ${call}`, { call, args })
+  return true
+}
+
+/** Decisions in which the backup key was already handled: a giveBackupKey after it changes nothing. */
+const keyHandled = new WeakSet<object>()
+
+/** Hands the case to Guest Communication when the agent has no way in left for the guest. */
+async function noWayIn(ctx: ToolCtx, stay: StayDoors, why: string) {
+  await sayToGuest(ctx, 'I am passing you to a colleague right now, who will get you inside.')
+  await handCaseToPerson(ctx, {
+    reason: 'rule',
+    note: `${stay.guestName} cannot get in: ${why}. Next: Property Management on call, a locksmith, or a move.`,
+    draft: `Hi ${stay.guestName.split(/\s+/)[0]}, this is the Arbio guest team. I am getting you inside now.`,
+  })
+}
+
 function unlockDoor(locks: Locks) {
   return tool({
     name: 'unlockDoor',
     description:
-      'Open a door of the guest\'s stay remotely: the courtyard gate, the house door or the apartment door. Only for the signed-in guest, from check-in until check-out, a few times per stay; the rules are checked in code. The guest is told whether it worked, so do not reply about it yourself. If the lock does not answer, call giveBackupKey next.',
+      'Open a door of the guest\'s stay remotely: the courtyard gate, the house door or the apartment door. Only for the signed-in guest, from check-in until check-out, a few times per stay; the rules are checked in code. The guest is told whether it worked, so do not reply about it yourself. If the lock does not answer, it takes the next step itself: the backup key when the door has one, otherwise a person.',
     parameters: z.object({ door: z.enum(['gate', 'house_door', 'apartment_door']) }),
     whileColleagueHolds: 'suggest',
     async run(ctx, { door }) {
+      if (await onlySuggest(ctx, 'unlockDoor', { door })) return
       const stay = await guestStay(ctx, 'unlockDoor')
       const kase = stay && (await gettingInCase(ctx))
       if (!stay || !kase) return
@@ -101,10 +126,14 @@ function unlockDoor(locks: Locks) {
         await record('opened', `Opened the ${label} remotely`)
         await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'door_unlock', actor: AGENT, visibility: 'guest', guestLine: `We opened your ${label} remotely.` }, ctx.stamp())
         await sayToGuest(ctx, `I opened the ${label} for you remotely. Please push it open now, and tell me once you are inside.`)
-      } else {
-        await record('unreachable', `Could not open the ${label} remotely: the lock does not answer`)
-        await sayToGuest(ctx, `I tried to open the ${label} remotely, but its lock does not answer.`)
+        return
       }
+      await record('unreachable', `Could not open the ${label} remotely: the lock does not answer`)
+      await sayToGuest(ctx, `I tried to open the ${label} remotely, but its lock does not answer.`)
+      // The next step of Arbio's process, right away: the backup key, or a person.
+      keyHandled.add(ctx.session)
+      if (stay.backup?.door === door) await handOutBackupKey(ctx, locks, stay, kase)
+      else await noWayIn(ctx, stay, `the ${label} lock does not answer and that door has no backup key`)
     },
   })
 }
@@ -115,105 +144,124 @@ const whereForGuest = (where: string) => {
   return line.charAt(0).toUpperCase() + line.slice(1)
 }
 
-/** The open "backup key must go back" job of a unit, if any. */
-async function openBackupKeyJob(tx: Tx, unitId: string): Promise<string | null> {
-  const [row] = await tx<{ id: string }[]>`
-    select j.id from jobs j where j.status <> 'done'
+/** The open "backup key must go back" jobs of a unit, with the cases each serves. */
+async function openBackupKeyJobs(tx: Tx, unitId: string) {
+  return tx<{ id: string; case_ids: string[] }[]>`
+    select j.id, coalesce(array(select cj.case_id from case_jobs cj where cj.job_id = j.id), '{}') as case_ids
+    from jobs j where j.status <> 'done'
       and exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_opened' and e.data ->> 'backupKeyFor' = ${unitId})
-    order by j.created_at limit 1`
-  return row?.id ?? null
+    order by j.created_at`
+}
+
+type Kase = NonNullable<Awaited<ReturnType<typeof gettingInCase>>>
+
+/**
+ * Gives the guest the key box code, under the backup key rule: only once the
+ * door's lock failed. Opens "backup key must go back" once per case and tells
+ * the night phone. While a key from another stay is still out, the box may be
+ * empty: a person takes over instead.
+ */
+async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kase: Kase) {
+  const door = stay.backup?.door ?? 'apartment_door'
+  const lockId = stay.doors.find((d) => d.door === door)?.lockId ?? null
+  const lockReachable = lockId ? ((await locks.status(lockId))?.reachable ?? null) : null
+  const { last } = await openingsThisStay(ctx.tx, stay.reservationId)
+  const decision = decideBackupKey({
+    requester: ctx.event.actor,
+    stay,
+    lastAttempt: last.get(door) ?? null,
+    lockReachable,
+    hasBackup: Boolean(stay.backup?.code),
+    now: ctx.session.now,
+  })
+  ctx.out.changedCase(kase.id)
+
+  if (!decision.ok) {
+    // The lock answers (or opened): no key needed, nothing to tell anyone.
+    if (decision.reason === 'door_not_tried') {
+      return note(ctx, 'agent_tool_refused', `Backup key not given: ${REFUSAL_TEXT.door_not_tried}`, { call: 'giveBackupKey', reason: decision.reason })
+    }
+    await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'backup_key_refused', actor: AGENT, visibility: 'internal', summary: `Backup key not given: ${REFUSAL_TEXT[decision.reason]}`, data: { reason: decision.reason } }, ctx.stamp())
+    return noWayIn(ctx, stay, `the door's lock failed and no backup key was given (${REFUSAL_TEXT[decision.reason]})`)
+  }
+
+  const open = await openBackupKeyJobs(ctx.tx, stay.unitId)
+  const mine = open.find((j) => j.case_ids.includes(kase.id))
+  const elsewhere = open.find((j) => !j.case_ids.includes(kase.id))
+  if (!mine && elsewhere) {
+    await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'backup_key_refused', actor: AGENT, visibility: 'internal', summary: `Backup key not given: it is still out from an earlier stay (${elsewhere.id})`, data: { reason: 'key_out', jobId: elsewhere.id } }, ctx.stamp())
+    return noWayIn(ctx, stay, `the door's lock failed and the backup key is still out from an earlier stay (job ${elsewhere.id}), so the key box may be empty`)
+  }
+
+  const backup = stay.backup!
+  await sayToGuest(
+    ctx,
+    `The lock of your ${DOOR_LABEL[door]} has no power, so please use the backup key. ${whereForGuest(backup.where)} The code of the key box is ${backup.code}. Take the key, open the door, and keep the key in the apartment: our team collects it. Tell me once you are inside.`,
+  )
+  await addToTimeline(
+    ctx.tx,
+    {
+      caseId: kase.id,
+      kind: 'backup_key_given',
+      actor: AGENT,
+      visibility: 'internal',
+      summary: `Gave the guest the key box code for the backup key (${whereForGuest(backup.where)})`,
+      ...(stay.conflictingCodes.length ? { why: `The knowledge base has another key box code for this unit (${stay.conflictingCodes.join(', ')}); the unit's notes were used.` } : {}),
+      data: { door, conflictingCodes: stay.conflictingCodes },
+    },
+    ctx.stamp(),
+  )
+  await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'backup_key_given', actor: AGENT, visibility: 'guest', guestLine: 'We gave you the code of the backup key box.' }, ctx.stamp())
+
+  // Asked again ("Which code?"): this case's job is already open, the night phone already told.
+  if (mine) return
+  const jobId = await openJobAsAgent(ctx, {
+    draft: {
+      kind: 'check',
+      title: `Backup key must go back · ${stay.unitName}`,
+      details: `${stay.guestName} took the backup key from the key box at ${hhmm(ctx.session.now)} because the ${DOOR_LABEL[door]} lock failed. The job stays open until the key is back in the box; the cleaning partner checks it at the next cleaning.`,
+      target: { scope: 'unit', unitId: stay.unitId },
+      handedToId: await teamFor(ctx.tx, stay.city, 'property_management'),
+      urgency: 'low',
+    },
+    caseIds: [kase.id],
+    guestLine: { caseId: kase.id, text: 'Our local team collects the backup key later.' },
+    data: { backupKeyFor: stay.unitId },
+  })
+
+  const team = await guestCommunicationTeam(ctx.tx)
+  const nightPhone = team ? nightPhoneColleague(await colleaguesOf(ctx.tx, team)) : null
+  const body = `${stay.guestName} (${stay.unitName}) could not get in: the ${DOOR_LABEL[door]} lock failed. The agent gave the backup key code at ${hhmm(ctx.session.now)}. Case ${kase.id}, job ${jobId}.`
+  await addToTimeline(
+    ctx.tx,
+    {
+      caseId: kase.id,
+      kind: 'night_phone_told',
+      actor: AGENT,
+      visibility: 'internal',
+      summary: nightPhone ? `Told the night phone (${nightPhone.name}): backup key given` : 'Backup key given: no night phone found to tell',
+      why: body,
+    },
+    ctx.stamp(),
+  )
+  if (nightPhone) await queueSms(ctx.tx, { to: nightPhone, body, dedupeKey: `case:${kase.id}:backup_key`, caseId: kase.id, jobId })
 }
 
 function giveBackupKey(locks: Locks) {
   return tool({
     name: 'giveBackupKey',
     description:
-      'Give the guest the code of the backup key box and where it is. Only after a remote opening failed or the door\'s lock does not answer, never as a first try. Opens a job "backup key must go back" for Property Management and tells the night phone. The guest gets the code and where the box is, so do not reply about it yourself.',
+      'Give the guest the code of the backup key box and where it is, e.g. when they ask for it again. Only after the door\'s lock failed, never as a first try (unlockDoor already does this when the lock does not answer). Opens a job "backup key must go back" for Property Management and tells the night phone. The guest gets the code and where the box is, so do not reply about it yourself.',
     parameters: z.object({}),
     whileColleagueHolds: 'suggest',
     async run(ctx) {
+      if (keyHandled.has(ctx.session)) return
+      if (await onlySuggest(ctx, 'giveBackupKey', {})) return
       const stay = await guestStay(ctx, 'giveBackupKey')
       const kase = stay && (await gettingInCase(ctx))
       if (!stay || !kase) return
-      const door = stay.backup?.door ?? 'apartment_door'
-      const lockId = stay.doors.find((d) => d.door === door)?.lockId ?? null
-      const lockReachable = lockId ? ((await locks.status(lockId))?.reachable ?? null) : null
-      const { last } = await openingsThisStay(ctx.tx, stay.reservationId)
-      const decision = decideBackupKey({
-        requester: ctx.event.actor,
-        stay,
-        lastAttempt: last.get(door) ?? null,
-        lockReachable,
-        hasBackup: Boolean(stay.backup?.code),
-        now: ctx.session.now,
-      })
-      ctx.out.changedCase(kase.id)
-
-      if (!decision.ok) {
-        if (decision.reason === 'door_not_tried') {
-          return note(ctx, 'agent_tool_refused', `Backup key not given: ${REFUSAL_TEXT.door_not_tried}`, { call: 'giveBackupKey', reason: decision.reason })
-        }
-        await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'backup_key_refused', actor: AGENT, visibility: 'internal', summary: `Backup key not given: ${REFUSAL_TEXT[decision.reason]}`, data: { reason: decision.reason } }, ctx.stamp())
-        await sayToGuest(ctx, 'I am passing you to a colleague right now, who will get you inside.')
-        await handCaseToPerson(ctx, {
-          reason: 'rule',
-          note: `${stay.guestName} cannot get in and the door's lock failed. No backup key given: ${REFUSAL_TEXT[decision.reason]}. Next: Property Management on call, a locksmith, or a move.`,
-        })
-        return
-      }
-
-      const backup = stay.backup!
-      await sayToGuest(
-        ctx,
-        `The lock of your ${DOOR_LABEL[door]} has no power, so please use the backup key. ${whereForGuest(backup.where)} The code of the key box is ${backup.code}. Take the key, open the door, and keep the key in the apartment: our team collects it. Tell me once you are inside.`,
-      )
-      await addToTimeline(
-        ctx.tx,
-        {
-          caseId: kase.id,
-          kind: 'backup_key_given',
-          actor: AGENT,
-          visibility: 'internal',
-          summary: `Gave the guest the key box code for the backup key (${whereForGuest(backup.where)})`,
-          ...(stay.conflictingCodes.length ? { why: `The knowledge base has another key box code for this unit (${stay.conflictingCodes.join(', ')}); the unit's notes were used.` } : {}),
-          data: { door, conflictingCodes: stay.conflictingCodes },
-        },
-        ctx.stamp(),
-      )
-      await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'backup_key_given', actor: AGENT, visibility: 'guest', guestLine: 'We gave you the code of the backup key box.' }, ctx.stamp())
-
-      // Asked again ("Which code?"): the job is already open, the night phone already told.
-      if (await openBackupKeyJob(ctx.tx, stay.unitId)) return
-      const jobId = await openJobAsAgent(ctx, {
-        draft: {
-          kind: 'check',
-          title: `Backup key must go back · ${stay.unitName}`,
-          details: `${stay.guestName} took the backup key from the key box at ${hhmm(ctx.session.now)} because the ${DOOR_LABEL[door]} lock failed. The job stays open until the key is back in the box; the cleaning partner checks it at the next cleaning.`,
-          target: { scope: 'unit', unitId: stay.unitId },
-          handedToId: await teamFor(ctx.tx, stay.city, 'property_management'),
-          urgency: 'low',
-        },
-        caseIds: [kase.id],
-        guestLine: { caseId: kase.id, text: 'Our local team collects the backup key later.' },
-        data: { backupKeyFor: stay.unitId },
-      })
-
-      const team = await guestCommunicationTeam(ctx.tx)
-      const nightPhone = team ? nightPhoneColleague(await colleaguesOf(ctx.tx, team)) : null
-      const body = `${stay.guestName} (${stay.unitName}) could not get in: the ${DOOR_LABEL[door]} lock failed. The agent gave the backup key code at ${hhmm(ctx.session.now)}. Case ${kase.id}, job ${jobId}.`
-      await addToTimeline(
-        ctx.tx,
-        {
-          caseId: kase.id,
-          kind: 'night_phone_told',
-          actor: AGENT,
-          visibility: 'internal',
-          summary: nightPhone ? `Told the night phone (${nightPhone.name}): backup key given` : 'Backup key given: no night phone found to tell',
-          why: body,
-        },
-        ctx.stamp(),
-      )
-      if (nightPhone) await queueSms(ctx.tx, { to: nightPhone, body, dedupeKey: `case:${kase.id}:backup_key`, caseId: kase.id, jobId })
+      keyHandled.add(ctx.session)
+      await handOutBackupKey(ctx, locks, stay, kase)
     },
   })
 }
@@ -226,6 +274,7 @@ function changeLockBatteries(locks: Locks) {
     parameters: z.object({}),
     whileColleagueHolds: 'run',
     async run(ctx) {
+      if (await onlySuggest(ctx, 'changeLockBatteries', {})) return
       const { session } = ctx
       const { trigger } = session
       if (trigger.kind !== 'device' || trigger.report !== 'battery_critical' || !session.lockId || !session.stay) {

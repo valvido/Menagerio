@@ -111,9 +111,9 @@ function handToPerson(context: AgentContext): ToolCall[] {
 const has = (tools: ToolSpec[], name: string) => tools.some((t) => t.name === name)
 
 /**
- * The guest cannot get in: open the door remotely, and if its lock does not
- * answer, the backup key (Arbio's process 6). The door tools tell the guest
- * how it went; their rules decide what is allowed.
+ * The guest cannot get in: open the door remotely; if its lock does not
+ * answer, unlockDoor goes on to the backup key or a person (Arbio's process 6).
+ * The door tools tell the guest how it went; their rules decide what is allowed.
  */
 function door(context: AgentContext, text: string): ToolCall[] {
   const which = /\b(gate|courtyard|hoftor|tor)\b/i.test(text)
@@ -127,7 +127,6 @@ function door(context: AgentContext, text: string): ToolCall[] {
     call('openCase', { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' }),
     ...(ruleId(context, /locked out/i) ? [call('followRule', { ruleId: ruleId(context, /locked out/i) })] : []),
     call('unlockDoor', { door: which }),
-    call('giveBackupKey'),
   ]
 }
 

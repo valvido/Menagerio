@@ -83,4 +83,13 @@ it('a tick sends time.passed through casework, which marks the job overdue once'
     await timers.tick()
     await timers.tick()
     expect(await kinds()).toEqual(['wait_over', 'job_overdue'])
+
+    // Given a later due time, the job is overdue again once that one passes.
+    await query(pg, `update jobs set due_at = '2026-11-28T14:00:00+01:00' where id = $1`, [jobId])
+    clock.set('2026-11-28T13:59:00+01:00')
+    await timers.tick()
+    expect(await kinds()).toEqual(['wait_over', 'job_overdue'])
+    clock.set('2026-11-28T14:00:00+01:00')
+    await timers.tick()
+    expect(await kinds()).toEqual(['wait_over', 'job_overdue', 'job_overdue'])
   }))
