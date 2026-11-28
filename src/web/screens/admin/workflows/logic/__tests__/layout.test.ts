@@ -35,6 +35,15 @@ describe('the canvas layout', () => {
     ])
   })
 
+  it('draws two outcomes into the same step as one edge with both labels', () => {
+    const w = built([
+      { op: 'addStep', type: 'notify_on_call', id: 'notify' },
+      { op: 'addStep', type: 'hand_to_person', id: 'hand', after: { stepId: 'notify', outcome: 'worked' } },
+      { op: 'connect', from: 'notify', outcome: 'failed', to: 'hand' },
+    ])
+    expect(edgesOf(w)).toEqual([`${TRIGGER} → notify: down`, 'notify worked, nobody on call → hand: down'])
+  })
+
   it('gives every step its own place, also steps no path reaches yet', () => {
     const w = built([
       { op: 'addStep', type: 'unlock_door', id: 'unlock' },

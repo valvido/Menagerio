@@ -80,7 +80,7 @@ export function WorkflowsScreen() {
       )}
 
       {canEdit && (
-        <Attn as="section" aria-label="Describe a workflow" className="wf-describe">
+        <Attn as="section" aria-label="Start a workflow" className="wf-describe">
           <form className="wf-describe-form" onSubmit={build}>
             <Orb state="listen" size={44} />
             <Input

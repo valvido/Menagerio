@@ -58,7 +58,9 @@ export function BuilderChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask])
 
-  useEffect(() => end.current?.scrollIntoView?.({ block: 'nearest' }), [turns.length, thinking])
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [turns.length, thinking])
 
   function submit(event: FormEvent) {
     event.preventDefault()

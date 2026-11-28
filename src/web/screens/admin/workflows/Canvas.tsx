@@ -3,8 +3,8 @@ import { CanvasGrid, CanvasNode, TagBrand } from '../../../ui'
 import { layout, TRIGGER, type Cell, type LaidEdge } from './logic/layout'
 
 const NODE_W = 248
-const NODE_H = 104
-const COL = NODE_W + 42
+const NODE_H = 120
+const COL = NODE_W + 64
 const ROW = NODE_H + 32
 const PAD = 32
 
@@ -21,7 +21,7 @@ function edgePath(edge: LaidEdge, from: Cell, to: Cell): { d: string; lx: number
   if (edge.shape === 'right') return { d: `M${fx + NODE_W} ${fy + NODE_H / 2} H${tx}`, lx: fx + NODE_W + 4, ly: fy + NODE_H / 2 - 6, dashed: false }
   // Into the gap beside the source, along it, then into the target's nearer side.
   const sy = fy + NODE_H * 0.72
-  const mx = fx + NODE_W + 21
+  const mx = fx + NODE_W + 32
   const ey = ty + NODE_H / 2
   const ex = tx >= mx ? tx : tx + NODE_W
   return { d: `M${fx + NODE_W} ${sy} H${mx} V${ey} H${ex}`, lx: fx + NODE_W + 4, ly: sy - 6, dashed: true }

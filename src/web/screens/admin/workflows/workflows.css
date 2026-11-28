@@ -33,13 +33,13 @@
 .ar .wf-edge.dashed { stroke-dasharray: 5 4; }
 .ar .wf-edges marker path { fill: var(--text-muted); }
 .ar .wf-edge-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; fill: var(--text-muted); }
-.ar .wf-node-title { font-weight: 500; line-height: 1.25; }
+.ar .wf-node-title { font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ar .wf-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ar .wf-outcomes { font-family: var(--font-mono); text-transform: uppercase; font-size: 10px; }
 .ar .wf-node-touched { box-shadow: inset 0 0 0 1.5px rgba(221, 242, 153, .95), 0 0 24px 2px rgba(221, 242, 153, .6); }
 .ar .wf-node-issue:not(.sel):not(.wf-node-touched) { box-shadow: inset 0 0 0 1.5px var(--text-muted); outline: 1.5px dashed var(--text-muted); outline-offset: 3px; }
 .ar .wf-node-mark { position: absolute; top: 10px; right: 10px; height: 20px; font-size: 10px; padding: 0 6px; }
-.ar .wf-first { position: absolute; left: 32px; top: 160px; width: 248px; }
+.ar .wf-first { position: absolute; left: 32px; top: 176px; width: 248px; }
 
 .ar .wf-side-col { flex: 1 1 340px; max-width: 400px; border-left: 1px solid var(--divider); display: flex; flex-direction: column; }
 .ar .wf-side-col[hidden] { display: none; }

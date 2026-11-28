@@ -69,6 +69,12 @@ export function layout(workflow: Workflow): Layout {
     for (const outcome of OUTCOMES) {
       const to = step.next[outcome]
       if (!to || !cells.has(to) || !(STEP_TYPES[step.type].outcomes as readonly Outcome[]).includes(outcome)) continue
+      // Two outcomes into the same step are one edge with both labels.
+      const same = edges.find((e) => e.from === step.id && e.to === to)
+      if (same) {
+        same.label = `${same.label}, ${outcomeLabel(step.type, outcome)}`
+        continue
+      }
       const target = cells.get(to)!
       const shape = target.col === from.col && target.row === from.row + 1 ? 'down' : target.row === from.row && target.col === from.col + 1 ? 'right' : 'elbow'
       edges.push({ from: step.id, to, outcome, label: outcomeLabel(step.type, outcome), shape })
