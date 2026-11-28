@@ -58,6 +58,7 @@ const asState = (job: JobRow): JobState => ({
   decisionOptions: optionsOf(job),
   decision: job.decision,
   ownerConsent: job.owner_consent,
+  ownerChoice: job.owner_choice,
   reportedAt: job.reported_at,
   checkedAt: job.checked_at,
 })
