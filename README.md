@@ -1,4 +1,4 @@
-# Menagerio
+# Menagerio :)
 
 Guest problems handled end to end: a bot that solves them, a copilot for the person who takes over, and tickets that keep themselves up to date.
 

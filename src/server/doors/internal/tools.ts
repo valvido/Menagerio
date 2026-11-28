@@ -309,6 +309,7 @@ function changeLockBatteries(locks: Locks) {
         ).map((c) => c.id),
         tellGuest: false,
         data: { lockId: session.lockId, reservationId: stay.reservationId },
+        alertOnCall: false, // texted below, with the arrival time and to the holder
       })
       // Due when the guest arrives, not "at once": that is the time it must be done by.
       if (arrivesSoon) await ctx.tx`update jobs set due_at = ${stay.arrivalAt} where id = ${jobId}`

@@ -3,7 +3,7 @@
 // Package 8 adds its door tools (unlock, backup key) through createCasework({ tools }).
 import { z } from 'zod'
 import { decisionOptionsSchema, type JobDraft } from '../../../domain/events/index.ts'
-import type { Trigger } from '../../agent/index.ts'
+import type { AgentContext, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { AGENT, type Ctx } from './context.ts'
 import { createJob, linkJob, refreshCase } from './jobs.ts'
@@ -34,8 +34,18 @@ export type Tool<A = never> = {
   parameters: z.ZodType<A>
   /** While a colleague holds the conversation: run the call, or only suggest it on the timeline. */
   whileColleagueHolds: 'run' | 'suggest'
-  run(ctx: ToolCtx, args: A): Promise<void>
+  /**
+   * Optional work outside casework's transactions (e.g. a web search): runs
+   * after the model decided and before the calls are applied, with nothing
+   * locked, for the tool's first call in a decision only. What it answers, or
+   * the error it threw, reaches `run` as `fetched`; later calls get none.
+   */
+  fetch?(args: A, context: AgentContext): Promise<unknown>
+  run(ctx: ToolCtx, args: A, fetched?: Fetched): Promise<void>
 }
+
+/** What a tool's fetch answered before the apply transaction. */
+export type Fetched = { ok: true; value: unknown } | { ok: false; error: string }
 
 /** A tool, with its argument type checked against its parameters. */
 export const tool = <A>(t: Tool<A>): Tool => t as unknown as Tool
@@ -80,13 +90,24 @@ export function shorten(value: string, max = 80): string {
 }
 
 /** Records on the timeline what the agent wanted to do but did not, and why. */
-export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_refused', summary: string, data: Record<string, unknown>) {
+export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_refused' | 'web_lookup', summary: string, data: Record<string, unknown>) {
   const caseId = ctx.session.kase?.id
   if (!caseId) return
   await insertEvent(ctx.tx, { caseId, kind, actor: AGENT, visibility: 'internal', summary, data }, ctx.stamp())
 }
 
+/**
+ * Writes the agent's draft for the colleague. One open draft per case: a
+ * newer one replaces what the agent drafted before (the guest wrote again),
+ * so the colleague sends an answer to the latest message.
+ */
 async function writeDraft(ctx: ToolCtx, kase: CaseRow, body: string) {
+  const replaced = await ctx.tx<{ id: string }[]>`
+    update messages set draft_status = 'dismissed'
+    where case_id = ${kase.id} and author_kind = 'agent' and draft_status = 'open' returning id::text`
+  for (const old of replaced) {
+    await insertEvent(ctx.tx, { caseId: kase.id, kind: 'draft_replaced', actor: AGENT, visibility: 'internal', summary: 'A newer agent draft replaced this one', data: { draftId: old.id } }, ctx.stamp())
+  }
   const draftId = await insertMessage(
     ctx.tx,
     { reservationId: kase.reservation_resource_id, caseId: kase.id, author: AGENT, visibility: 'internal', body, draftStatus: 'open' },
@@ -304,7 +325,14 @@ export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | '
 /** Opens a job as the agent, for the cases given, and answers its id. */
 export const openJobAsAgent = async (
   ctx: ToolCtx,
-  input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; tellGuest?: boolean; data?: Record<string, unknown> },
+  input: {
+    draft: JobDraft
+    caseIds: string[]
+    guestLine?: { caseId: string; text: string }
+    tellGuest?: boolean
+    data?: Record<string, unknown>
+    alertOnCall?: boolean
+  },
 ) => {
   const jobId = await createJob(ctx, { ...input, actor: AGENT })
   // The agent's own case is worked out when its decision ends; any other case now has open work too.
