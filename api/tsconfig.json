@@ -1,0 +1,15 @@
+{
+  // Read by Vercel when it compiles api/index.ts (it looks for the nearest
+  // tsconfig.json). Our imports end in .ts; Vercel emits .js files, so the
+  // imports must be rewritten to .js too, or the function fails to start
+  // with ERR_MODULE_NOT_FOUND. `npm run typecheck` uses tsconfig.server.json.
+  // Vercel's build log shows a few TS2339 errors on `if (result.ok)` narrowing:
+  // its own type check runs without strict null checks. They don't stop the
+  // build and the emitted code is right; `npm run typecheck` is the real check.
+  "extends": "../tsconfig.server.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true
+  }
+}

@@ -20,5 +20,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/server", "src/domain"]
+  "include": ["src/server", "src/domain", "api"]
 }

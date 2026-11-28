@@ -67,7 +67,7 @@ export default defineConfig([
     }),
   },
   {
-    files: ['src/server/**/*.ts', 'scripts/**/*.ts', '*.config.ts'],
+    files: ['src/server/**/*.ts', 'api/**/*.ts', 'scripts/**/*.ts', '*.config.ts'],
     languageOptions: { globals: globals.node },
     rules: restrictImports(),
   },

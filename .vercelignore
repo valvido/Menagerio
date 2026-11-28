@@ -1,0 +1,20 @@
+# `vercel` / `vercel deploy` from this folder uploads it as it is. Keep secrets,
+# Arbio's data pack and local build output out of the upload. (A Git deploy
+# builds from the repository, which has none of these anyway.)
+.env
+.env.*
+!.env.example
+data/
+supabase/seed.sql
+supabase/.temp/
+supabase/.branches/
+node_modules/
+dist/
+.vercel/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/
+.DS_Store
