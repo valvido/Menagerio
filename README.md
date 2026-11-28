@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/hero.jpg" alt="Erio, three screens of one evening: the guest chat where the agent books a late check-out, Guest Communication's view of the same guest once he asks for a person, and Property Management's team board with an urgent heating job" width="100%">
+<img src="docs/images/hero.jpg" alt="Erio. From guest problem to fixed: the guest's chat where the agent books a late check-out, the job tracker of an urgent heating repair on a phone, and Guest Communication's view of a case that needs a colleague. Layer 1: solved without a person. Layer 2: help for whoever takes over. Layer 3: jobs that keep themselves current" width="100%">
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-ddf299)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
