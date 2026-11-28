@@ -11,6 +11,7 @@ export function vonageSms(input: { apiKey: string; apiSecret: string; from: stri
       const res = await vonage.sms.send({ to: to.replace(/^\+/, ''), from: input.from, text })
       const bad = (res.messages as { status?: unknown; errorText?: string }[]).find((m) => String(m.status) !== '0')
       if (bad) throw new Error(`vonage status ${String(bad.status)}: ${bad.errorText ?? 'unknown error'}`)
+      return (res.messages[0] as { messageId?: string } | undefined)?.messageId
     },
   }
 }

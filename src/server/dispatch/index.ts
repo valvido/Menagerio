@@ -17,8 +17,8 @@ export { onCallOf, addressOf, officeClosed, toE164, type Member } from './intern
 
 export type SmsSender = {
   name: string
-  /** Sends one SMS to an E.164 number. Throws when it was not accepted. */
-  send(message: { to: string; text: string }): Promise<void>
+  /** Sends one SMS to an E.164 number; answers the provider's message id when it gives one. Throws when it was not accepted. */
+  send(message: { to: string; text: string }): Promise<string | void>
 }
 
 export type EmailSender = {

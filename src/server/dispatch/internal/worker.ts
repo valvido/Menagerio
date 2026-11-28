@@ -46,10 +46,10 @@ export type WorkerDeps = {
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 500)
 
-const withTimeout = (promise: Promise<void>, ms: number) =>
+const withTimeout = (promise: Promise<unknown>, ms: number) =>
   new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`send timed out after ${ms / 1000} seconds`)), ms)
-    promise.then(resolve, reject).finally(() => clearTimeout(timer))
+    promise.then(() => resolve(), reject).finally(() => clearTimeout(timer))
   })
 
 /** Claims a due row: counts the attempt and commits. Null when it is not pending, not due, or another worker has it. */
