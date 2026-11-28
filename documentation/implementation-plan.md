@@ -25,26 +25,35 @@ Each package is one agent prompt. Where each one stands, PR by PR: [implementati
 | 2 | **Core data** | Tables for cases, jobs, case↔job links, messages, events and rules; row-level security per role and team; Realtime | Role claims from 1 | Done |
 | 3 | **UI kit** | React versions of the design primitives (buttons, pills, cards, chat bubbles, the orb), the phone layout, the admin layout with sidebar, dark mode | `design/` | Done |
 | 4 | **Casework and agent** | Event and outcome types in `src/domain`, `casework.handle(event)`, job rules, the Gemini agent and its tools (reply, open case, open job, hand to a person, handover note, agent draft), a scripted fake for tests, server routes | 2 | Done |
-| 5 | **Guest app** | Your stay, Chat, Request status, wired to live data and the agent | 2, 3, 4 | Done |
+| 5 | **Guest app** | Your stay, Chat, Request status, redesigned phone nav (menu on top, Arbio pill at bottom, voice-first) wired to live data and the agent | 2, 3, 4 | Done (#12, #79) |
 | 6 | **Admin dashboard** | Overview, Case (take over, send agent draft, jobs), Work by team, Playbook (approve learned rules) | 2, 3, 4 | Done |
 | 7 | **Management app** | Decisions (choose an option, owner consent), My jobs, Team board (take, hand over), Job tracker, Job report | 2, 3, 4 | Done |
-| 8 | **Locks and the outside world** | The `locks` module with a simulated adapter and the unlock rules; a player that feeds the situations' timed events (lock alerts, technician calls, building management) into casework | 4 | Done |
+| 8 | **Locks and the outside world** | The `locks` module with a simulated adapter and the unlock rules; timers and timed situation events | 4 | Done |
 | 9 | **Partners** | Tavily lookups as an agent tool; ClickHouse events and the Overview numbers; Vonage SMS to whoever is on call, later 2FA; Gradium voice for guests | 4, 5, 6 | Done, except Vonage 2FA |
-| 10 | **Deploy** | Migrations and config on the online Supabase, server and web hosted, keys set | 2, then after every merge | Done (Vercel, Supabase `pg_cron`) |
-| 11 | **The agent manages tickets** | An `updateJob` agent tool on top of the existing job events: hand to another team, raise or lower urgency, move the due time, cancel (new `cancelled` job status, with a reason), close a job the agent finished itself, link a job to another case. Timers that escalate: a job nobody took, or one past its due time, wakes the agent. Every change is an event on the case timeline and notifies the team that now owns the job | 4, 8 (timers) | To do |
-| 12 | **Workflows** | Admin-editable, versioned workflows that the agent runs, built in a canvas or by describing them in a chat. Its own **Workflows** entry in the admin sidebar (`Flow-Home`, `Flow-Build`, `Flow-Step`, `Flow-Run`). See [Workflows](#workflows) | 4, 6, 8, 11 | To do |
-| 13 | **Conversations** | Every guest conversation in one inbox, not only the ones that need a person: who owns it (agent or which colleague), last message, language, channel (chat or call). Opens the case's chat with Take over. See [Conversations](#13--conversations) | 4, 6 | To do |
-| 14 | **Cases tracker** | Every case and where it stands: a board by stage (agent handling, needs you, waiting on a team, waiting on the guest, resolved) and a list with filters, each case with its progress and its tickets. Opens the existing Case page. See [Cases tracker](#14--cases-tracker) | 6 | To do |
-| 15 | **Live assist** | A colleague is on the phone with the guest, and the AI agent listens and helps them: live transcript (translated), "say next" suggestion, playbook steps, tickets to hand to teams pre-filled, looked-up facts and limits. See [Live assist](#15--live-assist) | 4, 9 (Gradium voice), 13 | To do |
-| 16 | **Night phone** | The night colleague's call screen (`Night-Call`: what happened at the door, "do this now" steps, other open cases) and the morning handover (`Night-Handover`: each case solved, contained or open, the night log, hand to the day shift). See [Night phone](#16--night-phone) | 4, 8, 15 | To do |
-| 17 | **Agent live view** | Watch the agent work on a case step by step (`Demo-Agent`: message, booking check, lock data, rule check, unlock, waiting, follow-up job), and the guest's door states in S02 (`Demo-Arrive`, `Demo-Chat`, `Demo-Inside`). See [Agent live view](#17--agent-live-view) | 4, 8 | To do |
-| 18 | **Guest Experience desk** | Compensation decisions (`GX-Desk`): the queue, how bad / how long / our miss, options with limits, the decision sent to the guest and to FinOps. See [Guest Experience desk](#18--guest-experience-desk) | 6, 20 | To do |
-| 19 | **Central Ops calendar** | Calendar of every flat and booking, double bookings and relocations (`COps-Calendar`). See [Central Ops](#19--central-ops-calendar) | 1, 2 | To do |
-| 20 | **FinOps desk** | Payments, refunds, deposit claims and company invoices (`Fin-Desk`). See [FinOps](#20--finops-desk) | 1, 2 | To do |
-| 21 | **Owner app** | The owner's home and written consent for costly repairs (`Owner-Home`, `Owner-Consent`). See [Owner app](#21--owner-app) | 1, 7 | To do |
-| 22 | **Building management** | Emergency email to the building management and a reply form without login (`BM-Email`, `BM-Reply`); the answer goes straight to the case. See [Building management](#22--building-management) | 4, 9 | To do |
-| 23 | **Design details** | What the design shows on screens that already exist: the Teams list and the agent switch in the admin sidebar, Call guest on the case page, Shorter / Warmer / translate on the agent's draft. See [Design details](#23--design-details) | 6 | To do |
-| 24 | **Playbook: company knowledge** | The Playbook becomes Arbio's whole company context: rules, workflows and **knowledge** (places, equipment, notes, repair history, teams, facts from the ops mailbox), all of it shown and edited in the Playbook screen. The agent gets everything it knows from the Playbook, cites the entries it used, and flags entries that are wrong or out of date. See [Playbook: company knowledge](#24--playbook-company-knowledge) | 4, 6 | To do |
+| 10 | **Deploy** | Migrations (auto-applied via `.github/workflows/migrate.yml`) and config on the online Supabase, server and web hosted on Vercel, keys set | 2, then after every merge | Done (Vercel, Supabase `pg_cron`, CI migrate) |
+| 11 | **The agent manages jobs** | An `updateJob` agent tool on top of the existing job events: hand to another team, raise or lower urgency, move the due time, cancel (new `cancelled` job status, with a reason), close a job the agent finished itself, link a job to another case. Timers wake the agent for jobs nobody took or past due | 4, 8 (timers) | Done (#48; review fixes on `origin/p11-p12-review-fixes`) |
+| 12 | **Workflows** | Admin-editable, versioned workflows that the agent runs, built in a canvas or by describing them in a chat, plus *Try it* rollback sandbox. Its own **Workflows** entry in the admin sidebar (`Flow-Home`, `Flow-Build`, `Flow-Step`, `Flow-Run`). See [Workflows](#workflows) | 4, 6, 8, 11 | Done (#44, #51, #54, #58, #59; fixes on `origin/p11-p12-review-fixes`, `origin/fix/try-it-and-help-flood`) |
+| 13 | **Conversations** | Every guest conversation in one inbox, not only the ones that need a person: who holds it (agent or which colleague), last message, language, channel (chat or call). Opens the case's chat with Take over. See [Conversations](#13--conversations) | 4, 6 | Done (#49) |
+| 14 | **Cases tracker** | Every case and where it stands: a board by stage (agent handling, needs you, waiting on a team, waiting on the guest, resolved) and a list with filters, each case with its progress and its jobs. Opens the existing Case page. See [Cases tracker](#14--cases-tracker) | 6 | Done (#53, #78) |
+| 15 | **Live assist** | A colleague is on the phone with the guest, and the AI agent listens and helps them: live transcript (translated), "say next" suggestion, playbook steps, jobs to hand to teams pre-filled, looked-up facts and limits. See [Live assist](#15--live-assist) | 4, 9 (Gradium voice), 13 | Done (#52, #57) |
+| 16 | **Night phone** | The night colleague's call screen (`Night-Call`: what happened at the door, "do this now" steps, other open cases) and the morning handover (`Night-Handover`: each case solved, contained or open, the night log, hand to the day shift). See [Night phone](#16--night-phone) | 4, 8, 15 | Done (#68) |
+| 17 | **Agent live view** | Watch the agent work on a case step by step (`Demo-Agent`: message, booking check, lock data, rule check, unlock, waiting, follow-up job), and the guest's door states in S02 (`Demo-Arrive`, `Demo-Chat`, `Demo-Inside`). See [Agent live view](#17--agent-live-view) | 4, 8 | Built on branch (`origin/p17-agent-live-view`) |
+| 18 | **Guest Experience desk** | Compensation decisions (`GX-Desk`): the queue, how bad / how long / our miss, options with limits, the decision sent to the guest and to FinOps. See [Guest Experience desk](#18--guest-experience-desk) | 6, 20 | To do (Moves refund handoff done in #50) |
+| 19 | **Central Ops calendar** | Calendar of every flat and booking, double bookings and moves (`COps-Calendar`). See [Central Ops](#19--central-ops-calendar) | 1, 2 | Built on branch (`origin/p19-central-ops`; role #55 + Moves #50 already on `main`) |
+| 20 | **FinOps desk** | Payments, refunds, deposit claims and company invoices (`Fin-Desk`). See [FinOps](#20--finops-desk) | 1, 2 | Partial (role #55 done; desk stub left) |
+| 21 | **Owner app** | The owner's home and written consent for costly repairs (`Owner-Home`, `Owner-Consent`). See [Owner app](#21--owner-app) | 1, 7 | Done (#55, #60) |
+| 22 | **Building management** | Emergency email to the building management and a reply form without login (`BM-Email`, `BM-Reply`); the answer goes straight to the case. See [Building management](#22--building-management) | 4, 9 | Built on branch (`origin/p22-building-management`) |
+| 23 | **Design details & Agent control** | Agent control for Guest Communication (switches, tool limits, pause, held actions, Undo, Stop all, sidebar agent card), plus sidebar Teams list, Call guest on the case page, and Shorter / Warmer / translate on drafts. See [Design details](#23--design-details) | 6 | Partial (Agent control + sidebar switch done in #79; Teams list & draft rewrite left) |
+| 24 | **Playbook: company knowledge** | The Playbook becomes Arbio's whole company context: rules, workflows, agent voice and **knowledge** (places, equipment, notes, repair history, teams, mailbox notices) as one graph and ontology, read live by the agent via `knowledgeFor()`. See [Playbook: company knowledge](#24--playbook-company-knowledge) | 4, 6 | Done (#63, #65, #66, #69) |
+| 25 | **Browser demo player (`▶ Demo`)** | One-click `▶ Demo` button next to the theme switch that replays scenarios right in the browser, mocked cleanly for judges, plus `documentation/demo-guide.md` | 3, 6 | Done (#72, #74, #80) |
+| 26 | **Remove old demo tools** | Drops the local-only autopilot, `/admin/demo` world player page, and `reset_demo_day()` replaced by package 25 | 25 | Done (#75) |
+| 27 | **Core backend fixes** | Fix 4 verified backend bugs still live on `main`: `moves.ts:167` flat-availability check, manual `ownerConsent: 'given'` booking/guest line, case-timer idempotency deadlock between offers and workflow runs, and multi-round `agentPending` persistence in `handle.ts`. See [27 · Core backend fixes](#27--core-backend-fixes) | 4, 12, 21 | To do |
+| 28 | **Resolve case in Admin** | Wire the existing `staff.resolved` event to a **Resolve case** action (with required reason) on the Admin case page so Guest Communication can close cases manually — especially unverified *Can't get in?* cases that have no guest chat. See [28 · Resolve case in Admin](#28--resolve-case-in-admin) | 4, 6 | To do |
+| 29 | **What the agent used (Playbook citations)** | Extend `knowledgeFor()` (`#66`) to include `checkFirst` node ids, store the Playbook Brain entries each agent decision relied on as internal timeline metadata, and render clickable source chips on Case and Live assist linking straight into the Playbook Brain. See [29 · What the agent used](#29--what-the-agent-used-playbook-citations) | 24 (#66), 6, 15 | To do |
+| 30 | **Proactive double-booking alerts (S08)** | Bridge `origin/p19-central-ops`'s clash detector (`src/domain/calendar`) into Playbook Brain *Needs checking* (`double_booking` finding) and Admin Overview so Kanalblick 1.2 (Kline vs. Tanaka) surfaces proactively for Guest Communication before Dec 2's check-in guide. See [30 · Proactive double-booking alerts](#30--proactive-double-booking-alerts-s08) | 19 (`p19-central-ops`), 24 | To do |
+| 31 | **Guest photo upload & Gemini Vision** | Private Supabase Storage bucket (`case-photos`, migration after `20261129010000`), photo attachments on `guest.said`, multimodal image inspection in `gemini.ts` (S03 mould, S05 dirty flat / *defekt* washer, S01 boiler `F.28`, S11 bites), and thumbnails in the redesigned Guest chat (#79), Admin case, and Management jobs. See [31 · Guest photo upload & Gemini Vision](#31--guest-photo-upload--gemini-vision) | 4, 5 (#79), 6, 7 | To do |
+| 32 | **Playbook Brain eval table** | Repeatable script (`npm run eval:brain`) comparing a baseline agent (without `knowledgeFor()`) against Erio + Playbook Brain (#66) across Arbio's situations (S01–S14) in rolled-back transactions, emitting measurable pass rates, latencies, and per-situation diffs for README and `/architecture`. See [32 · Playbook Brain eval table](#32--playbook-brain-eval-table) | 24 (#66) | To do |
+| 33 | **Live `/architecture` judge page** | Public, read-only `/architecture` route in the deployed app (unlinked in guest/staff nav, linked from README) showing the interactive system graph, flow walker, RLS data map, live `/api/health` adapters, and the Eval Table from package 32. See [33 · Live /architecture judge page](#33--live-architecture-judge-page) | 3, 32 | To do |
 
 ## Phases
 
@@ -52,13 +61,15 @@ Each package is one agent prompt. Where each one stands, PR by PR: [implementati
 |---|---|---|---|---|
 | **A** (about 2 h) | 1 Sign-in | 3 UI kit | 2 Core data | Connect Aikido, add the Gemini key, link the online Supabase |
 | **B** (about 4 h) | 4 Casework and agent | 5 Guest app | 6 Admin dashboard | Review and merge |
-| **C** (about 3 h) | 8 Locks and the outside world, then 11 The agent manages tickets | 7 Management app | 9 Partners: Tavily, ClickHouse, Vonage | Run scenarios S01 and S02 end to end |
+| **C** (about 3 h) | 8 Locks and the outside world, then 11 The agent manages jobs | 7 Management app | 9 Partners: Tavily, ClickHouse, Vonage | Run scenarios S01 and S02 end to end |
 | **D** (about 4 h) | 12a Workflow engine and runtime | 12b Builder chat and canvas | 24 Playbook: company knowledge | Write the S01 and S02 workflows in the canvas; fix the entries in Needs checking; rehearse |
-| **E** (about 4 h) | 11 The agent manages tickets (if not done in C) | 13 Conversations, then 14 Cases | 15 Live assist | Run S01 with Marek taking Anna's call in Live assist; rehearse |
+| **E** (about 4 h) | 11 The agent manages jobs (if not done in C) | 13 Conversations, then 14 Cases | 15 Live assist | Run S01 with Marek taking Anna's call in Live assist; rehearse |
 | **F** (about 4 h) | 16 Night phone | 17 Agent live view, then 23 Design details | 22 Building management | Run S02 end to end on the night phone, including the morning handover |
 | **G** (about 4 h) | 21 Owner app | 18 Guest Experience desk | 19 Central Ops calendar, then 20 FinOps desk | Run the S01 follow-up: owner consent for the boiler, compensation for Anna, the refund in FinOps |
+| **H** (about 2 h, unblocked now) | 27 Core backend fixes, then 29 What the agent used (citations) | 28 Resolve case in Admin, then 32 Playbook Brain eval table | 31 Guest photo upload & Gemini Vision | Merge `p19-central-ops`, `p17-agent-live-view`, `p22-building-management` (rename migration past `20261129010000`), `p11-p12-review-fixes`, and `fix-double-refund` |
+| **I** (about 1.5 h) | 30 Proactive double-booking alerts (S08) | 33 Live `/architecture` judge page | — | Run `npm run eval:brain` against Gemini, sync README & status docs, verify hosted Vercel deploy & `▶ Demo` |
 
-Package 4 is the critical path: start it as soon as package 2 is merged. Packages 12 and 24 are the centre of the demo: together they make the Playbook, the one place the agent learns what to do (workflows) and what is true (knowledge). Package 24 runs beside 12 in phase D, and 15, 16 and 17 read their facts from it. Phase E can run beside phase D: packages 13 and 14 only touch the admin screens and read existing tables, and 15 builds on the voice module from package 9. Phase F finishes the night story (S02) and the agent's visible reasoning; phase G adds the people outside Guest Communication. Packages 19, 20 and 21 need new roles in sign-in (Central Ops, FinOps, owner): add them with the first of these packages, with demo accounts in the seed (Felix Brandt for Central Ops, Nadia Rossi for FinOps, Frau Weiß for Lindenhof Grundbesitz GmbH, as in the design).
+Package 4 is the critical path: start it as soon as package 2 is merged. Packages 12 and 24 are the centre of the demo: together they make the Playbook, the one place the agent learns what to do (workflows) and what is true (knowledge). Package 24 runs beside 12 in phase D, and 15, 16 and 17 read their facts from it. Phase E can run beside phase D: packages 13 and 14 only touch the admin screens and read existing tables, and 15 builds on the voice module from package 9. Phase F finishes the night story (S02) and the agent's visible reasoning; phase G adds the people outside Guest Communication. Packages 19, 20 and 21 need new roles in sign-in (Central Ops, FinOps, owner): add them with the first of these packages, with demo accounts in the seed (Felix Brandt for Central Ops, Nadia Rossi for FinOps, Frau Weiß for Lindenhof Grundbesitz GmbH, as in the design). Phases H and I close the pre-judging audit on top of PR #66 (agent reads Brain) and PR #79 (Guest redesign + Agent control): Phase H runs immediately across 3 parallel lanes off `main`; Phase I bridges `p19-central-ops`'s double-booking detector into Brain & Admin Overview and publishes the Eval Table on `/architecture`.
 
 ## 13 · Conversations
 
@@ -268,6 +279,76 @@ What Arbio's team writes so the agent knows what to do. Like n8n, but every step
 
 Done when S02's lockout path runs end to end from a workflow an admin built in the chat and changed in the canvas, and changing a step changes what the agent does in the next case.
 
+## 27 · Core backend fixes
+
+Four verified functional bugs still live on `main` (`9119edf`); each gets a regression test (`write-unit-tests`) before merging.
+- **Free-flat check in `findAnotherPlace` (`src/server/casework/internal/moves.ts:167`):** `prepareMoveOptions` generates option ids `move-<unitId>` (`moveOptionId`), never `'move'`. Replace `options.some((o) => o.id === 'move')` with `options.some((o) => o.offer?.kind === 'move')` so Erio tells the guest honestly when a free Arbio apartment is available instead of always claiming only a hotel is possible.
+- **Manual owner consent books the technician (`src/domain/jobs/index.ts:285-293`):** When Property Management records `ownerConsent: 'given'` on a decided job (`job.decision !== null`), call `goAhead(job, option, at, ...)` just like `answerByOwner` does, so `bookedFor` is set and the guest receives the arrival guest-visible line.
+- **Case timer idempotency separation (`src/server/casework/internal/world.ts`, `src/server/timers/internal/due.ts`):** Stop `expireOffers` from returning early and consuming a workflow timer's `handled_events` key (`timer:run:<id>:limit` or `timer:run:<id>:<step>:<ts>`). Dispatch case `time.passed` by timer kind or run both `expireOffers` and `runDue` cleanly without short-circuiting the other.
+- **Persist multi-round workflow wakes (`src/server/casework/internal/handle.ts:163-185`):** When round `r` produces `next: ctx.wakes` (e.g. `followWorkflow` parking on a model step), store `agentPending: ctx.wakes` inside `handled_events.outcome` before committing round `r`, and clear `agentPending` only when `ctx.wakes` is empty. A restart or serverless timeout between rounds then safely resumes on retry instead of stranding the run.
+
+Done when unit and casework tests cover all four regressions (a free flat in `findAnotherPlace`, manual `ownerConsent: 'given'` setting `bookedFor`, simultaneous offer expiry + workflow deadline, and a simulated mid-round crash replay).
+
+## 28 · Resolve case in Admin
+
+Closes the gap where `staff.resolved` exists in `src/domain/events` and `casework` (`conversation.ts`), yet the Admin UI offers no button to resolve a case manually — leaving unverified *Can't get in?* cases impossible to close.
+- **Pure logic (`src/web/screens/admin/logic/caseActions.ts`):** Expose `canResolveCase(kase, desk)` — true for Guest Communication on any open case (`status !== 'resolved'`), **including unverified contacts** (`reservation_resource_id === null`).
+- **UI (`src/web/screens/admin/CaseView.tsx`, `CaseScreen.tsx`):** Add a **Resolve case** button in the case action bar opening a compact inline confirmation with a required short reason (e.g. *"Spoke by phone, guest is inside"*, *"No further action needed"*), sending `staff.resolved` via `api.send`.
+- **Realtime:** Resolved cases disappear from *Needs you*, move to *Resolved today* on the Cases tracker, and show *"Your request is resolved"* on verified guests' Request status.
+
+Done when Guest Communication can resolve both a verified case and an unverified *Can't get in?* case from the Case page with a recorded reason, covered by a logic test (`write-unit-tests`) and a render test (`write-ui-tests`).
+
+## 29 · What the agent used (Playbook citations)
+
+Makes PR #66 (`knowledgeFor`) verifiable in one second on every case: colleagues and judges see exactly which Arbio records drove Erio's decision.
+- **Server (`src/server/casework/internal/knowledge.ts`, `agent.ts`, `tools.ts`):** Add `nodeIds` to `AgentContext['knowledge']['checkFirst']` (so conflict findings also link into the Brain; `facts[]` and `announcements[]` already carry `id`). Keep the loaded brief citations in `AgentSession` and store compact `usedFacts` (`{ id, kind, title, from, needsChecking }[]`) in `data.usedFacts` on internal agent events (`visibility = 'internal'`; keep guest conversation words off timeline lines Property Management reads, per #79).
+- **Case page (`src/web/screens/admin/CaseView.tsx`, `logic/timeline.ts`):** Under each agent step on the internal timeline, render **"What the agent used"** as subtle chips (e.g., `Repair 15 Nov · FRITZ!Box 5590`, `Email · HV Brandl heating work`, `⚠ Conflict: 2025 Vodafone note`). Clicking a chip navigates to `/admin/playbook?view=brain&node=<id>` and highlights that node in the Brain graph.
+- **Live assist (`src/web/screens/admin/LiveAssistView.tsx`):** Reuse the same citation chips in the *Looked up* panel during live calls.
+
+Done when S09 (FRITZ!Box conflict) and S04 (HV Brandl heating email) show clickable Playbook citation chips under Erio's replies on the Case timeline, and clicking a chip focuses that node in the Playbook Brain.
+
+## 30 · Proactive double-booking alerts (S08)
+
+Extends `origin/p19-central-ops` (which builds `src/domain/calendar/index.ts`, Central Ops calendar clash detection, and `move.held` relocations) so silent double bookings like **S08 (Kanalblick 1.2: Robert Kline 3–6 Dec vs. Mei Tanaka 4–7 Dec)** surface proactively across the Playbook and Admin before Dec 2's automatic check-in guide goes out.
+- **Playbook Brain (`src/domain/playbook/internal/findings.ts`):** Reuse `src/domain/calendar`'s paid-overlap clash rules to emit a `double_booking` finding in *Needs checking* linked to the unit, naming the overlapping stays and warning before automatic check-in instructions are sent.
+- **Admin Overview (`src/web/screens/admin/OverviewScreen.tsx`):** Show a compact warning banner for Guest Communication and Guest Experience whenever an unresolved double booking exists, linking directly to Central Ops (`/central-ops`) to hold a replacement flat.
+- **Unit tests:** Verify directly against Arbio's `reservations.json` that Kanalblick 1.2 (Kline + Tanaka) is surfaced in Brain *Needs checking* with zero false positives on back-to-back same-day turnovers or cancelled stays.
+
+Done when loading the seeded snapshot flags Kanalblick 1.2's double booking automatically in Playbook *Needs checking* and Admin Overview (in addition to `p19`'s Central Ops Calendar), with a direct jump to relocate before Dec 2.
+
+## 31 · Guest photo upload & Gemini Vision
+
+Lets guests send photos of apartment problems (S03 black mould, S05 dirty flat & *"defekt"* washing machine sign, S01 boiler `F.28` display, S11 bites/bugs) so Gemini inspects the visual evidence directly and attaches it to the job for Property Management or the cleaning partner.
+- **Storage & schema (new migration after `20261129010000_agent_control.sql`):** Create a private Supabase Storage bucket `case-photos` (max 5 MB per file, `image/jpeg`, `image/png`, `image/webp` only) with RLS: signed-in guests upload under `<reservation_id>/...` and read their own; `admin` reads all; `management` reads photos on their team's cases/jobs. Add `attachments jsonb not null default '[]'` on `messages`.
+- **Event & server (`src/domain/events`, `src/server/casework`, `src/server/agent/internal/gemini.ts`):** Allow optional `attachments: { path, mimeType }[]` (max 3) on `guest.said` (verified to match `<reservationId>/...`). Fetch image bytes via service-role Storage out of transaction (during `decide`) and pass them as `@google/genai` `inlineData` parts alongside the JSON context; `scriptedModel` ignores image bytes cleanly. Update `gemini.ts` instructions to inspect attached photos (read error codes, assess mould/cleanliness severity, avoid re-asking what the photo shows) and note visual evidence in `openJob` details.
+- **Screens (`src/web/screens/guest/ChatScreen.tsx` redesigned in #79, `CaseView.tsx`, `JobScreen.tsx`):** Add a photo attach button + thumbnail preview in the redesigned Guest Chat composer; render signed-URL photo thumbnails in Guest Chat, Admin Case thread, and Management Job tracker (never exposing storage internals to other stays).
+
+Done when a guest uploads a photo in Chat, Gemini receives the image part and references what is in it in its reply/job, and both Guest Communication and Property Management see the photo on the case and job; unit tests verify path-prefix ownership checks and MIME/size rejection.
+
+## 32 · Playbook Brain eval table
+
+Produces hard, repeatable numbers proving that PR #66's Playbook Brain changes Erio's decisions on Arbio's messy data.
+- **Eval runner (`scripts/eval-brain.ts`, script `npm run eval:brain`):** Replays a fixed suite of Arbio situations (**S01, S02, S03, S04, S05, S06, S09, S11, S13, S14**) against `casework.handle` inside rolled-back Postgres transactions twice:
+  1. **Baseline (no Brain):** `knowledge` disabled (`brain: 'off'`) — the agent sees only the stay, rules, and chat history.
+  2. **Erio + Playbook Brain:** `knowledgeFor()` enabled (`brain: 'on'`) — the agent receives the unit's brief, announcements (emails), equipment status, repair history, and `checkFirst` conflict findings. *(Also notes multi-topic edge cases like S05/S14 where `knowledgeFor` currently selects only `topicsIn('', text)[0]`.)*
+- **Deterministic checks per situation:** Each case scores concrete assertions (e.g., S04 cites HV Brandl heating outage and does *not* ask to reset a nonexistent boiler; S05 knows the washing machine is `out_of_order`; S09 gives `FRITZ!Box 5590` and avoids the obsolete 2025 Vodafone note; S03 cites recurring mould history; S13 enforces building no-pets rule; S11 notes Herr Lechner's *"nobody enters without me"* rule), plus per-case latency and tool-call safety checks.
+- **Outputs:** Prints a clean terminal table and writes `documentation/eval-report.json` + a Markdown summary table ready for `README.md` and package 33's `/architecture` page. Runs on `scriptedModel` cleanly in CI and on real Gemini when `GEMINI_API_KEY` is set.
+
+Done when `npm run eval:brain` runs end to end in one command, produces `documentation/eval-report.json` with clear Baseline vs. Erio + Brain pass rates, and leaves the database untouched.
+
+## 33 · Live `/architecture` judge page
+
+Gives judges who dig past the 2-minute demo a live, hosted deep-dive page directly inside the deployed app (without cluttering the guest or staff navigation).
+- **Route (`src/web/App.tsx`, `src/web/screens/architecture/`):** Public, read-only `/architecture` route (no sign-in required; not listed in Guest, Admin, or Management navbars; linked from `README.md` and a subtle *"Architecture"* link on `/login`).
+- **Content:** Built with the app's own `src/web/ui` primitives and light/dark theme:
+  1. **System overview & interactive flow walker** (ported from `documentation/implementation-plan.html`, updated to include all 6 roles, Workflows, Live assist, Night phone, Agent control, Building management, and Playbook Brain).
+  2. **Safety & access matrix** (Postgres constraints, RLS across all tables, out-of-transaction model execution, idempotency, Agent control limits).
+  3. **Live Eval Table** rendered directly from `documentation/eval-report.json` (package 32) showing Baseline vs. Erio + Playbook Brain side by side.
+  4. **Live adapter health strip** calling `GET /api/health` so judges see which real partner adapters (`gemini`, `gradium`, `tavily`, `vonage`, `clickhouse`) are active right now.
+- **Keep offline HTML synced:** Keep `documentation/implementation-plan.html` and `documentation/implementation-status.html` aligned with the same architecture and package counts.
+
+Done when opening `/architecture` on both `npm run dev` and the Vercel deploy renders the interactive architecture, live `/api/health` adapter status, and the Baseline vs. Erio Eval Table with no sign-in required and passes a UI render test (`write-ui-tests`).
+
 ## Working in parallel
 
 - **One branch per agent,** each in its own git worktree. Merge a package into `main` when it passes its checks, then update the other branches from `main`.
@@ -277,8 +358,12 @@ Done when S02's lockout path runs end to end from a workflow an admin built in t
   | Package | Folders |
   |---|---|
   | UI kit | `src/web/ui/`, the layouts |
-  | Guest, admin, management apps | `src/web/screens/<role>/` |
-  | Casework and agent | `src/server/casework/`, the adapters, `src/domain/` |
+  | Guest, admin, management, back-office, owner apps | `src/web/screens/<role>/` |
+  | Live `/architecture` judge page (33) | `src/web/screens/architecture/`, `src/web/App.tsx` |
+  | Casework, agent, core fixes, citations (4, 27, 29) | `src/server/casework/`, `src/server/agent/`, `src/server/timers/`, `src/domain/` |
+  | Proactive double-booking alerts (30) | `src/domain/playbook/`, `src/web/screens/admin/OverviewScreen.tsx` |
+  | Guest photo upload (31) | own migration (`> 20261129010000`), `src/domain/events/`, `src/server/agent/`, `src/web/screens/guest/` |
+  | Brain eval table (32) | `scripts/eval-brain.ts`, `documentation/eval-report.json` |
   | Core data | its own migration file; it adds its seed to `supabase/config.toml` at merge time |
 
 ## Done means
