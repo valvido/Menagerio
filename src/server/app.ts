@@ -32,7 +32,7 @@ import { createTimers } from './timers/index.ts'
 import { createVoice } from './voice/index.ts'
 import { builderModelFromEnv, createWorkflowBuilder } from './workflow-builder/index.ts'
 import { createWorkflows } from './workflows/index.ts'
-import { createWorld, databaseFacts, SCRIPTED_PHRASES } from './world/index.ts'
+import { createWorld, databaseFacts, databaseSeededDay, SCRIPTED_PHRASES } from './world/index.ts'
 import { tryWorkflow } from './workflow-try/index.ts'
 
 /**
@@ -72,7 +72,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // Timers send time.passed into casework. Built here, started by whoever runs the app.
   const timers = createTimers({ pg, casework, clock })
   // The world player plays Arbio's situations into the real database: only for a demo or e2e (WORLD=on, with CLOCK_FIXED_AT).
-  const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg) }) : null
+  const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg), day: databaseSeededDay(pg) }) : null
   // "Can't get in?" on the sign-in page: help for someone who cannot sign in.
   const helpdesk = createHelpdesk({ sessions, casework, clock })
   const stay = createStay({ db, clock })

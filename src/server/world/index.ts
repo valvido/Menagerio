@@ -14,8 +14,10 @@ import { SNAPSHOT, type Clock } from '../clock/index.ts'
 import type { SimulatedLocks } from '../locks/index.ts'
 import type { WorldFacts } from './internal/facts.ts'
 import { SCRIPT, type Situation, type WorldRow } from './internal/script.ts'
+import type { SeededDay } from './internal/seeded-day.ts'
 
 export { databaseFacts, type Target, type WorldFacts } from './internal/facts.ts'
+export { databaseSeededDay, type SeededDay } from './internal/seeded-day.ts'
 export { ANNA_CALL, SCRIPT, SCRIPTED_PHRASES, type Condition, type Happening, type Situation, type WorldRow } from './internal/script.ts'
 
 export type RowSummary = { id: string; situation: Situation; at: string; what: string }
@@ -34,7 +36,11 @@ export type World = {
   next(options?: { situation?: Situation }): Promise<Played | null>
   /** Plays every row up to and including `until`, in time order, then sets the clock to `until`. */
   playUntil(until: Date, options?: { situation?: Situation }): Promise<Played[]>
-  /** Nothing played, locks as before, the clock back at the start. Casework keeps what it did. */
+  /**
+   * A clean day: nothing played, the locks as before, the clock back at the
+   * start, and (with `day`) Menagerio's data back as seeded, so the
+   * situations can be played again.
+   */
   reset(): Promise<WorldState>
 }
 
@@ -48,6 +54,8 @@ export function createWorld(deps: {
   locks: Pick<SimulatedLocks, 'play' | 'reset'>
   clock: WorldClock
   facts: WorldFacts
+  /** Puts the database's day back as seeded on reset; without it casework keeps what it did. */
+  day?: SeededDay
   script?: WorldRow[]
   /** Where reset puts the clock: the snapshot, Sat 28 Nov 2026 10:00 in Berlin. */
   start?: Date
@@ -135,6 +143,8 @@ export function createWorld(deps: {
         played.length = 0
         done.clear()
         await locks.reset()
+        // After the locks: the seed's lock state wins over what this server remembered.
+        await deps.day?.restore()
         clock.set?.(deps.start ?? SNAPSHOT)
         return { now: clock.now().toISOString(), played: [], upcoming: rows.map(summary) }
       }),
