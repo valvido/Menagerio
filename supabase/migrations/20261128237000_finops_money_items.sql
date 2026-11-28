@@ -97,7 +97,7 @@ create trigger money_from_reservation
   after insert or update of payment_state, lifecycle_state, doc on reservations
   for each row execute function private.money_from_reservation();
 
--- Bookings already there (a reset loads them after the migrations; this covers a migrated database).
+-- Bookings already there when this migration runs (a reset loads them later, through the trigger).
 update reservations set payment_state = payment_state;
 
 -- Live updates for the desk; each subscriber gets only the rows it may read.
