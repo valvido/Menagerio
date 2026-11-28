@@ -5,7 +5,8 @@ html[data-theme='light'] { background: #ffffff; color-scheme: light; }
 html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 
 .ui-root { min-height: 100dvh; }
-.ar a { color: inherit; }
+/* Zero-specificity, so a link styled as a button or an inverse surface keeps its own colour. */
+:where(.ar) a { color: inherit; }
 
 /* Visually hidden, still read by screen readers. */
 .ui-vh {
@@ -14,7 +15,8 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 }
 
 /* A whole surface or row that is a link. */
-.ui-surface-link { display: block; text-decoration: none; color: inherit; }
+.ui-surface-link { display: block; text-decoration: none; }
+:where(.ui-surface-link):not(.inverse) { color: inherit; }
 
 /* Keyboard focus, for every control in the kit. */
 .ar :is(button, a, input, select, textarea, [tabindex]):focus-visible {

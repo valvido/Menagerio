@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CaseOutcome } from '../../../domain/events'
-import { ApiError, createApi, type ApiDeps } from '../client.ts'
+import { ApiError, createApi, createStayReader, type ApiDeps } from '../client.ts'
 
 const OUTCOME: CaseOutcome = {
   eventId: 'evt-1',
@@ -110,5 +110,25 @@ describe('sending an event', () => {
     const { send, calls } = setup(['network-error', json(200, OUTCOME)], { accessToken: async () => tokens.shift() ?? null })
     await send(SAID)
     expect(calls.map((c) => c.authorization)).toEqual(['Bearer token-old', 'Bearer token-new'])
+  })
+})
+
+describe('reading the stay', () => {
+  const reader = (answer: Response | 'network-error', token: string | null = 'token-1') =>
+    createStayReader({
+      fetch: async () => {
+        if (answer === 'network-error') throw new TypeError('Failed to fetch')
+        return answer
+      },
+      accessToken: async () => token,
+    })
+
+  it.each([
+    ['a session the server refuses is signed out', reader(json(401, { error: 'invalid_session' })), 'signed_out'],
+    ['no session is signed out', reader(json(200, {}), null), 'signed_out'],
+    ['a server error is unavailable', reader(json(500, {})), 'unavailable'],
+    ['no network is unavailable', reader('network-error'), 'unavailable'],
+  ])('%s', async (_, getStay, reason) => {
+    expect((await failure(getStay()))?.reason).toBe(reason)
   })
 })

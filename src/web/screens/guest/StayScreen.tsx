@@ -1,22 +1,56 @@
-import { signOut, useSession } from '../../session'
-import { Button, Display, Text } from '../../ui'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Route, Routes } from 'react-router'
+import { send } from '../../api'
+import { useSession } from '../../session'
+import type { NavEntry } from '../../ui'
+import { ChatScreen } from './ChatScreen'
+import { useGuestEvents, useMessages, useRequests, useStay } from './data'
+import { HomeScreen } from './HomeScreen'
+import { createOutbox } from './outbox'
+import { RequestScreen, RequestsScreen } from './RequestScreen'
 
-/** Placeholder for the guest screens; the guest package replaces it. */
+/**
+ * The guest app under /stay: Your stay, Chat and Requests, on the phone.
+ * Loads the guest's data once and keeps it live for all three tabs.
+ */
 export function StayScreen() {
   const { session } = useSession()
-  return (
-    <main style={{ padding: 'clamp(20px, 5vw, 48px)', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
-      <Display size={48} as="h1">
-        Your stay
-      </Display>
-      <Text tone="sec">{describe(session)}</Text>
-      <Button onClick={() => void signOut()}>Sign out</Button>
-    </main>
-  )
-}
+  const reservationId = session?.role === 'guest' ? session.reservationId : ''
+  const stay = useStay()
+  const messages = useMessages(reservationId)
+  const events = useGuestEvents()
+  const requests = useRequests(reservationId)
 
-function describe(session: ReturnType<typeof useSession>['session']) {
-  if (session?.role === 'guest') return `Reservation ${session.reservationId}`
-  if (session?.role === 'admin' || session?.role === 'management') return `Signed in as ${session.email ?? session.personId}`
-  return ''
+  // Messages on their way outlive the Chat tab: a failed send still offers Try again when the guest comes back.
+  const [outbox] = useState(() =>
+    createOutbox({ send: (m) => send({ type: 'guest.said', reservationId, text: m.text, channel: 'chat' }, { id: m.id }) }),
+  )
+  const pending = useSyncExternalStore(outbox.subscribe, outbox.pending)
+  // Realtime brings the reply; load once more in case the connection missed it.
+  const reloadMessages = messages.reload
+  useEffect(() => outbox.onDelivered(reloadMessages), [outbox, reloadMessages])
+
+  const open = (requests.value ?? []).filter((r) => r.status !== 'resolved').length
+  const tabs: NavEntry[] = [
+    { to: '/stay', label: 'Your stay', icon: 'key', end: true },
+    { to: '/stay/chat', label: 'Chat', icon: 'chat' },
+    { to: '/stay/requests', label: 'Requests', icon: 'cases', count: open || undefined, countTone: 'hl' },
+  ]
+  const loadingRequests = requests.loading && !requests.value
+  // Nothing to show and the load failed: say so, rather than "nothing open".
+  const requestsFailed = !requests.loading && requests.value === undefined && requests.error !== null
+  const shared = { tabs, events: events.rows, requests: requests.value ?? [] }
+  const requestProps = { ...shared, loading: loadingRequests, failed: requestsFailed, retry: requests.reload }
+
+  return (
+    <Routes>
+      <Route index element={<HomeScreen {...shared} stay={stay} />} />
+      <Route
+        path="chat"
+        element={<ChatScreen {...shared} messages={messages} outbox={outbox} pending={pending} guestName={stay.stay?.guestFirstName ?? null} />}
+      />
+      <Route path="requests" element={<RequestsScreen {...requestProps} />} />
+      <Route path="requests/:caseId" element={<RequestScreen {...requestProps} />} />
+    </Routes>
+  )
 }

@@ -1,0 +1,88 @@
+// What the guest's chat shows, in order: messages, system lines for
+// guest-visible events, and the guest's own messages still on their way.
+// Pure: no React, no I/O.
+import type { Database } from '../../../domain/db.types.ts'
+
+type Tables = Database['public']['Tables']
+export type MessageRow = Pick<Tables['messages']['Row'], 'id' | 'author_kind' | 'author_name' | 'body' | 'created_at' | 'visibility'>
+export type EventRow = Pick<Tables['events']['Row'], 'id' | 'guest_line' | 'occurred_at' | 'visibility'>
+
+/** A message the guest sent from this screen that the chat has not shown yet. */
+export type Pending = {
+  /** The event id it was sent with; sending again reuses it. */
+  id: string
+  text: string
+  /** sending: on its way to casework. sent: handled, the chat shows it once it arrives. failed: try again. */
+  state: 'sending' | 'sent' | 'failed'
+  /** It has arrived once the chat has this many guest messages with its text. */
+  waitsFor: number
+}
+
+export type ChatItem =
+  | { kind: 'message'; id: string; from: 'guest' | 'agent' | 'human'; author: string; text: string; at: string }
+  | { kind: 'line'; id: string; text: string; at: string }
+  | { kind: 'pending'; id: string; text: string; state: Pending['state'] }
+
+/** The agent's name as guests see it. */
+export const AGENT_NAME = 'Arbio'
+
+const normal = (text: string) => text.trim()
+
+/** How many guest messages with this text the chat has. Used to tell when a pending message has arrived. */
+export function guestMessagesWith(messages: readonly MessageRow[], text: string): number {
+  return messages.filter((m) => m.author_kind === 'guest' && normal(m.body) === normal(text)).length
+}
+
+function fromOf(m: MessageRow): { from: 'guest' | 'agent' | 'human'; author: string } {
+  switch (m.author_kind) {
+    case 'guest':
+      return { from: 'guest', author: 'You' }
+    case 'colleague':
+      return { from: 'human', author: m.author_name ?? 'Arbio team' }
+    default:
+      // The agent, and Arbio's automatic messages.
+      return { from: 'agent', author: m.author_name ?? AGENT_NAME }
+  }
+}
+
+/**
+ * The chat, oldest first. Only guest-visible rows are shown, whatever arrives.
+ * Events with a guest line become system lines between the messages. A pending
+ * message stays at the end until its copy has arrived.
+ */
+export function chatItems(messages: readonly MessageRow[], events: readonly EventRow[], pending: readonly Pending[]): ChatItem[] {
+  const timed: (ChatItem & { at: string })[] = [
+    ...messages
+      .filter((m) => m.visibility === 'guest')
+      .map((m) => ({ kind: 'message' as const, id: m.id, ...fromOf(m), text: m.body, at: m.created_at })),
+    ...events
+      .filter((e) => e.visibility === 'guest' && e.guest_line)
+      .map((e) => ({ kind: 'line' as const, id: `event-${e.id}`, text: e.guest_line!, at: e.occurred_at })),
+  ]
+  // At the same moment: messages before lines, and the guest before the answer.
+  const rank = (i: ChatItem) => (i.kind === 'message' ? (i.from === 'guest' ? 0 : 1) : 2)
+  timed.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || rank(a) - rank(b))
+
+  const waiting = stillPending(messages, pending)
+  return [...timed, ...waiting.map((p) => ({ kind: 'pending' as const, id: p.id, text: p.text, state: p.state }))]
+}
+
+/** The pending messages that have not arrived in the chat yet. */
+export function stillPending(messages: readonly MessageRow[], pending: readonly Pending[]): Pending[] {
+  return pending.filter((p) => guestMessagesWith(messages, p.text) < p.waitsFor)
+}
+
+/**
+ * A new pending message. It waits for one more copy of its text than the chat
+ * has now, counting the copies still on their way, so two identical messages
+ * each wait for their own.
+ */
+export function newPending(messages: readonly MessageRow[], pending: readonly Pending[], id: string, text: string): Pending {
+  const onTheWay = stillPending(messages, pending).filter((p) => normal(p.text) === normal(text)).length
+  return { id, text: normal(text), state: 'sending', waitsFor: guestMessagesWith(messages, text) + onTheWay + 1 }
+}
+
+/** The agent is working on an answer while a message is on its way. */
+export function agentThinking(pending: readonly Pending[]): boolean {
+  return pending.some((p) => p.state === 'sending')
+}

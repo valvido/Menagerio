@@ -29,8 +29,8 @@ test.describe('Signing in', () => {
 
     await test.step('he lands on Your stay, for his reservation', async () => {
       await expect(page).toHaveURL(/\/stay$/)
-      await expect(page.getByRole('heading', { name: 'Your stay' })).toBeVisible()
-      await expect(page.getByText('rsv-198d6c3f0eda')).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Lindenhof Studio 11' })).toBeVisible()
+      await expect(page.getByText('Your stay · 5173388875')).toBeVisible()
     })
 
     await test.step('the admin dashboard sends him back to his stay', async () => {
