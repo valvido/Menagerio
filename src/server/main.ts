@@ -76,7 +76,7 @@ app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !proce
 app.route('/', sessionRoutes(sessions))
 app.route('/', eventRoutes({ sessions, casework, clock }))
 app.route('/', stayRoutes({ db, stay }))
-app.route('/', voiceRoutes({ sessions, voice }))
+app.route('/', voiceRoutes({ sessions, voice, clock }))
 if (world) app.route('/', worldRoutes({ sessions, world }))
 app.route('/', playbookRoutes({ db, playbook }))
 app.route('/', insightsRoutes({ sessions, insights, clock, onError: (e) => console.error('insights:', e) }))

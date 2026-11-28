@@ -7,7 +7,7 @@ import { bookingCodePattern, findGuestReservation, NOT_CURRENT_STATES } from './
 
 export { actorFromClaims, type TokenClaims } from './internal/actor.ts'
 export { findGuestReservation, NOT_CURRENT_STATES, type ReservationForSignIn } from './internal/match.ts'
-export type { AttemptLimits } from './internal/attempts.ts'
+export { createAttemptLimiter, type AttemptLimits } from './internal/attempts.ts'
 
 export type GuestSignInInput = {
   /** The access token of the browser's anonymous Supabase session. */
