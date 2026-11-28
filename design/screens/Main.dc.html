@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arbio Ops — Design system</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}.backdrop{background-image:url(/_blob/0726945d8f760da55e556d933a791fe4)}</style>
+</helmet>
+<div class="ar {{dk}}" style="width: 1440px; min-height: 3400px; padding: 80px; display: flex; flex-direction: column; gap: 72px">
+
+  <header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 40px">
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <span class="mono muted">Arbio Ops · design system v1.0</span>
+      <h1 class="disp" style="font-size: 120px; line-height: .9; ">Arbio Ops</h1>
+    </div>
+    <div style="max-width: 440px; display: flex; flex-direction: column; gap: 12px">
+      <p class="d-24 disp" style="margin: 0">Tokens are copied 1:1 from arbio.com. One stylesheet, two themes, every screen.</p>
+      <p class="t-sm sec" style="margin: 0">Source file: <span class="mono-sm">project/arbio.css</span>. Change a token there and every artboard on this canvas follows.</p>
+    </div>
+  </header>
+
+  <section style="display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-40">Colour</h2><span class="mono muted">01</span></div>
+    <div style="display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{ scale }}" as="s" hint-placeholder-count="11">
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="height: 96px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(127,127,127,.25); background: {{s.hex}}"></div>
+          <span class="t-xs" style="font-weight: 500">{{ s.name }}</span>
+          <span class="mono-sm muted">{{ s.hex }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{ themes }}" as="th" hint-placeholder-count="2">
+        <div class="ar {{th.cls}}" style="border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 4px; box-shadow: inset 0 0 0 1px rgba(127,127,127,.25)">
+          <span class="mono muted" style="margin-bottom: 12px">{{ th.name }} · semantic</span>
+          <sc-for list="{{ sem }}" as="v" hint-placeholder-count="10">
+            <div class="row" style="display: grid; grid-template-columns: 28px 1fr 1fr; gap: 12px; align-items: center; padding: 8px 0">
+              <span style="width: 24px; height: 24px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(127,127,127,.3); background: var({{v.var}})"></span>
+              <span class="t-sm">{{ v.var }}</span>
+              <span class="t-xs sec">{{ v.use }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px">
+    <div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-40">Type</h2><span class="mono muted">02</span></div>
+      <div style="display: grid; grid-template-columns: 120px 1fr; gap: 16px 24px; align-items: baseline">
+        <span class="mono-sm muted">Display 64</span><span class="disp d-64">Smart operations.</span>
+        <span class="mono-sm muted">Display 40</span><span class="disp d-40">Three things need you.</span>
+        <span class="mono-sm muted">Display 32</span><span class="disp d-32">Kreuzberg Terrace 4B</span>
+        <span class="mono-sm muted">Display 24</span><span class="disp d-24">Dirty on arrival</span>
+        <span class="mono-sm muted">Body 16</span><span>Cleaning team notified, guest told to expect them by 18:40.</span>
+        <span class="mono-sm muted">Body 14</span><span class="t-sm sec">Res. BER-88213 · 3 nights · 2 guests</span>
+        <span class="mono-sm muted">Caption 12</span><span class="t-xs muted">Updated 2 min ago by the agent</span>
+        <span class="mono-sm muted">Mono 14</span><span class="mono">Book a demo · Take over</span>
+        <span class="mono-sm muted">Mono 12</span><span class="mono-sm">Operations · Step 4</span>
+      </div>
+      <p class="t-xs muted" style="margin: 0">Display: Neue Haas Grotesk Display 55 (falls back to Helvetica Neue). Body: Inter Variable. Labels &amp; buttons: Monument Grotesk Mono, uppercase.</p>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 20px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-40">Radius</h2><span class="mono muted">03</span></div>
+        <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end">
+          <sc-for list="{{ radii }}" as="r" hint-placeholder-count="6">
+            <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-start">
+              <div style="width: 100%; aspect-ratio: 1; background: var(--background); box-shadow: inset 0 0 0 1px var(--divider); border-radius: {{r.px}}px"></div>
+              <span class="mono-sm">{{ r.px }}</span><span class="t-xs muted">{{ r.use }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-40">Space</h2><span class="mono muted">04</span></div>
+        <div style="display: flex; align-items: flex-end; gap: 14px">
+          <sc-for list="{{ space }}" as="s" hint-placeholder-count="8">
+            <div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div class="hl" style="width: {{s}}px; height: {{s}}px; border-radius: 3px"></div><span class="mono-sm muted">{{ s }}</span></div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-40">Components · frosted glass, light and dark</h2><span class="mono muted">05</span></div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{ themes }}" as="th" hint-placeholder-count="2">
+        <div class="ar {{th.cls}}" style="position: relative; overflow: hidden; border-radius: 24px; padding: 16px">
+          <div class="backdrop" aria-hidden="true"></div><div class="backdrop-tint" aria-hidden="true"></div>
+          <div class="glass" style="position: relative; padding: 28px; display: flex; flex-direction: column; gap: 32px">
+          <span class="mono muted">{{ th.name }}</span>
+
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <span class="mono-sm muted">Buttons</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+              <button class="btn btn-primary">Take over</button>
+              <button class="btn btn-secondary">Assign</button>
+              <button class="btn btn-ghost">Snooze</button>
+              <button class="btn btn-brand">Publish</button>
+              <button class="btn btn-danger">End call</button>
+              <button class="btn btn-secondary btn-icon" aria-label="More"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg></button>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+              <button class="btn btn-primary btn-lg">Open my stay →</button>
+              <button class="btn btn-primary">Default 40</button>
+              <button class="btn btn-primary btn-sm">Small 32</button>
+              <a href="#" class="link">Text link</a>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <span class="mono-sm muted">Fields</span>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+              <label class="field">Booking code<input class="input code" value="BER-88213"><span class="hint">It’s in your confirmation email.</span></label>
+              <label class="field">Team<span class="input select">Cleaning<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></label>
+            </div>
+            <div class="seg" role="tablist"><button class="on" role="tab" aria-selected="true">I’m staying with Arbio</button><button role="tab" aria-selected="false">Arbio team</button></div>
+            <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap">
+              <div class="seg seg-sm" style="display: inline-grid"><button class="on">All</button><button>Needs you</button><button>Agent</button></div>
+              <label style="display: flex; align-items: center; gap: 10px" class="t-sm"><span style="width: 40px; height: 24px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 19px; width: 18px; height: 18px; border-radius: 50%; background: var(--background)"></span></span>Auto-resolve</label>
+              <label style="display: flex; align-items: center; gap: 10px" class="t-sm"><span style="width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; background: var(--background-button-primary); color: var(--text-inverse)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>Linen replaced</label>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <span class="mono-sm muted">Status · team · scope</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+              <span class="pill p-needs"><i></i>Needs you</span>
+              <span class="pill p-progress"><i></i>In progress</span>
+              <span class="pill p-wait"><i></i>Waiting on guest</span>
+              <span class="pill p-done">✓ Resolved</span>
+              <span class="pill p-urgent"><i></i>Urgent</span>
+              <span class="pill p-agent"><span class="orb sm" style="width: 12px; height: 12px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span></span>Agent handled</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+              <span class="tag">Cleaning</span><span class="tag">Maintenance</span><span class="tag">Local team</span><span class="tag">Guest comms</span>
+              <span class="scope" style="margin-left: 8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg>Reservation</span>
+              <span class="scope"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11z"></path></svg>Unit</span>
+              <span class="scope"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 20V11l6-4 6 4v9z"></path><path d="M15 9l3-2 3 2v11h-6"></path></svg>Multi-unit</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <span class="mono-sm muted">Lime = small &amp; actionable · tags, chips, action buttons</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+              <span class="tag-brand">Apartment</span><span class="tag-brand">Needs you</span>
+              <button class="chip on">All</button><button class="chip">Berlin <span class="n">119</span></button><button class="chip">Vienna <span class="n">81</span></button>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+              <button class="chip chip-pill on">Berlin</button><button class="chip chip-pill">Hamburg</button><button class="chip chip-pill">Vienna</button>
+              <span class="icon-tile" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 20V9l8-5 8 5v11z"></path></svg></span>
+              <span class="icon-tile" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"></path></svg></span>
+              <span class="icon-tile" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"></path></svg></span>
+            </div>
+            <span class="price">From <b>€93</b> per night</span>
+            <span class="t-xs muted">Attention = white card + soft lime glow. Never a full lime card.</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+            <article class="glass" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+              <div style="display: flex; justify-content: space-between; align-items: center"><span class="mono-sm muted">A-2041</span><span class="pill p-progress"><i></i>In progress</span></div>
+              <h3 class="disp d-20">Re-clean on arrival</h3>
+              <span class="t-sm sec">Kreuzberg 4B · Unit</span>
+              <div style="height: 4px; border-radius: 4px; background: var(--divider)"><div style="width: 60%; height: 4px; border-radius: 4px; background: var(--text-default)"></div></div>
+              <div style="display: flex; justify-content: space-between; align-items: center" class="t-sm"><span style="display: flex; gap: 8px; align-items: center"><span class="avatar" style="width: 24px; height: 24px; font-size: 10px">LM</span>Lena</span><span class="sec">ETA 18:40</span></div>
+            </article>
+            <article class="glass attn" style="padding: 20px; display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; justify-content: space-between; align-items: center"><span class="pill p-needs"><i></i>Needs you</span><span class="t-xs muted">6 min</span></div>
+              <h3 class="disp d-20">Guest asked for a person</h3>
+              <span class="t-sm sec">“The heating still isn’t working and we have a baby.”</span>
+              <button class="btn btn-sm btn-brand" style="align-self: flex-start">Take over</button>
+            </article>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px">
+            <span class="mono-sm muted">Conversation</span>
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <div class="bubble b-guest" style="align-self: flex-start">The apartment wasn’t cleaned. Towels on the floor.</div>
+              <div class="bubble b-agent" style="align-self: flex-end">Sorry, Marco. Lena is on her way and will be there by 18:40.</div>
+              <div class="sysline">Ticket A-2041 · Cleaning · Urgent</div>
+              <div class="bubble b-human" style="align-self: flex-end">Valentina here — the cleaners confirmed: you can check out at 13:00 on Monday.</div>
+            </div>
+          </div>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px">
+    <div class="card" style="border-radius: 24px; padding: 32px; display: flex; flex-direction: column; gap: 32px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-40">Agent orb</h2><span class="mono muted">06</span></div>
+      <div style="display: grid; place-items: center; position: relative; height: 240px">
+        
+        <div class="orb speak" style="width: 200px; height: 200px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; text-align: center">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><div class="orb idle" style="width: 56px; height: 56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></div><span class="mono-sm muted">Idle</span></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><div class="orb listen" style="width: 56px; height: 56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></div><span class="mono-sm muted">Listening</span></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><div class="orb think" style="width: 56px; height: 56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></div><span class="mono-sm muted">Thinking</span></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><div class="orb speak" style="width: 56px; height: 56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></div><span class="mono-sm muted">Speaking</span></div>
+      </div>
+      <p class="t-sm muted" style="margin: 0">Sizes: 200 voice · 48 dock · 28 chip · 20 inline. A black, grey and white swirl; how fast it moves shows the state.</p>
+    </div>
+
+    <div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-40">Workflow nodes</h2><span class="mono muted">07</span></div>
+      <div class="dotgrid" style="position: relative; height: 420px; border-radius: 16px; background-color: var(--background)">
+        <div class="node" style="left: 24px; top: 24px"><span class="node-kind trigger">Trigger</span><span class="disp d-20">Guest reports dirty unit</span><span class="t-xs sec">Voice or chat · intent cleanliness</span></div>
+        <div class="node" style="left: 316px; top: 24px"><span class="node-kind agent">Agent</span><span class="disp d-20">Understand the problem</span><span class="t-xs sec">Rooms, severity, on site?</span></div>
+        <div class="wire" style="left: 272px; top: 70px; width: 44px; height: 1.5px"></div>
+        <div class="port" style="left: 267px; top: 65px"></div><div class="port" style="left: 311px; top: 65px"></div>
+        <div class="node" style="left: 24px; top: 176px"><span class="node-kind">Condition</span><span class="disp d-20">Guest is checked in</span><span class="mono-sm sec" style="text-transform: none">reservation.status == in_house</span><div class="t-xs sec" style="display: flex; justify-content: space-between"><span>✓ Yes</span><span>× No</span></div></div>
+        <div class="node sel" style="left: 316px; top: 176px"><span class="node-kind">Action</span><span class="disp d-20">Create cleaning ticket</span><span class="t-xs sec">Urgent · unit · due 60 min</span></div>
+        <div class="node guard" style="left: 170px; top: 316px"><span class="node-kind">Guard</span><span class="disp d-20">No reply in 15 min</span><span class="t-xs sec">Hand to a person</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+    <div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-32">Ownership trail</h2><span class="mono muted">08</span></div>
+      <p class="t-sm sec" style="margin: 0">Every ticket shows who holds it now and every hand-off.</p>
+      <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+        <sc-for list="{{ trail }}" as="e" hint-placeholder-count="4">
+          <li style="display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; padding-bottom: 16px; position: relative">
+            <span style="width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: {{e.dot}}; box-shadow: inset 0 0 0 1.5px var(--text-default)"></span>
+            <span class="t-sm"><b style="font-weight: 600">{{ e.who }}</b> <span class="sec">{{ e.what }}</span></span>
+            <span class="t-xs muted">{{ e.at }}</span>
+          </li>
+        </sc-for>
+      </ol>
+    </div>
+    <div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-32">Agent action card</h2><span class="mono muted">09</span></div>
+      <div class="panel" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <span class="mono-sm muted">What I did</span>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>Cleaning request sent · urgent</div>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>Lena confirmed · 18:40</div>
+        <div class="t-sm sec" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-muted)"></span>Waiting for your photos</div>
+      </div>
+    </div>
+    <div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-32">Toast &amp; empty</h2><span class="mono muted">10</span></div>
+      <div class="inverse" style="border-radius: 16px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; background: #121212">
+        <span class="orb sm think" style="width: 24px; height: 24px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+        <span class="t-sm" style="flex: 1">Agent updated A-2041: guest sent 2 photos.</span>
+        <button class="btn btn-sm btn-white">View</button>
+      </div>
+      <div class="panel" style="padding: 28px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+        <span class="disp d-24">Nothing needs you.</span>
+        <span class="t-sm sec">The agent is handling 7 conversations.</span>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":3400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.theme === 'dark';
+    return {
+      dk: dark ? 'dark' : '',
+      scale: [['light-100','#FFFFFF'],['light-80','#F3F3F3'],['light-60','#E2E2E2'],['light-20','#939393'],['dark-10','#303030'],['dark-20','#2F2F2F'],['dark-40','#2C2C2C'],['dark-60','#212121'],['dark-80','#161616'],['dark-100','#121212'],['brand','#DDF299']].map(([name,hex])=>({name,hex})),
+      themes: [{ name:'Light', cls:'' }, { name:'Dark', cls:'dark' }],
+      sem: [
+        ['--background','Page'],['--background-secondary','Cards, sunk areas'],['--background-button-primary','Primary button'],['--background-button-secondary','Secondary button'],
+        ['--background-highlight','Needs you, highlight'],['--background-inverse','Inverse blocks'],['--text-default','Text'],['--text-secondary','Body copy (app)'],['--text-muted','Captions, meta'],['--divider','Lines, outlines']
+      ].map(([v,use])=>({ var:v, use })),
+      radii: [[6,'Tag'],[8,'Button'],[12,'Input'],[16,'Node'],[20,'Card'],[24,'Panel']].map(([px,use])=>({px,use})),
+      space: [4,8,12,16,24,32,48,64],
+      trail: [
+        { who:'Agent', what:'opened ticket from chat', at:'18:02', dot:'var(--color-brand)' },
+        { who:'Agent', what:'assigned Cleaning → Lena M.', at:'18:03', dot:'var(--background)' },
+        { who:'Lena M.', what:'accepted · ETA 18:40', at:'18:05', dot:'var(--background)' },
+        { who:'Lena M.', what:'holds it now', at:'live', dot:'var(--text-default)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

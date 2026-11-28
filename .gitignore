@@ -33,3 +33,7 @@ coverage
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Arbio mock data (shared outside git), and the seed built from it
+data/
+supabase/seed.sql

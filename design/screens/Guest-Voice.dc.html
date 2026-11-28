@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guest — Talking to Arbio</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column; padding: 16px 16px 28px; gap: 16px">
+
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <a href="Guest-Home.dc.html" aria-label="Back to your stay" class="btn btn-secondary btn-icon" style="border-radius: 50%"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+    <span style="display: flex; flex-direction: column; align-items: center"><span style="font-weight: 500">Arbio</span><span class="mono-sm muted">Voice · 01:42</span></span>
+    <a href="Guest-Chat.dc.html" aria-label="Show chat" class="btn btn-secondary btn-icon" style="border-radius: 50%"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg></a>
+  </div>
+
+  <div style="flex: 1; display: grid; place-items: center; position: relative">
+    <div class="halo" style="width: 310px; height: 310px"></div>
+    <div class="orb speak" style="width: 220px; height: 220px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px; text-align: center; padding: 0 8px">
+    <p class="t-sm muted" style="margin: 0">“…and there are towels on the bathroom floor.”</p>
+    <p class="disp" style="font-size: 24px; line-height: 1.25">I’ve booked a cleaner for you. Lena will be there by 18:40.</p>
+  </div>
+
+  <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between"><span class="mono-sm muted">What I did</span><span class="mono-sm muted">A-2041</span></div>
+    <div class="t-sm" style="display: flex; align-items: center; gap: 10px"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>Cleaning request sent · urgent</div>
+    <div class="t-sm" style="display: flex; align-items: center; gap: 10px"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>Lena confirmed · arrives 18:40</div>
+    <div class="t-sm sec" style="display: flex; align-items: center; gap: 10px"><span style="width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-muted); flex: none"></span>Waiting for your photos</div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 8px">
+    <button aria-label="Mute" class="btn btn-secondary" style="width: 56px; height: 56px; border-radius: 50%; padding: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+    <a href="Guest-Home.dc.html" aria-label="End call" class="btn btn-danger" style="width: 72px; height: 72px; border-radius: 50%; padding: 0"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 15c5-5 13-5 18 0l-2 3-4-1v-3c-2-.7-4-.7-6 0v3l-4 1z"></path></svg></a>
+    <button class="btn btn-secondary" style="height: 56px; border-radius: 999px; font-size: 12px">A person</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"dark"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return { dk: (this.props.theme ?? 'dark') === 'dark' ? 'dark' : '' }; }
+}
+</script>
+</body>
+</html>

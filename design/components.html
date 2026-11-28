@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbio Ops — Components</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./arbio.css">
+<style>
+  body{margin:0}
+  .page{max-width:1440px;margin:0 auto;padding:64px 48px;display:flex;flex-direction:column;gap:56px}
+  .sec{display:flex;flex-direction:column;gap:16px}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .theme{border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:20px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
+  .row-wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .swatch{display:flex;flex-direction:column;gap:6px}.swatch div{height:72px;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.25)}
+  @media (max-width:900px){.pair{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="ar">
+<div class="page">
+
+  <header class="sec">
+    <span class="mono muted">Arbio Ops · design system</span>
+    <h1 class="disp" style="font-size:96px;line-height:.95;letter-spacing:-0.035em">Components</h1>
+    <p class="sec t-sm" style="max-width:560px;margin:0">One stylesheet (<span class="mono-sm">arbio.css</span>), two themes. Put <code>class="ar"</code> on the app root and add <code>dark</code> for night. Left column is day, right is night.</p>
+  </header>
+
+  <section class="sec">
+    <h2 class="disp d-40">Colour</h2>
+    <div style="display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:8px">
+      <div class="swatch"><div style="background:#fff"></div><span class="t-xs">light-100</span><span class="mono-sm muted">#FFFFFF</span></div>
+      <div class="swatch"><div style="background:#f3f3f3"></div><span class="t-xs">light-80</span><span class="mono-sm muted">#F3F3F3</span></div>
+      <div class="swatch"><div style="background:#e2e2e2"></div><span class="t-xs">light-60</span><span class="mono-sm muted">#E2E2E2</span></div>
+      <div class="swatch"><div style="background:#939393"></div><span class="t-xs">light-20</span><span class="mono-sm muted">#939393</span></div>
+      <div class="swatch"><div style="background:#303030"></div><span class="t-xs">dark-10</span><span class="mono-sm muted">#303030</span></div>
+      <div class="swatch"><div style="background:#2f2f2f"></div><span class="t-xs">dark-20</span><span class="mono-sm muted">#2F2F2F</span></div>
+      <div class="swatch"><div style="background:#2c2c2c"></div><span class="t-xs">dark-40</span><span class="mono-sm muted">#2C2C2C</span></div>
+      <div class="swatch"><div style="background:#212121"></div><span class="t-xs">dark-60</span><span class="mono-sm muted">#212121</span></div>
+      <div class="swatch"><div style="background:#161616"></div><span class="t-xs">dark-80</span><span class="mono-sm muted">#161616</span></div>
+      <div class="swatch"><div style="background:#121212"></div><span class="t-xs">dark-100</span><span class="mono-sm muted">#121212</span></div>
+      <div class="swatch"><div style="background:#ddf299"></div><span class="t-xs">brand</span><span class="mono-sm muted">#DDF299</span></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="disp d-40">Type</h2>
+    <div class="card" style="padding:32px;display:grid;grid-template-columns:140px 1fr;gap:14px 24px;align-items:baseline">
+      <span class="mono-sm muted">Display 64</span><span class="disp d-64">Smart operations.</span>
+      <span class="mono-sm muted">Display 40</span><span class="disp d-40">Three things need you.</span>
+      <span class="mono-sm muted">Display 32</span><span class="disp d-32">Kreuzberg Terrace 4B</span>
+      <span class="mono-sm muted">Display 24</span><span class="disp d-24">Dirty on arrival</span>
+      <span class="mono-sm muted">Body 16</span><span>Cleaning team notified, guest told to expect them by 18:40.</span>
+      <span class="mono-sm muted">Body 14</span><span class="t-sm sec">Res. BER-88213 · 3 nights · 2 guests</span>
+      <span class="mono-sm muted">Caption 12</span><span class="t-xs muted">Updated 2 min ago</span>
+      <span class="mono-sm muted">Mono 14</span><span class="mono">Take over</span>
+      <span class="mono-sm muted">Mono 12</span><span class="mono-sm">Operations · step 4</span>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h2 class="disp d-40">Components · day and night</h2>
+    <div class="pair">
+      <!-- the same markup twice; only the root class differs -->
+      <div class="ar theme" id="day"></div>
+      <div class="ar dark theme" id="night"></div>
+    </div>
+  </section>
+</div>
+</div>
+
+<template id="kit">
+  <span class="mono-sm muted">Buttons</span>
+  <div class="row-wrap">
+    <button class="btn btn-primary">Take over</button>
+    <button class="btn btn-secondary">Assign</button>
+    <button class="btn btn-ghost">Snooze</button>
+    <button class="btn btn-brand">Approve</button>
+    <button class="btn btn-danger">End call</button>
+    <button class="btn btn-sm btn-primary">Small</button>
+    <a href="#" class="link">Text link</a>
+  </div>
+
+  <span class="mono-sm muted">Fields</span>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+    <label class="field">Booking code<input class="input code" value="BER-88213"><span class="hint">It’s in your confirmation email.</span></label>
+    <label class="field">Last name<input class="input" placeholder="Zimmerman"></label>
+  </div>
+  <div class="seg" role="tablist"><button class="on" aria-selected="true">I’m staying with Arbio</button><button aria-selected="false">Arbio team</button></div>
+
+  <span class="mono-sm muted">Status · tags · chips</span>
+  <div class="row-wrap">
+    <span class="pill p-needs"><i></i>Needs you</span>
+    <span class="pill p-progress"><i></i>In progress</span>
+    <span class="pill p-wait"><i></i>Waiting on guest</span>
+    <span class="pill p-done">✓ Resolved</span>
+    <span class="pill p-urgent"><i></i>Urgent</span>
+  </div>
+  <div class="row-wrap">
+    <span class="tag">Cleaning</span><span class="tag">Maintenance</span><span class="tag">Local team</span>
+    <span class="tag-brand">Apartment</span>
+    <button class="chip on">All</button><button class="chip">Berlin <span class="n">119</span></button>
+    <button class="chip chip-pill chip-sm on">Today <span class="n">4</span></button><button class="chip chip-pill chip-sm">Done <span class="n">3</span></button>
+  </div>
+
+  <span class="mono-sm muted">Cards</span>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+    <article class="card" style="padding:20px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="mono-sm muted">A-2041</span><span class="pill p-progress"><i></i>In progress</span></div>
+      <h3 class="disp d-20">Re-clean on arrival</h3>
+      <span class="t-sm sec">Kreuzberg 4B · Unit</span>
+      <div style="display:flex;justify-content:space-between;align-items:center" class="t-sm"><span style="display:flex;gap:8px;align-items:center"><span class="avatar" style="width:24px;height:24px;font-size:10px">LM</span>Lena</span><span class="sec">ETA 18:40</span></div>
+    </article>
+    <article class="attn" style="padding:20px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="pill p-needs"><i></i>Needs you</span><span class="t-xs muted">6 min</span></div>
+      <h3 class="disp d-20">Guest asked for a person</h3>
+      <span class="t-sm sec">“The heating still isn’t working and we have a baby.”</span>
+      <button class="btn btn-sm btn-brand" style="align-self:flex-start">Take over</button>
+    </article>
+  </div>
+
+  <span class="mono-sm muted">Conversation</span>
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="bubble b-guest" style="align-self:flex-start">The apartment wasn’t cleaned. Towels on the floor.</div>
+    <div class="bubble b-agent" style="align-self:flex-end">Sorry, Marco. Lena is on her way and will be there by 18:40.</div>
+    <div class="sysline">Ticket A-2041 · Cleaning · Urgent</div>
+    <div class="bubble b-human" style="align-self:flex-end">Valentina here — I’ve added a late check-out on Monday.</div>
+  </div>
+
+  <span class="mono-sm muted">Agent orb · idle, listening, thinking, speaking</span>
+  <div class="row-wrap" style="gap:28px;padding:12px 8px">
+    <span class="orb idle" style="width:56px;height:56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+    <span class="orb listen" style="width:56px;height:56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+    <span class="orb think" style="width:56px;height:56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+    <span class="orb speak" style="width:56px;height:56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+  </div>
+
+  <span class="mono-sm muted">Workflow nodes</span>
+  <div class="dotgrid" style="position:relative;height:150px;border-radius:16px">
+    <div class="node" style="left:16px;top:16px"><span class="node-kind trigger">Trigger</span><span class="disp d-20">Guest reports dirty unit</span></div>
+    <div class="node sel" style="left:300px;top:40px"><span class="node-kind">Action</span><span class="disp d-20">Create cleaning ticket</span></div>
+  </div>
+</template>
+<script>
+  const kit = document.getElementById('kit');
+  ['day','night'].forEach(id => document.getElementById(id).appendChild(kit.content.cloneNode(true)));
+</script>
+</body>
+</html>

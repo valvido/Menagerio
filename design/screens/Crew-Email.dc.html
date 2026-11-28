@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field team — Dispatch email</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar" style="width: 600px; height: 844px; overflow: hidden; background: var(--background-secondary); padding: 24px; display: flex; flex-direction: column; gap: 16px">
+  <div class="t-xs sec" style="display: flex; flex-direction: column; gap: 4px; padding: 0 8px">
+    <span><b style="font-weight: 600; color: var(--text-default)">From</b> Arbio Ops &lt;dispatch@arbio.com&gt;</span>
+    <span><b style="font-weight: 600; color: var(--text-default)">Subject</b> Urgent · Re-clean Kreuzberg 4B by 18:40 · A-2041</span>
+  </div>
+
+  <div style="background: var(--background); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column">
+    <div style="background: #121212; color: #fff; padding: 24px 32px; display: flex; justify-content: space-between; align-items: center">
+      <span class="disp" style="font-size: 28px; letter-spacing: -0.04em">Arbio</span>
+      <span class="pill p-urgent" style="background: #DDF299; color: #121212"><i></i>Guest waiting</span>
+    </div>
+    <div style="padding: 32px; display: flex; flex-direction: column; gap: 20px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span class="mono-sm muted">New job for you, Lena</span>
+        <h1 class="disp d-40">Re-clean on arrival</h1>
+        <span class="sec">Kreuzberg Terrace 4B · Oranienstr. 12, 3rd floor</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <div class="card" style="border-radius: 12px; padding: 12px 14px"><span class="mono-sm muted">Be there</span><div class="mono" style="font-size: 20px; line-height: 28px">18:40</div></div>
+        <div class="card" style="border-radius: 12px; padding: 12px 14px"><span class="mono-sm muted">Door code</span><div class="mono" style="font-size: 20px; line-height: 28px">4819</div></div>
+        <div class="card" style="border-radius: 12px; padding: 12px 14px"><span class="mono-sm muted">Bring</span><div style="font-size: 15px; line-height: 28px; font-weight: 500">Full linen set</div></div>
+      </div>
+      <p style="margin: 0; line-height: 1.6">The guest arrived to an uncleaned apartment: towels on the floor, beds unmade. Two guests are inside and will wait on the terrace. Photos are in the app.</p>
+      <div style="display: flex; gap: 8px">
+        <a href="Crew-Task.dc.html" class="btn btn-primary btn-lg">Accept job</a>
+        <a href="#" class="btn btn-secondary btn-lg">I can’t make it</a>
+      </div>
+      <p class="t-xs muted" style="margin: 0">If nobody accepts within 15 minutes, this job goes to the Ops team. Reply to this email to reach them.</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

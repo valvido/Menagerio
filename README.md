@@ -79,7 +79,10 @@ src/
    └─ screens/      login · guest · field · ops
 supabase/
 ├─ migrations/
-└─ seed.sql         Arbio mock data and demo accounts
+└─ seed.sql         generated from data/, not in git
+scripts/
+└─ build-seed.ts    turns data/ into supabase/seed.sql
+data/               Arbio's data pack, not in git (get it from the team)
 ```
 
 ## Getting started
@@ -106,14 +109,18 @@ npm install
 
 npm may warn that it skipped install scripts for esbuild, fsevents and protobufjs. That's expected, and everything works without them.
 
-### 3. Start the local database
+### 3. Add the data and start the local database
+
+Arbio's data pack isn't in git. Get the `data/` folder from the team and put it in the repo root, so that `data/data/units.json` exists.
 
 Docker Desktop must be running.
 
 ```bash
 supabase start      # the first run downloads several GB of Docker images
-npm run db:reset    # applies the migrations and seed data
+npm run db:reset    # builds supabase/seed.sql from data/, then applies migrations and seed
 ```
+
+Without `data/`, the database still works but has empty tables.
 
 ### 4. Create your `.env`
 
@@ -187,7 +194,8 @@ Only variables starting with `VITE_` reach the browser. Every other key stays on
 | `npm run typecheck` | Type-checks web, server and config |
 | `npm run lint` | Runs ESLint, including the import rules below |
 | `npm test` | Runs the tests once (Vitest); `npm run test:watch` keeps running |
-| `npm run db:reset` | Rebuilds the local database from migrations and `seed.sql` |
+| `npm run db:seed` | Builds `supabase/seed.sql` from `data/` |
+| `npm run db:reset` | Runs `db:seed`, then rebuilds the local database from migrations and `seed.sql` |
 | `npm run db:types` | Regenerates `src/domain/db.types.ts` from the local database |
 
 ### Database changes
@@ -219,4 +227,4 @@ The code follows a deep-module design: a lot of behaviour behind a small interfa
 
 ## Status
 
-Early setup. Done: web app and server running together, import rules, `.env.example`, local Supabase. Next: the first migration and seed data, then the screens from the design.
+Early setup. Done: web app and server running together, import rules, `.env.example`, local Supabase, Arbio's data loaded into 10 tables. Next: our own tables (cases, tickets, workflows), then the screens from the design.

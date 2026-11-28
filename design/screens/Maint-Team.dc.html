@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Technician — Team board</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+
+  <header style="padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <a href="Maint-Jobs.dc.html" aria-label="Back to my jobs" class="btn btn-secondary btn-icon" style="border-radius: 50%"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+      <span class="mono-sm muted">Team board</span>
+      <span class="avatar">TW</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 class="disp d-32">Technicians · Mitte</h1>
+      <span class="t-sm sec">4 people · 9 open jobs · lead: Clara B., Property Management</span>
+    </div>
+  </header>
+
+  <div style="flex: 1; overflow: auto; padding: 8px 12px 24px; display: flex; flex-direction: column; gap: 16px">
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 4px"><span class="mono-sm muted">Not taken yet</span><span class="t-xs muted">anyone in the team can take these</span></div>
+      <sc-for list="{{ open }}" as="o" hint-placeholder-count="2">
+        <div class="{{ o.cls }}" style="border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+            <span style="display: flex; gap: 6px; align-items: center"><span class="pill {{ o.pill }}" style="height: 20px; font-size: 11px"><i></i>{{ o.prio }}</span><span class="mono-sm muted">{{ o.id }}</span></span>
+            <span style="font-weight: 500">{{ o.title }}</span>
+            <span class="t-xs sec">{{ o.place }}</span>
+          </span>
+          <button class="btn btn-sm {{ o.btn }}" onClick="{{ o.take }}">{{ o.cta }}</button>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <span class="mono-sm muted" style="padding: 0 4px">Who has what</span>
+      <sc-for list="{{ people }}" as="p" hint-placeholder-count="4">
+        <div class="card" style="border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span class="avatar">{{ p.ini }}</span>
+            <span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 500">{{ p.name }}</span><span class="t-xs sec">{{ p.status }}</span></span>
+            <span class="mono-sm muted">{{ p.count }}</span>
+          </div>
+          <sc-for list="{{ p.jobs }}" as="j" hint-placeholder-count="2">
+            <div class="t-sm" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--background)">
+              <span class="mono-sm muted">{{ j.id }}</span>
+              <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ j.title }}</span>
+              <span class="t-xs sec">{{ j.stage }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 6px">
+      <span class="mono-sm muted" style="padding: 0 4px">Hand-offs today</span>
+      <sc-for list="{{ log }}" as="l" hint-placeholder-count="3">
+        <div class="t-sm row" style="display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 8px 4px">
+          <span class="mono-sm muted">{{ l.at }}</span>
+          <span><b style="font-weight: 500">{{ l.who }}</b> <span class="sec">{{ l.what }}</span></span>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { taken: {} }; }
+  renderVals() {
+    const t = this.state.taken;
+    const O = (id, prio, pill, title, place) => { const on = !!t[id]; return { id, prio, pill, title, place,
+      cls: on ? 'card' : (pill === 'p-urgent' ? 'attn' : 'card'), btn: on ? 'btn-ghost' : 'btn-brand', cta: on ? 'Yours ✓' : 'Take',
+      take: () => this.setState({ taken: { ...t, [id]: !on } }) }; };
+    const mine = [{ id:'J-5120', title:'Boiler · no heat', stage:'On the way' }, { id:'J-5123', title:'Building heating check', stage:'Accepted' }, { id:'J-5101', title:'Replace kettle', stage:'Not started' }];
+    if (t['J-5131']) mine.push({ id:'J-5131', title:'Wifi router swap', stage:'Accepted' });
+    return {
+      dk: this.props.theme === 'dark' ? 'dark' : '',
+      open: [
+        O('J-5131', 'High', 'p-progress', 'Wifi router swap · guest works from flat', 'Prenzlauer Berg 3 · Kastanienallee 8'),
+        O('J-5134', 'Low', 'p-wait', 'Shower drain slow', 'Mitte Loft 1 · after guest leaves Mon')
+      ],
+      people: [
+        { ini:'TW', name:'Tomasz W. (you)', status:'On the way to Torstr. 140', count: mine.length + ' jobs', jobs: mine },
+        { ini:'AR', name:'Ali R.', status:'On site · Neukölln 7A', count:'2 jobs', jobs:[{ id:'J-5117', title:'Leaking tap kitchen', stage:'Working' }, { id:'J-5109', title:'Door closer', stage:'Not started' }] },
+        { ini:'MS', name:'Marta S.', status:'Free · back at storage B', count:'0 jobs', jobs:[] },
+        { ini:'DB', name:'Dennis B.', status:'Off shift · back Mon 07:00', count:'1 job', jobs:[{ id:'J-5098', title:'Paint touch-up', stage:'Paused · waits for Mon' }] }
+      ],
+      log: [
+        { at:'18:10', who:'Ali R.', what:'shared J-5123 Building heating check with you' },
+        { at:'17:42', who:'Clara B.', what:'assigned J-5120 Boiler to you (urgent)' },
+        { at:'16:05', who:'Marta S.', what:'took J-5112 Smoke alarm beeping' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

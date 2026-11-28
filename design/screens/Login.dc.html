@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Arbio — Sign in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}.photo,.backdrop{background-image:url(/_blob/0726945d8f760da55e556d933a791fe4)}.photo{background-size:cover;background-position:30% 50%}</style>
+</helmet>
+<div class="ar {{dk}}" style="min-height: 100vh; display: flex; flex-wrap: wrap">
+
+  <main style="flex: 1 1 460px; max-width: 640px; padding: 32px 56px 40px; display: flex; flex-direction: column; gap: 32px; position: relative; overflow: hidden">
+    <div class="backdrop" aria-hidden="true"></div><div class="backdrop-tint" aria-hidden="true"></div>
+    <div style="position: relative; display: flex; justify-content: space-between; align-items: center">
+      <span class="disp" style="font-size: 32px; letter-spacing: -0.04em">Arbio</span>
+      <div style="display: flex; gap: 8px; align-items: center"><span class="mono">EN</span><button class="btn btn-secondary btn-sm" onClick="{{ toggle }}">{{ themeLabel }}</button></div>
+    </div>
+
+    <div style="position: relative; margin: auto 0; display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 480px">
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <span class="tag-brand" style="align-self: flex-start">{{ eyebrow }}</span>
+        <h1 class="disp d-64">{{ heading }}<span style="color: var(--color-brand)">.</span></h1>
+        <p style="margin: 0; font-size: 18px; line-height: 1.5; opacity: .75">{{ sub }}</p>
+      </div>
+
+      <div class="glass" style="padding: 24px; display: flex; flex-direction: column; gap: 20px">
+        <div class="seg" role="tablist" aria-label="Who are you">
+          <button role="tab" aria-selected="{{ gSel }}" class="{{ gCls }}" onClick="{{ pickGuest }}">I’m staying with Arbio</button>
+          <button role="tab" aria-selected="{{ tSel }}" class="{{ tCls }}" onClick="{{ pickTeam }}">Arbio team</button>
+        </div>
+
+        <sc-if value="{{ isGuest }}" hint-placeholder-val="{{ true }}">
+          <form style="display: flex; flex-direction: column; gap: 16px">
+            <label class="field">Booking code<input class="input code" placeholder="e.g. BER-88213"><span class="hint">It’s in your confirmation email.</span></label>
+            <label class="field">Last name on the booking<input class="input" placeholder="Zimmerman"></label>
+            <a href="Guest-Home.dc.html" class="btn btn-primary btn-lg btn-block">Open my stay →</a>
+          </form>
+        </sc-if>
+        <sc-if value="{{ isTeam }}" hint-placeholder-val="{{ false }}">
+          <form style="display: flex; flex-direction: column; gap: 16px">
+            <label class="field">Work email<input class="input" placeholder="you@arbio.com"></label>
+            <label class="field">Password<input class="input" type="password"><span class="hint">We open Operations or your field tasks based on your role.</span></label>
+            <a href="Admin-Overview.dc.html" class="btn btn-primary btn-lg btn-block">Sign in →</a>
+            <div style="display: flex; justify-content: space-between; align-items: center">
+              <a href="Crew-Tasks.dc.html" class="link">On a job? Email me a sign-in link</a>
+              <a href="#" class="link">Forgot password</a>
+            </div>
+          </form>
+        </sc-if>
+      </div>
+
+      <a href="Guest-Voice.dc.html" class="glass" style="align-self: flex-start; display: flex; align-items: center; gap: 12px; padding: 8px 20px 8px 8px; border-radius: 999px; text-decoration: none">
+        <span class="orb sm listen" style="width: 40px; height: 40px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+        <span style="display: flex; flex-direction: column">
+          <span style="font-size: 15px; font-weight: 500">Can’t get in? Talk to us now</span>
+          <span class="t-sm sec">No booking code needed · 24/7</span>
+        </span>
+      </a>
+    </div>
+
+    <div class="t-xs sec" style="position: relative; display: flex; gap: 16px"><span>© 2026 Arbio</span><a href="#">Privacy</a><a href="#">Imprint</a></div>
+  </main>
+
+  <aside class="photo" role="img" aria-label="Whitewashed apartment terrace under a blue sky" style="flex: 999 1 520px; min-height: 520px; margin: 12px; border-radius: 20px; display: flex; flex-direction: column; justify-content: space-between; padding: 32px; color: #fff">
+    <div style="align-self: flex-end; display: flex; gap: 8px">
+      <span class="mono-sm glass-dark" style="padding: 8px 12px; border-radius: 10px">Berlin · Vienna · Munich</span>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap">
+      <p class="disp d-48" style="max-width: 460px; text-shadow: 0 2px 20px rgba(0,0,0,.15)">Arrive and feel right at home.</p>
+      <div class="glass" style="padding: 16px 8px; border-radius: 20px; display: flex; align-items: stretch; color: #fff; background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 1px rgba(255,255,255,.45), inset 0 1px 0 rgba(255,255,255,.6)">
+        <div style="padding: 0 20px; display: flex; flex-direction: column; gap: 2px"><span class="mono-sm" style="opacity: .85">First reply</span><span class="disp d-32">&lt; 1 min</span></div>
+        <div style="width: 1px; background: rgba(255,255,255,.35)"></div>
+        <div style="padding: 0 20px; display: flex; flex-direction: column; gap: 2px"><span class="mono-sm" style="opacity: .85">Avg. time to fix</span><span class="disp d-32">38 min</span></div>
+      </div>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { mode: 'guest', dark: null }; }
+  renderVals() {
+    const dark = this.state.dark === null ? this.props.theme === 'dark' : this.state.dark;
+    const g = this.state.mode === 'guest';
+    return {
+      dk: dark ? 'dark' : '', themeLabel: dark ? 'Light' : 'Dark', toggle: () => this.setState({ dark: !dark }),
+      isGuest: g, isTeam: !g,
+      heading: g ? 'Welcome home' : 'Welcome back', eyebrow: g ? 'Make yourself at home' : 'Arbio team',
+      sub: g ? 'Everything about your stay in one place, and a host who answers in seconds.' : 'Tickets, guests and agents. Everything waiting on you, in one place.',
+      gSel: g ? 'true' : 'false', tSel: g ? 'false' : 'true', gCls: g ? 'on' : '', tCls: g ? '' : 'on',
+      pickGuest: () => this.setState({ mode: 'guest' }), pickTeam: () => this.setState({ mode: 'team' })
+    };
+  }
+}
+</script>
+</body>
+</html>

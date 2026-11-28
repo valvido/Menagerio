@@ -13,8 +13,9 @@
     "typecheck": "tsc -b",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
-    "db:reset": "supabase db reset",
-    "db:types": "supabase gen types typescript --local > src/domain/db.types.ts"
+    "db:reset": "npm run db:seed && supabase db reset",
+    "db:types": "supabase gen types typescript --local > src/domain/db.types.ts",
+    "db:seed": "tsx scripts/build-seed.ts"
   },
   "dependencies": {
     "@clickhouse/client": "^1.25.0",

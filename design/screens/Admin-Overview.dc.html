@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ops — Overview</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="min-height: 100vh; display: flex; flex-wrap: wrap">
+  <dc-import name="Nav-Admin" active="overview" theme="{{ themeName }}" on-toggle="{{ toggleTheme }}" hint-size="248px,980px"></dc-import>
+
+  <main style="flex: 999 1 640px; min-width: 0; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 32px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span class="mono-sm muted">Saturday 28 Nov · 18:12 · Berlin</span>
+        <h1 class="disp d-48">Three things need you.</h1>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+        <label style="width: 280px"><span style="position: absolute; left: -9999px">Search</span><input class="input input-sm" placeholder="Search tickets, guests, units"></label>
+        <button class="btn btn-primary">New ticket</button>
+      </div>
+    </header>
+
+    <section aria-label="Today" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <div class="inverse" style="border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px; background: #121212"><span class="mono-sm" style="color: #939393">Solved by agent today</span><span class="disp d-48">41<span style="font-size: 24px; color: #939393"> / 52</span></span><span class="t-sm" style="color: #939393">79% without a person</span></div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Open cases</span><span class="disp d-48">24</span><span class="t-sm sec">across 4 teams</span></div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Guests waiting on site</span><span class="disp d-48">2</span><span class="t-sm sec">longest 22 min</span></div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">First reply</span><span class="disp d-48">9s</span><span class="t-sm sec">median, last 24 h</span></div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 32px">
+        <section style="display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-24">Needs you</h2><a href="Admin-Ticket.dc.html" class="link">Open queue</a></div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px">
+            <sc-for list="{{ needs }}" as="n" hint-placeholder-count="3">
+              <article class="{{ n.cls }}" style="border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+                <div style="display: flex; justify-content: space-between; align-items: center"><span class="pill p-needs"><i></i>{{ n.why }}</span><span class="t-xs muted">{{ n.wait }}</span></div>
+                <h3 class="disp d-20">{{ n.title }}</h3>
+                <p class="t-sm sec" style="margin: 0">{{ n.body }}</p>
+                <span class="t-xs muted">{{ n.meta }}</span>
+                <div style="display: flex; gap: 8px; margin-top: 4px">
+                  <a href="Admin-Ticket.dc.html" class="btn btn-sm btn-brand">Take over</a>
+                  <button class="btn btn-sm {{ n.btn2 }}">Hand to team</button>
+                </div>
+              </article>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+            <h2 class="disp d-24">Cases</h2>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="chip chip-pill chip-sm on">All <span class="n">24</span></button><button class="chip chip-pill chip-sm">Mine <span class="n">4</span></button><button class="chip chip-pill chip-sm">Unassigned <span class="n">3</span></button><a href="Admin-Board.dc.html" class="chip chip-pill chip-sm">By team</a></div>
+          </div>
+          <div class="panel" style="overflow-x: auto">
+            <div style="min-width: 760px">
+              <div class="mono-sm muted" style="display: grid; grid-template-columns: 2.4fr 1fr 1.1fr 1.2fr 1.2fr .7fr; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--divider)"><span>Case</span><span>Scope</span><span>Handed to</span><span>Held by</span><span>Status</span><span>Due</span></div>
+              <sc-for list="{{ tickets }}" as="k" hint-placeholder-count="6">
+                <a href="Admin-Ticket.dc.html" class="row" style="display: grid; grid-template-columns: 2.4fr 1fr 1.1fr 1.2fr 1.2fr .7fr; gap: 12px; padding: 14px 20px; align-items: center; text-decoration: none">
+                  <span style="display: flex; flex-direction: column; min-width: 0"><span style="font-weight: 500">{{ k.title }}</span><span class="t-xs muted">{{ k.id }} · {{ k.unit }}</span></span>
+                  <span class="scope">{{ k.scope }}</span>
+                  <span><span class="tag">{{ k.team }}</span></span>
+                  <span class="t-sm" style="display: flex; align-items: center; gap: 8px"><span class="avatar" style="width: 24px; height: 24px; font-size: 10px">{{ k.ini }}</span>{{ k.owner }}</span>
+                  <span><span class="pill {{ k.pill }}"><i></i>{{ k.status }}</span></span>
+                  <span class="t-sm muted">{{ k.upd }}</span>
+                </a>
+              </sc-for>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+        <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="disp d-24">Agent, live</h2><span class="pill p-agent"><i style="background: #9bbf2a"></i>7 now</span></div>
+          <sc-for list="{{ feed }}" as="f" hint-placeholder-count="4">
+            <div style="display: flex; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--divider)">
+              <span class="avatar">{{ f.ini }}</span>
+              <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+                <span class="t-sm"><b style="font-weight: 600">{{ f.who }}</b> <span class="muted">· {{ f.unit }}</span></span>
+                <span class="t-sm sec">{{ f.what }}</span>
+                <span class="mono-sm muted">{{ f.step }}</span>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <h2 class="disp d-20">Team load</h2>
+          <sc-for list="{{ load }}" as="l" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <div class="t-sm" style="display: flex; justify-content: space-between"><span>{{ l.team }}</span><span class="muted">{{ l.open }} open · {{ l.people }} on shift</span></div>
+              <div style="height: 6px; border-radius: 6px; background: var(--background)"><div style="height: 6px; border-radius: 6px; background: var(--text-default); width: {{l.pct}}%"></div></div>
+            </div>
+          </sc-for>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { dark: null }; }
+  renderVals() {
+    const dark = this.state.dark === null ? this.props.theme === 'dark' : this.state.dark;
+    const P = { prog:['p-progress','In progress'], wait:['p-wait','Waiting on guest'], need:['p-needs','Needs you'], done:['p-done','Resolved'], todo:['p-wait','To do'] };
+    const rows = [
+      ['C-2041','Not clean on arrival','Kreuzberg 4B','Unit','Cleaning partner','Lena M.','LM','prog','Urgent · now'],
+      ['C-2040','No heating · infant on site','Mitte Loft 2','Unit','Technicians','Tomasz W.','TW','need','Urgent · now'],
+      ['C-2043','No heating in building','Torstr. 140 · 6 flats','Multi-unit','Property Mgmt','Clara B.','CB','prog','High · 20:10'],
+      ['C-2039','Late check-out, Monday','Kreuzberg 4B','Reservation','Cleaning partner','Agent','A','done','asked cleaner ✓'],
+      ['C-2037','Backup key used','Neukölln 7A','Unit','Cleaning partner','Next cleaning','–','wait','until key back'],
+      ['C-2033','Broken dishwasher · refund','Prenzlauer Berg 3','Reservation','Guest Experience','Unassigned','–','need','Medium · today']
+    ];
+    return {
+      dk: dark ? 'dark' : '', themeName: dark ? 'dark' : 'light',
+      toggleTheme: () => this.setState({ dark: !dark }),
+      needs: [
+        { cls:'attn', btn2:'btn-secondary', why:'Asked for a person', wait:'6 min', title:'Heating out, baby on site', body:'Agent tried a thermostat reset twice. Guest wants someone today.', meta:'Mitte Loft 2 · BER-88190' },
+        { cls:'attn', btn2:'btn-secondary', why:'Agent unsure', wait:'14 min', title:'Neighbour noise complaint', body:'No rule for third-party complaints. Proposed: warn guest, log on unit.', meta:'Neukölln 7A · BER-88177' },
+        { cls:'attn', btn2:'btn-secondary', why:'Needs Guest Experience', wait:'22 min', title:'Compensation above our limit', body:'Above Guest Communication limits. Guest Experience approves. A review threat doesn’t change the amount.', meta:'Prenzlauer Berg 3 · BER-88102' }
+      ],
+      tickets: rows.map(r => ({ id:r[0], title:r[1], unit:r[2], scope:r[3], team:r[4], owner:r[5], ini:r[6], pill:P[r[7]][0], status:P[r[7]][1], upd:r[8] })),
+      feed: [
+        { ini:'MZ', who:'Marco Zimmerman', unit:'Kreuzberg 4B', what:'Sent 2 photos. Agent attached them to A-2041 and told Lena.', step:'Dirty on arrival · step 4 of 5' },
+        { ini:'SL', who:'Sophie Laurent', unit:'Mitte Loft 2', what:'Asked where to park. Agent sent the garage code.', step:'Resolved in 40 s' },
+        { ini:'DK', who:'Daniel Kowalski', unit:'Torstr. 140', what:'Can’t open the main door. Linked to A-2037, shared new code.', step:'Joined multi-unit ticket' },
+        { ini:'AH', who:'Aiko Hayashi', unit:'Neukölln 7A', what:'Wants an extra night. Agent quoted €128.', step:'Waiting on guest' }
+      ],
+      load: [
+        { team:'Guest Communication', open:7, people:2, pct:70 },
+        { team:'Property Management', open:6, people:1, pct:85 },
+        { team:'Technicians · Mitte', open:9, people:3, pct:80 },
+        { team:'Cleaning partner', open:5, people:4, pct:45 }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

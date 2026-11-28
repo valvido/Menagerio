@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ops — Playbook</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="min-height: 100vh; display: flex; flex-wrap: wrap">
+  <dc-import name="Nav-Admin" active="playbook" theme="{{ themeName }}" hint-size="248px,980px"></dc-import>
+
+  <main style="flex: 999 1 640px; min-width: 0; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <span class="mono-sm muted">How we work · 11 processes · 3 not settled</span>
+        <h1 class="disp d-48">Playbook</h1>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+        <label style="width: 260px"><span style="position: absolute; left: -9999px">Search rules</span><input class="input input-sm" placeholder="Search rules"></label>
+        <button class="btn btn-primary">New rule</button>
+      </div>
+    </header>
+
+    <div class="attn" style="padding: 20px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center">
+      <span class="orb sm think" style="width: 40px; height: 40px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+      <div style="flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 4px">
+        <span class="mono-sm muted">Learned from 3 cases this month</span>
+        <span class="disp d-20">“When a guest extends by hand, remove the departure cleaning of the old booking.” 3 cleaners arrived mid-stay this month.</span>
+      </div>
+      <div style="display: flex; gap: 8px"><button class="btn btn-brand">Approve rule</button><button class="btn btn-secondary">Edit first</button></div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+      <section style="flex: 1 1 340px; max-width: 420px; display: flex; flex-direction: column; gap: 8px">
+        <div class="seg seg-sm"><button class="on">All</button><button>Stay</button><button>Repair</button><button>Building</button><button>Not settled</button></div>
+        <sc-for list="{{ rules }}" as="r" hint-placeholder-count="6">
+          <a href="#" class="{{ r.cls }}" style="border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; text-decoration: none">
+            <div style="display: flex; justify-content: space-between; align-items: center"><span class="tag">{{ r.cat }}</span><span class="t-xs muted">{{ r.used }}</span></div>
+            <span style="font-weight: 500">{{ r.title }}</span>
+            <span class="t-sm sec">{{ r.sub }}</span>
+          </a>
+        </sc-for>
+      </section>
+
+      <section class="panel" style="flex: 999 1 460px; min-width: 0; padding: 28px; display: flex; flex-direction: column; gap: 22px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px">
+          <div style="display: flex; flex-direction: column; gap: 6px"><span class="mono-sm muted">Rule · Building · Guest Communication, Property Management, technician</span><h2 class="disp d-32">Building emergency at night</h2></div>
+          <span class="pill p-agent"><i style="background: #9bbf2a"></i>Active · new process</span>
+        </div>
+        <sc-for list="{{ blocks }}" as="b" hint-placeholder-count="5">
+          <div style="display: grid; grid-template-columns: 120px 1fr; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--divider)">
+            <span class="mono-sm muted" style="padding-top: 3px">{{ b.k }}</span>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <sc-for list="{{ b.lines }}" as="ln" hint-placeholder-count="2">
+                <span style="line-height: 1.5">{{ ln }}</span>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+        <div style="display: grid; grid-template-columns: 120px 1fr; gap: 16px">
+          <span class="mono-sm muted" style="padding-top: 3px">Runs as</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center"><a href="Admin-Workflows.dc.html" class="btn btn-secondary btn-sm">Workflow · Building emergency →</a><span class="t-sm muted">edited 14 Nov by Valentina</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.theme === 'dark';
+    const R = (cat, title, sub, used, on) => ({ cat, title, sub, used, cls: on ? 'card' : 'nav-item' });
+    return {
+      dk: dark ? 'dark' : '', themeName: dark ? 'dark' : 'light',
+      rules: [
+        R('Building','Building emergency · night','Danger first · message in 5 min · update every 30 min','6×', true),
+        R('Repair','Something in the flat is broken','Fix remotely first · repair job · PM decides','41×'),
+        R('Cleaning','Not clean on arrival','Photos · cleaning partner picks 1 of 3 outcomes','27×'),
+        R('Access','Can’t get into the flat','Remote open · backup key · job until key is back','31×'),
+        R('Stay','Late check-out','Ask the cleaning partner before promising','58×'),
+        R('Stay','Early check-in · not settled','Our pages disagree: free or paid?','12×'),
+        R('Stay','Stay longer','Remove the old departure cleaning','22×'),
+        R('Move','Move to another flat','Hold the replacement before telling the guest','4×')
+      ],
+      blocks: [
+        { k:'When', lines:['Leak, no heating or hot water for the building, no water, power cut, stuck lift or broken house door — at night or on a weekend.'] },
+        { k:'Guest Comms', lines:['1. Ask if anyone is in danger. If yes: guest calls emergency services, you call the Property Management lead on duty.','2. Building or only this flat? Only this flat → normal repair path.','3. Open a case and message the guest within 5 minutes.','4. Call the building management’s emergency line, log every call, update the guest at least every 30 minutes.'] },
+        { k:'Escalate', lines:['No answer or plan in 15 min: call again. No plan in 60 min: the PM lead decides about spending or a move.'] },
+        { k:'Never', lines:['Nobody from Arbio or the cleaning partner touches heating, hot water, the lift or the building’s wiring.'] },
+        { k:'Hand-off', lines:['End of night shift: mark solved, contained or open. In the morning the local team confirms it owns the case.'] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

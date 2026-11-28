@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Technician — Job tracker</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+
+  <header style="padding: 16px; display: flex; justify-content: space-between; align-items: center">
+    <a href="Maint-Jobs.dc.html" aria-label="Back to jobs" class="btn btn-secondary btn-icon" style="border-radius: 50%"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+    <span class="mono-sm muted">J-5120 · Repair job</span>
+    <button class="btn btn-secondary btn-sm" onClick="{{ openShare }}">Share</button>
+  </header>
+
+  <div style="flex: 1; overflow: auto; padding: 0 16px 132px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="pill p-urgent"><i></i>Urgent · at once</span><span class="pill p-wait"><i></i>Guest in flat · infant</span></div>
+      <h1 class="disp d-32">Boiler · no heat</h1>
+      <span class="t-sm sec">Mitte Loft 2 · Torstr. 140, 2nd floor, door left</span>
+    </div>
+
+    <div class="card" style="border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+      <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Held by</span><span style="display: flex; align-items: center; gap: 6px"><span class="avatar" style="width: 20px; height: 20px; font-size: 9px">{{ ownerIni }}</span>{{ owner }}</span></div>
+      <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Team</span><span>Technicians · Mitte</span></div>
+      <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Assigned by</span><span>Clara B. · Property Management</span></div>
+      <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Case</span><span>C-2040 · Guest Communication</span></div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div class="card" style="border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><span class="mono-sm muted">Door</span><span class="mono" style="font-size: 18px">7730</span></div>
+      <div class="card" style="border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><span class="mono-sm muted">Budget</span><span class="mono" style="font-size: 18px">Std.</span></div>
+      <div class="card" style="border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><span class="mono-sm muted">Boiler</span><span style="font-size: 13px; font-weight: 500; line-height: 22px">ecoTEC · hall</span></div>
+    </div>
+
+    <div class="t-sm" style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--background-secondary)">
+      <span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+      <span>Visit announced to guest · <b style="font-weight: 500">guest agreed</b> 17:50</span>
+    </div>
+
+    <section aria-label="Progress" style="display: flex; flex-direction: column">
+      <span class="mono-sm muted" style="padding-bottom: 12px">Your progress</span>
+      <sc-for list="{{ steps }}" as="s" hint-placeholder-count="5">
+        <div style="display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; min-height: 56px">
+          <span style="display: flex; flex-direction: column; align-items: center">
+            <span style="width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; background: {{s.fill}}; color: {{s.ink}}; box-shadow: {{s.ring}}">
+              <sc-if value="{{ s.done }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>
+              <sc-if value="{{ s.notDone }}" hint-placeholder-val="{{ true }}"><span class="mono-sm">{{ s.n }}</span></sc-if>
+            </span>
+            <sc-if value="{{ s.line }}" hint-placeholder-val="{{ true }}"><span style="flex: 1; width: 2px; margin: 4px 0; background: {{s.lineC}}"></span></sc-if>
+          </span>
+          <span style="display: flex; flex-direction: column; gap: 2px; padding-top: 3px">
+            <span style="font-weight: {{s.w}}; color: {{s.labelInk}}">{{ s.label }}</span>
+            <span class="t-xs muted">{{ s.sub }}</span>
+          </span>
+          <span class="mono-sm" style="padding-top: 5px; color: {{s.timeInk}}">{{ s.time }}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <div class="attn" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><span class="mono-sm muted">Updated automatically</span><span class="pill p-agent"><i style="background: #9bbf2a"></i>Live</span></div>
+      <div class="t-sm" style="display: grid; grid-template-columns: 84px 1fr; gap: 8px"><span class="muted">Guest Comms</span><span>{{ opsSees }}</span></div>
+      <div class="t-sm" style="display: grid; grid-template-columns: 84px 1fr; gap: 8px"><span class="muted">Guest gets</span><span>“{{ guestSees }}”</span></div>
+      <span class="t-xs muted">Guest Communication talks to the guest. Don’t promise dates or money on site.</span>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span class="mono-sm muted">Something’s off</span>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+        <button class="btn btn-ghost btn-sm" style="height: 44px">Need parts</button>
+        <button class="btn btn-ghost btn-sm" style="height: 44px">Can’t get in</button>
+        <button class="btn btn-ghost btn-sm" style="height: 44px">Over budget → PM</button>
+        <button class="btn btn-ghost btn-sm" style="height: 44px">Guest says no</button>
+      </div>
+      <span class="t-xs muted">Beyond the job or the budget goes back to Property Management. Changes to the flat need the owner’s written OK.</span>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 20px; background: var(--background); border-top: 1px solid var(--divider); display: flex; flex-direction: column; gap: 8px">
+    <sc-if value="{{ notFinished }}" hint-placeholder-val="{{ true }}">
+      <button class="btn btn-brand btn-lg btn-block" onClick="{{ next }}" style="height: 56px; font-size: 15px">{{ cta }}</button>
+    </sc-if>
+    <sc-if value="{{ finished }}" hint-placeholder-val="{{ false }}">
+      <a href="Maint-Done.dc.html" class="btn btn-brand btn-lg btn-block" style="height: 56px; font-size: 15px">Write job report →</a>
+    </sc-if>
+    <span class="t-xs muted" style="text-align: center">{{ hint }}</span>
+  </div>
+
+  <sc-if value="{{ share }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(18,18,18,.4); display: flex; flex-direction: column; justify-content: flex-end">
+      <div class="ar {{dk}}" style="border-radius: 24px 24px 0 0; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center"><span class="disp d-24">Share this job</span><button class="btn btn-secondary btn-sm" onClick="{{ closeShare }}">Close</button></div>
+        <span class="t-sm sec">Hand it over or ask someone to join. Property Management sees every hand-off.</span>
+        <div class="seg seg-sm"><button class="{{ modeHand }}" onClick="{{ setHand }}">Hand over</button><button class="{{ modeJoin }}" onClick="{{ setJoin }}">Ask to join</button></div>
+        <sc-for list="{{ mates }}" as="m" hint-placeholder-count="3">
+          <button onClick="{{ m.pick }}" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 0; cursor: pointer; font: inherit; text-align: left; color: var(--text-default); background: {{m.bg}}">
+            <span class="avatar">{{ m.ini }}</span>
+            <span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 500">{{ m.name }}</span><span class="t-xs sec">{{ m.status }}</span></span>
+            <span style="width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px {{m.ring}}; display: grid; place-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{m.dot}}"></span></span>
+          </button>
+        </sc-for>
+        <label class="field">Note for them<input class="input input-sm" value="Boiler pressure at 0.4 bar, guest has an infant."></label>
+        <button class="btn btn-primary btn-lg btn-block" onClick="{{ confirmShare }}">{{ shareCta }}</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { stage: 1, times: ['17:42'], share: false, mode: 'hand', mate: 'MS', owner: null }; }
+  renderVals() {
+    const clock = ['17:42','18:22','18:41','18:44','19:38'];
+    const defs = [
+      { label:'Job accepted', sub:'You hold this job now', cta:'Accept job', guest:'A technician is booked for today.', ops:'Accepted by Tomasz W.' },
+      { label:'On the way', sub:'Guest Communication gets your ETA', cta:'I’m on the way', guest:'A technician is on the way, around 19:00.', ops:'En route · ETA 19:00' },
+      { label:'Arrived at the flat', sub:'Only enter if the guest agreed', cta:'I’ve arrived', guest:'The technician is at your door.', ops:'On site since {t}' },
+      { label:'Working on it', sub:'Add photos or notes any time', cta:'Start work', guest:'The heating is being fixed now.', ops:'Work started {t}' },
+      { label:'Job done', sub:'Goes to Property Management to check', cta:'Mark job done', guest:'The repair is done. Is the heating working for you?', ops:'Done {t} · PM to check · guest to confirm' }
+    ];
+    const st = this.state.stage, times = this.state.times;
+    const steps = defs.map((d, i) => {
+      const done = i < st, cur = i === st;
+      return { label: d.label, sub: d.sub, n: String(i + 1), done, notDone: !done, line: i < defs.length - 1,
+        fill: done ? 'var(--text-default)' : (cur ? 'var(--color-brand)' : 'transparent'),
+        ink: done ? 'var(--background)' : (cur ? '#121212' : 'var(--text-muted)'),
+        ring: done ? 'none' : (cur ? '0 0 0 4px rgba(221,242,153,.45), 0 0 18px rgba(221,242,153,.7)' : 'inset 0 0 0 1.5px var(--divider)'),
+        lineC: done ? 'var(--text-default)' : 'var(--divider)',
+        w: cur ? 600 : 400, labelInk: done || cur ? 'var(--text-default)' : 'var(--text-muted)',
+        time: done ? times[i] : (cur ? 'now' : ''), timeInk: cur ? 'var(--text-default)' : 'var(--text-muted)' };
+    });
+    const last = Math.max(0, st - 1);
+    const finished = st >= defs.length;
+    const cur = defs[Math.min(st, defs.length - 1)];
+    const people = [['MS','Marta S.','Free · 8 min away'],['AR','Ali R.','On site · Neukölln 7A'],['DB','Dennis B.','Off shift · back Mon']];
+    const mate = this.state.mate, mode = this.state.mode;
+    const owners = { MS:'Marta S.', AR:'Ali R.', DB:'Dennis B.' };
+    const ownerKey = this.state.owner;
+    return {
+      dk: this.props.theme === 'dark' ? 'dark' : '',
+      steps, finished, notFinished: !finished,
+      cta: finished ? '' : cur.cta + ' →',
+      hint: finished ? 'Property Management checks the work and closes the job' : 'One tap updates Guest Communication and Property Management',
+      guestSees: defs[last].guest,
+      opsSees: defs[last].ops.replace('{t}', times[last] || ''),
+      owner: ownerKey ? (mode === 'hand' ? owners[ownerKey] : 'You + ' + owners[ownerKey]) : 'Tomasz W. (you)',
+      ownerIni: ownerKey && mode === 'hand' ? ownerKey : 'TW',
+      share: this.state.share,
+      modeHand: mode === 'hand' ? 'on' : '', modeJoin: mode === 'join' ? 'on' : '',
+      setHand: () => this.setState({ mode: 'hand' }), setJoin: () => this.setState({ mode: 'join' }),
+      mates: people.map(([ini, name, status]) => ({ ini, name, status,
+        bg: ini === mate ? 'var(--background-secondary)' : 'transparent',
+        ring: ini === mate ? 'var(--text-default)' : 'var(--divider)', dot: ini === mate ? 'var(--text-default)' : 'transparent',
+        pick: () => this.setState({ mate: ini }) })),
+      shareCta: (mode === 'hand' ? 'Hand over to ' : 'Ask ') + owners[mate] + (mode === 'join' ? ' to join' : ''),
+      openShare: () => this.setState({ share: true }), closeShare: () => this.setState({ share: false }),
+      confirmShare: () => this.setState({ share: false, owner: mate }),
+      next: () => { if (st < defs.length) this.setState({ stage: st + 1, times: [...times, clock[st]] }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
