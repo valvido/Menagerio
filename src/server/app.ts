@@ -19,6 +19,7 @@ import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
 import { timerRoutes } from './routes/timers.ts'
 import { voiceRoutes } from './routes/voice.ts'
+import { workflowRoutes } from './routes/workflows.ts'
 import { worldRoutes } from './routes/world.ts'
 import { createSessions } from './sessions/index.ts'
 import { createStay } from './stay/index.ts'
@@ -26,6 +27,8 @@ import { stayChangeTools } from './stay-changes/index.ts'
 import { createServiceClient } from './supabase/index.ts'
 import { createTimers } from './timers/index.ts'
 import { createVoice } from './voice/index.ts'
+import { builderModelFromEnv, createWorkflowBuilder } from './workflow-builder/index.ts'
+import { createWorkflows } from './workflows/index.ts'
 import { createWorld, databaseFacts, SCRIPTED_PHRASES } from './world/index.ts'
 
 /**
@@ -68,6 +71,10 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg) }) : null
   const stay = createStay({ db, clock })
   const playbook = createPlaybook({ db })
+  // Workflows (package 12): versions edited through the canvas and the builder chat (Gemini with GEMINI_API_KEY, scripted otherwise).
+  const workflows = createWorkflows({ pg })
+  const builder = createWorkflowBuilder({ model: builderModelFromEnv(env) })
+  console.log(`workflow builder: ${builder.name}`)
   // Voice: Gradium with GRADIUM_API_KEY, otherwise off (the guest app falls back to typing).
   const voice = createVoice(env)
   console.log(`voice: ${voice.name}, language: ${language.name}`)
@@ -98,6 +105,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', callRoutes({ sessions, calls }))
   if (world) app.route('/', worldRoutes({ sessions, world }))
   app.route('/', playbookRoutes({ db, playbook }))
+  app.route('/', workflowRoutes({ sessions, workflows, builder }))
   app.route('/', insightsRoutes({ sessions, insights, clock, onError: (e) => console.error('insights:', e) }))
   // For a scheduler (Supabase pg_cron, Vercel Cron Jobs or any cron), where nothing runs between requests.
   if (env.CRON_SECRET) app.route('/', timerRoutes({ tick, secret: env.CRON_SECRET }))
