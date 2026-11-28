@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
-import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
+import { afterSignIn, signInGuest, signInStaff, signOut, useSession, type CodeSent, type GuestSignInError, type StaffSignInError } from '../../session'
 import { Button, Display, Glass, Icon, Input, Orb, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
 import loginPhoto from './login-photo.webp'
 import './login.css'
 import { DemoLauncher } from '../../demo'
+import { StaffCodeForm } from './StaffCodeForm.tsx'
 
 type Mode = 'guest' | 'team'
 
@@ -17,6 +18,8 @@ const GUEST_ERRORS: Record<GuestSignInError, string> = {
 const STAFF_ERRORS: Record<StaffSignInError, string> = {
   invalid_credentials: 'This email and password don’t match.',
   no_access: 'This account has no access to Erio. Ask your team lead.',
+  no_phone: 'We need your mobile number to text you a sign-in code. Ask your team lead to add it.',
+  too_many_sends: 'We sent several codes already. Please wait a few minutes, then try again.',
   failed: 'Something went wrong on our side. Please try again.',
 }
 
@@ -186,16 +189,31 @@ function TeamForm() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<StaffSignInError | null>(null)
+  // Set when the password was right and an SMS code is on its way (STAFF_2FA on the server).
+  const [codeSent, setCodeSent] = useState<CodeSent | null>(null)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
     setError(null)
     const result = await signInStaff(email, password)
-    if (!result.ok) {
-      setError(result.error)
-      setBusy(false)
-    }
+    if (result.ok) return
+    if (result.error === 'code_sent') setCodeSent(result.sent)
+    else setError(result.error)
+    setBusy(false)
+  }
+
+  if (codeSent) {
+    return (
+      <StaffCodeForm
+        sent={codeSent}
+        onCancel={() => {
+          setCodeSent(null)
+          setPassword('')
+          void signOut()
+        }}
+      />
+    )
   }
 
   return (

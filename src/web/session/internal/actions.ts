@@ -1,4 +1,4 @@
-import { guestSignInError, sessionFromAccessToken, signsInWithEmail, type GuestSignInError } from '../claims.ts'
+import { guestSignInError, secondFactorPending, sessionFromAccessToken, signsInWithEmail, staffCodeError, type GuestSignInError, type StaffCodeError } from '../claims.ts'
 import { supabase } from './client.ts'
 
 export type GuestSignInResult = { ok: true } | { ok: false; error: GuestSignInError }
@@ -90,24 +90,80 @@ export async function askForHelp(request: HelpRequest): Promise<HelpAnswer> {
   }
 }
 
-export type StaffSignInError = 'invalid_credentials' | 'no_access' | 'failed'
-export type StaffSignInResult = { ok: true } | { ok: false; error: StaffSignInError }
+export type StaffSignInError = 'invalid_credentials' | 'no_access' | 'no_phone' | 'too_many_sends' | 'failed'
+export type CodeSent = { sentTo: string | null; devCode: string | null }
+export type StaffSignInResult =
+  | { ok: true }
+  | { ok: false; error: StaffSignInError }
+  /** The password was right and a code is on its way by SMS (STAFF_2FA): confirmStaffCode() next. */
+  | { ok: false; error: 'code_sent'; sent: CodeSent }
 
 /**
  * Signs a colleague (or a flat's owner) in with their email and password. An
  * account the access token hook gives no role (not in people, or not in a team
- * that uses Menagerio) is signed out again.
+ * that uses Menagerio) is signed out again. When the server asks colleagues
+ * for a second factor, it sends the code and answers 'code_sent'.
  */
 export async function signInStaff(email: string, password: string): Promise<StaffSignInResult> {
   try {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) return { ok: false, error: error.status === 400 ? 'invalid_credentials' : 'failed' }
-    const role = sessionFromAccessToken(data.session.access_token).role
+    const token = data.session.access_token
+    if (secondFactorPending(token)) {
+      const sent = await sendStaffCode()
+      if (sent.ok) return { ok: false, error: 'code_sent', sent: sent.sent }
+      await supabase.auth.signOut({ scope: 'local' })
+      return { ok: false, error: sent.error === 'no_phone' || sent.error === 'too_many_sends' ? sent.error : 'failed' }
+    }
+    const role = sessionFromAccessToken(token).role
     if (!signsInWithEmail(role)) {
       await supabase.auth.signOut({ scope: 'local' })
       return { ok: false, error: 'no_access' }
     }
     return { ok: true }
+  } catch {
+    return { ok: false, error: 'failed' }
+  }
+}
+
+async function postCode(path: 'send' | 'verify', body?: { code: string }) {
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) return null
+  return fetch(`/api/session/second-factor/${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify(body ?? {}),
+  })
+}
+
+/** Sends (again) the SMS code for the password session waiting for it. */
+export async function sendStaffCode(): Promise<{ ok: true; sent: CodeSent } | { ok: false; error: StaffCodeError }> {
+  try {
+    const res = await postCode('send')
+    if (!res) return { ok: false, error: 'failed' }
+    const body = (await res.json().catch(() => ({}))) as { sentTo?: string | null; devCode?: string | null; error?: string }
+    if (!res.ok) return { ok: false, error: staffCodeError(res.status, body.error) }
+    return { ok: true, sent: { sentTo: body.sentTo ?? null, devCode: body.devCode ?? null } }
+  } catch {
+    return { ok: false, error: 'failed' }
+  }
+}
+
+/**
+ * Checks the SMS code; when it is right, refreshes the session so the token
+ * carries the colleague's role, and useSession() follows.
+ */
+export async function confirmStaffCode(code: string): Promise<{ ok: true } | { ok: false; error: StaffCodeError; attemptsLeft?: number }> {
+  try {
+    const res = await postCode('verify', { code })
+    if (!res) return { ok: false, error: 'failed' }
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as { error?: string; attemptsLeft?: number }
+      return { ok: false, error: staffCodeError(res.status, body.error), attemptsLeft: body.attemptsLeft }
+    }
+    const { error } = await supabase.auth.refreshSession()
+    return error ? { ok: false, error: 'failed' } : { ok: true }
   } catch {
     return { ok: false, error: 'failed' }
   }

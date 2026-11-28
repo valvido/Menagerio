@@ -118,3 +118,24 @@ export function guestSignInError(status: number): GuestSignInError {
   if (status === 429) return 'too_many_attempts'
   return 'failed'
 }
+
+/**
+ * Whether a colleague's password session still waits for its SMS code: the
+ * access token hook then gives it no role, only app_metadata.second_factor
+ * 'pending' (STAFF_2FA=on on the server).
+ */
+export function secondFactorPending(accessToken: string): boolean {
+  const meta = decodePayload(accessToken).app_metadata as { second_factor?: unknown } | undefined
+  return meta?.second_factor === 'pending'
+}
+
+export type StaffCodeError = 'wrong_code' | 'expired' | 'too_many_attempts' | 'too_many_sends' | 'no_phone' | 'failed'
+
+/** The server's answer to POST /api/session/second-factor/send or /verify, as what the colleague is told. */
+export function staffCodeError(status: number, error?: unknown): StaffCodeError {
+  if (status === 422) return error === 'no_phone' ? 'no_phone' : 'wrong_code'
+  // No code for this session (a failed send) or it ran out: a new one is needed either way.
+  if (status === 404 || status === 410) return 'expired'
+  if (status === 429) return error === 'too_many_sends' ? 'too_many_sends' : 'too_many_attempts'
+  return 'failed'
+}
