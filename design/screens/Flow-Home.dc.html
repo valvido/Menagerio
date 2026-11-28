@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workflows — all workflows</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="min-height: 100vh; display: flex; flex-wrap: wrap">
+  <dc-import name="Nav-Admin" active="workflows" theme="{{ themeName }}" hint-size="248px,980px"></dc-import>
+  <main style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">
+  <div style="padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">What the agent does, step by step · 6 live · 1 waiting for approval</span><h1 class="disp d-48">Workflows</h1></div>
+      <button class="btn btn-primary">New workflow</button>
+    </div>
+    <div class="attn" style="padding: 18px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap">
+      <span class="orb sm listen" style="width: 44px; height: 44px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+      <label style="flex: 1; min-width: 300px"><span style="position: absolute; left: -9999px">Describe a workflow</span><input class="input" style="height: 52px; font-size: 17px" value="When a guest stays longer, remove the departure cleaning of the old booking and tell the cleaning partner"></label>
+      <a href="Flow-Build.dc.html" class="btn btn-brand btn-lg">Build it</a>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+        <div class="panel" style="overflow-x: auto"><div style="min-width: 820px">
+          <div class="mono-sm muted" style="display: grid; grid-template-columns: 2.2fr 2fr 1fr 1.6fr .7fr .9fr .8fr; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--divider)"><span>Workflow</span><span>When it applies</span><span>Level</span><span>Acts on its own</span><span>Runs 7d</span><span>To a person</span><span>Status</span></div>
+          <a href="Flow-Build.dc.html" class="row" style="display: grid; grid-template-columns: 2.2fr 2fr 1fr 1.6fr .7fr .9fr .8fr; gap: 12px; padding: 14px 18px; align-items: center; text-decoration: none"><span style="font-weight: 500">Guest can’t get in</span><span class="t-sm sec">Guest says · access</span><span><span class="tag">Balanced</span></span><span class="t-sm sec">unlock runs · night asks</span><span class="mono-sm">41</span><span class="mono-sm">7%</span><span><span class="pill p-done">● live</span></span></a><a href="#" class="row" style="display: grid; grid-template-columns: 2.2fr 2fr 1fr 1.6fr .7fr .9fr .8fr; gap: 12px; padding: 14px 18px; align-items: center; text-decoration: none"><span style="font-weight: 500">Something in the flat is broken</span><span class="t-sm sec">Guest says · repair</span><span><span class="tag">Balanced</span></span><span class="t-sm sec">ticket runs</span><span class="mono-sm">63</span><span class="mono-sm">22%</span><span><span class="pill p-done">● live</span></span></a><a href="#" class="row" style="display: grid; grid-template-columns: 2.2fr 2fr 1fr 1.6fr .7fr .9fr .8fr; gap: 12px; padding: 14px 18px; align-items: center; text-decoration: none"><span style="font-weight: 500">Lock battery low</span><span class="t-sm sec">Lock report · battery < 20%</span><span><span class="tag">Fast</span></span><span class="t-sm sec">all runs</span><span class="mono-sm">12</span><span class="mono-sm">0%</span><span><span class="pill p-done">● live</span></span></a><a href="#" class="row" style="display: grid; grid-template-columns: 2.2fr 2fr 1fr 1.6fr .7fr .9fr .8fr; gap: 12px; padding: 14px 18px; align-items: center; text-decoration: none"><span style="font-weight: 500">Building emergency at night</span><span class="t-sm sec">Guest says · heating, water, power, lift</span><span><span class="tag">Careful</span></span><span class="t-sm sec">asks a person</span><span class="mono-sm">6</span><span class="mono-sm">100%</span><span><span class="pill p-done">● live</span></span></a><a href="#" class="row" style="display: grid; grid-template-columns: 2.2fr 2fr 1fr 1.6fr .7fr .9fr .8fr; gap: 12px; padding: 14px 18px; align-items: center; text-decoration: none"><span style="font-weight: 500">Late check-out</span><span class="t-sm sec">Guest says · check-out time</span><span><span class="tag">Fast</span></span><span class="t-sm sec">asks cleaning partner</span><span class="mono-sm">58</span><span class="mono-sm">12%</span><span><span class="pill p-done">● live</span></span></a><a href="#" class="row" style="display: grid; grid-template-columns: 2.2fr 2fr 1fr 1.6fr .7fr .9fr .8fr; gap: 12px; padding: 14px 18px; align-items: center; text-decoration: none"><span style="font-weight: 500">Not clean on arrival</span><span class="t-sm sec">Guest says · cleanliness</span><span><span class="tag">Balanced</span></span><span class="t-sm sec">ticket runs</span><span class="mono-sm">27</span><span class="mono-sm">15%</span><span><span class="pill p-done">● live</span></span></a>
+        </div></div>
+        <div style="display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Start from how Arbio works today</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="chip chip-sm">Early check-in</button><button class="chip chip-sm">Stay longer</button><button class="chip chip-sm">Parking space</button><button class="chip chip-sm">Baby cot or item</button><button class="chip chip-sm">Wifi does not work</button><button class="chip chip-sm">Move to another flat</button></div></div>
+      </section>
+      <aside style="flex: 1 1 300px; max-width: 360px; display: flex; flex-direction: column; gap: 10px">
+        <span class="mono-sm muted">Drafted by the agent · waiting for approval</span>
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <span class="pill p-needs" style="align-self: flex-start"><i></i>Waiting for approval</span>
+          <span class="disp d-20">Smoke detector beeping</span>
+          <span class="t-sm sec">No workflow fit at 03:12 in Hofgarten Top 7. The agent handled it freely and drafted these 4 steps from what it did.</span>
+          <div style="display: flex; gap: 6px"><a href="Flow-Build.dc.html" class="btn btn-sm btn-brand">Review</a><button class="btn btn-sm btn-secondary">Discard</button></div>
+        </div>
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 6px">
+          <span class="mono-sm muted">House rules · every workflow</span>
+          <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Never promise money above Guest Communication limits</span></div>
+          <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Building emergency: ask about danger first</span></div>
+          <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Owner consent in writing for changes to the flat</span></div>
+        </div>
+      </aside>
+    </div>
+  </div></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { const d = (this.props.theme ?? 'light') === 'dark'; return { dk: d ? 'dark' : '', themeName: d ? 'dark' : 'light' }; }
+}
+</script>
+</body>
+</html>

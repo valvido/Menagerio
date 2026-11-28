@@ -10,6 +10,7 @@ The design system and screen designs for Arbio Ops (guest app, Property Manageme
 | `tokens.json` | The same colours, type, radii and spacing as data, for Tailwind or TS. |
 | `components.html` | Open in a browser: every component, day and night side by side. |
 | `screens/*.dc.html` | The canvas source of each screen (reference for layout and copy). They need the canvas runtime to render, so read them, don't serve them. |
+| `screens/canvas.json` | The canvas layout: which screens sit on which page (Demo, Guests, Workflows, Guest Communication, Property Management, back office, owners and building management) and in what order. |
 
 ## Using it
 
@@ -53,8 +54,10 @@ Fonts: Inter Tight (stand-in for Neue Haas Grotesk Display), Inter, Geist Mono (
 
 | User | Screens |
 | --- | --- |
+| Demo · can’t get in | `Demo-Arrive`, `Demo-Chat`, `Demo-Inside` (guest phone) → `Demo-Agent` (admin live view: booking check, lock telemetry, unlock rule, remote unlock, follow-up job) |
 | Guest | `Login`, `Guest-Home`, `Guest-Chat`, `Guest-Voice`, `Guest-Request` |
-| Guest Communication (day) | `Admin-Overview`, `Admin-Ticket`, `Admin-Board`, `Admin-Assist`, `Admin-Workflows`, `Admin-Playbook`, `Nav-Admin` |
+| Guest Communication (day) | `Admin-Overview`, `Admin-Ticket`, `Admin-Board`, `Admin-Assist`, `Admin-Playbook`, `Nav-Admin` |
+| Workflows (admin) | `Flow-Home` (list, describe a new one, drafts to approve), `Flow-Build` (canvas + builder chat with diff), `Flow-Step` (who acts, limits, outcomes), `Flow-Run` (try it against S01/S02, real runs) |
 | Guest Communication (night phone) | `Night-Call`, `Night-Handover` |
 | Property Management | `PM-Desk` (decisions), field app: `PMApp-Jobs`, `PMApp-Team`, `PMApp-Job`, `PMApp-Report` |
 | Guest Experience | `GX-Desk` (compensation) |
