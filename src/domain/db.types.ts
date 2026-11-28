@@ -375,6 +375,27 @@ export type Database = {
           },
         ]
       }
+      handled_events: {
+        Row: {
+          handled_at: string
+          id: string
+          outcome: Json | null
+          type: string
+        }
+        Insert: {
+          handled_at?: string
+          id: string
+          outcome?: Json | null
+          type: string
+        }
+        Update: {
+          handled_at?: string
+          id?: string
+          outcome?: Json | null
+          type?: string
+        }
+        Relationships: []
+      }
       job_members: {
         Row: {
           created_at: string
