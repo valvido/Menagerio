@@ -1,162 +1,475 @@
-# Menagerio :)
+<div align="center">
 
-Guest problems handled end to end: a bot that solves them, a copilot for the person who takes over, and tickets that keep themselves up to date.
+<img src="docs/images/hero.png" alt="Erio: the guest chat where the agent books a late check-out, the admin dashboard with a case that needs a colleague, and the management app's job tracker" width="100%">
 
-Built at Big Berlin Hack (Tech Europe) for the Arbio challenge. Arbio rents out hundreds of furnished apartments across Europe, and guests write in when something is wrong.
+[![License: MIT](https://img.shields.io/badge/license-MIT-ddf299)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![Web](https://img.shields.io/badge/web-React%2019%20%2B%20Vite-61dafb)
+![Server](https://img.shields.io/badge/server-Hono%20on%20Node-e36002)
+![Data](https://img.shields.io/badge/data-Supabase%20Postgres%20%2B%20Realtime-3ecf8e)
+![Agent](https://img.shields.io/badge/agent-Google%20Gemini-8e75ff)
+![Tests](https://img.shields.io/badge/tests-792%20unit%20%C2%B7%2034%20UI%20%C2%B7%2013%20e2e%20%C2%B7%20102%20SQL-2ea44f)
+
+**Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
+
+[What it does](#what-it-does) · [One request, start to finish](#one-request-start-to-finish) · [Three apps](#three-apps) · [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) · [For the judges](#for-the-judges) · [Run it](#run-it)
+
+</div>
+
+---
+
+Erio was built at **Big Berlin Hack**, 28 and 29 November 2026, for the **Arbio track: From Guest Problem to Fixed**.
+
+Arbio rents out furnished apartments across Europe. When a guest has a problem, it usually lands with one person, who reads the whole conversation, opens tickets, sends them to the right teams and then has to keep track of all of them. The track asks for something better:
+
+> Fix the guest's problem without a person if you can. When you cannot, take the grunt work off the person who steps in, and chase the fix through the teams until it is actually done.
+
+Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 100 reservations, their locks, cleaning plan, teams and 14 example situations.
+
+## Contents
+
+1. [What it does](#what-it-does)
+2. [One request, start to finish](#one-request-start-to-finish)
+3. [Three apps](#three-apps)
+4. [How it works](#how-it-works)
+5. [Why you can trust the agent](#why-you-can-trust-the-agent)
+6. [Arbio's situations, replayed](#arbios-situations-replayed)
+7. [For the judges](#for-the-judges)
+8. [Built with](#built-with)
+9. [Project layout](#project-layout)
+10. [Run it](#run-it)
+11. [Deploy to Vercel](#deploy-to-vercel)
+12. [Status](#status)
+13. [Team](#team)
+14. [License and credits](#license-and-credits)
 
 ## What it does
 
-| Layer | Who it's for | What happens |
+| Layer | For | What happens | Where you see it |
+|---|---|---|---|
+| **1. Solved without a person** | Guest | The guest types or talks. The agent reads the reservation, follows Arbio's rules and acts: it opens a door remotely, gives the backup key, books a late check-out, adds nights, opens the repair job, looks up what Arbio's data does not say. The guest hears what happens next, in seconds. | Guest app: Your stay, Chat, Voice, Requests |
+| **2. Help for whoever takes over** | Guest Communication | When the guest asks for a person, a rule says so, or the agent is unsure, the case goes to *Needs you* with a handover note (what was tried, what is open, why it stops) and a first reply already drafted. While nobody has taken over, the agent stays with the guest. | Admin dashboard: Overview, Case, Playbook |
+| **3. Jobs that keep themselves current** | Property Management, cleaning partners | Work for a team is a job with one clear holder, a due time, decision options and a report. An urgent job texts the colleague on call. Every change to a job is an event, so the same code that knows the case tells the guest and closes it. | Management app: My jobs, Team board, Decisions, Job tracker |
+
+Arbio's brief names the hard part: the knowledge of what to do in a case, which steps, which team, when to hand over, what the guest gets told, "lives in people's heads". In Erio it lives in the **Playbook**: written rules (*when*, *agent does*, *tell the guest*, *hand to a person*) that the agent follows and people can read. When no rule fits, the agent handles the case as well as it can and proposes a rule, which Guest Communication approves or rejects.
+
+## One request, start to finish
+
+A guest taps **Late check-out** on Your stay. This is a real run on 28 November against Gemini, in the app as it is in this repo. No person was involved.
+
+| | What the guest sees | What the code did |
 |---|---|---|
-| 1. Solve it without a person | Guest | Chat or voice agent that handles the case: checks the reservation, follows the playbook, opens tickets, tells the guest what happens next. |
-| 2. Help the person who takes over | Operator | When the guest asks for a person or the agent is unsure, an operator takes over. A copilot follows the chat or live call and suggests what to say and what to do. |
-| 3. Manage everything behind it | Operators and field staff | Tickets per team (cleaning, maintenance, local team) with one clear owner, which update themselves when something new happens. |
+| **0 s** | *Could I check out later on my last day?* | The message becomes an event into `casework.handle`. The agent calls the `lateCheckOut` tool. |
+| **7 s** | *Yes, you can check out as late as 15:00 … It costs €60 … Shall I book it until 15:00?* | The rule ran in code: nobody arrives in the unit that day, so the limit is 15:00. Four started hours at the hourly price. An offer is recorded. Nothing is booked. |
+| | *Yes please* | The agent calls the tool again with `accept: true`. |
+| **+8 s** | *Done. Your check-out on Wednesday 2 December is now 15:00. The cleaning is moved and your door code works until then.* | The accept matches the recorded offer, same time and same price, so the change is written. |
 
-The know-how of what to do in a case lives in the **Playbook**: rules and editable **workflows** (step-by-step graphs). When no workflow fits, the agent handles the case itself and drafts a new workflow for an operator to approve.
+<table>
+  <tr>
+    <td width="36%"><img src="docs/screenshots/guest-chat.png" alt="The guest chat: the guest asks to check out later, the agent offers 15:00 for 60 euros, the guest says yes, and the agent confirms the booking"></td>
+    <td width="64%">
+      <b>What that one "yes" wrote, in one transaction</b>
+      <ul>
+        <li><b>Reservation:</b> check-out 11:00 → 15:00, plus the extra <i>Late check-out</i>, €60, unpaid</li>
+        <li><b>Door codes, 3 locks:</b> valid until 11:00 → valid until 15:00</li>
+        <li><b>Departure cleaning:</b> 11:30 → 15:30</li>
+        <li><b>Cleaning partner:</b> an email is queued</li>
+        <li><b>Case:</b> opened, and resolved at once</li>
+      </ul>
+      The guest app shows it as it happens: the system line <i>Late check-out booked</i>, then <i>Your request is resolved</i>.<br><br>
+      <b>What could not happen</b>
+      <ul>
+        <li>A booking the guest did not agree to: an accept needs an earlier offer with the same time and price.</li>
+        <li>A check-out the cleaner cannot manage: with a guest arriving that day the limit is two hours, and the cleaner keeps two hours before the next check-in.</li>
+        <li>A door code that stops working at 11:00 while the guest is still inside.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-## Roles and screens
+Arbio's own process notes say what goes wrong here by hand: *"the cleaning time does not move with the check-out time, and the cleaner arrives while the guest is still there."* In Erio they cannot move apart, because they are written together.
 
-- **Guest:** sign in with booking code and last name; your stay (with a photo of the apartment), chat, voice, request status. The voice agent also works without signing in.
-- **Field staff:** cleaning tasks (my tasks, task detail) and maintenance jobs (my jobs, job tracker, finish job).
-- **Operations:** overview, cases that need you, conversations, tickets by team, live call assist, workflow canvas, playbook.
+The same request is refused just as fast when it has to be. Asked to extend a stay in a unit that is booked from the day the guest leaves, the agent answers in about four seconds that the apartment is taken, and changes nothing.
+
+**When it is not that simple.** Arbio's situation S02: a guest lands late, and the apartment's smart lock dies while he is on his way.
+
+1. **18:30** The lock reports *battery critical*. The agent opens an urgent job for Property Management Berlin, due before the guest arrives, on the field route of the colleague on call.
+2. **23:47** The guest writes that the door will not open. The agent tries to open it remotely. The lock does not answer.
+3. It gives him the key box code and where the box is, opens the job *backup key must go back*, and texts the night phone.
+4. Only if that fails too does the case go to a person, with everything already tried in the handover note.
+
+Step by step, with what each person sees: [documentation/user-scenarios.md](documentation/user-scenarios.md).
+
+## Three apps
+
+One sign-in page sends each role to its own app. Everything updates live.
+
+### Guest app
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/guest-stay.jpg" alt="Your stay: the apartment's photo, the dates, the door code, the wifi and three quick requests"></td>
+    <td width="25%"><img src="docs/screenshots/guest-chat.png" alt="Chat: the agent offers and books a late check-out"></td>
+    <td width="25%"><img src="docs/screenshots/guest-voice.png" alt="Voice: the same conversation spoken, with the agent's last answer on screen and buttons for a person or typing instead"></td>
+    <td width="25%"><img src="docs/screenshots/guest-requests.png" alt="Your requests: the late check-out, marked done"></td>
+  </tr>
+  <tr>
+    <td><b>Your stay.</b> Signed in with booking code and last name. The door code appears at check-in time, not before.</td>
+    <td><b>Chat.</b> The agent answers in seconds. System lines show what was really done.</td>
+    <td><b>Voice.</b> The same conversation, spoken. Typing and a person are one tap away.</td>
+    <td><b>Requests.</b> What is open and what is done, in the guest's words. Never internal notes.</td>
+  </tr>
+</table>
+
+### Admin dashboard, for Guest Communication
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/admin-overview.png" alt="Admin overview: two cases need you, each with the reason, the handover note and a button to open the case"></td>
+    <td width="50%"><img src="docs/screenshots/admin-case.png" alt="A case in Needs you: the conversation, the internal timeline, the agent's draft reply and the Take over button"></td>
+  </tr>
+  <tr>
+    <td><b>Overview.</b> What needs a person right now and why, the load per team, and the numbers from the event log: how many cases the agent handled alone today, time to first reply, time to fix.</td>
+    <td><b>Case.</b> The conversation, the internal timeline (which rule the agent followed, what it opened), the jobs handed to teams, what the guest sees, the agent's draft to send or edit, <i>Take over</i> and <i>Hand to team</i>.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/admin-playbook.png" alt="The Playbook: six active rules by category, and the Building emergency rule with its when, agent does, tell the guest and hand to a person"></td>
+    <td><img src="docs/screenshots/login.jpg" alt="The sign-in page: guests sign in with booking code and last name, the Arbio team with their work email"></td>
+  </tr>
+  <tr>
+    <td><b>Playbook.</b> The rules the agent follows, how often each was used, and learned rules waiting for approval.</td>
+    <td><b>Sign in.</b> Guests with booking code and last name, colleagues with their work email. The role comes from the team.</td>
+  </tr>
+</table>
+
+### Management app, for Property Management in the field
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/screenshots/management-team.png" alt="Team board: an urgent, overdue job nobody has taken yet, and who in the team holds what"></td>
+    <td width="33%"><img src="docs/screenshots/management-job.png" alt="Job tracker: the broken house door, urgent and overdue, held by nobody yet, with the case it serves and the agent's handover note"></td>
+    <td>
+      <b>Team board.</b> Jobs are handed to a team, then taken by a colleague. What nobody took yet is at the top.<br><br>
+      <b>Job tracker.</b> One job, the cases it serves and why, from <i>take</i> through <i>I'm here</i> to the report. A dispatched job is done only once Property Management has checked it.<br><br>
+      Also built: <b>My jobs</b>, <b>Decisions</b> (pick an option, with cost and owner's consent) and the <b>Job report</b>. For a demo (<code>WORLD=on</code>), the admin dashboard has a <b>Demo control</b> that plays Arbio's situations into the app.
+    </td>
+  </tr>
+</table>
 
 ## How it works
 
-Every change to a case, from any source, goes through one module:
+Every change to a case, from any source, is one event into one module.
 
+```mermaid
+flowchart LR
+    guest["Guest app<br/>chat, quick requests"] --> cw
+    admin["Admin dashboard<br/>take over, send a draft, hand to a team"] --> cw
+    mgmt["Management app<br/>take, decide, report, check"] --> cw
+    world["Locks, partners, timers<br/>device.reported, time.passed"] --> cw
+    cw{{"casework.handle(event)"}} <-->|"context in,<br/>tool calls out"| model["Agent model<br/>Gemini, or the scripted fallback"]
+    cw --> tools["Tools<br/>each checks its rules in code"]
+    tools --> pg[("Postgres<br/>cases, jobs, messages, events")]
+    pg -->|"Realtime +<br/>row-level security"| live["Every screen<br/>updates live"]
 ```
-guest chat · voice · live call · field app · ops console · webhooks · timers
-                                  │ events
-                                  ▼
-                    casework.handle(event) → outcome
-        ┌──────────────┬──────────┴───────┬───────────────────┐
-      model          lookup            Postgres          outbox → dispatch
-     (Gemini)       (Tavily)          (Supabase)       (Vonage SMS, email)
-                                  │
-                   Supabase Realtime → every screen updates live
+
+One guest message, in order:
+
+```mermaid
+sequenceDiagram
+    participant App as Guest app
+    participant CW as casework.handle
+    participant DB as Postgres
+    participant M as Gemini
+    App->>CW: POST /api/events · guest.said (sender from the session token)
+    CW->>DB: transaction 1 · record the event id, store the message, note that the agent is needed
+    CW->>M: decide, with no transaction open
+    M-->>CW: proposed tool calls
+    CW->>DB: transaction 2 · read the case again, check every call against the rules, write
+    DB-->>App: Realtime · the reply, system lines, request status
 ```
 
-- Whether the output is a **reply to the guest** or a **suggestion to an operator** depends on who owns the conversation. The bot and the copilot are the same logic.
-- A ticket marked done is just another event, so the module that knows the workflow is the one that tells the guest and closes the case.
-- Guests only ever see content marked guest-visible.
+- **Who holds the conversation decides the output.** While the agent holds it, its words go to the guest. Once a colleague takes over, the same decision becomes a draft for them, and actions that change work are only suggested. The bot and the copilot are one piece of logic.
+- **A job marked done is just another event.** The module that knows the case is the one that tells the guest and resolves it.
+- **Time is an event too.** Timers send `time.passed` for jobs past due, urgent jobs nobody took and guests who wait too long.
+- **Voice is the same path.** A spoken turn is a `guest.said` event with the channel `voice`. Nothing else changes.
+- **Everything is internal or guest-visible.** Guests only ever read guest-visible rows.
 
-## Tech
+### The agent's tools
 
-| | Used for |
+The model never writes to the database. It proposes tool calls, and each tool enforces its own rules.
+
+| Tool | What it does | Enforced in code |
+|---|---|---|
+| `reply` | Writes to the guest, or a draft once a colleague holds the conversation | Who holds the conversation, read again at write time |
+| `openCase`, `followRule` | Opens the case, records which Playbook rule is followed | One open case per stay |
+| `openJob` | Work for a team: kind, scope (stay, unit, building), urgency, decision options | One open building job per kind of work, also when two guests report at once |
+| `offerDecision` | Turns the times and prices an outside company offers into a decision for Property Management | Only for a job that serves this case, and not once it is decided or booked. The guest hears the time once it is booked |
+| `handToPerson` | Moves the case to *Needs you* with a handover note and a first draft | One handover per case, however often the guest asks |
+| `proposeRule` | Proposes a Playbook rule when none fits | One proposal per case, used only after approval |
+| `guestConfirmed` | Records that the guest says it is fixed | Only the guest's own message can confirm |
+| `unlockDoor` | Opens a door of the stay remotely | Signed-in guest only, check-in to check-out, the stay's own doors, at most 2 per stay, every attempt logged |
+| `giveBackupKey` | Gives the key box code | Only after the door's lock failed. Opens *backup key must go back*, texts the night phone |
+| `changeLockBatteries` | Urgent job when a lock reports battery critical | Due before the next arrival, on the on-call colleague's route |
+| `lateCheckOut` | Moves check-out later on the last day | At most 2 hours when a guest arrives that day and the cleaner keeps 2 hours, else until 15:00. Books only an offer the guest accepted |
+| `extendStay` | Adds nights in the same unit | Only nights the unit is free. Over 30 nights goes to a person. Books only an offer the guest accepted |
+| `webLookup` | Looks up on the web what Arbio's data does not say: opening hours, the nearest pharmacy, a technician's company. The guest gets the finding with its source | Emails, phone numbers, booking codes, names and the stay's door codes are removed from the query in code |
+
+Rules: [doors](src/server/doors/internal/rules.ts) · [stay changes](src/server/stay-changes/internal/rules.ts) · [jobs](src/domain/jobs/index.ts) · [case status](src/domain/cases/index.ts) · [what a web query may carry](src/server/lookup/internal/scrub.ts)
+
+## Why you can trust the agent
+
+An agent that opens doors and changes bookings has to be safe by construction, not by prompt.
+
+- **Rules live in code, not in the instructions.** Who may open which door and when, how late a check-out can be, when a stay can be extended: pure functions with table tests. The model cannot talk its way past them.
+- **The model proposes, casework checks.** Arguments are parsed, unknown tools are refused, and every refusal is written to the case timeline. See [agent.ts](src/server/casework/internal/agent.ts).
+- **Consent before money.** A late check-out or extra nights are booked only when an earlier message offered exactly that time and price. An offer and an accept in the same decision book nothing.
+- **Nothing is locked while the model thinks.** The model runs between two transactions. The second one reads the case again, so a colleague who took over meanwhile gets a draft instead of the guest getting a reply.
+- **Every event is handled once.** Events are recorded by sender and id. A retry gets the stored outcome and changes nothing. See [handle.ts](src/server/casework/internal/handle.ts).
+- **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 19 tables, and the access rules are checked by SQL tests.
+- **It never goes silent.** If Gemini fails or takes longer than 30 seconds, a scripted agent answers. While a case waits for a person, the agent keeps answering the guest.
+- **Guest sign-in is limited.** Five failed attempts in 15 minutes lock it, and a wrong code never says which field was wrong.
+- **Nothing personal leaves for the web.** A lookup's query is scrubbed in code, and a web finding is never treated as a Playbook rule.
+- **No key in the browser, no text to a stranger.** Voice uses single-use passes, so the Gradium key stays on the server. SMS reach real phones only with `DEMO_SMS_TO` or `VONAGE_REAL_RECIPIENTS=true`: the data pack's numbers are invented.
+
+## Arbio's situations, replayed
+
+Arbio's data pack comes with timed situations. Erio replays them as tests, and live through the **world player**, which feeds the lock reports, guest messages and partner calls into the running app at their real times.
+
+| Situation | What Erio does | Proven by |
+|---|---|---|
+| **S01** The heating stops on a cold Saturday | Opens the repair with decision options (today with surcharge, or Monday), links a second guest in the building to one building job, hands over when asked, resolves when the repair is checked and the guest confirms | [s01.test.ts](src/server/casework/__tests__/s01.test.ts), [s01-heating.e2e.ts](e2e/s01-heating.e2e.ts), [s01.test.sql](supabase/tests/s01.test.sql) |
+| **S02** A late arrival at the studio | Battery job before arrival, remote unlock, backup key, night phone | [s02.test.ts](src/server/doors/__tests__/s02.test.ts), [s02-late-arrival.e2e.ts](e2e/s02-late-arrival.e2e.ts) |
+| **Late check-out and longer stays** (processes 1 and 3 in Arbio's *How we work*) | Settled by the agent against the calendar and the cleaning plan | [stay-changes.test.ts](src/server/stay-changes/__tests__/stay-changes.test.ts), [rules.test.ts](src/server/stay-changes/__tests__/rules.test.ts) |
+| **Takeover** | A colleague takes a case from *Needs you*, edits the agent's draft and sends it | [admin-takeover.e2e.ts](e2e/admin-takeover.e2e.ts) |
+
+## For the judges
+
+The Arbio track is judged on four things, and says that "how your solution looks and feels counts as much as what it does". The pre-selection adds creativity and technical complexity, with a bonus for partner technology: Erio runs five of the six in its live path ([Built with](#built-with)).
+
+| Criterion | Where to see it |
 |---|---|
-| React + Vite + TypeScript | Web app for all three roles |
-| Hono on Node.js | Server: agent logic, secret keys, webhooks, timers |
-| Supabase | Postgres, auth, Realtime, storage; migrations in `supabase/` |
-| Google Gemini | The agent: understands the case, drafts replies, suggestions and workflows |
-| Gradium | Voice: speech-to-text and text-to-speech, straight from the browser |
-| Tavily | Web lookups: appliance manuals, emergency vendors nearby, local info |
-| ClickHouse | Event log and insights: repeat issues per unit, time to fix, how often the agent solves cases alone |
-| Vonage | SMS to field teams, 2FA for staff sign-in |
-| Aikido | Security scanning of this repo |
-| React Flow | Workflow editor |
+| **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 19 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
+| **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [Three apps](#three-apps) |
+| **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. The agent proposes new Playbook rules from cases no rule fits. A world player replays Arbio's situations into the live app. |
+| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 792 unit, 34 UI, 13 browser and 102 SQL checks. And it says what is not built: [Status](#status) |
 
-## Project structure
+And the three layers of the brief:
+
+| Layer in the brief | Where to see it |
+|---|---|
+| **1. Solve the guest problem without a person** | By chat or by voice. [One request, start to finish](#one-request-start-to-finish): a late check-out booked in two messages, with the cleaning and the door codes moved. S02: the door opened or the backup key given at 23:47 with nobody awake. |
+| **2. Help the person who has to take over** | A case reaches *Needs you* with a handover note and a drafted reply. After the takeover the agent keeps drafting and suggesting. [Admin dashboard](#admin-dashboard-for-guest-communication) |
+| **3. Manage everything behind the problem** | Jobs with one holder, a scope (stay, unit or building), a due time and a report. They change when something new happens, and a job that is done tells the guest. [Management app](#management-app-for-property-management-in-the-field) |
+
+**Reading this repo as an AI agent?** Start here, in this order:
+
+1. [CLAUDE.md](CLAUDE.md): the domain in ten lines, the architecture, the commands.
+2. [GLOSSARY.md](GLOSSARY.md): every word used in code, UI and docs, and the words we avoid.
+3. [src/server/casework/index.ts](src/server/casework/index.ts): the one entry point, with its guarantees in the doc comment.
+4. [documentation/user-scenarios.md](documentation/user-scenarios.md) and [documentation/implementation-plan.md](documentation/implementation-plan.md).
+5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`.
+
+## Built with
+
+### Partner technologies
+
+| Partner | What it does in Erio | Where | State |
+|---|---|---|---|
+| [Google DeepMind · Gemini](https://ai.google.dev/) | The agent, in the live core path: every guest message, job update, partner call and lock report is one Gemini decision | [src/server/agent/](src/server/agent/) | **In use** |
+| [Gradium](https://gradium.ai/) | Voice: the guest talks to the agent and hears it answer. The browser opens Gradium's speech-to-text and text-to-speech sockets itself, each with a single-use pass from the server | [src/server/voice/](src/server/voice/), [src/web/voice/](src/web/voice/) | **In use** |
+| [Tavily](https://www.tavily.com/) | Web lookups as the agent's `webLookup` tool, for what Arbio's data does not say. The finding reaches the guest with its source | [src/server/lookup/](src/server/lookup/) | **In use** |
+| [Vonage](https://www.vonage.com/) | SMS: an urgent job texts the colleague on call, the night phone hears about a backup key. Queued inside casework's transaction, sent after the commit, with retries | [src/server/dispatch/](src/server/dispatch/) | **In use** for SMS. 2FA for staff sign-in is next |
+| [ClickHouse](https://clickhouse.com/) | The event log: every timeline event and message, behind the Overview's numbers (handled by the agent, first reply, time to fix) | [src/server/insights/](src/server/insights/) | **In use** |
+| [Aikido](https://www.aikido.dev/) | Security scan of this repository | on GitHub, nothing in the code | Set up once |
+
+Every partner sits behind its own seam with a fake adapter. Without a key the server runs the fake, and the tests always do, so nothing in this repo needs a key to run. `scripts/smoke-partners.ts`, run by hand, tries the real Tavily, Vonage and ClickHouse. More per partner, with the side challenge each one belongs to: [documentation/partner-technologies.md](documentation/partner-technologies.md).
+
+**The model.** One request per decision with `@google/genai`: the context as JSON (the stay, the case, its jobs, the last 20 messages, the Playbook rules, the neighbours' open cases without their words), the tools as function declarations generated from their zod schemas, function calling forced, low thinking, temperature 0.3, a 30 second timeout. The screenshots and timings on this page were made with `gemini-4-neon`; set it with `GEMINI_MODEL`. If the call fails or times out, the scripted agent answers instead. The instructions and the call are in [gemini.ts](src/server/agent/internal/gemini.ts). No key is in the repository: every key is read from `.env` on the server, which git ignores.
+
+### Frameworks and tools
+
+| Layer | What we use |
+|---|---|
+| Web | [React 19](https://react.dev/), [React Router](https://reactrouter.com/), [Vite](https://vite.dev/), TypeScript. Fonts: Inter, Inter Tight, Geist Mono |
+| Server | [Hono](https://hono.dev/) on Node.js, [zod](https://zod.dev/) for every event and every tool argument, [postgres.js](https://github.com/porsager/postgres) for the transactions |
+| Data | [Supabase](https://supabase.com/): Postgres, Auth, Realtime and row-level security, local in Docker |
+| Agent and partners | [@google/genai](https://www.npmjs.com/package/@google/genai), [@tavily/core](https://www.npmjs.com/package/@tavily/core), [@vonage/server-sdk](https://www.npmjs.com/package/@vonage/server-sdk), [@clickhouse/client](https://www.npmjs.com/package/@clickhouse/client), Gradium's WebSocket API |
+| Deploy | [Vercel](https://vercel.com/): the web app as static files, the server as one Function. Background work is scheduled by Supabase `pg_cron` |
+| Tests | [Vitest](https://vitest.dev/), [Testing Library](https://testing-library.com/), [Playwright](https://playwright.dev/), [pgTAP](https://pgtap.org/) through `supabase test db` |
+| Code quality | ESLint with our own import rules, `tsc` in strict mode |
+
+### The server's API
+
+Everything goes through `/api`. Every call but `health`, `clock` and the scheduler's `timers/tick` carries `Authorization: Bearer <Supabase access token>`, and the sender is taken from the token, never from the body.
+
+| Call | What it does |
+|---|---|
+| `POST /api/events` | The one write path. Takes one event and answers its outcome: replies, drafts, what changed. A retried id answers the stored outcome. `refused` says why nothing changed |
+| `POST /api/session/guest` | Guest sign-in with booking code and last name. Five failed tries in 15 minutes answer 429 |
+| `GET /api/stay` | The signed-in guest's own stay: dates, door codes from check-in time, wifi, check-in steps |
+| `POST /api/rules/:id/approve` · `/reject` | Guest Communication decides a learned Playbook rule |
+| `GET /api/world` · `POST /api/world/next` · `/play` · `/reset` | The world player, admin only, and only with `WORLD=on` |
+| `GET /api/voice-token` | A single-use pass for one Gradium socket, for a signed-in guest. Limited per reservation |
+| `GET /api/insights/overview` | The Overview's numbers from the event log, for admins |
+| `GET /api/timers/tick` | One pass of the background work, for a scheduler that sends `CRON_SECRET`. Mounted only when that is set |
+| `GET /api/clock` · `GET /api/health` | The server's time, and liveness |
+
+The events: `guest.said` · `staff.said` · `staff.tookOver` · `staff.handedBack` · `draft.sent` · `draft.dismissed` · `staff.resolved` · `job.opened` · `job.changed` · `device.reported` · `partner.reported` · `time.passed`. Their exact shapes, and the outcome's, are in [src/domain/events/](src/domain/events/). Reads do not go through the server: the web app reads Supabase directly, filtered by row-level security.
+
+## Project layout
 
 ```
 src/
-├─ domain/          pure logic shared by web and server (no I/O)
-│  ├─ tickets/      ticket rules: allowed changes, one owner, scope
-│  ├─ workflows/    validate and run workflow graphs
-│  └─ events/       event and outcome types
-├─ server/          Hono server, holds all secret keys
-│  ├─ app.ts        wires everything together (composition root)
-│  ├─ main.ts       starts it locally and reads .env
-│  ├─ routes/       thin HTTP routes that turn requests into events
-│  ├─ casework/     the core: handle(event) → outcome
-│  ├─ model/        Gemini (+ scripted fake for tests)
-│  ├─ lookup/       Tavily (+ fake)
-│  ├─ dispatch/     SMS and email to teams (+ fake)
-│  └─ insights/     ClickHouse (+ in-memory)
-└─ web/             React app
-   ├─ ui/           design tokens and primitives
-   ├─ session/      guest and team sign-in
-   ├─ live/         live data from Supabase Realtime
-   ├─ voice/        mic and speaker via Gradium
-   └─ screens/      login · guest · field · ops
-supabase/
-├─ migrations/
-└─ seed.sql         generated from data/, not in git
-scripts/
-└─ build-seed.ts    turns data/ into supabase/seed.sql
-api/
-└─ index.ts         the server as a Vercel Function (see Deploy to Vercel)
-vercel.json         Vercel build and routing
-data/               Arbio's data pack, not in git (get it from the team)
+├── domain/                 pure logic shared by web and server, no I/O
+│   ├── events/             every event and outcome type, parsed with zod
+│   ├── jobs/               job rules: who may change what, decisions, owner's consent
+│   ├── cases/              when a case is resolved
+│   ├── teams/              which team may talk to guests
+│   └── insights/           what the Overview's numbers mean
+├── server/                 Hono server, holds all secret keys
+│   ├── app.ts              wires everything together (composition root)
+│   ├── main.ts             starts it locally and reads .env
+│   ├── casework/           the core: handle(event) → outcome, the agent's own tools
+│   ├── agent/              the model seam: Gemini, and the scripted agent for tests and fallback
+│   ├── doors/              remote unlock, backup key, lock batteries, with their rules
+│   ├── stay-changes/       late check-out and extension, with their rules
+│   ├── lookup/             web lookups: Tavily, and a fake
+│   ├── dispatch/           SMS to colleagues: Vonage, and a fake outbox
+│   ├── insights/           the event log: ClickHouse, and an in-memory one
+│   ├── voice/              single-use passes for Gradium
+│   ├── locks/              the lock seam and its simulated adapter
+│   ├── world/              the world player: replays Arbio's situations into casework
+│   ├── timers/             time passing as events
+│   ├── playbook/           approving and rejecting learned rules
+│   ├── sessions/           guest and staff sign-in
+│   └── routes/             thin HTTP routes
+└── web/                    React app
+    ├── ui/                 design tokens and primitives, light and dark
+    ├── live/               live rows from Supabase Realtime
+    ├── voice/              microphone and speaker through Gradium
+    └── screens/            login · guest · admin · management
+api/index.ts                the same server as one Vercel Function
+supabase/                   migrations, seed, SQL tests (pgTAP)
+e2e/                        one Playwright file per user scenario
+design/                     the design system and the screen designs
+documentation/              plan, status, scenarios, partner technologies
+docs/                       the images on this page
 ```
 
-## Getting started
+ESLint enforces the borders: `web/` never imports `server/`, `domain/` imports neither, and nothing reaches into another module's `internal/` folder. By convention a vendor SDK appears only inside its adapter.
 
-Everything below is a one-time setup after cloning. It takes about 15 minutes, most of it the first Supabase download.
+## Run it
 
-### 1. Install the tools
+About 15 minutes the first time, most of it the Supabase download.
 
-| Tool | Install (macOS) | Check |
-|---|---|---|
-| Node.js 24 or newer | `brew install node` | `node -v` |
-| Docker Desktop | [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/), then open it | `docker ps` |
-| Supabase CLI | `brew install supabase/tap/supabase` | `supabase --version` |
-
-If Homebrew complains about folder permissions, run `sudo chown -R $(whoami) /opt/homebrew` once and try again.
-
-### 2. Clone and install
+**You need:** Node.js 24 or newer, Docker Desktop (running), the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), and Arbio's data pack. The pack is not in git: put it in the repo root so that `data/data/units.json` exists.
 
 ```bash
 git clone https://github.com/valvido/Menagerio.git
 cd Menagerio
 npm install
-```
 
-npm may warn that it skipped install scripts for esbuild, fsevents and protobufjs. That's expected, and everything works without them.
+supabase start          # the first run downloads several GB of Docker images
+npm run db:reset        # builds the seed from data/, applies migrations and seed
 
-### 3. Add the data and start the local database
-
-Arbio's data pack isn't in git. Get the `data/` folder from the team and put it in the repo root, so that `data/data/units.json` exists.
-
-Docker Desktop must be running.
-
-```bash
-supabase start      # the first run downloads several GB of Docker images
-npm run db:reset    # builds supabase/seed.sql from data/, then applies migrations and seed
-```
-
-Without `data/`, the database still works but has empty tables.
-
-### 4. Create your `.env`
-
-```bash
 cp .env.example .env
-supabase status
+supabase status         # copy ANON_KEY → VITE_SUPABASE_ANON_KEY, SERVICE_ROLE_KEY → SUPABASE_SERVICE_ROLE_KEY
+
+npm run dev             # web on http://localhost:5173, server on :8787
 ```
 
-From the `supabase status` output, copy into `.env`:
+Add `GEMINI_API_KEY` (from [Google AI Studio](https://aistudio.google.com)) and `GEMINI_MODEL=gemini-4-neon` to `.env` for the real agent. Without a key the scripted agent runs, so everything still works end to end.
 
-- `ANON_KEY` → `VITE_SUPABASE_ANON_KEY`
-- `SERVICE_ROLE_KEY` → `SUPABASE_SERVICE_ROLE_KEY`
+**Sign in and try it**
 
-The Supabase URLs in `.env.example` are already right for local development.
+| Who | How | Lands on |
+|---|---|---|
+| A guest, Daniel Okafor | booking code `5173388875`, last name `Okafor` | Your stay |
+| Guest Communication, Aylin Demir | `aylin.demir@arbio.example` | Admin dashboard |
+| Property Management Berlin, Sophie Wendt | `sophie.wendt@arbio.example` | Management app |
 
-For the partner keys (Gemini, Gradium, Tavily, ClickHouse, Vonage), ask the team through a private channel or create your own (see the table below). The app starts without them, so you can add each one when you work on the feature that needs it. `.env` is git-ignored; never commit it.
+The password of the local demo accounts is in [supabase/seed_app.sql](supabase/seed_app.sql). All people, codes and addresses in the data pack are invented.
 
-### 5. Run it
+Then, as the guest, tap **Late check-out**, or write that the door will not open, or ask for a person, or tap the microphone and say it, and watch the admin dashboard in a second window.
+
+**Check it**
 
 ```bash
-npm run dev
+npm run typecheck && npm run lint
+npm test                # 792 unit tests, on a freshly reset database
+npm run test:ui         # 34 render tests
+npm run test:db         # 102 SQL assertions: row-level security and scenario S01
+npm run test:e2e        # 13 browser tests, on their own ports, never on real partner services
 ```
 
-Open http://localhost:5173. The page should say **Server: up**. To browse the local database, open Supabase Studio at http://127.0.0.1:54323.
+The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first.
 
-### 6. Check that everything passes
+<details>
+<summary>All environment variables</summary>
 
-```bash
-npm run typecheck && npm run lint && npm test
-```
+| Variable | What for |
+|---|---|
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | The browser's read access. From `supabase status` |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` | Server only |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | The agent. Without a key the scripted agent runs |
+| `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID`, `GRADIUM_API_URL` | Voice. Without a key the guest app offers typing |
+| `TAVILY_API_KEY` | Web lookups. Without a key the agent gets fixed sample findings |
+| `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_TABLE` | The event log. Without a URL it is kept in memory, refilled from Postgres at start |
+| `VONAGE_API_KEY`, `VONAGE_API_SECRET`, `VONAGE_SMS_FROM` | SMS. Without keys, texts go to a fake outbox in the server log |
+| `DEMO_SMS_TO`, `VONAGE_REAL_RECIPIENTS` | Who really gets a text: every SMS to one demo number, or `true` for the people directory's numbers. Never with the data pack's numbers, which are invented |
+| `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler. Locally the server ticks the timers itself |
+| `CLOCK_FIXED_AT` | Optional. Freezes the server's clock, for example at the snapshot `2026-11-28T10:00:00+01:00` |
+| `WORLD` | Optional. `on` mounts the world player (`/api/world/*`, admin only). Use it with `CLOCK_FIXED_AT`, never in production |
 
-### Online Supabase project
+Only variables that start with `VITE_` reach the browser.
+
+</details>
+
+<details>
+<summary>All scripts</summary>
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Web app and server together, `/api` forwarded to the server |
+| `npm run build` | Type-checks and builds the web app |
+| `npm run typecheck` · `npm run lint` | Types, and ESLint with the import rules |
+| `npm test` · `npm run test:ui` · `npm run test:db` · `npm run test:e2e` | The four test tiers |
+| `npm run db:reset` | Rebuilds the local database from migrations and the seed. Resets your local data |
+| `npm run db:types` | Regenerates `src/domain/db.types.ts` from the local database |
+
+</details>
+
+<details>
+<summary>Troubleshooting</summary>
+
+| Problem | Fix |
+|---|---|
+| `supabase start` fails with a Docker error | Open Docker Desktop, wait until it runs, try again |
+| `supabase start` says ports are in use | Another local Supabase project is running: `supabase stop --all` |
+| The server fails with `EADDRINUSE` | Another `npm run dev` is still running |
+| Types do not match the database | `npm run db:types` |
+| Unit tests fail after you used the app | They found your test conversations. `npm run db:reset` |
+
+</details>
+
+<details>
+<summary>Working day to day, database changes, the online Supabase project</summary>
+
+After `git pull`:
+
+- run `npm install` if `package-lock.json` changed
+- run `npm run db:reset` if there are new files in `supabase/migrations/` (this also resets your local data)
+
+When you're done, `supabase stop` shuts the database down and keeps your data. `supabase start` brings it back.
+
+**Database changes**
+
+1. `supabase migration new <name>` and write the SQL.
+2. `supabase db reset` to apply it locally.
+3. `npm run db:types` to regenerate the TypeScript types.
+4. When it works: `supabase db push` to the online project.
+
+**Online Supabase project**
 
 You only need this to push migrations to the shared online project:
 
@@ -164,6 +477,22 @@ You only need this to push migrations to the shared online project:
 supabase login
 supabase link --project-ref <project-ref>   # ask the team for the ref
 ```
+
+</details>
+
+<details>
+<summary>Code conventions</summary>
+
+The code follows a deep-module design: a lot of behaviour behind a small interface. The vocabulary and principles are in [.claude/skills/codebase-design/SKILL.md](.claude/skills/codebase-design/SKILL.md).
+
+- `web/` never imports `server/`; it talks to it over `/api`.
+- `domain/` imports nothing from `web/` or `server/`.
+- From outside a module, import only its `index.ts`, never its `internal/` folder.
+- Vendor SDKs (Gemini, Tavily, Vonage, ClickHouse, Gradium) only appear inside their adapter.
+- Screens use the ui kit (`src/web/ui`) for every primitive. Outside the ui kit, ESLint rejects raw `<button>`, `<input>`, `<select>`, `<textarea>` and design-system classes from `design/arbio.css` (`btn`, `pill`, `card`, `chip`, `bubble`, `orb`…). Typography and layout helpers (`disp`, `mono`, `t-sm`, `muted`) are allowed.
+- Tests go through a module's interface. Arbio's example cases run as scenario tests through `casework.handle`.
+
+</details>
 
 ## Deploy to Vercel
 
@@ -213,74 +542,36 @@ select vault.create_secret('<the CRON_SECRET from Vercel>', 'cron_secret');
 
 Check it: `select * from cron.job_run_details order by start_time desc limit 5;` for the runs and `select status_code, content from net._http_response order by created desc limit 5;` for the answers (`200`; `401` means the secret differs from Vercel's).
 
-## Working day to day
-
-After `git pull`:
-
-- run `npm install` if `package-lock.json` changed
-- run `npm run db:reset` if there are new files in `supabase/migrations/` (this also resets your local data)
-
-When you're done, `supabase stop` shuts the database down and keeps your data. `supabase start` brings it back.
-
-### Environment variables
-
-| Variable | Where to get it |
-|---|---|
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | `supabase status` (local) or the Supabase dashboard |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | same; server only |
-| `GEMINI_API_KEY` | Google AI Studio |
-| `GRADIUM_API_KEY` | Gradium |
-| `TAVILY_API_KEY` | Tavily |
-| `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | ClickHouse Cloud service |
-| `VONAGE_API_KEY`, `VONAGE_API_SECRET` | Vonage dashboard |
-| `CLOCK_FIXED_AT` | Optional. An ISO time that freezes the server's clock, e.g. `2026-11-28T10:00:00+01:00` (the snapshot) for a demo |
-| `WORLD` | Optional. `on` mounts the world player (`POST /api/world/next`, `/play`, `/reset`, admin only), which plays the S01 and S02 events into the database and moves the clock. For a demo with `CLOCK_FIXED_AT`; off otherwise (404) |
-| `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler that sends `Authorization: Bearer <CRON_SECRET>`; locally the server ticks the timers itself |
-
-Only variables starting with `VITE_` reach the browser. Every other key stays on the server.
-
-### Scripts
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Starts the web app and the server, with `/api` forwarded to the server |
-| `npm run dev:web` / `npm run dev:server` | Starts only one of them |
-| `npm run build` | Type-checks and builds the web app into `dist/` |
-| `npm run typecheck` | Type-checks web, server and config |
-| `npm run lint` | Runs ESLint, including the import rules below |
-| `npm test` | Runs the tests once (Vitest); `npm run test:watch` keeps running |
-| `npm run db:seed` | Builds `supabase/seed.sql` from `data/` |
-| `npm run db:reset` | Runs `db:seed`, then rebuilds the local database from migrations and `seed.sql` |
-| `npm run db:types` | Regenerates `src/domain/db.types.ts` from the local database |
-
-### Database changes
-
-1. `supabase migration new <name>` and write the SQL.
-2. `supabase db reset` to apply it locally.
-3. `npm run db:types` to regenerate the TypeScript types.
-4. When it works: `supabase db push` to the online project.
-
-### Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| `supabase start` fails with a Docker error | Open Docker Desktop, wait until it's running, try again |
-| `supabase start` says ports are already in use | Another local Supabase project is running: `supabase stop --all` |
-| The page says **Server: down** | Read the `[server]` lines in the terminal running `npm run dev`. A typo in `.env` is the usual cause |
-| The server fails with `EADDRINUSE` | Another `npm run dev` is still running. Stop it with Ctrl+C |
-| Types don't match the database | `npm run db:types` |
-
-## Code conventions
-
-The code follows a deep-module design: a lot of behaviour behind a small interface. The vocabulary and principles are in [.claude/skills/codebase-design/SKILL.md](.claude/skills/codebase-design/SKILL.md).
-
-- `web/` never imports `server/`; it talks to it over `/api`.
-- `domain/` imports nothing from `web/` or `server/`.
-- From outside a module, import only its `index.ts`, never its `internal/` folder.
-- Vendor SDKs (Gemini, Tavily, Vonage, ClickHouse, Gradium) only appear inside their adapter.
-- Screens use the ui kit (`src/web/ui`) for every primitive. Outside the ui kit, ESLint rejects raw `<button>`, `<input>`, `<select>`, `<textarea>` and design-system classes from `design/arbio.css` (`btn`, `pill`, `card`, `chip`, `bubble`, `orb`…). Typography and layout helpers (`disp`, `mono`, `t-sm`, `muted`) are allowed.
-- Tests go through a module's interface. Arbio's example cases run as scenario tests through `casework.handle`.
-
 ## Status
 
-Early setup. Done: web app and server running together, import rules, `.env.example`, local Supabase, Arbio's data loaded into 10 tables. Next: our own tables (cases, tickets, workflows), then the screens from the design.
+Honest, as of 28 November 2026.
+
+| Built and tested | Not built yet |
+|---|---|
+| Sign-in for guests and staff, roles from Arbio's teams | 2FA for staff sign-in (Vonage Verify) |
+| Guest app: Your stay, chat, voice, request status | A payment provider: extras are recorded as unpaid, no link is sent |
+| The agent, with the 14 tools above and the scripted fallback | Email: the cleaning partner's notice and the payment link go to a fake outbox |
+| Playbook rules, and learned rules with approval | Live call assist, and the workflow canvas |
+| Admin dashboard: Overview with its numbers, Needs you, takeover, drafts, hand to team, work by team, demo control | Other apartments when a unit is taken: the agent says so and offers a colleague |
+| Management app: jobs, team board, decisions, tracker, report | |
+| Web lookups, urgent-job SMS, the event log, each behind a seam with a fake | |
+| Simulated locks, timers, and the world player for S01 and S02 | |
+| The Vercel setup: web as static files, server as one Function, background work on a schedule | |
+
+Two things to know before relying on it: the price of a late check-out is a placeholder (Arbio's data names none; it is one constant in [rules.ts](src/server/stay-changes/internal/rules.ts)), and the messages that tools write themselves are in English only, while the agent's own replies follow the guest's language.
+
+## Team
+
+Team **The PowerCouple**, at Big Berlin Hack:
+
+- **Valentina Vidović** · [valvido](https://github.com/valvido)
+- **Jure Čerkez** · [jurecerkez-code](https://github.com/jurecerkez-code)
+
+## License and credits
+
+The code is [MIT licensed](LICENSE).
+
+- **Arbio** set the challenge and wrote the data pack. The pack is not part of this repository, and everything in it is invented: the apartments, guests, colleagues, codes and messages do not exist. Arbio's name and brand belong to Arbio, and are used here only for the hackathon.
+- **Big Berlin Hack** and its partners: Google Gemini, Gradium, Vonage, Tavily, ClickHouse and Aikido.
+- **Design**: the *Arbio Ops* design system in [design/](design/), with Inter, Inter Tight and Geist Mono.
+- Every screenshot on this page is the running app, on the data pack. Nothing is mocked up.
