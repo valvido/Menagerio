@@ -228,3 +228,62 @@ describe('End call', () => {
     }),
   )
 })
+
+describe('Call guest', () => {
+  const chat = (text: string, time: string): CaseEvent => ({ ...voice(text, time), channel: 'chat' }) as CaseEvent
+  /** Anna writes in the chat (Polish, the scripted phrase) and gets a case; nobody called yet. */
+  async function annaWrites({ calls, pg }: World) {
+    await calls.handle(chat(ANNA_CALL.cold.said, '10:20'))
+    return (await one<{ id: string }>(pg, `select id from cases where reservation_resource_id = $1 order by created_at desc limit 1`, [ANNA])).id
+  }
+
+  it(
+    'Marek calls Anna from her case: the call is live and his, he holds her conversation, and she is spoken to in Polish',
+    scenario(async (w) => {
+      const caseId = await annaWrites(w)
+      const dialled = await w.calls.dial(marek, caseId)
+      expect(dialled).toMatchObject({ ok: true, call: { case_id: caseId, status: 'live', colleague_id: MAREK, guest_language: 'pl' } })
+      expect(await one(w.pg, `select taken_over_by_id from cases where id = $1`, [caseId])).toEqual({ taken_over_by_id: MAREK })
+    }),
+  )
+
+  it(
+    'pressing it again gives him the same call; a second colleague is refused while Marek is on it',
+    scenario(async (w) => {
+      const caseId = await annaWrites(w)
+      const first = await w.calls.dial(marek, caseId)
+      const again = await w.calls.dial(marek, caseId)
+      expect(again).toEqual(first)
+      expect(await w.calls.dial(aylin, caseId)).toEqual({ ok: false, refusal: { code: 'not_allowed', reason: expect.any(String) } })
+      expect(await one(w.pg, `select count(*)::int as n from calls where case_id = $1`, [caseId])).toEqual({ n: 1 })
+    }),
+  )
+
+  it(
+    'a call that is ringing for the case is answered instead of starting a second one',
+    scenario(async (w) => {
+      const call = await annaCalls(w)
+      expect(await w.calls.dial(marek, call.case_id)).toMatchObject({ ok: true, call: { id: call.id, status: 'live', colleague_id: MAREK } })
+    }),
+  )
+
+  it(
+    'Guest Experience cannot call the guest, and no call is left behind',
+    scenario(async (w) => {
+      const caseId = await annaWrites(w)
+      const refused = await w.calls.dial(guestExperience() as Extract<Actor, { kind: 'colleague' }>, caseId)
+      expect(refused).toEqual({ ok: false, refusal: { code: 'not_allowed', reason: expect.any(String) } })
+      expect(await one(w.pg, `select count(*)::int as n from calls where case_id = $1`, [caseId])).toEqual({ n: 0 })
+    }),
+  )
+
+  it(
+    'a resolved case or one that does not exist cannot be called',
+    scenario(async (w) => {
+      const caseId = await annaWrites(w)
+      await query(w.pg, `update cases set status = 'resolved', resolved_at = now() where id = $1`, [caseId])
+      expect(await w.calls.dial(marek, caseId)).toEqual({ ok: false, refusal: { code: 'conflict', reason: expect.any(String) } })
+      expect(await w.calls.dial(marek, 'C-999999')).toEqual({ ok: false, refusal: { code: 'not_found', reason: expect.any(String) } })
+    }),
+  )
+})

@@ -55,6 +55,22 @@ export function geminiLanguage(options: Options): Language {
         return options.fallback.shorten(text)
       }
     },
+    async rewrite(text, how) {
+      try {
+        return await ask(
+          `Rewrite this message from Arbio's guest team to a guest staying in one of its furnished apartments. ` +
+            (how === 'shorter'
+              ? 'Make it shorter: fewer words, every fact, time, name and number kept. '
+              : 'Make it warmer: kind and personal, plain words, no exaggeration, every fact, time, name and number kept. ') +
+            'Keep the language it is written in. Answer with the message only.',
+          text,
+          false,
+        )
+      } catch (error) {
+        failed('rewrite', error)
+        return options.fallback.rewrite(text, how)
+      }
+    },
     async summarize(call) {
       try {
         return await ask(

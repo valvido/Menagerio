@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { useParams } from 'react-router'
 import { isClosed } from '../../../domain/jobs'
 import { whereIsJob } from '../../../domain/places'
 import { teamLabel } from '../../../domain/teams'
-import { Avatar, Card, Chip, Display, JobStatusPill, Mono, Panel, Scope, scopeLabel, SegmentedToggle, Text } from '../../ui'
+import { Avatar, Card, Chip, Display, JobStatusPill, Mono, Panel, Scope, scopeLabel, SegmentedToggle, Text, TextLink } from '../../ui'
 import { useAdmin, type AdminData } from './data'
 import { DEFAULT_FILTER, isOverdue, openByScope, workByTeam, type BoardFilter, type JobRow } from './logic/jobs'
 import { dueLabel } from './logic/time'
@@ -14,11 +15,13 @@ const SHOW: { value: BoardFilter['show']; label: string }[] = [
   { value: 'all', label: 'All' },
 ]
 
-/** Work by team (design/screens/Admin-Board): every job, in the column of the team it is handed to. */
+/** Work by team (design/screens/Admin-Board): every job, in the column of the team it is handed to; /admin/work/:teamId shows that team only. */
 export function WorkByTeamScreen() {
   const data = useAdmin()
   const [filter, setFilter] = useState<BoardFilter>(DEFAULT_FILTER)
-  const columns = workByTeam(data.jobs, filter, data.now)
+  // One team only, opened from the sidebar's Teams.
+  const { teamId } = useParams()
+  const columns = workByTeam(data.jobs, filter, data.now).filter((c) => teamId === undefined || c.teamId === teamId)
   const scopes = openByScope(data.jobs)
   const open = columns.reduce((n, c) => n + c.open, 0)
   const notTaken = columns.reduce((n, c) => n + c.notTaken, 0)
@@ -33,9 +36,15 @@ export function WorkByTeamScreen() {
         <div className="adm-stack-8">
           <Mono size="sm" className="muted">
             Jobs are handed to a team, not a person · {open} open · {notTaken} not taken yet
+            {teamId !== undefined && (
+              <>
+                {' · '}
+                <TextLink to="/admin/work">All teams</TextLink>
+              </>
+            )}
           </Mono>
           <Display size={48} as="h1">
-            Work by team
+            {teamId !== undefined ? teamLabel(data.people.get(teamId)?.name ?? teamId) : 'Work by team'}
           </Display>
         </div>
         <div className="adm-row-8 adm-wrap" role="group" aria-label="Scope">

@@ -1,6 +1,7 @@
 // The case view on its own (it takes props and reaches no module): can a
-// colleague take over, edit and send the agent's draft, by keyboard too, and
-// does the screen stay read only while someone else talks to the guest.
+// colleague take over, have the agent change its draft, edit and send it, by
+// keyboard too, and does the screen stay read only while someone else talks to
+// the guest.
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -25,8 +26,11 @@ const ME = { personId: AYLIN, desk: 'guest_communication' as const }
 
 type Sent = { type: string; text?: string }
 
+/** The agent's changes, as a scripted model would give them. */
+const CHANGED = { shorter: 'Technician at 19:15.', warmer: 'Hi, so sorry! A technician comes at 19:15.', translate: 'Ciao, un tecnico arriva alle 19:15.' }
+
 /** The view with the case state a takeover would bring, recording what the colleague sends. */
-function Harness({ initial, sent }: { initial: typeof NEEDS_YOU; sent: Sent[] }) {
+function Harness({ initial, sent, language = null, translations = new Map() }: { initial: typeof NEEDS_YOU; sent: Sent[]; language?: string | null; translations?: Map<string, string> }) {
   const [c, setC] = useState(initial)
   const props: CaseViewProps = {
     c,
@@ -36,6 +40,8 @@ function Harness({ initial, sent }: { initial: typeof NEEDS_YOU; sent: Sent[] })
     actions: caseActions(c, ME),
     timeline: caseTimeline([GUEST, DRAFT], []),
     draft: DRAFT,
+    guestLanguage: language,
+    translations,
     busy: false,
     error: null,
     onTakeOver: () => {
@@ -46,16 +52,23 @@ function Harness({ initial, sent }: { initial: typeof NEEDS_YOU; sent: Sent[] })
     onSendDraft: (_, edited) => sent.push({ type: 'draft.sent', text: edited }),
     onDismissDraft: () => sent.push({ type: 'draft.dismissed' }),
     onReply: (text) => sent.push({ type: 'staff.said', text }),
+    onCallGuest: () => sent.push({ type: 'call' }),
+    onChangeDraft: async (text, how) => {
+      sent.push({ type: `draft.${how}`, text })
+      return CHANGED[how]
+    },
   }
   return <CaseView {...props} />
 }
 
-const renderCase = (initial: typeof NEEDS_YOU, sent: Sent[] = []) =>
+const renderCase = (initial: typeof NEEDS_YOU, sent: Sent[] = [], more: { language?: string; translations?: Map<string, string> } = {}) =>
   render(
     <ThemeProvider storage={null}>
-      <Harness initial={initial} sent={sent} />
+      <Harness initial={initial} sent={sent} {...more} />
     </ThemeProvider>,
   )
+
+const MINE = { ...NEEDS_YOU, status: 'in_progress' as const, needs_you_reason: null, taken_over_by_id: AYLIN, taken_over_at: '2026-11-28T17:10:00+01:00' }
 
 describe('a case', () => {
   it('Aylin takes over, edits the agent draft and sends her version', async () => {
@@ -83,6 +96,8 @@ describe('a case', () => {
     screen.getByRole('button', { name: 'Take over' }).focus()
     await user.keyboard('{Enter}')
     await user.click(screen.getByLabelText('Agent draft'))
+    await user.tab() // Shorter
+    await user.tab() // Warmer
     await user.tab() // Dismiss draft
     await user.tab() // Send
     expect(screen.getByRole('button', { name: 'Send as Aylin' })).toHaveFocus()
@@ -108,5 +123,39 @@ describe('a case', () => {
     await user.click(screen.getByRole('button', { name: 'Take over from Lena Hartmann' }))
     expect(sent).toEqual([{ type: 'staff.tookOver' }])
     expect(screen.getByLabelText('Agent draft')).toBeInTheDocument()
+  })
+
+  it('Aylin has the agent make its draft warmer, then puts it in Italian, and sends that', async () => {
+    const user = userEvent.setup()
+    const sent: Sent[] = []
+    renderCase(MINE, sent, { language: 'it' })
+    await user.click(screen.getByRole('button', { name: 'Warmer' }))
+    expect(screen.getByLabelText('Agent draft')).toHaveValue(CHANGED.warmer)
+    await user.click(screen.getByRole('button', { name: 'Italian' }))
+    expect(screen.getByLabelText('Agent draft')).toHaveValue(CHANGED.translate)
+    await user.click(screen.getByRole('button', { name: 'Send as Aylin' }))
+
+    expect(sent).toEqual([
+      { type: 'draft.warmer', text: DRAFT.body },
+      { type: 'draft.translate', text: CHANGED.warmer },
+      { type: 'draft.sent', text: CHANGED.translate },
+    ])
+  })
+
+  it('a guest who writes English gets no translate button; Call guest is offered', async () => {
+    const user = userEvent.setup()
+    const sent: Sent[] = []
+    renderCase(MINE, sent, { language: 'en' })
+    expect(within(screen.getByRole('group', { name: 'Change the draft' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Shorter', 'Warmer', 'Dismiss draft'])
+    await user.click(screen.getByRole('button', { name: 'Call guest' }))
+    expect(sent).toEqual([{ type: 'call' }])
+  })
+
+  it('a guest message in another language shows in English, marked translated, with her own words under it', () => {
+    renderCase(MINE, [], { language: 'it', translations: new Map([['m-m1', 'In English: can a real person help?']]) })
+    const thread = screen.getByRole('list', { name: 'Conversation and timeline' })
+    expect(within(thread).getByText(/^Guest · translated · /)).toBeInTheDocument()
+    expect(within(thread).getByText('In English: can a real person help?')).toBeInTheDocument()
+    expect(within(thread).getByText(GUEST.body)).toHaveAttribute('lang', 'it')
   })
 })

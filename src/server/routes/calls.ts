@@ -8,6 +8,7 @@ import type { Sessions } from '../sessions/index.ts'
  * Live assist's calls. Admins only: Authorization: Bearer <access token>.
  * Casework decides who may talk to the guest (Guest Communication).
  *
+ * POST /calls             { caseId } → { call }   Call guest: the colleague calls the case's guest, the call is theirs
  * GET  /calls/:id/assist   → Assist (src/server/calls): Say next, playbook steps, proposed jobs, looked up, tags
  * POST /calls/:id/answer   → { call }   the colleague takes the call and the guest's conversation
  * POST /calls/:id/say      { id, text, draftId? } → { call }   said on the call, in English; the guest gets it translated
@@ -24,21 +25,37 @@ export function callRoutes(deps: { sessions: Pick<Sessions, 'actorFor'>; calls: 
   const sayBody = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9._:-]{8,100}$/), text, draftId: z.uuid().optional() })
   const shorterBody = z.strictObject({ text })
   const endBody = z.strictObject({ handBack: z.boolean() })
+  const dialBody = z.strictObject({ caseId: z.string().regex(/^[A-Za-z0-9-]{1,40}$/) })
   const callId = z.uuid()
 
   type Colleague = Extract<Actor, { kind: 'colleague' }>
   /** The admin asking, or the answer to send. */
-  async function admin(c: Context): Promise<Colleague | Response> {
+  async function adminOnly(c: Context): Promise<Colleague | Response> {
     const token = c.req.header('authorization')?.match(/^Bearer (.+)$/i)?.[1]
     const actor = token ? await deps.sessions.actorFor(token) : null
     if (!actor) return c.json({ error: 'invalid_session' }, 401)
     if (actor.kind !== 'colleague' || actor.role !== 'admin') return c.json({ error: 'forbidden' }, 403)
+    return actor
+  }
+  /** The admin asking about the call in the path, or the answer to send. */
+  async function admin(c: Context): Promise<Colleague | Response> {
+    const actor = await adminOnly(c)
+    if (actor instanceof Response) return actor
     if (!callId.safeParse(c.req.param('id')).success) return c.json({ error: 'not_found', reason: 'no such call' }, 404)
     return actor
   }
   const refusal = (c: Context, r: Refusal) =>
     c.json({ error: r.code, reason: r.reason }, r.code === 'not_found' ? 404 : r.code === 'not_allowed' ? 403 : 409)
   const body = async <T>(c: Context, schema: z.ZodType<T>) => schema.safeParse(await c.req.json().catch(() => undefined))
+
+  app.post('/calls', async (c) => {
+    const by = await adminOnly(c)
+    if (by instanceof Response) return by
+    const parsed = await body(c, dialBody)
+    if (!parsed.success) return c.json({ error: 'invalid', issues: parsed.error.issues }, 400)
+    const result = await calls.dial(by, parsed.data.caseId)
+    return result.ok ? c.json({ call: result.call }) : refusal(c, result.refusal)
+  })
 
   app.get('/calls/:id/assist', async (c) => {
     const by = await admin(c)

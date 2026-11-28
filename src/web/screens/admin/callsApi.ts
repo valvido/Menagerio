@@ -1,6 +1,6 @@
 // Live assist's calls (src/server/routes/calls.ts), admin only. Reading the
 // calls and their lines is the live module's job; this asks the server for the
-// copilot panel and does what a colleague does on a call.
+// copilot panel, starts a call from a case and does what a colleague does on a call.
 import type { JobDraft } from '../../../domain/events'
 import { supabase } from '../../session'
 
@@ -19,7 +19,7 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
   const token = (await supabase.auth.getSession()).data.session?.access_token
   if (!token) return { ok: false, error: 'You are signed out.' }
   try {
-    const res = await fetch(`/api/calls/${path}`, {
+    const res = await fetch(path ? `/api/calls/${path}` : '/api/calls', {
       method,
       headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -34,6 +34,8 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
 }
 
 export const callsApi = {
+  /** Call guest: starts a call with the case's guest, yours at once (or the one already open). */
+  dial: (caseId: string) => request<{ call: { id: string } }>('POST', '', { caseId }),
   assist: (id: string) => request<Assist>('GET', `${id}/assist`),
   answer: (id: string) => request<unknown>('POST', `${id}/answer`, {}),
   say: (id: string, turn: { id: string; text: string; draftId?: string }) => request<unknown>('POST', `${id}/say`, turn),

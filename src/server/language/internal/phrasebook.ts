@@ -1,7 +1,7 @@
 // The language adapter without a model: it knows the sentences of the
 // scripted demo call by heart, and leaves everything else as it is (English).
 // Used in tests and whenever no GEMINI_API_KEY is set.
-import type { CallForSummary, Language } from '../index.ts'
+import type { CallForSummary, Language, Rewrite } from '../index.ts'
 
 /** A sentence in the guest's language and in English. */
 export type Phrase = { language: string; said: string; english: string }
@@ -32,6 +32,15 @@ export function summaryWithoutModel(call: CallForSummary): string {
     .join(' ')
 }
 
+const WARM_OPENING = 'I am sorry for the trouble, and thank you for your patience.'
+
+/** A draft rewritten without a model: shorter keeps the first sentence, warmer opens with an apology. */
+export function rewriteWithoutModel(text: string, how: Rewrite): string {
+  const line = text.replace(/\s+/g, ' ').trim()
+  if (how === 'shorter') return firstSentence(line, 400)
+  return line.toLowerCase().startsWith(WARM_OPENING.toLowerCase()) ? line : `${WARM_OPENING} ${line}`
+}
+
 export function phrasebookLanguage(phrases: Phrase[]): Language {
   return {
     name: 'phrasebook',
@@ -43,6 +52,7 @@ export function phrasebookLanguage(phrases: Phrase[]): Language {
       return { text: to === known.language ? known.said : to === 'en' ? known.english : text, from }
     },
     shorten: async (text) => firstSentence(text),
+    rewrite: async (text, how) => rewriteWithoutModel(text, how),
     summarize: async (call) => summaryWithoutModel(call),
   }
 }

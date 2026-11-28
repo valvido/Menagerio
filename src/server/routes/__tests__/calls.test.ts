@@ -22,7 +22,7 @@ function fakeCalls(result: { ok: true } | { ok: false; refusal: Refusal }) {
     asked.push(args)
     return result.ok ? { ok: true, call: { id: CALL } } : result
   }
-  const calls = { handle: async () => ({}), answer, say: answer, end: answer, shorter: async () => ({ ok: true, text: 'Short.' }), assist: async () => null } as unknown as Calls
+  const calls = { handle: async () => ({}), answer, dial: answer, say: answer, end: answer, shorter: async () => ({ ok: true, text: 'Short.' }), assist: async () => null } as unknown as Calls
   return { calls, asked }
 }
 
@@ -74,5 +74,13 @@ describe('call routes', () => {
   it('a call id that is not one is not found', async () => {
     const { calls } = fakeCalls({ ok: true })
     expect(await post(calls, 'marek', '/calls/nope/answer')).toMatchObject({ status: 404 })
+  })
+
+  it('Call guest: an admin calls the guest of a case, as themselves; Property Management may not', async () => {
+    const { calls, asked } = fakeCalls({ ok: true })
+    expect(await post(calls, 'marek', '/calls', { caseId: 'C-2040' })).toEqual({ status: 200, body: { call: { id: CALL } } })
+    expect(await post(calls, 'jonas', '/calls', { caseId: 'C-2040' })).toEqual({ status: 403, body: { error: 'forbidden' } })
+    expect(await post(calls, 'marek', '/calls', { caseId: 'C-2040; drop' })).toMatchObject({ status: 400 })
+    expect(asked).toEqual([[ACTORS.marek, 'C-2040']])
   })
 })

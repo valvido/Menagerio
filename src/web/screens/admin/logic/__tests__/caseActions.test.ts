@@ -4,21 +4,21 @@ import { AYLIN, LENA } from './rows'
 
 const GC = { personId: AYLIN, desk: 'guest_communication' as const }
 const GX = { personId: AYLIN, desk: 'guest_experience' as const }
-const none = { takeOver: false, handBack: false, reply: false, answerDraft: false, openJob: false }
+const none = { takeOver: false, handBack: false, reply: false, answerDraft: false, openJob: false, callGuest: false }
 const may = (heldBy: CaseActions['heldBy'], allowed: Partial<CaseActions>): CaseActions => ({ heldBy, ...none, ...allowed })
 
 describe('what a colleague may do on a case', () => {
   it.each([
-    ['a Needs you case: take over, or hand work to a team', { status: 'needs_you', taken_over_by_id: null }, GC, may('agent', { takeOver: true, openJob: true })],
-    ['a case the agent works on: take over too', { status: 'in_progress', taken_over_by_id: null }, GC, may('agent', { takeOver: true, openJob: true })],
+    ['a Needs you case: take over, call the guest, or hand work to a team', { status: 'needs_you', taken_over_by_id: null }, GC, may('agent', { takeOver: true, openJob: true, callGuest: true })],
+    ['a case the agent works on: take over or call too', { status: 'in_progress', taken_over_by_id: null }, GC, may('agent', { takeOver: true, openJob: true, callGuest: true })],
     [
-      'a case you took over: reply, answer drafts, hand back, open jobs',
+      'a case you took over: reply, answer drafts, call, hand back, open jobs',
       { status: 'in_progress', taken_over_by_id: AYLIN },
       GC,
-      may('me', { handBack: true, reply: true, answerDraft: true, openJob: true }),
+      may('me', { handBack: true, reply: true, answerDraft: true, openJob: true, callGuest: true }),
     ],
     [
-      'a case Lena took over: no answering, so two people never answer one guest, but Aylin may take it over from her',
+      'a case Lena took over: no answering or calling, so two people never talk to one guest, but Aylin may take it over from her',
       { status: 'in_progress', taken_over_by_id: LENA },
       GC,
       may('colleague', { takeOver: true, openJob: true }),

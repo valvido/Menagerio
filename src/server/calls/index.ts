@@ -27,6 +27,12 @@ export type Calls = {
   /** A colleague answers a ringing call and holds the guest's conversation from now on. First come, first served. */
   answer(by: Colleague, callId: string): Promise<CallResult>
   /**
+   * A colleague calls the guest of a case (Call guest): the call starts live and
+   * is theirs, and they hold the conversation. An open call on the case is
+   * answered (ringing) or returned (theirs); another colleague's is refused.
+   */
+  dial(by: Colleague, caseId: string): Promise<CallResult>
+  /**
    * The colleague on the call says something, in English: their own words, or
    * the agent's draft (draftId). The guest gets it in her language. Once per `id`.
    */
