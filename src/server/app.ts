@@ -73,6 +73,8 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const app = new Hono().basePath('/api')
 
   app.get('/health', (c) => c.json({ ok: true }))
+  // The server's time, so screens count due times from it (a demo's clock is fixed and moved by the world player).
+  app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !env.CLOCK_FIXED_AT }))
   app.route('/', sessionRoutes(sessions))
   app.route('/', eventRoutes({ sessions, casework, clock }))
   app.route('/', stayRoutes({ db, stay }))
