@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import type { Tables } from '../../../domain/db.types'
 import { mayDecideLearnedRules } from '../../../domain/teams'
 import { useLive } from '../../live'
-import { Attn, Button, Display, Mono, Orb, Panel, Pill, SegmentedToggle, Tag, Text } from '../../ui'
+import { Attn, Button, Chip, Display, Mono, Orb, Panel, Pill, Tag, Text } from '../../ui'
 import { useAdmin } from './data'
 import { RULE_CATEGORY } from './logic/labels'
 import { decideRule, type RuleDecisionError } from './playbookApi'
@@ -25,7 +26,8 @@ export function PlaybookScreen() {
   const { me } = useAdmin()
   const rules = useLive('rules', { order: { column: 'title' } })
   const [category, setCategory] = useState<Category>('all')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  const selectedId = params.get('rule')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const canDecide = mayDecideLearnedRules(me.desk)
@@ -104,30 +106,31 @@ export function PlaybookScreen() {
 
       <div className="adm-split">
         <section aria-label="Rules" className="adm-rules">
-          <SegmentedToggle<Category>
-            label="Category"
-            size="sm"
-            value={category}
-            onChange={setCategory}
-            options={[{ value: 'all', label: 'All' }, ...categories.map((c) => ({ value: c, label: RULE_CATEGORY[c] }))]}
-          />
+          <div className="adm-row-8 adm-wrap" role="group" aria-label="Category">
+            {(['all', ...categories] as Category[]).map((c) => (
+              <Chip key={c} shape="pill" size="sm" selected={category === c} onClick={() => setCategory(c)}>
+                {c === 'all' ? 'All' : RULE_CATEGORY[c]}
+              </Chip>
+            ))}
+          </div>
           <nav aria-label="Rules in this category" className="adm-stack-8">
             {shown.map((rule) => (
-              <Button
+              <Panel
                 key={rule.id}
-                variant={rule.id === selected?.id ? 'secondary' : 'ghost'}
+                to={`/admin/playbook?rule=${rule.id}`}
                 className="adm-rule-item"
                 aria-current={rule.id === selected?.id ? 'true' : undefined}
-                onClick={() => setSelectedId(rule.id)}
               >
-                <span className="adm-stack-2" style={{ alignItems: 'flex-start', textAlign: 'left' }}>
-                  <Tag>{RULE_CATEGORY[rule.category]}</Tag>
+                <span className="adm-stack-4">
+                  <span>
+                    <Tag>{RULE_CATEGORY[rule.category]}</Tag>
+                  </span>
                   <span style={{ fontWeight: 500 }}>{rule.title}</span>
                   <Text size="xs" tone="muted">
                     {STATUS_LABEL[rule.status]} · used {rule.times_used} {rule.times_used === 1 ? 'time' : 'times'}
                   </Text>
                 </span>
-              </Button>
+              </Panel>
             ))}
             {shown.length === 0 && <Text tone="sec">{rules.loading ? 'Loading rules…' : 'No rules here.'}</Text>}
           </nav>
