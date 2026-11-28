@@ -150,4 +150,17 @@ describe('typing instead', () => {
     await user.click(screen.getByRole('button', { name: 'Talk instead' }))
     expect(await screen.findByRole('img', { name: 'Arbio is listening' })).toBeVisible()
   })
+
+  it('when the voice connection dropped the guest types, and can try talking again; without voice on the server, not', async () => {
+    const dropped = fakeVoice({ refuse: 'unavailable' })
+    setup(dropped)
+    await screen.findByRole('textbox', { name: 'Message' })
+    expect(screen.getByRole('button', { name: 'Talk instead' })).toBeVisible()
+  })
+
+  it('without voice on the server there is no going back to talking', async () => {
+    setup(fakeVoice({ refuse: 'off' }))
+    await screen.findByRole('textbox', { name: 'Message' })
+    expect(screen.queryByRole('button', { name: 'Talk instead' })).toBeNull()
+  })
 })

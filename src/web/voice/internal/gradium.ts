@@ -7,6 +7,7 @@
 // uses are, and the live check in the PR ran it against Gradium.
 import { createPassKeeper } from '../pass.ts'
 import { base64ToFloat, createMicEncoder, TTS_RATE } from '../pcm.ts'
+import { spokenPart } from '../spoken.ts'
 import { createTurnDetector, type SttMessage } from '../turns.ts'
 import { VoiceError, type Listening, type ListenHandlers, type Speaking, type Voice, type VoicePass } from '../types.ts'
 
@@ -34,6 +35,8 @@ registerProcessor('mic-tap', MicTap)
 const MAX_HELD_FRAMES = 25
 /** A Gradium socket that has not opened by then counts as unavailable, so the mic is never left open on a hung connection. */
 const CONNECT_TIMEOUT_MS = 10_000
+/** A reply with no audio this long after its socket opened is given up. */
+const FIRST_AUDIO_TIMEOUT_MS = 5_000
 
 type Deps = {
   /** A fresh pass for one socket; throws VoiceError. */
@@ -54,6 +57,10 @@ export function createGradiumVoice(deps: Deps): Voice {
   const speaker = () => (output ??= new AudioContext())
 
   return {
+    prepare() {
+      void speaker().resume().catch(() => {})
+    },
+
     async listen(handlers: ListenHandlers): Promise<Listening> {
       // Told before the mic prompt when voice is off; the socket gets a fresh pass if the guest took long to allow the mic.
       const passes = createPassKeeper(deps.getPass)
@@ -217,7 +224,10 @@ export function createGradiumVoice(deps: Deps): Voice {
           connectTimer = setTimeout(broke, CONNECT_TIMEOUT_MS)
           let playAt = 0
           let ended = false
+          let heard = false
           const maybeDone = () => {
+            // Over without a sound: Gradium failed quietly, so it is not "spoken".
+            if (ended && !heard) return broke()
             if (ended && sources.size === 0 && !stopped) {
               stopped = true
               release()
@@ -226,16 +236,24 @@ export function createGradiumVoice(deps: Deps): Voice {
           }
           ws.onopen = () => {
             clearTimeout(connectTimer)
+            connectTimer = setTimeout(() => !heard && broke(), FIRST_AUDIO_TIMEOUT_MS)
             ws.send(JSON.stringify({ type: 'setup', model_name: 'default', voice_id: pass.voiceId, output_format: 'pcm' }))
-            ws.send(JSON.stringify({ type: 'text', text }))
+            ws.send(JSON.stringify({ type: 'text', text: spokenPart(text) }))
             ws.send(JSON.stringify({ type: 'end_of_stream' }))
           }
           ws.onmessage = (event) => {
             if (stopped) return
-            const message = JSON.parse(String(event.data)) as { type: string; audio?: string; message?: string }
-            if (message.type === 'audio' && message.audio) {
+            let message: { type?: string; audio?: unknown }
+            try {
+              message = JSON.parse(String(event.data)) as typeof message
+            } catch {
+              return // a broken frame: ignore it
+            }
+            if (message?.type === 'audio' && typeof message.audio === 'string') {
               const samples = base64ToFloat(message.audio)
               if (samples.length === 0) return
+              if (!heard) clearTimeout(connectTimer)
+              heard = true
               const buffer = ctx.createBuffer(1, samples.length, TTS_RATE)
               buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0)
               const source = ctx.createBufferSource()
@@ -249,10 +267,10 @@ export function createGradiumVoice(deps: Deps): Voice {
                 sources.delete(source)
                 maybeDone()
               }
-            } else if (message.type === 'end_of_stream') {
+            } else if (message?.type === 'end_of_stream') {
               ended = true
               maybeDone()
-            } else if (message.type === 'error') {
+            } else if (message?.type === 'error') {
               broke()
             }
           }

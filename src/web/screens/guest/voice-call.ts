@@ -79,8 +79,8 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
     case 'typeInstead':
       return { ...s, mode: 'typed', fallback: 'chosen', heard: '' }
     case 'talkInstead':
-      // Only when the guest chose to type: without a mic or Gradium there is nothing to go back to.
-      return s.mode === 'typed' && s.fallback === 'chosen' ? { ...s, mode: 'starting', fallback: null, muted: false } : s
+      // When the guest chose to type, or the connection dropped: worth another try. Without a mic or a key, not.
+      return s.mode === 'typed' && canTalkAgain(s) ? { ...s, mode: 'starting', fallback: null, muted: false, canSpeak: true } : s
     case 'muted':
       return { ...s, muted: e.muted, heard: e.muted ? '' : s.heard }
     case 'partial':
@@ -115,6 +115,9 @@ export function orbFor(s: CallState, thinking: boolean): OrbLook {
   if (s.mode === 'voice' && !s.muted) return 'listen'
   return 'idle'
 }
+
+/** The guest may go back to talking: they chose to type, or the voice connection dropped (it may work again). */
+export const canTalkAgain = (s: CallState) => s.fallback === 'chosen' || s.fallback === 'unavailable'
 
 /** The mic is wanted open: voice mode (or starting it) and not muted. */
 export const wantsMic = (s: CallState) => s.mode !== 'typed' && !s.muted
