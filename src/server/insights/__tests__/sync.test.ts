@@ -30,6 +30,11 @@ describe('the event log', () => {
       expect({ repeat: log.rows().length - once, rows: shape(log.rows(), outcome.changed.cases[0]) }).toEqual({
         repeat: 0,
         rows: [
+          // The agent's record of each call it ran (openCase, followRule, followWorkflow, reply): Agent control's action log.
+          'event agent_called agent internal',
+          'event agent_called agent internal',
+          'event agent_called agent internal',
+          'event agent_called agent internal',
           'event case_opened agent guest',
           'event case_opened agent internal',
           'event job_opened agent guest',

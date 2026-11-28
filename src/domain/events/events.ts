@@ -2,10 +2,13 @@
 // Words follow GLOSSARY.md.
 import { z } from 'zod'
 import {
+  agentLevel,
+  agentSwitch,
   buildingOrPropertyId,
   caseId,
   date,
   eventId,
+  heldActionId,
   jobId,
   jobKind,
   jobOutcome,
@@ -20,6 +23,7 @@ import {
   signInCheck,
   text,
   time,
+  toolMode,
   unitId,
   urgency,
 } from './values.ts'
@@ -189,6 +193,31 @@ const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
       /** The reservation the booking code belongs to, when the last name did not match or the stay is not current. */
       nearReservationId: reservationId.optional(),
     }),
+    // Agent control (admin, Guest Communication): supervising the agent live.
+    /** A colleague pauses the agent on a case: it does not decide there until resumed. */
+    z.strictObject({ ...meta, type: z.literal('agent.paused'), caseId }),
+    /** A colleague lets the agent work on a paused case again. */
+    z.strictObject({ ...meta, type: z.literal('agent.resumed'), caseId }),
+    /** Stop all: every agent off, every case the agent holds handed to people. */
+    z.strictObject({ ...meta, type: z.literal('agent.stoppedAll') }),
+    /** A colleague tells the agent what to do on a case, maybe instead of an action it holds. */
+    z.strictObject({ ...meta, type: z.literal('agent.told'), caseId, text: text.max(1000), insteadOf: heldActionId.optional() }),
+    /** A colleague sets the agent level for a case. */
+    z.strictObject({ ...meta, type: z.literal('agent.levelSet'), caseId, level: agentLevel }),
+    /** A colleague switches an agent (or all of them) on or off. */
+    z.strictObject({ ...meta, type: z.literal('agent.switched'), agent: agentSwitch, on: z.boolean() }),
+    /** A colleague sets what a tool may do: on, ask first, off, and how often per stay. */
+    z.strictObject({
+      ...meta,
+      type: z.literal('tool.set'),
+      tool: z.string().regex(/^[A-Za-z]{1,60}$/),
+      mode: toolMode,
+      maxPerStay: z.number().int().min(0).max(100).nullable(),
+    }),
+    /** A colleague approves an action the agent held for them, maybe with changed arguments. */
+    z.strictObject({ ...meta, type: z.literal('action.approved'), actionId: heldActionId, args: z.record(z.string(), z.unknown()).optional() }),
+    /** A colleague undoes the agent's last action that can be undone on a case (a job it opened is cancelled). */
+    z.strictObject({ ...meta, type: z.literal('action.undone'), caseId }),
     /** A due time or a wait ran out. */
     z
       .strictObject({

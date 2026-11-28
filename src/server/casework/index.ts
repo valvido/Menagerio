@@ -8,6 +8,8 @@ import { findAnotherPlace } from './internal/moves.ts'
 import { createStamps } from './internal/store.ts'
 import { followWorkflowTool, type WorkflowChoice } from './internal/runtime.ts'
 import { CORE_TOOLS, type Tool } from './internal/tools.ts'
+import { mayAsk } from './internal/control.ts'
+import type { AgentToolInfo } from '../../domain/agents/index.ts'
 
 export {
   ensureCase,
@@ -57,7 +59,7 @@ export type Casework = {
  * ('off': the agent always works freely), or only one (Try it plays a single workflow).
  */
 export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]; workflows?: WorkflowChoice }): Casework {
-  const agent = { model: deps.model, tools: [...CORE_TOOLS, followWorkflowTool, findAnotherPlace, ...(deps.tools ?? [])], workflows: deps.workflows }
+  const agent = { model: deps.model, tools: allTools(deps.tools), workflows: deps.workflows }
   const stamps = createStamps()
   // Events this server is handling now. A sender that gives up waiting and sends the same event
   // again (the guest app does after a timeout) waits for that answer: the model thinks once.
@@ -76,4 +78,15 @@ export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]
       }
     },
   }
+}
+
+/** Every tool the agent has: its own, followWorkflow, and the ones added through createCasework({ tools }). */
+const allTools = (more: Tool[] = []): Tool[] => [...CORE_TOOLS, followWorkflowTool, findAnotherPlace, ...more]
+
+/**
+ * The agent's tools as Agent control lists them: name, what it does, and
+ * whether it can be set to ask first. Pass the same `tools` as createCasework.
+ */
+export function agentToolCatalog(tools?: Tool[]): AgentToolInfo[] {
+  return allTools(tools).map((t) => ({ name: t.name, description: t.description, mayAsk: mayAsk(t) }))
 }

@@ -207,7 +207,7 @@ describe('when the lock still answers', () => {
         jobs: await jobsOfCase(pg, caseId),
         battery: (await locks.status(APARTMENT_LOCK))?.battery,
         kinds: (await timeline(pg, caseId)).map((e) => e.kind).filter((k) => k !== 'case_opened' && k !== 'rule_followed'),
-      }).toEqual({ jobs: [], battery: 8, kinds: ['door_unlock'] })
+      }).toEqual({ jobs: [], battery: 8, kinds: ['agent_called', 'agent_called', 'door_unlock', 'agent_called'] })
     }),
   )
 

@@ -29,6 +29,15 @@ const RAISED_BY: Record<EventType, readonly string[]> = {
   'partner.reported': ['partner', 'system'],
   'time.passed': ['system'],
   'help.requested': ['system'],
+  'agent.paused': ['admin'],
+  'agent.resumed': ['admin'],
+  'agent.stoppedAll': ['admin'],
+  'agent.told': ['admin'],
+  'agent.levelSet': ['admin'],
+  'agent.switched': ['admin'],
+  'tool.set': ['admin'],
+  'action.approved': ['admin'],
+  'action.undone': ['admin'],
 }
 
 const senderOf = (actor: Actor) => (actor.kind === 'colleague' ? actor.role : actor.kind)
