@@ -11,6 +11,7 @@ import type { AgentContext, AgentJob, ToolCall, Trigger } from '../../agent/inde
 import type { Tx } from '../../postgres/index.ts'
 import type { Ctx } from './context.ts'
 import { refreshCase } from './jobs.ts'
+import { knowledgeFor } from './knowledge.ts'
 import { loadStay, partnersIn } from './stay.ts'
 import { insertEvent, lockCase, lockOpenCase, lockReservation, type CaseRow } from './store.ts'
 import { withCaseOpening, type Planned } from './opening.ts'
@@ -163,6 +164,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
     void caseId
     return rest
   }
+  const knowledge = stay ? await knowledgeFor(tx, stay.unitId, [wake.trigger.kind === 'guest_message' ? wake.trigger.text : '', caseRow?.title ?? '']) : null
   return {
     partnerIds: partners.map((p) => p.id),
     context: {
@@ -179,6 +181,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
       })),
       rules,
       partners,
+      ...(knowledge ? { knowledge } : {}),
       ...(offered.length ? { workflows: offered } : {}),
     },
   }

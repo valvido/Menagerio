@@ -87,6 +87,14 @@ describe('the brief for a place', () => {
     }).toEqual({ watchOut: ['not_working'], marked: [`${IDS.kanalLoft}#laundry`, 'ame-washer'], elsewhere: [], otherTopic: [] })
   })
 
+  it('the agent is not given a knowledge entry that is unpublished or not marked AI eligible, a colleague is', () => {
+    const internal = { ...note('kne-internal', 'Loft 31: heating, internal', 'Do not tell guests.', '2026-11-20T10:00:00+01:00', [IDS.loft31]), ai_eligible: false }
+    const draft = { ...note('kne-draft', 'Loft 31: heating, draft', 'Not checked yet.', '2026-11-21T10:00:00+01:00', [IDS.loft31]), status: 'draft' }
+    const b = buildBrain(world({ knowledge: [internal, draft, note('kne-ok', 'Loft 31: heating', 'Reset the boiler.', '2026-11-13T10:00:00+01:00', [IDS.loft31])] }))
+    const notes = (reader: 'staff' | 'agent') => briefFor(b, { placeId: IDS.loft31, topic: 'heating', reader })?.facts.filter((f) => f.class === 'note').map((f) => f.id)
+    expect({ staff: notes('staff'), agent: notes('agent') }).toEqual({ staff: ['kne-draft', 'kne-internal', 'kne-ok'], agent: ['kne-ok'] })
+  })
+
   it('answers nothing for an id that is not a place', () => {
     expect([briefFor(brain(), { placeId: 'unt-gone' }), briefFor(brain(), { placeId: IDS.sophie })]).toEqual([null, null])
   })

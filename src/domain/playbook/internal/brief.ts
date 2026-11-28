@@ -52,10 +52,11 @@ const worthSaying = (node: BrainNode) => node.class !== 'equipment' || node.stat
 
 /**
  * What matters for a decision at `placeId`. With a `topic` only what is on
- * that topic; without, everything known about the place. Null when the brain
- * has no such place.
+ * that topic; without, everything known about the place. For the agent
+ * (`reader: 'agent'`) without the knowledge entries that are not published or
+ * not marked AI eligible. Null when the brain has no such place.
  */
-export function briefFor(brain: Brain, query: { placeId: string; topic?: TopicId | null; limit?: number }): Brief | null {
+export function briefFor(brain: Brain, query: { placeId: string; topic?: TopicId | null; limit?: number; /** 'agent': leave out entries only colleagues may rely on. */ reader?: 'staff' | 'agent' }): Brief | null {
   const at = walk(brain)
   const place = at.node(query.placeId)
   if (!place || !isA(place.class, 'place')) return null
@@ -93,7 +94,7 @@ export function briefFor(brain: Brain, query: { placeId: string; topic?: TopicId
     (b.node.at ?? '').localeCompare(a.node.at ?? '') ||
     a.node.label.localeCompare(b.node.label)
 
-  const relevant = said.filter((s) => onTopic(s.node) && worthSaying(s.node))
+  const relevant = said.filter((s) => onTopic(s.node) && worthSaying(s.node) && !(query.reader === 'agent' && s.node.staffOnly))
   const layerIds = new Set(layers.map((l) => l.id))
 
   // --- Who acts here ---------------------------------------------------------
