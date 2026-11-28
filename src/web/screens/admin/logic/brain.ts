@@ -1,7 +1,7 @@
 // What the Brain view decides, as plain functions: how the classes are
 // grouped and drawn, which nodes stay lit around a selection, which places can
 // be picked, and where each node sits. No React.
-import { briefFor, rootOf, type Brain, type BrainNode, type ClassId, type TopicId } from '../../../../domain/playbook'
+import { CLASSES, RELATIONS, TOPICS, TOPIC_IDS, briefFor, isInferred, rootOf, type Brain, type BrainNode, type ClassId, type RelationId, type TeamKind, type TopicId } from '../../../../domain/playbook'
 
 /** The legend: one group per top class of the ontology, in a fixed order (colour follows the group, never a rank). */
 export const GROUPS = [
@@ -85,6 +85,53 @@ export function linksOf(brain: Brain, id: string): { rel: string; outgoing: bool
     groups.set(key, group)
   }
   return [...groups.values()]
+}
+
+export type OntologyClass = { id: ClassId; label: string; /** 0: the group itself, 1: a kind of it. */ depth: number; count: number }
+export type Ontology = {
+  groups: { id: GroupId; label: string; shape: Shape; classes: OntologyClass[] }[]
+  relations: { id: RelationId; label: string; from: ClassId[]; to: ClassId[]; inferred: boolean; count: number }[]
+  topics: { id: TopicId; label: string; words: string[]; teams: TeamKind[]; count: number }[]
+}
+
+/**
+ * The ontology as the Ontology view lists it, with how much of each the brain
+ * holds: entries per class (a group counts all its kinds), links per kind of
+ * link, entries per topic.
+ */
+export function ontologyOf(brain: Brain): Ontology {
+  const perClass = new Map<ClassId, number>()
+  for (const node of brain.nodes) perClass.set(node.class, (perClass.get(node.class) ?? 0) + 1)
+  const perRelation = new Map<string, number>()
+  const perTopic = new Map<string, number>()
+  for (const edge of brain.edges) {
+    perRelation.set(edge.rel, (perRelation.get(edge.rel) ?? 0) + 1)
+    if (edge.rel === 'on_topic') perTopic.set(edge.to, (perTopic.get(edge.to) ?? 0) + 1)
+  }
+  const classIds = Object.keys(CLASSES) as ClassId[]
+  return {
+    groups: GROUPS.map((group) => {
+      const kinds = classIds.filter((id) => id !== group.id && rootOf(id) === group.id)
+      const own = perClass.get(group.id) ?? 0
+      const total = own + kinds.reduce((n, id) => n + (perClass.get(id) ?? 0), 0)
+      return {
+        ...group,
+        classes: [
+          { id: group.id, label: CLASSES[group.id].label, depth: 0, count: total },
+          ...kinds.map((id) => ({ id, label: CLASSES[id].label, depth: 1, count: perClass.get(id) ?? 0 })),
+        ],
+      }
+    }),
+    relations: (Object.keys(RELATIONS) as RelationId[]).map((id) => ({
+      id,
+      label: RELATIONS[id].label,
+      from: [...RELATIONS[id].from],
+      to: [...RELATIONS[id].to],
+      inferred: isInferred(id),
+      count: perRelation.get(id) ?? 0,
+    })),
+    topics: TOPIC_IDS.map((id) => ({ id, label: TOPICS[id].label, words: [...TOPICS[id].words], teams: [...TOPICS[id].teams], count: perTopic.get(`topic:${id}`) ?? 0 })),
+  }
 }
 
 export type Point = { x: number; y: number }

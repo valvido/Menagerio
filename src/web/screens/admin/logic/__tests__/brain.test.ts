@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBrain } from '../../../../../domain/playbook'
 import { IDS, note, repair, world } from '../../../../../domain/playbook/__tests__/world'
-import { layoutBrain, linksOf, litAround, placeOptions, visible } from '../brain'
+import { layoutBrain, linksOf, litAround, ontologyOf, placeOptions, visible } from '../brain'
 
 const brain = () =>
   buildBrain(
@@ -65,6 +65,38 @@ describe('what the graph shows', () => {
       ['done_by', true, [IDS.kowalczyk]],
       ['on_topic', true, ['topic:heating']],
     ])
+  })
+})
+
+describe('the ontology with what the brain holds', () => {
+  it('counts entries per class, a group with all its kinds, and links per kind of link', () => {
+    const b = brain()
+    const ontology = ontologyOf(b)
+    const group = (id: string) => ontology.groups.find((g) => g.id === id)!.classes.map((c) => [c.id, c.depth, c.count])
+    const relation = (id: string) => ontology.relations.find((r) => r.id === id)
+    expect({
+      places: group('place'),
+      knowledgeTotal: group('knowledge')[0][2] === b.nodes.filter((n) => ['fact', 'note', 'history', 'notice'].includes(n.class)).length,
+      everyClassOnce: ontology.groups.flatMap((g) => g.classes.map((c) => c.id)).sort().join() === [...new Set(ontology.groups.flatMap((g) => g.classes.map((c) => c.id)))].sort().join(),
+      doneBy: [relation('done_by')?.count, relation('done_by')?.inferred],
+      newerThan: [relation('newer_than')?.count, relation('newer_than')?.inferred],
+      heating: ontology.topics.find((t) => t.id === 'heating')?.count === b.edges.filter((e) => e.rel === 'on_topic' && e.to === 'topic:heating').length,
+      unusedTopic: ontology.topics.find((t) => t.id === 'pests')?.count,
+    }).toEqual({
+      places: [
+        ['place', 0, 14],
+        ['city', 1, 2],
+        ['property', 1, 3],
+        ['building', 1, 4],
+        ['unit', 1, 5],
+      ],
+      knowledgeTotal: true,
+      everyClassOnce: true,
+      doneBy: [1, false],
+      newerThan: [0, true],
+      heating: true,
+      unusedTopic: 0,
+    })
   })
 })
 

@@ -7,6 +7,7 @@ import { Attn, Button, Chip, Display, Mono, Orb, Panel, Pill, SegmentedToggle, T
 import { BrainView } from './BrainView'
 import { useAdmin } from './data'
 import { RULE_CATEGORY } from './logic/labels'
+import { OntologyView } from './OntologyView'
 import { decideRule, type RuleDecisionError } from './playbookApi'
 import { useBrain } from './useBrain'
 
@@ -23,16 +24,18 @@ const DECISION_ERRORS: Record<RuleDecisionError, string> = {
 
 const STATUS_LABEL: Record<Rule['status'], string> = { active: 'Active', draft: 'Draft', waiting_for_approval: 'Waiting for approval' }
 
-type View = 'rules' | 'brain'
 const VIEWS = [
   { value: 'rules', label: 'Rules' },
   { value: 'brain', label: 'Brain' },
+  { value: 'ontology', label: 'Ontology' },
 ] as const
+type View = (typeof VIEWS)[number]['value']
 
 /**
  * Playbook (design/screens/Admin-Playbook): the rules the agent works by and
- * the learned ones waiting for approval, and the brain: everything Arbio knows
- * about its places, as a graph (/admin/playbook?view=brain).
+ * the learned ones waiting for approval; the brain, everything Arbio knows
+ * about its places as a graph (/admin/playbook?view=brain); and the ontology
+ * the brain is built on (/admin/playbook?view=ontology).
  */
 export function PlaybookScreen() {
   const { me } = useAdmin()
@@ -40,7 +43,7 @@ export function PlaybookScreen() {
   const [category, setCategory] = useState<Category>('all')
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('rule')
-  const view: View = params.get('view') === 'brain' ? 'brain' : 'rules'
+  const view: View = VIEWS.find((v) => v.value === params.get('view'))?.value ?? 'rules'
   const { brain, loading: brainLoading, error: brainError } = useBrain(rules.rows)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -73,12 +76,16 @@ export function PlaybookScreen() {
             Playbook
           </Display>
         </div>
-        <SegmentedToggle label="Playbook view" options={VIEWS} value={view} onChange={(next) => setParams(next === 'brain' ? { view: 'brain' } : {})} />
+        <SegmentedToggle label="Playbook view" options={VIEWS} value={view} onChange={(next) => setParams(next === 'rules' ? {} : { view: next })} />
       </header>
 
-      {view === 'brain' ? (
+      {view !== 'rules' ? (
         brain ? (
-          <BrainView brain={brain} />
+          view === 'brain' ? (
+            <BrainView brain={brain} />
+          ) : (
+            <OntologyView brain={brain} />
+          )
         ) : (
           <Text tone={brainError ? 'default' : 'sec'} role={brainError ? 'alert' : 'status'} className={brainError ? 'ui-error' : undefined}>
             {brainError ? `The brain could not be built: ${brainError}` : brainLoading ? 'Building the brain…' : ''}
