@@ -37,7 +37,8 @@ import { createJob, lockJob, openCasesOf, refreshCase } from './jobs.ts'
 import { refuse } from './outcome.ts'
 import { teamFor } from './stay.ts'
 import { insertEvent, lockCase, lockReservation, type CaseRow } from './store.ts'
-import { ensureCase, note, sayToGuest, tool } from './tools.ts'
+import { tool } from './tool.ts'
+import { ensureCase, note, sayToGuest } from './tools.ts'
 
 type StayRow = MoveStay & { guestName: string; cityPms: string }
 

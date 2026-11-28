@@ -2,6 +2,7 @@
 // parsed here and checked against the rules before anything is written.
 // Package 8 adds its door tools (unlock, backup key) through createCasework({ tools }).
 import { z } from 'zod'
+import { tool } from './tool.ts'
 import { describeCall, type Controls } from '../../../domain/agents/index.ts'
 import { decisionOptionsSchema, type JobDraft, type JobUpdate, type Refusal } from '../../../domain/events/index.ts'
 import type { Limits, Outcome } from '../../../domain/workflows/index.ts'
@@ -87,8 +88,7 @@ export type Tool<A = never> = {
 /** What a tool's fetch answered before the apply transaction. */
 export type Fetched = { ok: true; value: unknown } | { ok: false; error: string }
 
-/** A tool, with its argument type checked against its parameters. */
-export const tool = <A>(t: Tool<A>): Tool => t as unknown as Tool
+export { tool } from './tool.ts'
 
 const text = z.string().trim().min(1).max(4000)
 const urgency = z.enum(['urgent', 'high', 'medium', 'low'])
