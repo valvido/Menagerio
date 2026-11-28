@@ -26,8 +26,9 @@ import {
 // it acts inside casework, and what it does is part of the outcome.
 export const actorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('guest'), reservationId }),
-  z.strictObject({ kind: z.literal('colleague'), personId, teamId: personId, role: z.enum(['admin', 'management']) }),
+  z.strictObject({ kind: z.literal('colleague'), personId, teamId: personId, role: z.enum(['admin', 'management', 'central_ops', 'finops']) }),
   z.strictObject({ kind: z.literal('partner'), personId }), // an outside company: technician, cleaning partner
+  z.strictObject({ kind: z.literal('owner'), personId }), // a flat's owner (people.type 'Owner'), in the owner app
   z.strictObject({ kind: z.literal('system'), source: z.enum(['timer', 'lock', 'world']) }),
 ])
 
@@ -73,7 +74,8 @@ export const jobChangeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('handTo'), teamId: personId }), // to another team; nobody holds it then
   z.strictObject({ kind: z.literal('askToJoin'), personId }),
   z.strictObject({ kind: z.literal('choose'), optionId: decisionOptionSchema.shape.id }), // decide
-  z.strictObject({ kind: z.literal('ownerConsent'), consent: ownerConsent }),
+  z.strictObject({ kind: z.literal('ownerConsent'), consent: ownerConsent }), // recorded by Property Management, e.g. after a call
+  z.strictObject({ kind: z.literal('askOwner') }), // ask the flat's owner to choose among the options, in writing
   z.strictObject({ kind: z.literal('dispatch'), toId: personId, bookedFor: time.optional() }),
   z.strictObject({ kind: z.literal('plan'), plannedFor: time }), // when the holder plans to go
   z.strictObject({ kind: z.literal('stage'), stage: jobStage }), // accepted, en route, on site…
@@ -93,6 +95,12 @@ export const jobUpdateSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cancel'), reason: text }), // no longer needed
   z.strictObject({ kind: z.literal('close'), report: text }), // the agent finished it itself
   z.strictObject({ kind: z.literal('link'), caseId }), // serves one more case
+])
+
+/** What a flat's owner answers to a consent request: one of the job's options, agreed in writing, or "call me first". */
+export const ownerAnswerSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('choose'), optionId: decisionOptionSchema.shape.id, inWriting: z.literal(true) }),
+  z.strictObject({ kind: z.literal('call') }),
 ])
 
 const atLeastOne = (keys: string[]) => (value: Record<string, unknown>) => keys.some((key) => value[key] !== undefined)
@@ -122,6 +130,8 @@ const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
     z.strictObject({ ...meta, type: z.literal('job.opened'), caseIds: z.array(caseId).max(50).default([]), job: jobDraftSchema }),
     /** A job moves on: taken, decided, dispatched, a stage, reported, checked, handed over. */
     z.strictObject({ ...meta, type: z.literal('job.changed'), jobId, change: jobChangeSchema }),
+    /** A flat's owner answers a consent request on a job, signed with their name. */
+    z.strictObject({ ...meta, type: z.literal('owner.answered'), jobId, answer: ownerAnswerSchema, signedAs: text.max(200) }),
     /** A smart lock reports a problem or a code being used. */
     z.strictObject({
       ...meta,

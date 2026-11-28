@@ -3,11 +3,13 @@
 // guests of every case it serves.
 import type { DecisionOption, JobDraft, JobUpdate, Refusal } from '../../../domain/events/index.ts'
 import { caseStatus, type CaseStatus } from '../../../domain/cases/index.ts'
-import { applyChange, dueAt, openingStatus, updateByAgent, type AgentJobState, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
+import { answerByOwner, applyChange, dueAt, openingStatus, updateByAgent, type AgentJobState, type ChangeResult, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
 import { queueUrgentJobAlert } from '../../dispatch/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
+import { draftFromCase } from './draft.ts'
+import { endRunningRun } from './run-store.ts'
 import { insertEvent, type ActorRow } from './store.ts'
 
 const OPENED_LINE: Record<JobDraft['kind'], string> = {
@@ -76,6 +78,12 @@ export async function createJob(
 export async function linkJob(ctx: Ctx, jobId: string, caseIds: string[]) {
   for (const caseId of caseIds) {
     await ctx.tx`insert into case_jobs (case_id, job_id, created_at) values (${caseId}, ${jobId}, ${ctx.stamp()}) on conflict do nothing`
+    // A case is never less urgent than the work open for it (urgent sorts first in the enum). Another
+    // guest's case that another event holds right now is skipped, as refreshCase does, so two events never wait on each other.
+    await ctx.tx`
+      update cases c set urgency = j.urgency from jobs j
+      where j.id = ${jobId} and c.urgency > j.urgency
+        and c.id = (select id from cases where id = ${caseId} for no key update skip locked)`
     ctx.out.changedCase(caseId)
   }
   if (caseIds.length) ctx.out.changedJob(jobId)
@@ -123,6 +131,9 @@ export async function refreshCase(
     if (after === 'resolved') {
       await insertEvent(ctx.tx, { caseId, kind: 'case_resolved', actor: { kind: 'agent' }, visibility: 'internal', summary: 'Resolved: every job done and the guest confirmed' }, at)
       await insertEvent(ctx.tx, { caseId, kind: 'case_resolved', actor: { kind: 'agent' }, visibility: 'guest', guestLine: 'Your request is resolved.' }, ctx.stamp())
+      await endRunningRun(ctx.tx, { caseId, status: 'stopped', why: 'the case is resolved' }, ctx.stamp)
+      // No workflow fit this case: the agent drafts one from what it did, for an admin to approve.
+      await draftFromCase(ctx, caseId)
     }
   }
   return { before: kase.status, after }
@@ -141,6 +152,7 @@ type JobRow = {
   decision_options: DecisionOption[] | null
   decision: string | null
   owner_consent: JobState['ownerConsent']
+  owner_choice: string | null
   reported_at: Date | null
   checked_at: Date | null
   title: string
@@ -154,7 +166,7 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null)
 export async function lockJob(tx: Tx, jobId: string): Promise<(AgentJobState & { title: string }) | undefined> {
   const [r] = await tx<JobRow[]>`
     select id, kind, status, waiting_for, stage, handed_to_id, held_by_id, dispatched_to_id, booked_for,
-           decision_options, decision, owner_consent, reported_at, checked_at, title, urgency, due_at
+           decision_options, decision, owner_consent, owner_choice, reported_at, checked_at, title, urgency, due_at
     from jobs where id = ${jobId} for no key update`
   if (!r) return undefined
   return {
@@ -170,6 +182,7 @@ export async function lockJob(tx: Tx, jobId: string): Promise<(AgentJobState & {
     decisionOptions: r.decision_options,
     decision: r.decision,
     ownerConsent: r.owner_consent,
+    ownerChoice: r.owner_choice,
     reportedAt: iso(r.reported_at),
     checkedAt: iso(r.checked_at),
     title: r.title,
@@ -192,6 +205,9 @@ const COLUMNS: Record<Exclude<keyof JobPatch, 'addMember'>, string> = {
   decidedAt: 'decided_at',
   ownerConsent: 'owner_consent',
   ownerConsentAt: 'owner_consent_at',
+  ownerChoice: 'owner_choice',
+  ownerSignedAs: 'owner_signed_as',
+  ownerCallAskedAt: 'owner_call_asked_at',
   outcome: 'outcome',
   report: 'report',
   reportedAt: 'reported_at',
@@ -264,12 +280,49 @@ export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJ
   const result = applyChange(job, event.change, event.actor, at.toISOString())
   if (!result.ok) return refuse(result.refusal.code, result.refusal.reason)
   await checkPeople(tx, job, event.change)
+  await applyToJob(ctx, job, result, at, { change: event.change }, onUpdate)
+}
 
+/** Is the job about one of this owner's flats (the unit it covers, or the unit of the stay it covers)? */
+async function isOwnersJob(tx: Tx, jobId: string, ownerId: string): Promise<boolean> {
+  const [row] = await tx`
+    select 1 from jobs j
+    where j.id = ${jobId} and private.job_unit_id(j) in (select private.units_of_owner(${ownerId}))`
+  return Boolean(row)
+}
+
+/**
+ * A flat's owner answers a consent request (S01: Frau Weiß chooses "Repair
+ * Monday" for the boiler in Loft 31), under the job rules (answerByOwner). A
+ * job that is not on one of their flats does not exist for them.
+ */
+export async function ownerAnswered(ctx: Ctx<EventOf<'owner.answered'>>, onUpdate: OnJobUpdate) {
+  const { tx, event } = ctx
+  if (event.actor.kind !== 'owner') return refuse('not_allowed', 'only the flat\'s owner answers')
+  if (!(await isOwnersJob(tx, event.jobId, event.actor.personId))) return refuse('not_found', `no job ${event.jobId}`)
+  const job = await lockJob(tx, event.jobId)
+  if (!job) return refuse('not_found', `no job ${event.jobId}`)
+  const at = ctx.stamp()
+  const result = answerByOwner(job, event.answer, event.signedAs, at.toISOString())
+  if (!result.ok) return refuse(result.refusal.code, result.refusal.reason)
+  await applyToJob(ctx, job, result, at, { answer: event.answer, signedAs: event.signedAs }, onUpdate)
+}
+
+/** Writes an accepted change to the job and its timeline, works out its cases again and tells their guests what they need to know. */
+async function applyToJob(
+  ctx: Ctx,
+  job: AgentJobState & { title: string },
+  result: Extract<ChangeResult, { ok: true }>,
+  at: Date,
+  data: Record<string, unknown>,
+  onUpdate: OnJobUpdate,
+) {
+  const { tx, event } = ctx
   await writePatch(tx, job.id, result.patch)
   ctx.out.changedJob(job.id)
 
   const actor = actorRow(event.actor)
-  await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor, visibility: 'internal', summary: result.line.summary, data: { change: event.change } }, at)
+  await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor, visibility: 'internal', summary: result.line.summary, data }, at)
   const cases = await openCasesOf(tx, job.id)
   // A job the guests were not told about stays quiet as it moves on (S02: the lock batteries).
   const guestLine = result.line.guestLine && !(await isQuiet(tx, job.id)) ? result.line.guestLine : null

@@ -87,7 +87,7 @@ export function JobTrackerView(props: JobTrackerViewProps) {
       {job.held_by_id && (
         <section className="mg-stack-8" aria-labelledby="progress">
           <h2 className="disp d-20" id="progress" style={{ margin: 0 }}>
-            Your progress
+            {allowed.has('report') ? 'Your progress' : 'Progress'}
           </h2>
           <ol className="mg-steps">
             {STAGES.map((stage, i) => {

@@ -388,6 +388,9 @@ Add `GEMINI_API_KEY` (from [Google AI Studio](https://aistudio.google.com)) and 
 | A guest, Daniel Okafor | booking code `5173388875`, last name `Okafor` | Your stay |
 | Guest Communication, Aylin Demir | `aylin.demir@arbio.example` | Admin dashboard |
 | Property Management Berlin, Sophie Wendt | `sophie.wendt@arbio.example` | Management app |
+| Central Ops, Felix Brandt | `felix.brandt@arbio.example` | Central Ops calendar (`/central-ops`) |
+| FinOps, Nadia Rossi | `nadia.rossi@arbio.example` | FinOps desk (`/finops`) |
+| Owner of the Lindenhof flats, Frau Weiß | `kontakt@lindenhof-grundbesitz.example` | Owner app (`/owner`) |
 
 The password of the local demo accounts is in [supabase/seed_app.sql](supabase/seed_app.sql). All people, codes and addresses in the data pack are invented.
 

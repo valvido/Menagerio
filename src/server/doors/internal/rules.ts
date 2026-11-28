@@ -59,12 +59,14 @@ export function decideUnlock(input: {
   lockId: string | null
   /** Remote openings that worked earlier in this stay. */
   openedThisStay: number
+  /** A lower limit than REMOTE_OPENINGS_PER_STAY, e.g. a workflow's unlocks per stay. */
+  limit?: number
   now: Date
 }): DoorDecision {
   const who = guestDuringStay(input.requester, input.stay, input.now)
   if (!who.ok) return who
   if (!input.lockId) return refuse('not_this_stays_door')
-  if (input.openedThisStay >= REMOTE_OPENINGS_PER_STAY) return refuse('limit_reached')
+  if (input.openedThisStay >= Math.min(REMOTE_OPENINGS_PER_STAY, input.limit ?? REMOTE_OPENINGS_PER_STAY)) return refuse('limit_reached')
   return { ok: true }
 }
 

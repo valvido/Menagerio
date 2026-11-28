@@ -31,7 +31,8 @@ type World = { casework: Casework; pg: Pg; locks: SimulatedLocks }
 const s02 = (fn: (world: World) => Promise<void>) => () =>
   rolledBack(root, async (pg) => {
     const locks = simulatedLocks({ store: memoryLockStore(LOCKS), clock: fixedClock(at('18:30')) })
-    await fn({ casework: createCasework({ pg, model: scriptedModel, tools: doorTools({ locks }) }), pg, locks })
+    // The agent's door tools on their own: no workflow (casework's workflows tests play this night with the seeded one).
+    await fn({ casework: createCasework({ pg, model: scriptedModel, tools: doorTools({ locks }), workflows: 'off' }), pg, locks })
   })
 
 const lockReport = (report: 'battery_critical' | 'unreachable', time: string) =>

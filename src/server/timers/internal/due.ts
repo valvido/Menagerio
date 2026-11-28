@@ -19,6 +19,9 @@ export type WaitingCase = {
   sentWaitOver: boolean
 }
 
+/** A running workflow run: when its step's wait ends, and when it must go to a person (its limit). */
+export type RunningRun = { id: string; caseId: string; stepId: string | null; waitingUntil: Date | null; handOverAt: Date }
+
 export type Timer = { jobId: string; reason: 'due' | 'wait_over'; key: string } | { caseId: string; reason: 'wait_over'; key: string }
 
 /** An urgent or high job nobody took this long after it opened: the wait is over, someone must look. */
@@ -31,7 +34,7 @@ export const GUEST_WAIT_MS = 24 * 3_600_000
  * urgent or high job not taken within 15 minutes, a case waiting on the guest
  * for a day. Each has a key that names it exactly, so sending it twice is one event.
  */
-export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; now: Date }): Timer[] {
+export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?: RunningRun[]; now: Date }): Timer[] {
   const { now } = input
   const timers: Timer[] = []
   for (const job of input.jobs) {
@@ -45,6 +48,13 @@ export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; now: D
   for (const kase of input.cases) {
     if (!kase.sentWaitOver && now.getTime() - kase.waitingSince.getTime() >= GUEST_WAIT_MS) {
       timers.push({ caseId: kase.id, reason: 'wait_over', key: `${kase.id}:guest_wait:${kase.waitingSince.getTime()}` })
+    }
+  }
+  // A workflow run past its hand-over limit, or whose wait ran out: once per run, and once per step's wait.
+  for (const run of input.runs ?? []) {
+    if (run.handOverAt <= now) timers.push({ caseId: run.caseId, reason: 'wait_over', key: `run:${run.id}:limit` })
+    else if (run.waitingUntil && run.waitingUntil <= now) {
+      timers.push({ caseId: run.caseId, reason: 'wait_over', key: `run:${run.id}:${run.stepId}:${run.waitingUntil.getTime()}` })
     }
   }
   return timers

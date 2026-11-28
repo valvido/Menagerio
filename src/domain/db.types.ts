@@ -79,6 +79,108 @@ export type Database = {
           },
         ]
       }
+      call_lines: {
+        Row: {
+          at: string
+          call_id: string
+          english: string | null
+          event_id: string
+          for_guest: string | null
+          id: string
+          said: string
+          speaker: string
+        }
+        Insert: {
+          at: string
+          call_id: string
+          english?: string | null
+          event_id: string
+          for_guest?: string | null
+          id?: string
+          said: string
+          speaker: string
+        }
+        Update: {
+          at?: string
+          call_id?: string
+          english?: string | null
+          event_id?: string
+          for_guest?: string | null
+          id?: string
+          said?: string
+          speaker?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "call_lines_call_id_fkey"
+            columns: ["call_id"]
+            isOneToOne: false
+            referencedRelation: "calls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calls: {
+        Row: {
+          answered_at: string | null
+          case_id: string
+          colleague_id: string | null
+          ended_at: string | null
+          guest_language: string
+          id: string
+          rang_at: string
+          reservation_resource_id: string
+          status: Database["public"]["Enums"]["call_status"]
+          summary: string | null
+        }
+        Insert: {
+          answered_at?: string | null
+          case_id: string
+          colleague_id?: string | null
+          ended_at?: string | null
+          guest_language?: string
+          id?: string
+          rang_at: string
+          reservation_resource_id: string
+          status?: Database["public"]["Enums"]["call_status"]
+          summary?: string | null
+        }
+        Update: {
+          answered_at?: string | null
+          case_id?: string
+          colleague_id?: string | null
+          ended_at?: string | null
+          guest_language?: string
+          id?: string
+          rang_at?: string
+          reservation_resource_id?: string
+          status?: Database["public"]["Enums"]["call_status"]
+          summary?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calls_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calls_colleague_id_fkey"
+            columns: ["colleague_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calls_reservation_resource_id_fkey"
+            columns: ["reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["resource_id"]
+          },
+        ]
+      }
       case_jobs: {
         Row: {
           case_id: string
@@ -453,8 +555,11 @@ export type Database = {
           id: string
           kind: Database["public"]["Enums"]["job_kind"]
           outcome: Database["public"]["Enums"]["job_outcome"] | null
+          owner_call_asked_at: string | null
+          owner_choice: string | null
           owner_consent: Database["public"]["Enums"]["owner_consent"] | null
           owner_consent_at: string | null
+          owner_signed_as: string | null
           planned_for: string | null
           property_resource_id: string | null
           report: string | null
@@ -489,8 +594,11 @@ export type Database = {
           id?: string
           kind: Database["public"]["Enums"]["job_kind"]
           outcome?: Database["public"]["Enums"]["job_outcome"] | null
+          owner_call_asked_at?: string | null
+          owner_choice?: string | null
           owner_consent?: Database["public"]["Enums"]["owner_consent"] | null
           owner_consent_at?: string | null
+          owner_signed_as?: string | null
           planned_for?: string | null
           property_resource_id?: string | null
           report?: string | null
@@ -525,8 +633,11 @@ export type Database = {
           id?: string
           kind?: Database["public"]["Enums"]["job_kind"]
           outcome?: Database["public"]["Enums"]["job_outcome"] | null
+          owner_call_asked_at?: string | null
+          owner_choice?: string | null
           owner_consent?: Database["public"]["Enums"]["owner_consent"] | null
           owner_consent_at?: string | null
+          owner_signed_as?: string | null
           planned_for?: string | null
           property_resource_id?: string | null
           report?: string | null
@@ -1222,10 +1333,78 @@ export type Database = {
           status: Database["public"]["Enums"]["case_status"]
         }[]
       }
+      owner_flats: {
+        Args: never
+        Returns: {
+          bedrooms: number
+          listing_id: string
+          max_guests: number
+          name: string
+          unit_id: string
+        }[]
+      }
+      owner_month: {
+        Args: { day: string }
+        Returns: {
+          flats: number
+          occupancy_pct: number
+          repairs: number
+          repairs_needing_ok: number
+        }[]
+      }
+      owner_profile: {
+        Args: never
+        Returns: {
+          company: string
+          contact_name: string
+          contact_phone: string
+        }[]
+      }
+      owner_requests: {
+        Args: never
+        Returns: {
+          asked_at: string
+          call_asked_at: string
+          case_id: string
+          choice: string
+          consent: Database["public"]["Enums"]["owner_consent"]
+          decision: string
+          details: string
+          earlier: Json
+          flat: string
+          guests_now: Json
+          job_id: string
+          open: boolean
+          options: Json
+          signed_as: string
+          technician: string
+          title: string
+        }[]
+      }
+      owner_updates: {
+        Args: never
+        Returns: {
+          created_at: string
+          job_id: string
+          kind: Database["public"]["Enums"]["job_kind"]
+          place: string
+          report: string
+          reported_at: string
+          status: Database["public"]["Enums"]["job_status"]
+          title: string
+        }[]
+      }
     }
     Enums: {
-      actor_kind: "guest" | "agent" | "colleague" | "partner" | "system"
+      actor_kind:
+        | "guest"
+        | "agent"
+        | "colleague"
+        | "partner"
+        | "system"
+        | "owner"
       agent_level: "fast" | "balanced" | "careful"
+      call_status: "ringing" | "live" | "ended"
       case_status: "needs_you" | "in_progress" | "waiting_on_guest" | "resolved"
       draft_status: "open" | "sent" | "dismissed"
       job_kind: "repair" | "check" | "cleaning" | "bring_item"
@@ -1400,8 +1579,9 @@ export const Constants = {
   },
   public: {
     Enums: {
-      actor_kind: ["guest", "agent", "colleague", "partner", "system"],
+      actor_kind: ["guest", "agent", "colleague", "partner", "system", "owner"],
       agent_level: ["fast", "balanced", "careful"],
+      call_status: ["ringing", "live", "ended"],
       case_status: ["needs_you", "in_progress", "waiting_on_guest", "resolved"],
       draft_status: ["open", "sent", "dismissed"],
       job_kind: ["repair", "check", "cleaning", "bring_item"],

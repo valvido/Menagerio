@@ -14,12 +14,13 @@ import {
   teamFor,
   tool,
   type ActorRow,
+  type StepResult,
   type Tool,
   type ToolCtx,
 } from '../../casework/index.ts'
 import type { Locks } from '../../locks/index.ts'
 import type { Tx } from '../../postgres/index.ts'
-import { decideBackupKey, decideUnlock, nightPhoneColleague, onCallColleague, smsNumber, type DoorName, type DoorRefusal } from './rules.ts'
+import { decideBackupKey, decideUnlock, nightPhoneColleague, onCallColleague, REMOTE_OPENINGS_PER_STAY, smsNumber, type DoorName, type DoorRefusal } from './rules.ts'
 import { colleaguesOf, guestCommunicationTeam, loadStayDoors, openingsThisStay, type StayDoors } from './stay-doors.ts'
 
 const AGENT: ActorRow = { kind: 'agent' }
@@ -96,53 +97,83 @@ async function noWayIn(ctx: ToolCtx, stay: StayDoors, why: string) {
   })
 }
 
+/** How a remote opening went; the guest was told when it opened or the lock did not answer. */
+type Unlocked = { result: 'opened' | 'unreachable' | 'refused'; reason?: DoorRefusal; opened: number; stay: StayDoors; kase: Kase }
+
+/**
+ * Tries to open `door` remotely under the doors rules (and a workflow's
+ * lower limit on unlocks per stay), records the attempt on the case and tells
+ * the guest when it opened or the lock did not answer. A refusal is only recorded.
+ */
+async function tryUnlock(ctx: ToolCtx, locks: Locks, door: DoorName): Promise<Unlocked | null> {
+  const stay = await guestStay(ctx, 'unlockDoor')
+  const kase = stay && (await gettingInCase(ctx))
+  if (!stay || !kase) return null
+  const lockId = stay.doors.find((d) => d.door === door)?.lockId ?? null
+  const { opened } = await openingsThisStay(ctx.tx, stay.reservationId)
+  const limit = ctx.session.run?.limits.unlocksPerStay ?? REMOTE_OPENINGS_PER_STAY
+  const decision = decideUnlock({ requester: ctx.event.actor, stay, lockId, openedThisStay: opened, limit, now: ctx.session.now })
+  const label = DOOR_LABEL[door]
+  const record = (result: 'opened' | 'unreachable' | 'refused', summary: string, extra: Record<string, unknown> = {}) =>
+    addToTimeline(
+      ctx.tx,
+      { caseId: kase.id, kind: 'door_unlock', actor: AGENT, visibility: 'internal', summary, data: { door, lockId, requestedBy: actorKey(ctx.event.actor), result, ...extra } },
+      ctx.stamp(),
+    )
+  ctx.out.changedCase(kase.id)
+
+  if (!decision.ok) {
+    await record('refused', `Did not open the ${label} remotely: ${REFUSAL_TEXT[decision.reason]}`, { reason: decision.reason })
+    return { result: 'refused', reason: decision.reason, opened, stay, kase }
+  }
+  const result = await locks.unlock(lockId!)
+  if (result.ok) {
+    await record('opened', `Opened the ${label} remotely`)
+    await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'door_unlock', actor: AGENT, visibility: 'guest', guestLine: `We opened your ${label} remotely.` }, ctx.stamp())
+    await sayToGuest(ctx, `I opened the ${label} for you remotely. Please push it open now, and tell me once you are inside.`)
+    return { result: 'opened', opened, stay, kase }
+  }
+  await record('unreachable', `Could not open the ${label} remotely: the lock does not answer`)
+  await sayToGuest(ctx, `I tried to open the ${label} remotely, but its lock does not answer.`)
+  return { result: 'unreachable', opened, stay, kase }
+}
+
+const door = z.enum(['gate', 'house_door', 'apartment_door'])
+
 function unlockDoor(locks: Locks) {
   return tool({
     name: 'unlockDoor',
     description:
       'Open a door of the guest\'s stay remotely: the courtyard gate, the house door or the apartment door. Only for the signed-in guest, from check-in until check-out, a few times per stay; the rules are checked in code. The guest is told whether it worked, so do not reply about it yourself. If the lock does not answer, it takes the next step itself: the backup key when the door has one, otherwise a person.',
-    parameters: z.object({ door: z.enum(['gate', 'house_door', 'apartment_door']) }),
+    parameters: z.object({ door }),
     whileColleagueHolds: 'suggest',
     async run(ctx, { door }) {
       if (await onlySuggest(ctx, 'unlockDoor', { door })) return
-      const stay = await guestStay(ctx, 'unlockDoor')
-      const kase = stay && (await gettingInCase(ctx))
-      if (!stay || !kase) return
-      const lockId = stay.doors.find((d) => d.door === door)?.lockId ?? null
-      const { opened } = await openingsThisStay(ctx.tx, stay.reservationId)
-      const decision = decideUnlock({ requester: ctx.event.actor, stay, lockId, openedThisStay: opened, now: ctx.session.now })
+      const tried = await tryUnlock(ctx, locks, door)
+      if (!tried || tried.result === 'opened') return
+      const { stay, kase } = tried
       const label = DOOR_LABEL[door]
-      const record = (result: 'opened' | 'unreachable' | 'refused', summary: string, extra: Record<string, unknown> = {}) =>
-        addToTimeline(
-          ctx.tx,
-          { caseId: kase.id, kind: 'door_unlock', actor: AGENT, visibility: 'internal', summary, data: { door, lockId, requestedBy: actorKey(ctx.event.actor), result, ...extra } },
-          ctx.stamp(),
-        )
-      ctx.out.changedCase(kase.id)
-
-      if (!decision.ok) {
-        await record('refused', `Did not open the ${label} remotely: ${REFUSAL_TEXT[decision.reason]}`, { reason: decision.reason })
+      if (tried.result === 'refused') {
         await sayToGuest(ctx, 'I cannot open this door from here. I am passing you to a colleague, who will help you right away.')
         await handCaseToPerson(ctx, {
           reason: 'rule',
-          note: `${stay.guestName} cannot get in at the ${label}. Not opened remotely: ${REFUSAL_TEXT[decision.reason]}. Remote openings this stay: ${opened}.`,
+          note: `${stay.guestName} cannot get in at the ${label}. Not opened remotely: ${REFUSAL_TEXT[tried.reason!]}. Remote openings this stay: ${tried.opened}.`,
           draft: `Hi ${stay.guestName.split(/\s+/)[0]}, this is the Arbio guest team. I am looking at the ${label} with you now.`,
         })
         return
       }
-      const result = await locks.unlock(lockId!)
-      if (result.ok) {
-        await record('opened', `Opened the ${label} remotely`)
-        await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'door_unlock', actor: AGENT, visibility: 'guest', guestLine: `We opened your ${label} remotely.` }, ctx.stamp())
-        await sayToGuest(ctx, `I opened the ${label} for you remotely. Please push it open now, and tell me once you are inside.`)
-        return
-      }
-      await record('unreachable', `Could not open the ${label} remotely: the lock does not answer`)
-      await sayToGuest(ctx, `I tried to open the ${label} remotely, but its lock does not answer.`)
       // The next step of Arbio's process, right away: the backup key, or a person.
       keyHandled.add(ctx.session)
-      if (stay.backup?.door === door) await handOutBackupKey(ctx, locks, stay, kase)
+      if (stay.backup?.door === door) await handOutBackupKey(ctx, locks, stay, kase, 'hand_over')
       else await noWayIn(ctx, stay, `the ${label} lock does not answer and that door has no backup key`)
+    },
+    // As a workflow step: only the opening; the workflow decides what follows a failure.
+    async step(ctx, { door }): Promise<StepResult> {
+      if (await onlySuggest(ctx, 'unlockDoor', { door })) return { outcome: 'failed', summary: 'Only suggested: a person has the case' }
+      const tried = await tryUnlock(ctx, locks, door)
+      if (!tried) return { outcome: 'failed', summary: 'Only when the guest asks' }
+      if (tried.result === 'opened') return { outcome: 'worked' }
+      return { outcome: 'failed', summary: tried.result === 'refused' ? `Not opened: ${REFUSAL_TEXT[tried.reason!]}` : 'The lock does not answer' }
     },
   })
 }
@@ -170,7 +201,7 @@ type Kase = NonNullable<Awaited<ReturnType<typeof gettingInCase>>>
  * the night phone. While a key from another stay is still out, the box may be
  * empty: a person takes over instead.
  */
-async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kase: Kase) {
+async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kase: Kase, refused: 'hand_over' | 'report'): Promise<StepResult> {
   const door = stay.backup?.door ?? 'apartment_door'
   const lockId = stay.doors.find((d) => d.door === door)?.lockId ?? null
   const lockReachable = lockId ? ((await locks.status(lockId))?.reachable ?? null) : null
@@ -187,11 +218,14 @@ async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kas
 
   if (!decision.ok) {
     // The lock answers (or opened): no key needed, nothing to tell anyone.
+    const failed: StepResult = { outcome: 'failed', summary: `Backup key not given: ${REFUSAL_TEXT[decision.reason]}` }
     if (decision.reason === 'door_not_tried') {
-      return note(ctx, 'agent_tool_refused', `Backup key not given: ${REFUSAL_TEXT.door_not_tried}`, { call: 'giveBackupKey', reason: decision.reason })
+      await note(ctx, 'agent_tool_refused', `Backup key not given: ${REFUSAL_TEXT.door_not_tried}`, { call: 'giveBackupKey', reason: decision.reason })
+      return failed
     }
     await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'backup_key_refused', actor: AGENT, visibility: 'internal', summary: `Backup key not given: ${REFUSAL_TEXT[decision.reason]}`, data: { reason: decision.reason } }, ctx.stamp())
-    return noWayIn(ctx, stay, `the door's lock failed and no backup key was given (${REFUSAL_TEXT[decision.reason]})`)
+    if (refused === 'hand_over') await noWayIn(ctx, stay, `the door's lock failed and no backup key was given (${REFUSAL_TEXT[decision.reason]})`)
+    return failed
   }
 
   const open = await openBackupKeyJobs(ctx.tx, stay.unitId)
@@ -199,7 +233,8 @@ async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kas
   const elsewhere = open.find((j) => !j.case_ids.includes(kase.id))
   if (!mine && elsewhere) {
     await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'backup_key_refused', actor: AGENT, visibility: 'internal', summary: `Backup key not given: it is still out from an earlier stay (${elsewhere.id})`, data: { reason: 'key_out', jobId: elsewhere.id } }, ctx.stamp())
-    return noWayIn(ctx, stay, `the door's lock failed and the backup key is still out from an earlier stay (job ${elsewhere.id}), so the key box may be empty`)
+    if (refused === 'hand_over') await noWayIn(ctx, stay, `the door's lock failed and the backup key is still out from an earlier stay (job ${elsewhere.id}), so the key box may be empty`)
+    return { outcome: 'failed', summary: `The backup key is still out from an earlier stay (${elsewhere.id})` }
   }
 
   const backup = stay.backup!
@@ -223,7 +258,7 @@ async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kas
   await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'backup_key_given', actor: AGENT, visibility: 'guest', guestLine: 'We gave you the code of the backup key box.' }, ctx.stamp())
 
   // Asked again ("Which code?"): this case's job is already open, the night phone already told.
-  if (mine) return
+  if (mine) return { outcome: 'worked' }
   const jobId = await openJobAsAgent(ctx, {
     draft: {
       kind: 'check',
@@ -254,6 +289,7 @@ async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kas
     ctx.stamp(),
   )
   if (nightPhone) await queueSms(ctx.tx, { to: nightPhone, body, dedupeKey: `case:${kase.id}:backup_key`, caseId: kase.id, jobId })
+  return { outcome: 'worked', jobId }
 }
 
 function giveBackupKey(locks: Locks) {
@@ -270,8 +306,86 @@ function giveBackupKey(locks: Locks) {
       const kase = stay && (await gettingInCase(ctx))
       if (!stay || !kase) return
       keyHandled.add(ctx.session)
-      await handOutBackupKey(ctx, locks, stay, kase)
+      await handOutBackupKey(ctx, locks, stay, kase, 'hand_over')
     },
+    async step(ctx): Promise<StepResult> {
+      if (await onlySuggest(ctx, 'giveBackupKey', {})) return { outcome: 'failed', summary: 'Only suggested: a person has the case' }
+      const stay = await guestStay(ctx, 'giveBackupKey')
+      const kase = stay && (await gettingInCase(ctx))
+      if (!stay || !kase) return { outcome: 'failed', summary: 'Only when the guest asks' }
+      keyHandled.add(ctx.session)
+      return handOutBackupKey(ctx, locks, stay, kase, 'report')
+    },
+  })
+}
+
+/** A lock as the doors see it: reachable, and its battery when it has one. */
+async function lockOf(ctx: ToolCtx, locks: Locks, which: DoorName) {
+  const stay = ctx.session.stay && (await loadStayDoors(ctx.tx, ctx.session.stay.reservationId))
+  const lockId = stay?.doors.find((d) => d.door === which)?.lockId ?? null
+  return lockId ? locks.status(lockId) : null
+}
+
+function checkLock(locks: Locks) {
+  const args = z.object({ door, minBatteryPercent: z.number().int().min(0).max(100).optional() })
+  const check = async (ctx: ToolCtx, { door: which, minBatteryPercent }: z.infer<typeof args>): Promise<StepResult> => {
+    const lock = await lockOf(ctx, locks, which)
+    const label = DOOR_LABEL[which]
+    const ok = Boolean(lock?.reachable) && (minBatteryPercent === undefined || lock?.battery === null || (lock?.battery ?? 0) >= minBatteryPercent)
+    const summary = !lock
+      ? `The ${label} has no lock that opens remotely`
+      : `${lock.name}: ${lock.reachable ? 'reachable' : 'not reachable'}${lock.battery !== null ? `, battery ${lock.battery}%` : ''}`
+    if (ctx.session.kase) {
+      await addToTimeline(ctx.tx, { caseId: ctx.session.kase.id, kind: 'lock_checked', actor: AGENT, visibility: 'internal', summary, data: { door: which, lockId: lock?.lockId ?? null, reachable: lock?.reachable ?? false, battery: lock?.battery ?? null } }, ctx.stamp())
+    }
+    return { outcome: ok ? 'worked' : 'failed', summary }
+  }
+  return tool({
+    name: 'checkLock',
+    description: 'Look at the lock of a door of the guest\'s stay: whether it answers and its battery. Nothing opens. The result goes on the case for colleagues.',
+    parameters: args,
+    whileColleagueHolds: 'run',
+    async run(ctx, input) {
+      await check(ctx, input)
+    },
+    step: check,
+  })
+}
+
+const ON_CALL_LABEL = { night_phone: 'the night phone', property_management_on_call: 'Property Management on call' } as const
+
+function notifyOnCall() {
+  const args = z.object({ who: z.enum(['night_phone', 'property_management_on_call']), message: z.string().trim().min(1).max(500) })
+  const notify = async (ctx: ToolCtx, { who, message }: z.infer<typeof args>): Promise<StepResult> => {
+    const { session } = ctx
+    const kase = session.kase
+    if (!kase || !session.stay) return { outcome: 'failed', summary: 'No case to tell anyone about' }
+    const colleague =
+      who === 'night_phone'
+        ? await (async () => {
+            const team = await guestCommunicationTeam(ctx.tx)
+            return team ? nightPhoneColleague(await colleaguesOf(ctx.tx, team)) : null
+          })()
+        : onCallColleague(await colleaguesOf(ctx.tx, await teamFor(ctx.tx, session.stay.city, 'property_management')), berlinDate(session.now))
+    const body = `${session.stay.guestName} (${session.stay.unitName}), case ${kase.id}: ${message}`
+    await addToTimeline(
+      ctx.tx,
+      { caseId: kase.id, kind: 'on_call_told', actor: AGENT, visibility: 'internal', summary: colleague ? `Told ${ON_CALL_LABEL[who]} (${colleague.name})` : `Nobody found on ${ON_CALL_LABEL[who]}`, why: body, data: { who } },
+      ctx.stamp(),
+    )
+    if (!colleague) return { outcome: 'failed', summary: `Nobody found on ${ON_CALL_LABEL[who]}` }
+    await queueSms(ctx.tx, { to: colleague, body, dedupeKey: `case:${kase.id}:on_call:${who}:${message.slice(0, 60)}`, caseId: kase.id })
+    return { outcome: 'worked', summary: `Told ${colleague.name}` }
+  }
+  return tool({
+    name: 'notifyOnCall',
+    description: 'Text whoever is on call about this case: the night phone (Guest Communication) or Property Management on call. message says what happened and what is needed.',
+    parameters: args,
+    whileColleagueHolds: 'run',
+    async run(ctx, input) {
+      await notify(ctx, input)
+    },
+    step: notify,
   })
 }
 
@@ -341,5 +455,5 @@ function changeLockBatteries(locks: Locks) {
 
 /** The door tools for createCasework({ tools }). */
 export function doorTools(deps: { locks: Locks }): Tool[] {
-  return [unlockDoor(deps.locks), giveBackupKey(deps.locks), changeLockBatteries(deps.locks)]
+  return [unlockDoor(deps.locks), giveBackupKey(deps.locks), changeLockBatteries(deps.locks), checkLock(deps.locks), notifyOnCall()]
 }

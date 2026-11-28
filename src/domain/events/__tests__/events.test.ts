@@ -12,6 +12,7 @@ const admin: Actor = { kind: 'colleague', personId: '919ae209cf23eb045146fd17', 
 const management: Actor = { kind: 'colleague', personId: SOPHIE, teamId: PM_BERLIN, role: 'management' }
 const partner: Actor = { kind: 'partner', personId: KOWALCZYK }
 const timer: Actor = { kind: 'system', source: 'timer' }
+const owner: Actor = { kind: 'owner', personId: '7744564f62565b04b93a2314' }
 
 const said = { id: 'e1', type: 'guest.said', reservationId: ANNA, text: 'The heating is off.', channel: 'chat' }
 const tookOver = { id: 'e2', type: 'staff.tookOver', caseId: 'C-2040' }
@@ -19,6 +20,8 @@ const take = { id: 'e3', type: 'job.changed', jobId: 'J-5120', change: { kind: '
 const timePassed = { id: 'e4', type: 'time.passed', jobId: 'J-5120', reason: 'due' }
 const partnerCall = { id: 'e5', type: 'partner.reported', jobId: 'J-5120', from: 'Haustechnik Kowalczyk', channel: 'phone', text: 'Arrives 19:15' }
 const lock = { id: 'e6', type: 'device.reported', lockId: 'lock-1', report: 'battery_critical' }
+const ownerChoose = { id: 'e9', type: 'owner.answered', jobId: 'J-5120', answer: { kind: 'choose', optionId: 'monday', inWriting: true }, signedAs: 'Frau Weiß' }
+const ownerCall = { id: 'e10', type: 'owner.answered', jobId: 'J-5120', answer: { kind: 'call' }, signedAs: 'Frau Weiß' }
 const openJob = (job: object, extra: object = {}) => ({
   id: 'e7',
   type: 'job.opened',
@@ -55,6 +58,11 @@ describe('parseEvent', () => {
     ['a unit job that names a building', openJob({ target: { scope: 'unit', propertyId: 'bld-650cdd7b0c00' } })],
     ['a job with a status set by hand', openJob({ status: 'done' })],
     ['a decision without options', openJob({ decisionOptions: [] })],
+    ['an owner choosing without agreeing in writing', { ...ownerChoose, answer: { kind: 'choose', optionId: 'monday' } }],
+    ['an owner "agreeing" with false', { ...ownerChoose, answer: { kind: 'choose', optionId: 'monday', inWriting: false } }],
+    ['an owner answer without a name', { ...ownerChoose, signedAs: '  ' }],
+    ['an owner answer with a name too long to be one', { ...ownerChoose, signedAs: 'x'.repeat(201) }],
+    ['an owner answer that is neither a choice nor a call', { ...ownerChoose, answer: { kind: 'refuse' } }],
   ])('rejects %s as invalid', (_, body) => {
     expect(reasonOf(body, admin)).toBe('invalid')
   })
@@ -70,6 +78,11 @@ describe('parseEvent', () => {
     ['a colleague faking a timer', timePassed, management],
     ['an outside company moving a job', take, partner],
     ['a timer writing as the guest', said, timer],
+    ['Property Management answering as the owner', ownerChoose, management],
+    ['a guest answering as the owner', ownerCall, guest],
+    ['an owner moving a job', take, owner],
+    ['an owner recording their own consent as Property Management would', { ...take, change: { kind: 'ownerConsent', consent: 'given' } }, owner],
+    ['an owner writing to the guest', said, owner],
   ])('forbids %s', (_, body, actor) => {
     expect(reasonOf(body, actor)).toBe('forbidden')
   })
@@ -83,6 +96,9 @@ describe('parseEvent', () => {
     ['the world player replays a technician call', partnerCall, { kind: 'system', source: 'world' } as Actor],
     ['a lock reports a dying battery', lock, { kind: 'system', source: 'lock' } as Actor],
     ['a job falls due', timePassed, timer],
+    ['the owner chooses an option in writing', ownerChoose, owner],
+    ['the owner asks for a call first', ownerCall, owner],
+    ['Property Management asks the owner', { ...take, change: { kind: 'askOwner' } }, management],
   ])('accepts: %s', (_, body, actor) => {
     expect(reasonOf(body, actor)).toBe('ok')
   })
@@ -118,7 +134,7 @@ describe('actorKey', () => {
   const DB_ACTOR = /^[a-z]+(:[A-Za-z0-9._-]+)?$/
 
   it('gives every sender its own key, in the form the database accepts', () => {
-    const actors = [guest, { kind: 'guest', reservationId: 'rsv-02979f46a940' } as Actor, admin, management, partner, timer]
+    const actors = [guest, { kind: 'guest', reservationId: 'rsv-02979f46a940' } as Actor, admin, management, partner, timer, owner]
     const keys = actors.map(actorKey)
     expect({ distinct: new Set(keys).size, allValid: keys.every((key) => DB_ACTOR.test(key)) }).toEqual({ distinct: actors.length, allValid: true })
   })

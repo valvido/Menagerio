@@ -5,6 +5,7 @@ import { berlinDate } from '../../../domain/time/index.ts'
 import { openLockJob, wakeAgent } from './agent.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
+import { runDue } from './runtime.ts'
 import { loadStay } from './stay.ts'
 import { insertEvent } from './store.ts'
 
@@ -114,7 +115,15 @@ export async function timePassed(ctx: Ctx<EventOf<'time.passed'>>) {
     }
     return
   }
-  if (!(await tx`select 1 from cases where id = ${event.caseId!}`).length) return refuse('not_found', `no case ${event.caseId}`)
+  const [kase] = await tx<{ status: string; reservation_resource_id: string }[]>`select status, reservation_resource_id from cases where id = ${event.caseId!}`
+  if (!kase) return refuse('not_found', `no case ${event.caseId}`)
+  // A workflow run's wait ran out, or the run is past its hand-over limit: the run moves on.
+  const due = kase.status === 'resolved' ? null : await runDue(tx, event.caseId!, new Date(event.at))
+  if (due) {
+    wakeAgent(ctx, { trigger: { kind: 'workflow_timer', stepTitle: due.stepTitle }, reservationId: kase.reservation_resource_id, caseId: event.caseId!, run: due.wake })
+    return
+  }
+  if (kase.status !== 'waiting_on_guest') return
   await insertEvent(tx, { caseId: event.caseId!, kind: 'wait_over', actor: actorRow(event.actor), visibility: 'internal', summary: 'The wait is over' }, ctx.stamp())
   ctx.out.changedCase(event.caseId!)
 }

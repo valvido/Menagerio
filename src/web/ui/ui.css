@@ -61,3 +61,10 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) {
   .ar .ui-seg > .ui-seg-thumb, .ar .ui-seg > button { transition: none; }
 }
+
+/* Checkbox and choice cards (fields.tsx). */
+.ar .ui-check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.ar .ui-check input, .ar .ui-choice input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--text-default); }
+.ar .ui-choice { padding: 14px; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.ar .ui-choice input { margin-top: 2px; }
+.ar .ui-choice-text { display: flex; flex-direction: column; gap: 4px; }

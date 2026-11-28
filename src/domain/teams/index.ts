@@ -49,3 +49,8 @@ export function mayDecideLearnedRules(desk: AdminDesk | null): boolean {
 export function mayTalkToGuests(desk: AdminDesk | null): boolean {
   return desk === 'guest_communication'
 }
+
+/** Only Guest Communication edits, publishes and rolls back workflows, and approves the ones the agent drafted. Everyone on staff reads them. */
+export function mayEditWorkflows(desk: AdminDesk | null): boolean {
+  return desk === 'guest_communication'
+}

@@ -46,7 +46,7 @@ export function caseTimeline(messages: readonly MessageRow[], events: readonly E
       type: 'message' as const,
       key: `m-${m.id}`,
       at: m.created_at,
-      from: m.author_kind === 'partner' ? ('system' as const) : m.author_kind,
+      from: m.author_kind === 'partner' || m.author_kind === 'owner' ? ('system' as const) : m.author_kind,
       author: authorOf(m),
       body: m.body,
       internal: m.visibility === 'internal',

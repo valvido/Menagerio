@@ -6,13 +6,16 @@
 //      model decides with no transaction open;
 //   3. apply takes the locks again, looks at the case as it is now (a
 //      colleague may have taken over meanwhile) and runs each checked call.
+import type { Outcome } from '../../../domain/workflows/index.ts'
 import type { AgentContext, AgentJob, ToolCall, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import type { Ctx } from './context.ts'
 import { refreshCase } from './jobs.ts'
 import { loadStay, partnersIn } from './stay.ts'
 import { insertEvent, lockCase, lockOpenCase, lockReservation, type CaseRow } from './store.ts'
-import { note, type AgentSession, type Fetched, type Tool, type ToolCtx } from './tools.ts'
+import { withCaseOpening, type Planned } from './opening.ts'
+import { applyRun, candidatesFor, type WorkflowChoice } from './runtime.ts'
+import { CORE_TOOLS, runCalls, type AgentSession, type Fetched, type Tool, type ToolCtx } from './tools.ts'
 
 /**
  * What woke the agent, stored with the event until the agent has acted.
@@ -26,6 +29,15 @@ export type AgentWake = {
   guestMessageId?: string | null
   /** The lock that reported, so a second report finds the job opened for the first. */
   lockId?: string | null
+  /**
+   * For the case's workflow run, on step `stepId`:
+   *   step    the model works the step (ask the guest, branch, agent decides)
+   *   check   the model checks whether the guest's message counts for the wait;
+   *           if not, the agent answers it as usual
+   *   resume  no model: the step ended with `outcome` ('deadline': the run is
+   *           past its hand-over limit)
+   */
+  run?: { runId: string; stepId: string; do: 'step' | 'check' | 'resume'; outcome?: Outcome | 'deadline' }
 }
 
 /** Asks for the agent once this event's transaction has committed. */
@@ -33,8 +45,12 @@ export function wakeAgent(ctx: Ctx, wake: AgentWake) {
   ctx.wakes.push(wake)
 }
 
-/** A decision the model made, ready to apply; `fetched[i]` is what call i's tool fetched before apply. */
-export type AgentDecision = { wake: AgentWake; calls: ToolCall[]; partnerIds: string[]; fetched?: (Fetched | undefined)[] }
+/**
+ * A decision the model made, ready to apply; `fetched[i]` is what call i's
+ * tool fetched before apply. `tools`: the tools it was offered (a workflow
+ * step gets only its own). `timedOut`: the model ran past the step's time budget.
+ */
+export type AgentDecision = { wake: AgentWake; calls: ToolCall[]; partnerIds: string[]; fetched?: (Fetched | undefined)[]; tools?: Tool[]; timedOut?: boolean }
 
 /**
  * Runs the tools' fetch for a decision's calls, with no transaction open: once
@@ -71,6 +87,8 @@ async function jobsOf(tx: Tx, caseIds: string[]): Promise<(AgentJob & { caseId: 
     where cj.case_id = any(${caseIds}) order by j.created_at`
 }
 
+const CORE_TOOL_NAMES = new Set(CORE_TOOLS.map((t) => t.name))
+
 /**
  * The agent talks to the guest until a colleague takes over. A case in Needs
  * you that nobody took yet still gets answers: a guest is never left in silence.
@@ -103,7 +121,7 @@ async function currentCase(tx: Tx, wake: AgentWake, lock: boolean): Promise<Case
  * kind of work is open: never their words. Null when the case was resolved
  * meanwhile and there is nothing to decide.
  */
-export async function prepare(tx: Tx, wake: AgentWake, now: Date): Promise<{ context: AgentContext; partnerIds: string[] } | null> {
+export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: WorkflowChoice = 'live'): Promise<{ context: AgentContext; partnerIds: string[] } | null> {
   const kase = await currentCase(tx, wake, false)
   if (wake.caseId && !kase) return null
   const stay = wake.reservationId ? await loadStay(tx, wake.reservationId) : null
@@ -137,6 +155,9 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date): Promise<{ con
     select id::text, category::text, title, applies_when as "appliesWhen", agent_does as "agentDoes",
            tell_guest as "tellGuest", hand_to_person as "handToPerson"
     from rules where status = 'active' order by category, title`
+  // A guest's new case may follow a live workflow: the agent checks which one applies.
+  const candidates = wake.trigger.kind === 'guest_message' && !wake.run && stay && workflows !== 'off' ? await candidatesFor(tx, kase?.id ?? null) : []
+  const offered = typeof workflows === 'object' ? candidates.filter((w) => w.id === workflows.only) : candidates
   const strip = (job: AgentJob & { caseId: string }): AgentJob => {
     const { caseId, ...rest } = job
     void caseId
@@ -158,6 +179,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date): Promise<{ con
       })),
       rules,
       partners,
+      ...(offered.length ? { workflows: offered } : {}),
     },
   }
 }
@@ -244,26 +266,16 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
     lockId: wake.lockId ?? null,
     now: new Date(ctx.event.at),
   }
-  const colleagueHolds = Boolean(kase?.taken_over_by_id)
-  const tools = ctx.agent.tools
   const toolCtx: ToolCtx = { ...ctx, session }
 
-  for (const [i, call] of calls.entries()) {
-    const tool = tools.find((t) => t.name === call.name)
-    if (!tool) {
-      await note(toolCtx, 'agent_tool_refused', `Unknown tool ${call.name}`, { call: call.name })
-      continue
-    }
-    const args = tool.parameters.safeParse(call.args)
-    if (!args.success) {
-      await note(toolCtx, 'agent_tool_refused', `Refused ${call.name}: ${args.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`, { call: call.name })
-      continue
-    }
-    if (colleagueHolds && tool.whileColleagueHolds === 'suggest') {
-      await note(toolCtx, 'agent_suggested', `Agent suggests: ${call.name}`, { call: call.name, args: args.data as Record<string, unknown> })
-      continue
-    }
-    await tool.run(toolCtx, args.data as never, decision.fetched?.[i])
+  if (wake.run) {
+    await applyRun(toolCtx, { wake: { ...wake, run: wake.run }, calls, timedOut: decision.timedOut, fetched: decision.fetched, tools: decision.tools ?? [] })
+  } else {
+    // A guest without a case gets one opened properly first, also when the model skipped openCase.
+    const proposed: Planned[] = calls.map((call, i) => ({ call, fetched: decision.fetched?.[i] }))
+    const planned =
+      !kase && wake.trigger.kind === 'guest_message' ? await withCaseOpening(tx, proposed, wake.trigger.text, CORE_TOOL_NAMES) : proposed
+    await runCalls(toolCtx, planned.map((p) => p.call), decision.tools ?? ctx.agent.tools, planned.map((p) => p.fetched))
   }
   if (session.kase) await refreshCase(ctx, session.kase.id)
 }

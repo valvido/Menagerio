@@ -122,3 +122,37 @@ export function Select({ label, hideLabel, hint, error, className, style, option
     </FieldFrame>
   )
 }
+
+export type CheckboxProps = Omit<ComponentProps<'input'>, 'type' | 'children'> & {
+  /** What ticking it means, e.g. "I agree in writing". */
+  label: ReactNode
+}
+
+/** A checkbox with its label beside it; the whole label is the target. */
+export function Checkbox({ label, className, style, ...rest }: CheckboxProps) {
+  return (
+    <label className={cx('t-sm ui-check', className)} style={style}>
+      <input type="checkbox" {...rest} />
+      {label}
+    </label>
+  )
+}
+
+export type ChoiceCardProps = Omit<ComponentProps<'input'>, 'type' | 'children'> & {
+  label: ReactNode
+  /** A line under the label, e.g. the cost and whether it is within budget. */
+  note?: ReactNode
+}
+
+/** One option of a radio group (same `name`) as a whole card; the chosen one glows (attn). */
+export function ChoiceCard({ label, note, checked, className, style, ...rest }: ChoiceCardProps) {
+  return (
+    <label className={cx(checked ? 'attn' : 'card', 'ui-choice', className)} style={style}>
+      <input type="radio" checked={checked} {...rest} />
+      <span className="ui-choice-text">
+        <span style={{ fontWeight: 500 }}>{label}</span>
+        {note && <span className="t-sm sec">{note}</span>}
+      </span>
+    </label>
+  )
+}

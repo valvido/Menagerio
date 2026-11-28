@@ -2,6 +2,7 @@
 // teams") and the form to hand more work to a team. Props only.
 import { useState, type FormEvent } from 'react'
 import type { JobDraft } from '../../../domain/events'
+import { whereIsJob, type PlaceBook } from '../../../domain/places'
 import { teamLabel } from '../../../domain/teams'
 import { Avatar, Button, Display, JobStatusPill, Panel, Scope, Select, Tag, Text, Input } from '../../ui'
 import type { Person, Stay } from './data'
@@ -14,6 +15,8 @@ export type CaseJobsProps = {
   people: Map<string, Person>
   teams: Person[]
   stay: Stay | undefined
+  /** To say where each job is. */
+  places: PlaceBook
   now: Date
   canOpenJob: boolean
   busy: boolean
@@ -21,7 +24,7 @@ export type CaseJobsProps = {
   onOpenJob(job: JobDraft): Promise<boolean>
 }
 
-export function CaseJobs({ jobs, people, teams, stay, now, canOpenJob, busy, onOpenJob }: CaseJobsProps) {
+export function CaseJobs({ jobs, people, teams, stay, places, now, canOpenJob, busy, onOpenJob }: CaseJobsProps) {
   const [open, setOpen] = useState(false)
   return (
     <section aria-labelledby="case-jobs" className="adm-stack-8">
@@ -58,6 +61,9 @@ export function CaseJobs({ jobs, people, teams, stay, now, canOpenJob, busy, onO
                   <JobStatusPill status={j.status} overdue={isOverdue(j, now)} waitingFor={j.waiting_for} />
                 </div>
                 <span style={{ fontWeight: 500 }}>{j.title}</span>
+                <Text size="sm" tone="sec">
+                  {whereIsJob(j, places)}
+                </Text>
                 <div className="adm-between">
                   <Text size="sm" className="adm-row-8">
                     {holder ? (

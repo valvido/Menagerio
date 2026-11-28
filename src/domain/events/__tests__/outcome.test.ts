@@ -19,6 +19,10 @@ describe('what the sender sees of an outcome', () => {
     expect(outcomeForSender(outcome, guest)).toEqual({ ...outcome, drafts: [], handedToPerson: [] })
   })
 
+  it("a flat's owner gets only what changed and whether it was refused, never a guest's replies", () => {
+    expect(outcomeForSender(outcome, { kind: 'owner', personId: '7744564f62565b04b93a2314' })).toEqual({ ...outcome, replies: [], drafts: [], handedToPerson: [] })
+  })
+
   it('a colleague gets the whole outcome', () => {
     expect(outcomeForSender(outcome, aylin)).toEqual(outcome)
   })

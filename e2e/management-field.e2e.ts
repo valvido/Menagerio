@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { seedFieldJob, SOPHIE_WENDT } from './support/jobs.ts'
+import { JONAS_ALBRECHT, seedFieldJob, SOPHIE_WENDT } from './support/jobs.ts'
 
 // 1. Late arrival, and the door won't open (documentation/user-scenarios.md),
 // Sophie's part: the lock battery job on her field route. She marks I'm here
@@ -9,6 +9,7 @@ import { seedFieldJob, SOPHIE_WENDT } from './support/jobs.ts'
 
 const PASSWORD = 'menagerio-demo' // local demo accounts only, see supabase/seed_app.sql
 const LINDENHOF_STUDIO_11 = 'unt-04d1cfc2733a'
+const LINDENHOF_FRONT_BUILDING = 'bld-c4dd6b9eba2c'
 
 async function signInAsColleague(page: Page, email: string) {
   await page.goto('/login')
@@ -62,6 +63,33 @@ test.describe('1. Late arrival, and the door won’t open', () => {
       await page.getByRole('link', { name: 'Back to my jobs' }).click()
       await expect(card).toHaveCount(0)
       await expect(page.getByRole('region', { name: 'Done' }).getByRole('article', { name: `${job.jobId}: ${job.title}` })).toBeVisible()
+    })
+  })
+
+  test('Sophie opens the building job Jonas holds from the team board, and only reads it', async ({ page }) => {
+    // What can follow: the heating of the Lindenhof front building (S01) is Jonas's job.
+    const job = await seedFieldJob({
+      title: `Check the boiler room (${Date.now()})`,
+      buildingId: LINDENHOF_FRONT_BUILDING,
+      heldById: JONAS_ALBRECHT,
+      openedAt: '2026-11-28T18:30:00+01:00',
+      dueAt: '2026-11-28T23:30:00+01:00',
+    })
+
+    await test.step('on the team board, Jonas’s job opens its tracker', async () => {
+      await signInAsColleague(page, 'sophie.wendt@arbio.example')
+      await expect(page).toHaveURL(/\/management$/)
+      await page.goto('/management/team')
+      await page.getByRole('region', { name: 'Jonas Albrecht' }).getByRole('link', { name: `${job.jobId} ${job.title}` }).click()
+      await expect(page).toHaveURL(new RegExp(`/management/jobs/${job.jobId}$`))
+    })
+
+    await test.step('it says which building, by name, and offers Sophie nothing to change', async () => {
+      await expect(page.getByRole('heading', { name: job.title })).toBeVisible()
+      await expect(page.getByText('2 apartments in Lindenhof, front building')).toBeVisible()
+      await expect(page.getByText('Held by Jonas Albrecht')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Accept job' })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Write job report' })).toHaveCount(0)
     })
   })
 })
