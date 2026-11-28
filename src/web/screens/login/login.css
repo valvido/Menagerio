@@ -1,0 +1,13 @@
+/* Side by side on wide screens. Once the photo would wrap below the form (phones, small tablets), drop it: only the form shows. */
+.login-main {
+  max-width: 640px;
+}
+
+@media (max-width: 1000px) {
+  .login-main {
+    max-width: none;
+  }
+  .login-photo {
+    display: none !important;
+  }
+}

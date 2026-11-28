@@ -3,6 +3,7 @@ import { Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
 import { Button, Display, Glass, Input, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
 import loginPhoto from './login-photo.webp'
+import './login.css'
 
 type Mode = 'guest' | 'team'
 
@@ -48,9 +49,9 @@ export function LoginScreen() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexWrap: 'wrap' }}>
       <main
+        className="login-main"
         style={{
           flex: '1 1 460px',
-          maxWidth: 640,
           padding: 'clamp(20px, 5vw, 56px)',
           display: 'flex',
           flexDirection: 'column',
@@ -113,6 +114,7 @@ export function LoginScreen() {
       </main>
 
       <aside
+        className="login-photo"
         role="img"
         aria-label="Whitewashed apartment terrace under a blue sky"
         style={{
