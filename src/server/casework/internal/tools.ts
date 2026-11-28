@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { tool } from './tool.ts'
 import { describeCallForTimeline, type Controls } from '../../../domain/agents/index.ts'
+import { readAnswer } from '../../../domain/building/index.ts'
 import { decisionOptionsSchema, type JobDraft, type JobUpdate, type Refusal } from '../../../domain/events/index.ts'
 import type { Limits, Outcome } from '../../../domain/workflows/index.ts'
 import type { AgentContext, ToolCall, Trigger } from '../../agent/index.ts'
@@ -172,8 +173,10 @@ const reply = tool({
   async run(ctx, { text: body }) {
     const { session } = ctx
     // A lock's or an outside company's report never reaches the guest straight away: prices and internal
-    // details stay with colleagues, who can pass on what the guest needs.
-    if (!session.stay || session.trigger.kind === 'device' || session.trigger.kind === 'partner_report' || session.trigger.kind === 'job_timer') {
+    // details stay with colleagues, who can pass on what the guest needs. The building management's answer
+    // to our emergency email (package 22) is the exception: the guests are told when it should work again.
+    const buildingAnswer = session.trigger.kind === 'partner_report' && readAnswer(session.trigger.text) !== null
+    if (!session.stay || session.trigger.kind === 'device' || (session.trigger.kind === 'partner_report' && !buildingAnswer) || session.trigger.kind === 'job_timer') {
       return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
     }
     if (session.mode === 'draft' && session.kase) return writeDraft(ctx, session.kase, session.stay.reservationId, body)
