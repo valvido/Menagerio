@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { createAgentModel } from './agent/index.ts'
 import { createCalls } from './calls/index.ts'
-import { createCasework, type Casework } from './casework/index.ts'
+import { agentToolCatalog, createCasework, type Casework } from './casework/index.ts'
 import { fixedClock, systemClock } from './clock/index.ts'
 import { createDispatcher, dispatchFromEnv } from './dispatch/index.ts'
 import { doorTools } from './doors/index.ts'
@@ -13,6 +13,7 @@ import { createNight } from './night/index.ts'
 import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
+import { agentRoutes } from './routes/agents.ts'
 import { callRoutes } from './routes/calls.ts'
 import { eventRoutes } from './routes/events.ts'
 import { helpRoutes } from './routes/help.ts'
@@ -63,7 +64,8 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const partnerTools = [webLookupTool(lookup, { secrets: stayCodes(pg) })]
   // Locks: simulated over smart_locks until a real vendor's adapter replaces it.
   const locks = simulatedLocks({ store: databaseLockStore(pg), clock })
-  const handled = createCasework({ pg, model, tools: [...doorTools({ locks }), ...stayChangeTools(), ...partnerTools] })
+  const agentTools = [...doorTools({ locks }), ...stayChangeTools(), ...partnerTools]
+  const handled = createCasework({ pg, model, tools: agentTools })
   // casework.handle resolves after its transaction commits: then ship the new timeline rows to insights.
   const inner: Casework = { handle: (event) => handled.handle(event).finally(shipInsights) }
   // Live assist (package 15): a guest's voice turns ring a call and fill its transcript; Gemini translates, else a phrasebook.
@@ -116,6 +118,8 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', workflowTryRoutes({ db, pg, tryWorkflow: (input) => tryWorkflow({ pg }, input) }))
   app.route('/', playbookRoutes({ db, playbook }))
   app.route('/', workflowRoutes({ sessions, workflows, builder }))
+  // Agent control (admin): the agent's tools to switch; settings and controls are events.
+  app.route('/', agentRoutes({ sessions, tools: agentToolCatalog(agentTools) }))
   app.route('/', insightsRoutes({ sessions, insights, clock, onError: (e) => console.error('insights:', e) }))
   // For a scheduler (Supabase pg_cron, Vercel Cron Jobs or any cron), where nothing runs between requests.
   if (env.CRON_SECRET) app.route('/', timerRoutes({ tick, secret: env.CRON_SECRET }))

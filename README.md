@@ -114,9 +114,9 @@ One sign-in page sends each role to its own app. Everything updates live.
     <td width="25%"><img src="docs/screenshots/guest-requests.png" alt="Your requests: the late check-out, marked done"></td>
   </tr>
   <tr>
-    <td><b>Your stay.</b> Signed in with booking code and last name. The door code appears at check-in time, not before.</td>
+    <td><b>Your stay.</b> Signed in with booking code and last name. The door code appears at check-in time, not before. Stay, Chat and Requests sit in a small switch at the top; Arbio is one pill at the bottom: tap it to talk, or the round button to chat.</td>
     <td><b>Chat.</b> The agent answers in seconds; three dots show it is writing, and the header says so when it takes longer. System lines show what was really done.</td>
-    <td><b>Voice.</b> The same conversation, spoken. Typing and a person are one tap away.</td>
+    <td><b>Voice.</b> Arbio greets first, the mic already open. Only its current line is on screen; the transcript shows on request. Tap the orb to pause. <i>Talk to a person</i> appears only when it is not going well (asked for one, upset, the same thing twice, three turns without progress).</td>
     <td><b>Requests.</b> What is open and what is done, in the guest's words. Never internal notes.</td>
   </tr>
 </table>
@@ -148,6 +148,8 @@ One sign-in page sends each role to its own app. Everything updates live.
     <td><b>Sign in.</b> Guests with booking code and last name, colleagues with their work email. The role comes from the team. <i>Can't get in?</i> opens the agent without signing in.</td>
   </tr>
 </table>
+
+**Agents.** Everything the agent is doing, live, at `/admin/agents` (the agent card at the top of the sidebar). Guest Communication pauses one case or all of them, switches each agent (guest chat, voice, tickets, workflows) and each tool on, off or to *ask first*, with a limit per stay, approves or changes an action the agent holds, tells it what to do instead, undoes a job it opened, and with *Stop all* hands every case to people. Casework enforces each of these before the agent acts; a guest is never left without an answer (reply and hand to a person are never switched off).
 
 ### Management app, for Property Management in the field
 

@@ -9,6 +9,11 @@ export interface PhoneLayoutProps {
   footer?: ReactNode
   /** Bottom tab bar (management app: My jobs, Team, Cases). Leave out for the guest app. */
   tabs?: readonly NavEntry[]
+  /**
+   * main (default): the content scrolls inside the screen. page: the page itself scrolls, the header
+   * sticks to the top and the footer to the bottom, so a phone's browser bar can shrink (guest app).
+   */
+  scroll?: 'main' | 'page'
   children: ReactNode
 }
 
@@ -16,9 +21,9 @@ export interface PhoneLayoutProps {
  * One phone screen: header, scrolling content, optional footer and tab bar.
  * Fills a phone; on a wider screen it stays phone width in the middle.
  */
-export function PhoneLayout({ header, footer, tabs, children }: PhoneLayoutProps) {
+export function PhoneLayout({ header, footer, tabs, scroll = 'main', children }: PhoneLayoutProps) {
   return (
-    <div className="ui-phone">
+    <div className={scroll === 'page' ? 'ui-phone ui-phone-page' : 'ui-phone'}>
       {header && <header className="ui-phone-header">{header}</header>}
       <main className="ui-phone-main">{children}</main>
       {footer && <div className="ui-phone-footer">{footer}</div>}

@@ -78,13 +78,13 @@ async function openCase(ctx: Ctx<{ caseId: string } & EventOf<'staff.said' | 'st
 }
 
 /** Only Guest Communication talks to the guest (GLOSSARY: it stays responsible for the guest); Guest Experience and Property Management are refused. */
-async function mustTalkToGuests(ctx: Ctx) {
+export async function mustTalkToGuests(ctx: Ctx) {
   const colleague = colleagueOf(ctx)
   const [team] = await ctx.tx<{ name: string }[]>`select name from people where id = ${colleague.teamId} and type = 'Team'`
   if (!mayTalkToGuests(adminDeskOf(team?.name))) refuse('not_allowed', 'only Guest Communication talks to the guest')
 }
 
-const colleagueOf = (ctx: Ctx) => {
+export const colleagueOf = (ctx: Ctx) => {
   const actor = ctx.event.actor
   if (actor.kind !== 'colleague') return refuse('not_allowed', 'only a colleague can do this')
   return actor

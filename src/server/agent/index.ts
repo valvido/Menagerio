@@ -28,6 +28,8 @@ export type Trigger =
   | { kind: 'job_timer'; jobId: string; jobTitle: string; reason: 'overdue' | 'not_taken' }
   /** A workflow step's wait ran out (or the workflow ran too long), and the run goes on. */
   | { kind: 'workflow_timer'; stepTitle: string }
+  /** A colleague in Guest Communication told the agent what to do on the case (Agent control). */
+  | { kind: 'colleague_instruction'; text: string }
 
 export type AgentJob = {
   id: string
@@ -115,6 +117,11 @@ export type AgentContext = {
    * calls followWorkflow with its id and the workflow's steps do the rest.
    */
   workflows?: { id: string; name: string; topic: string; condition: string }[]
+  /**
+   * What colleagues in Guest Communication told the agent to do on this case,
+   * oldest first. They come before the Playbook's rules.
+   */
+  instructions?: { text: string; at: string }[]
   /** Set when the agent works one step of a workflow: what this step asks of it. Only that step's tools are offered. */
   step?: {
     workflow: string

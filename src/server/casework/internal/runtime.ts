@@ -18,6 +18,7 @@
 // and a person takes over once the run is older than handToPersonAfterMinutes.
 import { z } from 'zod'
 import type { JobUpdate } from '../../../domain/events/index.ts'
+import { describeCallForTimeline } from '../../../domain/agents/index.ts'
 import { STEP_TYPES, levelFor, next, outcomeLabel, toolsFor, type AgentLevel, type Outcome, type Step } from '../../../domain/workflows/index.ts'
 import type { AgentContext, ToolCall } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
@@ -26,6 +27,7 @@ import { AGENT } from './context.ts'
 import { appendStep, endRun, everRan, insertRun, liveWorkflows, park, runningRun, stepOf, type LoadedRun } from './run-store.ts'
 import { teamFor, type TeamRole } from './stay.ts'
 import { insertEvent } from './store.ts'
+import { gateFor, recordCall } from './control.ts'
 import { ensureCase, followRuleOnCase, handCaseToPerson, note, requestDone, runCalls, sayToGuest, tool, updateJobAsAgent, type Fetched, type StepResult, type Tool, type ToolCtx } from './tools.ts'
 
 /** A run moves through at most this many steps per event: a loop in a workflow hands the case to a person. */
@@ -213,7 +215,17 @@ async function runCodeStep(ctx: ToolCtx, run: LoadedRun, step: Step): Promise<St
     if (!t?.step) return { outcome: 'failed', summary: `${name} is not available here` }
     const parsed = t.parameters.safeParse(args)
     if (!parsed.success) return { outcome: 'failed', summary: `The step's fields do not fit ${name}` }
-    return t.step(ctx, parsed.data as never)
+    // Agent control holds for workflow steps too: a tool switched off or over its limit fails the step,
+    // and one that asks a person first cannot run on its own here.
+    const gate = await gateFor(ctx, name)
+    if (gate.do === 'refuse') {
+      await note(ctx, 'agent_tool_refused', `Refused ${name}: ${gate.why}`, { call: name, runId: run.id, stepId: step.id })
+      return { outcome: 'failed', summary: gate.why }
+    }
+    if (gate.do === 'hold') return { outcome: 'failed', summary: gate.why }
+    const result = await t.step(ctx, parsed.data as never)
+    if (result.outcome === 'worked') await recordCall(ctx, name, describeCallForTimeline(name, parsed.data), { call: name, args: parsed.data, runId: run.id, stepId: step.id })
+    return result
   }
   switch (step.type) {
     case 'tell_guest':

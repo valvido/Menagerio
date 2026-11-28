@@ -2,18 +2,19 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Route, Routes } from 'react-router'
 import { send } from '../../api'
 import { useSession } from '../../session'
-import type { NavEntry } from '../../ui'
 import { voice } from '../../voice'
 import { ChatScreen } from './ChatScreen'
 import { useGuestEvents, useMessages, useOffers, useRequests, useStay } from './data'
 import { HomeScreen } from './HomeScreen'
+import { GuestTopBar, type GuestSection } from './GuestTopBar'
+import './guest.css'
 import { createOutbox } from './outbox'
 import { RequestScreen, RequestsScreen } from './RequestScreen'
 import { VoiceScreen } from './VoiceScreen'
 
 /**
- * The guest app under /stay: Your stay, Chat and Requests, on the phone, and
- * Voice (a call with the agent). Loads the guest's data once and keeps it live for all of them.
+ * The guest app under /stay: Stay, Chat and Requests (a pill switch in the top bar), and
+ * Voice (talking to the agent, full screen). Loads the guest's data once and keeps it live for all of them.
  */
 export function StayScreen() {
   const { session } = useSession()
@@ -34,15 +35,17 @@ export function StayScreen() {
   useEffect(() => outbox.onDelivered(reloadMessages), [outbox, reloadMessages])
 
   const open = (requests.value ?? []).filter((r) => r.status !== 'resolved').length
-  const tabs: NavEntry[] = [
-    { to: '/stay', label: 'Your stay', icon: 'key', end: true },
-    { to: '/stay/chat', label: 'Chat', icon: 'chat' },
-    { to: '/stay/requests', label: 'Requests', icon: 'cases', count: open || undefined, countTone: 'hl' },
+  const sections: GuestSection[] = [
+    { to: '/stay', label: 'Stay', end: true },
+    { to: '/stay/chat', label: 'Chat' },
+    { to: '/stay/requests', label: 'Requests', count: open || undefined },
   ]
+  const guestName = stay.stay?.guestFirstName ?? null
+  const top = <GuestTopBar sections={sections} guestName={guestName} />
   const loadingRequests = requests.loading && !requests.value
   // Nothing to show and the load failed: say so, rather than "nothing open".
   const requestsFailed = !requests.loading && requests.value === undefined && requests.error !== null
-  const shared = { tabs, events: events.rows, requests: requests.value ?? [] }
+  const shared = { top, events: events.rows, requests: requests.value ?? [] }
   const requestProps = { ...shared, loading: loadingRequests, failed: requestsFailed, retry: requests.reload }
   // The guest's yes or no to an offer; null when it went through, otherwise why not.
   const answer = async (caseId: string, offerId: string, yes: boolean): Promise<string | null> => {
@@ -59,9 +62,9 @@ export function StayScreen() {
       <Route index element={<HomeScreen {...shared} stay={stay} />} />
       <Route
         path="chat"
-        element={<ChatScreen {...shared} messages={messages} outbox={outbox} pending={pending} guestName={stay.stay?.guestFirstName ?? null} />}
+        element={<ChatScreen {...shared} messages={messages} outbox={outbox} pending={pending} />}
       />
-      <Route path="voice" element={<VoiceScreen messages={messages} events={events.rows} outbox={outbox} pending={pending} voice={voice} />} />
+      <Route path="voice" element={<VoiceScreen messages={messages} events={events.rows} outbox={outbox} pending={pending} voice={voice} guestName={guestName} />} />
       <Route path="requests" element={<RequestsScreen {...requestProps} />} />
       <Route path="requests/:caseId" element={<RequestScreen {...requestProps} offers={offers.rows} answer={answer} />} />
     </Routes>

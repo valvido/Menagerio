@@ -2,6 +2,8 @@
 // parsed here and checked against the rules before anything is written.
 // Package 8 adds its door tools (unlock, backup key) through createCasework({ tools }).
 import { z } from 'zod'
+import { tool } from './tool.ts'
+import { describeCallForTimeline, type Controls } from '../../../domain/agents/index.ts'
 import { decisionOptionsSchema, type JobDraft, type JobUpdate, type Refusal } from '../../../domain/events/index.ts'
 import type { Limits, Outcome } from '../../../domain/workflows/index.ts'
 import type { AgentContext, ToolCall, Trigger } from '../../agent/index.ts'
@@ -9,6 +11,7 @@ import type { Tx } from '../../postgres/index.ts'
 import { AGENT, type Ctx } from './context.ts'
 import { offerDecision as offerDecisionRule } from '../../../domain/jobs/index.ts'
 import { createJob, linkJob, lockJob, openCasesOf, refreshCase, updateJob } from './jobs.ts'
+import { gateFor, holdCall, recordCall } from './control.ts'
 import { endRunningRun } from './run-store.ts'
 import type { Stay, TeamRole } from './stay.ts'
 import { teamFor } from './stay.ts'
@@ -34,7 +37,17 @@ export type AgentSession = {
   now: Date
   /** Set while a workflow run acts: its limits hold for every tool, whatever the model says. */
   run?: { id: string; limits: Limits }
+  /** What Guest Communication lets the agent do right now (agent control), read in this transaction. */
+  controls: Controls
+  /**
+   * How many calls of this decision were refused or only suggested so far,
+   * and the latest such line: a call that ends up so did not act.
+   */
+  declined?: { count: number; last: string }
 }
+
+/** What a call that ran left to undo: the job it opened (cancelled on undo). */
+export type Ran = { undo?: { jobId: string } }
 
 /** How a tool did as a workflow step. */
 export type StepResult = { outcome: Outcome; summary?: string; jobId?: string }
@@ -60,7 +73,8 @@ export type Tool<A = never> = {
    * ready to open with one click (Live assist, package 15).
    */
   suggest?(ctx: ToolCtx, args: A): Promise<Record<string, unknown>>
-  run(ctx: ToolCtx, args: A, fetched?: Fetched): Promise<void>
+  /** Runs the call. May answer what it left to undo (openJob: the job it opened). */
+  run(ctx: ToolCtx, args: A, fetched?: Fetched): Promise<void | Ran>
   /**
    * The tool as a workflow step (open a job, unlock a door…): does only this,
    * with no follow-up of its own, and answers how it went. The workflow's
@@ -74,8 +88,7 @@ export type Tool<A = never> = {
 /** What a tool's fetch answered before the apply transaction. */
 export type Fetched = { ok: true; value: unknown } | { ok: false; error: string }
 
-/** A tool, with its argument type checked against its parameters. */
-export const tool = <A>(t: Tool<A>): Tool => t as unknown as Tool
+export { tool } from './tool.ts'
 
 const text = z.string().trim().min(1).max(4000)
 const urgency = z.enum(['urgent', 'high', 'medium', 'low'])
@@ -124,6 +137,7 @@ export function shorten(value: string, max = 80): string {
 
 /** Records on the timeline what the agent wanted to do but did not, and why. */
 export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_refused' | 'web_lookup', summary: string, data: Record<string, unknown>) {
+  if (kind !== 'web_lookup') ctx.session.declined = { count: (ctx.session.declined?.count ?? 0) + 1, last: summary }
   const caseId = ctx.session.kase?.id
   if (!caseId) return
   await insertEvent(ctx.tx, { caseId, kind, actor: AGENT, visibility: 'internal', summary, data }, ctx.stamp())
@@ -263,8 +277,8 @@ async function jobFor(ctx: ToolCtx, args: OpenJobArgs, kase: CaseRow | null, sta
   return { draft, caseIds, others }
 }
 
-/** Opens the job (or links the building's open one); answers its id, or null when there is no stay. */
-async function openJobFor(ctx: ToolCtx, args: OpenJobArgs): Promise<string | null> {
+/** Opens the job (or links the building's open one); answers its id and whether it is new, or null when there is no stay. */
+async function openJobFor(ctx: ToolCtx, args: OpenJobArgs): Promise<{ id: string; created: boolean; shared?: boolean } | null> {
   const { session } = ctx
   const stay = session.stay
   if (!stay) return null
@@ -284,13 +298,13 @@ async function openJobFor(ctx: ToolCtx, args: OpenJobArgs): Promise<string | nul
       await insertEvent(ctx.tx, { jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'internal', summary: `Linked ${caseIds.join(', ')}`, data: { caseIds } }, ctx.stamp())
       if (guestLine) await insertEvent(ctx.tx, { caseId: guestLine.caseId, jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'guest', guestLine: guestLine.text }, ctx.stamp())
       for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
-      return open.id
+      return { id: open.id, created: false }
     }
   }
   const jobId = await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine, data: session.lockId ? { lockId: session.lockId } : undefined })
   // Other guests' cases now have open work too. A case another event holds right now works its status out itself.
   for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
-  return jobId
+  return { id: jobId, created: true, shared: others.length > 0 }
 }
 
 const openJob = tool({
@@ -307,11 +321,13 @@ const openJob = tool({
     return { job: draft, caseIds }
   },
   async run(ctx, args) {
-    await openJobFor(ctx, args)
+    const job = await openJobFor(ctx, args)
+    // Only a job this call opened for this case alone can be undone: a job that also serves other guests' cases stays.
+    return job?.created && !job.shared ? { undo: { jobId: job.id } } : undefined
   },
   async step(ctx, args) {
-    const jobId = await openJobFor(ctx, args)
-    return jobId ? { outcome: 'worked', jobId, summary: `Opened ${jobId}` } : { outcome: 'failed', summary: 'No stay to open a job for' }
+    const job = await openJobFor(ctx, args)
+    return job ? { outcome: 'worked', jobId: job.id, summary: `Opened ${job.id}` } : { outcome: 'failed', summary: 'No stay to open a job for' }
   },
 })
 
@@ -496,7 +512,7 @@ const resolveCase = tool({
 export const sayToGuest = (ctx: ToolCtx, text: string) => reply.run(ctx, { text } as never)
 
 /** Hands the case to a person in Guest Communication (Needs you), with the handover note. */
-export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | 'agent_unsure' | 'rule'; note: string; draft?: string }) =>
+export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | 'agent_unsure' | 'rule' | 'agent_off'; note: string; draft?: string }) =>
   handToPerson.run(ctx, args as never)
 
 /**
@@ -535,9 +551,12 @@ export const openJobAsAgent = async (
 /**
  * Runs the calls the model proposed, in order, each only after its arguments
  * parse: an unknown tool, a tool not in `tools` or bad arguments go on the
- * timeline as refused. While a colleague holds the conversation, tools that
- * change work are only suggested. `fetched[i]` is what call i's tool fetched
- * before the transaction (fetchFor).
+ * timeline as refused. Then agent control: a tool switched off or over its
+ * limit per stay is refused, one set to ask first is held for a person
+ * (agent_held_actions). While a colleague holds the conversation, tools that
+ * change work are only suggested. Each call that ran is recorded on the
+ * timeline (agent_called), with what it left to undo. `fetched[i]` is what
+ * call i's tool fetched before the transaction (fetchFor).
  */
 export async function runCalls(ctx: ToolCtx, calls: ToolCall[], tools: Tool[], fetched?: (Fetched | undefined)[]) {
   const colleagueHolds = Boolean(ctx.session.kase?.taken_over_by_id)
@@ -552,14 +571,40 @@ export async function runCalls(ctx: ToolCtx, calls: ToolCall[], tools: Tool[], f
       await note(ctx, 'agent_tool_refused', `Refused ${call.name}: ${args.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`, { call: call.name })
       continue
     }
+    const gate = await gateFor(ctx, tool.name)
+    if (gate.do === 'refuse') {
+      await note(ctx, 'agent_tool_refused', `Refused ${call.name}: ${gate.why}`, { call: call.name, args: args.data as Record<string, unknown> })
+      continue
+    }
     if (colleagueHolds && tool.whileColleagueHolds === 'suggest') {
       const more = tool.suggest ? await tool.suggest(ctx, args.data as never) : {}
       await note(ctx, 'agent_suggested', `Agent suggests: ${call.name}`, { call: call.name, args: args.data as Record<string, unknown>, ...more })
       continue
     }
-    await tool.run(ctx, args.data as never, fetched?.[i])
+    if (gate.do === 'hold') {
+      // A call is held on its case; without one (a lock report) there is nobody to show it to.
+      if (!(await holdCall(ctx, tool.name, args.data as Record<string, unknown>, gate.why))) {
+        await note(ctx, 'agent_tool_refused', `Refused ${call.name}: ${gate.why}, and there is no case to hold it on`, { call: call.name })
+      }
+      continue
+    }
+    await runAndRecord(ctx, tool, args.data, fetched?.[i])
     if (tool.endsDecision) return
   }
+}
+
+/**
+ * Runs one checked call and records it on the timeline (agent_called), unless
+ * the tool refused it or only suggested it itself. Answers whether it acted,
+ * or the line the tool refused it with.
+ */
+export async function runAndRecord(ctx: ToolCtx, tool: Tool, args: unknown, fetched?: Fetched, more: Record<string, unknown> = {}): Promise<{ acted: true } | { acted: false; why: string }> {
+  const before = ctx.session.declined?.count ?? 0
+  const ran = await tool.run(ctx, args as never, fetched)
+  const declined = ctx.session.declined
+  if (declined && declined.count > before) return { acted: false, why: declined.last }
+  await recordCall(ctx, tool.name, describeCallForTimeline(tool.name, args), { call: tool.name, args, ...(ran?.undo ? { undo: ran.undo } : {}), ...more })
+  return { acted: true }
 }
 
 /** The agent's own tools. Door tools come from package 8, followWorkflow from the workflow runtime. */

@@ -6,10 +6,13 @@
 //      model decides with no transaction open;
 //   3. apply takes the locks again, looks at the case as it is now (a
 //      colleague may have taken over meanwhile) and runs each checked call.
+import { whyOff } from '../../../domain/agents/index.ts'
 import type { Outcome } from '../../../domain/workflows/index.ts'
 import type { AgentContext, AgentJob, ToolCall, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import type { Ctx } from './context.ts'
+import { loadControls } from './control.ts'
+import { whenOff } from './supervision.ts'
 import { refreshCase } from './jobs.ts'
 import { knowledgeFor } from './knowledge.ts'
 import { loadStay, partnersIn } from './stay.ts'
@@ -57,7 +60,23 @@ export function wakeAgent(ctx: Ctx, wake: AgentWake) {
  * tool fetched before apply. `tools`: the tools it was offered (a workflow
  * step gets only its own). `timedOut`: the model ran past the step's time budget.
  */
-export type AgentDecision = { wake: AgentWake; calls: ToolCall[]; partnerIds: string[]; fetched?: (Fetched | undefined)[]; tools?: Tool[]; timedOut?: boolean }
+export type AgentDecision = {
+  wake: AgentWake
+  calls: ToolCall[]
+  partnerIds: string[]
+  fetched?: (Fetched | undefined)[]
+  tools?: Tool[]
+  timedOut?: boolean
+  /** Agent control kept the model from deciding: why (paused on the case, all off, this agent off). */
+  off?: string
+}
+
+/** What agent control needs to know about a wake (src/domain/agents whyOff). */
+export const wakingOf = (wake: AgentWake) => ({
+  trigger: wake.trigger.kind,
+  ...(wake.trigger.kind === 'guest_message' ? { channel: wake.trigger.channel } : {}),
+  run: Boolean(wake.run),
+})
 
 /**
  * Runs the tools' fetch for a decision's calls, with no transaction open: once
@@ -158,6 +177,15 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
         order by c.created_at`
     : []
   const jobs = await jobsOf(tx, [...(kase ? [kase.id] : []), ...nearbyCases.map((c) => c.caseId)])
+  const instructions = kase
+    ? (
+        await tx<{ text: string; at: Date }[]>`
+          select data ->> 'text' as text, occurred_at as at from events
+          where case_id = ${kase.id} and kind = 'agent_told' order by occurred_at desc limit 5`
+      )
+        .reverse()
+        .map((i) => ({ text: i.text, at: new Date(i.at).toISOString() }))
+    : []
   const rules = await tx<AgentContext['rules']>`
     select id::text, category::text, title, applies_when as "appliesWhen", agent_does as "agentDoes",
            tell_guest as "tellGuest", hand_to_person as "handToPerson"
@@ -191,6 +219,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
       partners,
       ...(knowledge ? { knowledge } : {}),
       ...(offered.length ? { workflows: offered } : {}),
+      ...(instructions.length ? { instructions } : {}),
     },
   }
 }
@@ -276,10 +305,15 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
     partnerIds: decision.partnerIds,
     lockId: wake.lockId ?? null,
     now: new Date(ctx.event.at),
+    // Read again here: a colleague may have paused the agent or switched a tool while the model thought.
+    controls: await loadControls(tx, kase?.id ?? null, { beforeActing: true }),
   }
   const toolCtx: ToolCtx = { ...ctx, session }
 
-  if (wake.run) {
+  const off = decision.off ?? whyOff(session.controls, wakingOf(wake))
+  if (off) {
+    await whenOff(toolCtx, off)
+  } else if (wake.run) {
     await applyRun(toolCtx, { wake: { ...wake, run: wake.run }, calls, timedOut: decision.timedOut, fetched: decision.fetched, tools: decision.tools ?? [] })
   } else {
     // A guest without a case gets one opened properly first, also when the model skipped openCase.

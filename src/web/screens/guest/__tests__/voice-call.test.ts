@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MessageRow } from '../chat.ts'
-import { callReducer, initialCall, orbFor, wantsMic, type CallEvent, type CallState } from '../voice-call.ts'
+import { callReducer, GREETING_ID, initialCall, orbFor, wantsMic, type CallEvent, type CallState } from '../voice-call.ts'
 
 const msg = (id: string, author_kind: MessageRow['author_kind'], body: string, extra: Partial<MessageRow> = {}): MessageRow => ({
   id,
@@ -94,17 +94,11 @@ describe('falling back to typing', () => {
     expect({ mode: s.mode, canSpeak: s.canSpeak, speaking: s.speaking, orb: orbFor(s, false) }).toEqual({ mode: 'typed', canSpeak: false, speaking: null, orb: 'idle' })
   })
 
-  it('a mic that opens after the guest chose to type stays closed', () => {
-    const s = play([{ type: 'typeInstead' }, { type: 'listening' }])
-    expect({ mode: s.mode, mic: wantsMic(s) }).toEqual({ mode: 'typed', mic: false })
-  })
-
-  it('a guest who chose to type, or whose connection dropped, can talk again; without a mic or a key, not', () => {
-    const chose = play([{ type: 'typeInstead' }, { type: 'talkInstead' }], listening)
+  it('a guest whose connection dropped can talk again; without a mic or a key, not', () => {
     const dropped = play([{ type: 'fellBack', reason: 'unavailable' }, { type: 'talkInstead' }], listening)
     const noMic = play([{ type: 'fellBack', reason: 'no_mic' }, { type: 'talkInstead' }], listening)
     const off = play([{ type: 'fellBack', reason: 'off' }, { type: 'talkInstead' }], listening)
-    expect([wantsMic(chose), [wantsMic(dropped), dropped.canSpeak], wantsMic(noMic), wantsMic(off)]).toEqual([true, [true, true], false, false])
+    expect([[wantsMic(dropped), dropped.canSpeak], wantsMic(noMic), wantsMic(off)]).toEqual([[true, true], false, false])
   })
 
   it('when speaking fails the conversation goes on in silence', () => {
@@ -113,10 +107,39 @@ describe('falling back to typing', () => {
   })
 })
 
-describe('muting', () => {
-  it('closes the mic and forgets the half-heard words; unmuting listens again', () => {
-    const muted = play([{ type: 'partial', text: 'The hea' }, { type: 'muted', muted: true }], listening)
-    const unmuted = play([{ type: 'muted', muted: false }], muted)
-    expect([wantsMic(muted), muted.heard, orbFor(muted, false), wantsMic(unmuted)]).toEqual([false, '', 'idle', true])
+describe('pausing', () => {
+  it('closes the mic, stops Arbio mid-sentence and forgets the half-heard words; tapping again listens again', () => {
+    const talking = play([{ type: 'messages', rows: [EARLIER, REPLY, COLLEAGUE], loading: false }, { type: 'partial', text: 'The hea' }], listening)
+    const paused = play([{ type: 'paused', paused: true }], talking)
+    const resumed = play([{ type: 'paused', paused: false }], paused)
+    expect({
+      paused: { mic: wantsMic(paused), heard: paused.heard, speaking: paused.speaking, queue: paused.queue, orb: orbFor(paused, false) },
+      resumed: { mic: wantsMic(resumed), orb: orbFor(resumed, false) },
+    }).toEqual({ paused: { mic: false, heard: '', speaking: null, queue: [], orb: 'idle' }, resumed: { mic: true, orb: 'listen' } })
+  })
+})
+
+describe('a reply while paused', () => {
+  it('is not spoken, and the orb stays paused; it is not read out after resuming either', () => {
+    const paused = play([{ type: 'paused', paused: true }, { type: 'messages', rows: [EARLIER, REPLY], loading: false }], listening)
+    const resumed = play([{ type: 'paused', paused: false }], paused)
+    expect({ speaking: paused.speaking, queue: paused.queue, orb: orbFor(paused, false), afterResume: resumed.speaking }).toEqual({
+      speaking: null,
+      queue: [],
+      orb: 'idle',
+      afterResume: null,
+    })
+  })
+})
+
+describe('Arbio speaks first', () => {
+  it('greets once as the call opens, before any reply', () => {
+    const s = play([{ type: 'greet', text: 'Hi Carlos' }, { type: 'greet', text: 'Hi Carlos' }, { type: 'messages', rows: [EARLIER], loading: false }, { type: 'messages', rows: [EARLIER, REPLY], loading: false }])
+    expect({ speaking: s.speaking, queue: s.queue.map((r) => r.id) }).toEqual({ speaking: { id: GREETING_ID, text: 'Hi Carlos' }, queue: ['m2'] })
+  })
+
+  it('without voice the greeting is not spoken', () => {
+    const s = play([{ type: 'fellBack', reason: 'off' }, { type: 'greet', text: 'Hi Carlos' }])
+    expect({ speaking: s.speaking, greeted: s.greeted }).toEqual({ speaking: null, greeted: true })
   })
 })

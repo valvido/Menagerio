@@ -418,6 +418,9 @@ export const scriptedModel: AgentModel = {
     switch (trigger.kind) {
       case 'workflow_timer':
         return []
+      // Without a model the agent cannot read a colleague's words; it takes them into account next time Gemini decides.
+      case 'colleague_instruction':
+        return []
       case 'guest_message':
         return guestMessage(context, trigger.text, tools)
       case 'job_update':

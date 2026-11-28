@@ -1,11 +1,12 @@
-import { useState, type CSSProperties } from 'react'
-import { useParams } from 'react-router'
-import { Attn, Button, ButtonLink, Card, Display, Icon, Mono, PhoneLayout, Pill, TagBrand, Text, type NavEntry } from '../../ui'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router'
+import { Attn, Button, ButtonLink, Card, Display, Mono, PhoneLayout, Pill, TagBrand, Text } from '../../ui'
 import { eventsOf, latestLine, openOfferOn, requestStatus, requestSteps, sortRequests, type OfferRow, type RequestEvent, type RequestRow, type RequestStep } from './requests'
 import { dayLabel, timeLabel } from './stay'
 
 type Props = {
-  tabs: NavEntry[]
+  /** The guest app's top bar. */
+  top: ReactNode
   requests: RequestRow[]
   events: RequestEvent[]
   loading: boolean
@@ -29,11 +30,11 @@ function LoadFailed({ retry }: { retry: () => void }) {
 const column: CSSProperties = { display: 'flex', flexDirection: 'column' }
 
 /** All the guest's requests, open ones first. With one open request, its status opens straight away. */
-export function RequestsScreen({ tabs, requests, events, loading, failed, retry }: Props) {
+export function RequestsScreen({ top, requests, events, loading, failed, retry }: Props) {
   const sorted = sortRequests(requests)
   return (
-    <PhoneLayout tabs={tabs}>
-      <div style={{ padding: 16, ...column, gap: 16 }}>
+    <PhoneLayout scroll="page" header={top}>
+      <div style={{ padding: '8px 16px 16px', ...column, gap: 16 }}>
         <Display size={32} as="h1">
           Your requests
         </Display>
@@ -86,24 +87,26 @@ type OfferProps = {
 }
 
 /** One request's status: where it stands, the one offer to answer if there is one, and every update since the guest told us. */
-export function RequestScreen({ tabs, requests, events, loading, failed, retry, offers = [], answer }: Props & OfferProps) {
+export function RequestScreen({ top, requests, events, loading, failed, retry, offers = [], answer }: Props & OfferProps) {
   const { caseId } = useParams()
   const request = requests.find((r) => r.id === caseId)
 
-  const header = (
-    <div style={{ padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <ButtonLink to="/stay/requests" icon={<Icon name="back" />} label="All requests" style={{ borderRadius: '50%' }} />
+  const where = (
+    <div style={{ padding: '8px 16px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
       <Mono size="sm" className="muted">
         Request {caseId}
       </Mono>
-      <span style={{ width: 40 }} />
+      <Link to="/stay/requests" className="t-sm muted" style={{ textDecoration: 'none' }}>
+        All requests
+      </Link>
     </div>
   )
 
   if (!request) {
     return (
-      <PhoneLayout tabs={tabs} header={header}>
-        <div style={{ padding: 16 }}>
+      <PhoneLayout scroll="page" header={top}>
+        {where}
+        <div style={{ padding: '0 16px 16px' }}>
           {failed ? (
             <LoadFailed retry={retry} />
           ) : (
@@ -122,7 +125,8 @@ export function RequestScreen({ tabs, requests, events, loading, failed, retry, 
   const now = steps.find((s) => s.state === 'now')
 
   return (
-    <PhoneLayout tabs={tabs} header={header}>
+    <PhoneLayout scroll="page" header={top}>
+      {where}
       <div style={{ padding: '0 16px 16px', ...column, gap: 16, flex: 1 }}>
         <Attn style={{ padding: 20, ...column, gap: 8 }}>
           <TagBrand style={{ alignSelf: 'flex-start' }}>{status.label}</TagBrand>

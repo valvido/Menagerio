@@ -39,6 +39,7 @@ test.describe('Signing in', () => {
     })
 
     await test.step('after signing out he is back at sign in', async () => {
+      await page.getByRole('button', { name: 'Account and sign out' }).click()
       await page.getByRole('button', { name: 'Sign out' }).click()
       await expect(page).toHaveURL(/\/login$/)
     })

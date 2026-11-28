@@ -36,7 +36,8 @@ describe('the agent proposes, casework checks', () => {
         const outcome = await casework.handle(said(ANNA, 'The neighbours are loud.'))
         const caseId = outcome.changed.cases[0]
         expect({ replies: outcome.replies.map((r) => r.text), jobs: outcome.changed.jobs }).toEqual({ replies: ['We are on it.'], jobs: [] })
-        expect((await timeline(pg, caseId)).map((e) => e.kind)).toEqual(['case_opened', 'agent_tool_refused', 'agent_tool_refused'])
+        // agent_called: the agent's record of each call that ran (openCase, reply), for Agent control.
+        expect((await timeline(pg, caseId)).map((e) => e.kind)).toEqual(['case_opened', 'agent_called', 'agent_tool_refused', 'agent_tool_refused', 'agent_called'])
       },
     ),
   )
