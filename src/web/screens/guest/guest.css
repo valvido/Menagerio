@@ -25,6 +25,9 @@
 .ar .guest-voice { min-height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
 .ar .guest-voice-line { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -0.02em; }
 .ar .guest-voice-line.past { color: var(--text-muted); }
+/* Arbio is working on an answer: a large, slowly breathing word, so the guest does not press again. */
+.ar .guest-voice-thinking { text-align: center; color: var(--text-secondary); animation: guest-voice-hint 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ar .guest-voice-thinking { animation: none; } }
 /* The guest went quiet: tapping the orb sends what they said. */
 .ar .guest-voice-hint { color: var(--text-default); animation: guest-voice-hint 1.6s ease-in-out infinite; }
 @keyframes guest-voice-hint { 50% { opacity: 0.55; } }
