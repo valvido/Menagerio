@@ -164,4 +164,50 @@ test.describe('2. The heating stops on a cold Saturday', () => {
       await expect(await heatingRequest(anna)).toContainText('Your request is resolved.')
     })
   })
+
+  test('Anna asks for a person on a call; Marek answers in Live assist, sees her words translated, opens the job the copilot proposes, and the summary goes on her case', async ({ browser, request }) => {
+    test.setTimeout(90_000)
+    await world.reset(request)
+    const marek = await signedIn(browser, 'marek')
+
+    await test.step('14:05 Anna, talking to Arbio by voice in Polish, asks for a person: the call rings in Live assist', async () => {
+      await world.playUntil(request, '14:05', 'S01')
+      await expect(marek.getByRole('link', { name: /Live assist/ })).toContainText('●')
+      await marek.getByRole('link', { name: /Live assist/ }).click()
+      await expect(marek.getByRole('heading', { name: 'Anna Zielińska' })).toBeVisible()
+      await expect(marek.getByText('Polish → English', { exact: false })).toBeVisible()
+      await expect(marek.getByRole('list', { name: 'Transcript' })).toContainText('I would like to talk to someone from your team, a real person.')
+    })
+
+    await test.step('Marek answers; Anna says the bedroom is cold, and he reads it in English', async () => {
+      await marek.getByRole('button', { name: 'Answer' }).click()
+      await expect(marek.getByRole('button', { name: 'End call' })).toBeVisible()
+      await world.playUntil(request, '14:06', 'S01')
+      await expect(marek.getByRole('list', { name: 'Transcript' })).toContainText('The bedroom under the roof is very cold')
+    })
+
+    await test.step('the copilot suggests what to say, the playbook step, its tags and a job for Property Management', async () => {
+      await expect(marek.getByRole('region', { name: 'Say next' })).toContainText('second heater')
+      await expect(marek.getByRole('list', { name: 'Tags' })).toContainText('Heating failure')
+      const proposal = marek.getByRole('region', { name: 'Hand to teams' }).getByRole('listitem', { name: /Bring a second electric heater/ })
+      await expect(proposal).toContainText('Property Management Berlin')
+
+      await test.step('one click opens the job it proposes', async () => {
+        await proposal.getByRole('button', { name: 'Hand over' }).click()
+        await expect(proposal).toContainText('Handed ✓')
+      })
+    })
+
+    await test.step('Marek says the suggestion; it reaches Anna in her conversation', async () => {
+      await marek.getByRole('region', { name: 'Say next' }).getByRole('button', { name: 'Copy to chat' }).click()
+      await expect(marek.getByRole('list', { name: 'Transcript' }).getByRole('listitem').filter({ hasText: /^You/ })).toContainText('second heater')
+    })
+
+    await test.step('done when: ending the call puts the summary on Anna\'s case', async () => {
+      await marek.getByRole('button', { name: 'End call' }).click()
+      await expect(marek.getByRole('status').filter({ hasText: 'The call ended' })).toBeVisible()
+      await marek.getByRole('link', { name: 'Open the case' }).click()
+      await expect(marek.getByRole('region', { name: 'Conversation' })).toContainText(/Call with Anna, \d+ min/)
+    })
+  })
 })
