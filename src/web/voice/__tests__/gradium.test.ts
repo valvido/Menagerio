@@ -17,7 +17,10 @@ class FakeSocket implements SocketLike {
   onmessage: ((event: { data: unknown }) => void) | null = null
   onerror: (() => void) | null = null
   onclose: (() => void) | null = null
-  constructor(readonly url: string) {}
+  readonly url: string
+  constructor(url: string) {
+    this.url = url
+  }
   send(data: string) {
     this.sent.push(JSON.parse(data))
   }
