@@ -79,6 +79,121 @@ export type Database = {
           },
         ]
       }
+      agent_held_actions: {
+        Row: {
+          args: Json
+          case_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by_id: string | null
+          id: string
+          status: Database["public"]["Enums"]["held_action_status"]
+          tool: string
+          wake: Json
+          why: string
+        }
+        Insert: {
+          args: Json
+          case_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by_id?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["held_action_status"]
+          tool: string
+          wake: Json
+          why: string
+        }
+        Update: {
+          args?: Json
+          case_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by_id?: string | null
+          id?: string
+          status?: Database["public"]["Enums"]["held_action_status"]
+          tool?: string
+          wake?: Json
+          why?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_held_actions_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_held_actions_decided_by_id_fkey"
+            columns: ["decided_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_switches: {
+        Row: {
+          agent: string
+          changed_at: string
+          changed_by_id: string | null
+          is_on: boolean
+        }
+        Insert: {
+          agent: string
+          changed_at?: string
+          changed_by_id?: string | null
+          is_on?: boolean
+        }
+        Update: {
+          agent?: string
+          changed_at?: string
+          changed_by_id?: string | null
+          is_on?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_switches_changed_by_id_fkey"
+            columns: ["changed_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_tools: {
+        Row: {
+          changed_at: string
+          changed_by_id: string | null
+          max_per_stay: number | null
+          mode: Database["public"]["Enums"]["agent_tool_mode"]
+          tool: string
+        }
+        Insert: {
+          changed_at?: string
+          changed_by_id?: string | null
+          max_per_stay?: number | null
+          mode?: Database["public"]["Enums"]["agent_tool_mode"]
+          tool: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by_id?: string | null
+          max_per_stay?: number | null
+          mode?: Database["public"]["Enums"]["agent_tool_mode"]
+          tool?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_tools_changed_by_id_fkey"
+            columns: ["changed_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_voices: {
         Row: {
           body: string
@@ -265,6 +380,9 @@ export type Database = {
       }
       cases: {
         Row: {
+          agent_level: Database["public"]["Enums"]["agent_level"] | null
+          agent_paused_at: string | null
+          agent_paused_by_id: string | null
           created_at: string
           guest_confirmed_at: string | null
           guest_title: string | null
@@ -284,6 +402,9 @@ export type Database = {
           urgency: Database["public"]["Enums"]["urgency"]
         }
         Insert: {
+          agent_level?: Database["public"]["Enums"]["agent_level"] | null
+          agent_paused_at?: string | null
+          agent_paused_by_id?: string | null
           created_at?: string
           guest_confirmed_at?: string | null
           guest_title?: string | null
@@ -303,6 +424,9 @@ export type Database = {
           urgency: Database["public"]["Enums"]["urgency"]
         }
         Update: {
+          agent_level?: Database["public"]["Enums"]["agent_level"] | null
+          agent_paused_at?: string | null
+          agent_paused_by_id?: string | null
           created_at?: string
           guest_confirmed_at?: string | null
           guest_title?: string | null
@@ -322,6 +446,13 @@ export type Database = {
           urgency?: Database["public"]["Enums"]["urgency"]
         }
         Relationships: [
+          {
+            foreignKeyName: "cases_agent_paused_by_id_fkey"
+            columns: ["agent_paused_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cases_reservation_resource_id_fkey"
             columns: ["reservation_resource_id"]
@@ -1623,9 +1754,11 @@ export type Database = {
         | "system"
         | "owner"
       agent_level: "fast" | "balanced" | "careful"
+      agent_tool_mode: "on" | "ask" | "off"
       call_status: "ringing" | "live" | "ended"
       case_status: "needs_you" | "in_progress" | "waiting_on_guest" | "resolved"
       draft_status: "open" | "sent" | "dismissed"
+      held_action_status: "held" | "approved" | "dismissed"
       job_kind: "repair" | "check" | "cleaning" | "bring_item" | "move"
       job_outcome:
         | "fixed_on_site"
@@ -1647,6 +1780,7 @@ export type Database = {
         | "agent_unsure"
         | "rule"
         | "unverified_contact"
+        | "agent_off"
       notification_channel: "sms" | "email"
       notification_status: "pending" | "sent" | "failed"
       offer_kind: "move" | "hotel" | "refund"
@@ -1803,9 +1937,11 @@ export const Constants = {
     Enums: {
       actor_kind: ["guest", "agent", "colleague", "partner", "system", "owner"],
       agent_level: ["fast", "balanced", "careful"],
+      agent_tool_mode: ["on", "ask", "off"],
       call_status: ["ringing", "live", "ended"],
       case_status: ["needs_you", "in_progress", "waiting_on_guest", "resolved"],
       draft_status: ["open", "sent", "dismissed"],
+      held_action_status: ["held", "approved", "dismissed"],
       job_kind: ["repair", "check", "cleaning", "bring_item", "move"],
       job_outcome: [
         "fixed_on_site",
@@ -1829,6 +1965,7 @@ export const Constants = {
         "agent_unsure",
         "rule",
         "unverified_contact",
+        "agent_off",
       ],
       notification_channel: ["sms", "email"],
       notification_status: ["pending", "sent", "failed"],
