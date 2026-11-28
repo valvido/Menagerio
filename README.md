@@ -309,6 +309,7 @@ Everything goes through `/api`. Every call but `health`, `clock` and the schedul
 | `GET /api/stay` | The signed-in guest's own stay: dates, door codes from check-in time, wifi, check-in steps |
 | `POST /api/rules/:id/approve` · `/reject` | Guest Communication decides a learned Playbook rule |
 | `GET /api/world` · `POST /api/world/next` · `/play` · `/reset` | The world player, admin only, and only with `WORLD=on` |
+| `GET /api/autopilot` · `POST /api/autopilot/run` · `/stop` | The demo autopilot behind **Play a demo**: only on the local server with `WORLD=on`, and only from this machine |
 | `GET /api/voice-token` | A single-use pass for one Gradium socket, for a signed-in guest. Limited per reservation |
 | `GET /api/insights/overview` | The Overview's numbers from the event log, for admins |
 | `GET /api/timers/tick` | One pass of the background work, for a scheduler that sends `CRON_SECRET`. Mounted only when that is set |
@@ -392,6 +393,14 @@ The password of the local demo accounts is in [supabase/seed_app.sql](supabase/s
 
 Then, as the guest, tap **Late check-out**, or write that the door will not open, or ask for a person, or tap the microphone and say it, and watch the admin dashboard in a second window.
 
+**Play a demo by itself**
+
+```bash
+WORLD=on CLOCK_FIXED_AT=2026-11-28T10:00:00+01:00 npm run dev
+```
+
+On http://localhost:5173/login press **Play a demo** (top right, only with `WORLD=on`). Pick S01 or S02, then **Everyone** to see every person's window side by side, or one name (Marek, Anna, Jonas, …) to watch only their screen. Browser windows open and play the whole story: each person signs in with their own account and does their part, with a caption saying what happens. The others play their part out of sight. A scenario played before starts from a fresh database (about 30 seconds). The windows stay open at the end; **Close the demo windows** ends the run. From a terminal: `npx tsx scripts/autopilot/run.ts '{"scenario":"S01","watch":"everyone"}'`.
+
 **Check it**
 
 ```bash
@@ -419,7 +428,7 @@ The unit tests use the local database and roll back what they write. They expect
 | `DEMO_SMS_TO`, `VONAGE_REAL_RECIPIENTS` | Who really gets a text: every SMS to one demo number, or `true` for the people directory's numbers. Never with the data pack's numbers, which are invented |
 | `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler. Locally the server ticks the timers itself |
 | `CLOCK_FIXED_AT` | Optional. Freezes the server's clock, for example at the snapshot `2026-11-28T10:00:00+01:00` |
-| `WORLD` | Optional. `on` mounts the world player (`/api/world/*`, admin only). Use it with `CLOCK_FIXED_AT`, never in production |
+| `WORLD` | Optional. `on` mounts the world player (`/api/world/*`, admin only) and, on the local server, the demo autopilot (**Play a demo** on the login page). Use it with `CLOCK_FIXED_AT`, never in production |
 
 Only variables that start with `VITE_` reach the browser.
 
