@@ -38,6 +38,8 @@ export type Listening = { stop(): void }
 export type Speaking = { done: Promise<void>; stop(): void }
 
 export type Voice = {
+  /** Wakes the speaker. Call it from the tap that opens the voice screen, so the browser lets replies play. */
+  prepare(): void
   /** Opens the mic and transcribes, turn by turn, until stop(). Rejects with VoiceError. */
   listen(handlers: ListenHandlers): Promise<Listening>
   /** Speaks `text`. stop() cuts it off (when the guest talks over it). */

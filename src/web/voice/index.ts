@@ -8,7 +8,7 @@
 // stays on the server. Without a key, a mic or a connection, listen() rejects
 // with VoiceError and the screen offers typing instead.
 import { supabase } from '../session'
-import { createGradiumVoice } from './internal/gradium.ts'
+import { createGradiumVoice } from './gradium.ts'
 import { VoiceError, type VoicePass } from './types.ts'
 
 export { VoiceError } from './types.ts'
@@ -26,6 +26,7 @@ async function getPass(): Promise<VoicePass> {
   }
   if (res.ok) return (await res.json()) as VoicePass
   if (res.status === 401 || res.status === 403) throw new VoiceError('signed_out')
+  // 429: too many passes lately; 503: Gradium down. Either way: unavailable for now.
   const body = (await res.json().catch(() => ({}))) as { error?: string }
   throw new VoiceError(body.error === 'voice_off' ? 'off' : 'unavailable')
 }
