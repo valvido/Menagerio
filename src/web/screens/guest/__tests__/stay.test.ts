@@ -9,7 +9,7 @@ function stay(overrides: Partial<GuestStay> = {}): GuestStay {
     reservationId: 'rsv-198d6c3f0eda',
     bookingCode: '5173388875',
     guestFirstName: 'Daniel',
-    apartment: { name: 'Lindenhof Studio 11', headline: null, address: null, city: 'Berlin', whereInBuilding: null },
+    apartment: { listingId: 'LST-7301', name: 'Lindenhof Studio 11', headline: null, address: null, city: 'Berlin', whereInBuilding: null },
     checkInAt: '2026-11-28T14:00:00.000Z',
     checkOutAt: '2026-12-01T10:00:00.000Z',
     nights: 3,

@@ -3,6 +3,7 @@ import { signOut } from '../../session'
 import { Attn, Button, Card, Display, Icon, Inverse, Mono, Orb, PhoneLayout, TagBrand, Text, type NavEntry } from '../../ui'
 import type { EventRow } from './chat'
 import type { StayState } from './data'
+import { apartmentPhoto } from './photos'
 import { eventsOf, latestLine, sortRequests, type RequestEvent, type RequestRow } from './requests'
 import { datesLabel, dayLabel, phaseLabel, sharedCode, timeLabel, whenLabel } from './stay'
 
@@ -14,12 +15,22 @@ const column: CSSProperties = { display: 'flex', flexDirection: 'column' }
 export function HomeScreen({ tabs, stay: { stay, error, reload }, events, requests }: Props) {
   const open = sortRequests(requests).find((r) => r.status !== 'resolved')
   const code = stay && sharedCode(stay)
+  const photo = stay && apartmentPhoto(stay.apartment.listingId)
+  // The apartment's photo behind the header, darkened at top and bottom so the logo and the tag stay readable.
+  const backdrop: CSSProperties = photo
+    ? {
+        minHeight: 240,
+        backgroundImage: `linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0) 65%, rgba(0,0,0,.35) 100%), url(${photo})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+      }
+    : {}
 
   return (
     <PhoneLayout tabs={tabs} footer={<TalkToArbio />}>
       <Inverse
         as="header"
-        style={{ margin: '8px 8px 0', borderRadius: 20, padding: 16, minHeight: 180, ...column, justifyContent: 'space-between', gap: 24 }}
+        style={{ margin: '8px 8px 0', borderRadius: 20, padding: 16, minHeight: 180, ...column, justifyContent: 'space-between', gap: 24, ...backdrop }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Display size={24} as="span">

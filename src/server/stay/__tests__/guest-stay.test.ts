@@ -43,6 +43,7 @@ function daniel(): StayRecords {
     },
     unit: {
       name: 'Lindenhof Studio 11',
+      id_reference: 'LST-7301',
       doc: {
         profile: {
           name: 'Lindenhof Studio 11',
@@ -106,6 +107,7 @@ describe('the guest-safe copy of a stay', () => {
       bookingCode: '5173388875',
       guestFirstName: 'Daniel',
       apartment: {
+        listingId: 'LST-7301',
         name: 'Lindenhof Studio 11',
         headline: 'Bright studio in the front building',
         address: 'Lindenhofer Straße 38, 10437 Berlin',
