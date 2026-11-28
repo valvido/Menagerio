@@ -181,6 +181,7 @@ When you're done, `supabase stop` shuts the database down and keeps your data. `
 | `TAVILY_API_KEY` | Tavily |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | ClickHouse Cloud service |
 | `VONAGE_API_KEY`, `VONAGE_API_SECRET` | Vonage dashboard |
+| `CLOCK_FIXED_AT` | Optional. An ISO time that freezes the server's clock, e.g. `2026-11-28T10:00:00+01:00` (the snapshot) for a demo |
 
 Only variables starting with `VITE_` reach the browser. Every other key stays on the server.
 

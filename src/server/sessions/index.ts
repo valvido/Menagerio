@@ -1,0 +1,71 @@
+import { berlinDate, type Clock } from '../clock/index.ts'
+import type { Db } from '../supabase/index.ts'
+import { createAttemptLimiter, type AttemptLimits } from './internal/attempts.ts'
+import { findGuestReservation, NOT_CURRENT_STATES } from './internal/match.ts'
+
+export { findGuestReservation, type ReservationForSignIn } from './internal/match.ts'
+export type { AttemptLimits } from './internal/attempts.ts'
+
+export type GuestSignInInput = {
+  /** The access token of the browser's anonymous Supabase session. */
+  accessToken: string
+  bookingCode: string
+  lastName: string
+}
+
+export type GuestSignIn =
+  | { ok: true; reservationId: string }
+  /** The token is missing, expired, forged, or belongs to a staff account. */
+  | { ok: false; reason: 'invalid_session' }
+  /** No current reservation with this booking code and last name. Never says which of the two was wrong. */
+  | { ok: false; reason: 'not_found' }
+  | { ok: false; reason: 'too_many_attempts'; retryAfterMs: number }
+
+export type Sessions = {
+  /**
+   * Turns an anonymous session into a guest of one current reservation: on a
+   * match it sets app_metadata { role: 'guest', reservation_id } on the
+   * account, and the access token hook carries both into every token from the
+   * next refresh on. The browser must refresh its session afterwards.
+   * Throws only when Supabase itself fails.
+   */
+  signInGuest(input: GuestSignInInput): Promise<GuestSignIn>
+}
+
+/** Five tries per anonymous session per 15 minutes; a success starts afresh. */
+export const DEFAULT_LIMITS: AttemptLimits = { maxFailures: 5, windowMs: 15 * 60_000 }
+
+export function createSessions(deps: { db: Db; clock: Clock; limits?: AttemptLimits }): Sessions {
+  const { db, clock } = deps
+  const attempts = createAttemptLimiter(deps.limits ?? DEFAULT_LIMITS, clock)
+
+  return {
+    async signInGuest({ accessToken, bookingCode, lastName }) {
+      const { data, error: tokenError } = await db.auth.getUser(accessToken)
+      const user = data?.user
+      if (tokenError || !user || !user.is_anonymous) return { ok: false, reason: 'invalid_session' }
+
+      // Per anonymous session; Supabase limits how many of those one address can open.
+      const retryAfterMs = attempts.begin(user.id)
+      if (retryAfterMs > 0) return { ok: false, reason: 'too_many_attempts', retryAfterMs }
+
+      const now = clock.now()
+      const { data: reservations, error } = await db
+        .from('reservations')
+        .select('resource_id, channel_reservation_id, lifecycle_state, departure_date, guest_last_name')
+        .not('lifecycle_state', 'in', `(${NOT_CURRENT_STATES.join(',')})`)
+        .gte('departure_date', berlinDate(now))
+      if (error) throw new Error(`reading reservations failed: ${error.message}`)
+
+      const reservationId = findGuestReservation(reservations, { bookingCode, lastName }, now)
+      if (!reservationId) return { ok: false, reason: 'not_found' }
+
+      const { error: updateError } = await db.auth.admin.updateUserById(user.id, {
+        app_metadata: { role: 'guest', reservation_id: reservationId },
+      })
+      if (updateError) throw new Error(`upgrading the guest session failed: ${updateError.message}`)
+      attempts.succeeded(user.id)
+      return { ok: true, reservationId }
+    },
+  }
+}
