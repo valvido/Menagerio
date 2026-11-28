@@ -25,6 +25,8 @@ export type AdminData = {
   cases: CaseRow[]
   jobs: JobRow[]
   caseJobs: CaseJobRow[]
+  /** Every message of every guest conversation, oldest first. */
+  messages: MessageRow[]
   people: Map<string, Person>
   /** The teams a job can be handed to, by name. */
   teams: Person[]

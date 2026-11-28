@@ -97,7 +97,8 @@ const ERRORS: Record<ApiError['reason'], string> = {
   invalid: 'That did not go through.',
 }
 
-function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
+/** One open case: its conversation, timeline and jobs. Conversations opens the same view. */
+export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
   const thread = useCaseThread(c)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
