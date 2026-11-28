@@ -1,18 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import { useServerNow } from '../../api'
 import { useLive, useLiveQuery, type Connection } from '../../live'
 import { supabase, useSession } from '../../session'
 import { ManagementContext, type ManagementData, type Person, type Place } from './data'
 import { teamLabel } from './logic/labels'
-
-/** The time, moving on every 30 seconds, so due times and overdue jobs stay right. */
-function useNow(everyMs = 30_000) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), everyMs)
-    return () => clearInterval(timer)
-  }, [everyMs])
-  return now
-}
 
 async function loadPeople(): Promise<Person[]> {
   const { data, error } = await supabase
@@ -85,7 +76,8 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
     [jobs.rows],
   )
   const places = useLiveQuery(`places:${JSON.stringify(placeIds)}`, () => loadPlaces(placeIds), [], enabled)
-  const now = useNow()
+  // The server's time: in a demo the world player moves it, and due times follow.
+  const now = useServerNow()
 
   const value = useMemo<ManagementData | null>(() => {
     if (!staff) return null
