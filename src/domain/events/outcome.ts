@@ -4,6 +4,14 @@
 import type { z } from 'zod'
 import type { needsYouReason } from './values.ts'
 
+/**
+ * Why casework did not do what an event asked. Nothing changed.
+ *   not_found    the case, job or draft does not exist, or is not this sender's
+ *   not_allowed  this sender may not do this (not the holder, stay is over…)
+ *   conflict     not possible as things stand (case resolved, draft already sent…)
+ */
+export type Refusal = { code: 'not_found' | 'not_allowed' | 'conflict'; reason: string }
+
 export type CaseOutcome = {
   eventId: string
   /** The event was handled before. Nothing changed; this is the stored outcome. */
@@ -16,4 +24,6 @@ export type CaseOutcome = {
   changed: { cases: string[]; jobs: string[] }
   /** Cases the agent handed to a person (Needs you), and why. */
   handedToPerson: { caseId: string; reason: z.infer<typeof needsYouReason> }[]
+  /** Set when casework refused the event; then nothing else in the outcome changed. */
+  refused?: Refusal
 }

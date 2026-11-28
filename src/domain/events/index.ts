@@ -6,7 +6,7 @@ import type { decisionOptionSchema, jobChangeSchema, jobDraftSchema } from './ev
 export { caseEventSchema, decisionOptionsSchema } from './events.ts'
 export { actorKey, parseEvent } from './parse.ts'
 export type { Actor, CaseEvent, EventType, ParsedEvent } from './parse.ts'
-export type { CaseOutcome } from './outcome.ts'
+export type { CaseOutcome, Refusal } from './outcome.ts'
 
 export type DecisionOption = z.infer<typeof decisionOptionSchema>
 export type JobDraft = z.infer<typeof jobDraftSchema>
