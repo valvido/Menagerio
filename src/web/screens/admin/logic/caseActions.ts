@@ -1,0 +1,52 @@
+// What a colleague may do on a case, by who holds the conversation and the
+// case status. Pure, no React. Casework enforces the same on the server; the
+// screen only shows the buttons that will work.
+import { mayTalkToGuests, type AdminDesk } from '../../../../domain/teams'
+import type { CaseRow } from './cases'
+
+/** Who talks to the guest right now. */
+export type HeldBy = 'agent' | 'me' | 'colleague'
+
+export type CaseActions = {
+  heldBy: HeldBy
+  takeOver: boolean
+  handBack: boolean
+  /** Write to the guest as a colleague. */
+  reply: boolean
+  /** Send (maybe edited) or dismiss the agent's open draft. */
+  answerDraft: boolean
+  /** Hand work to a team: open a job for this case. */
+  openJob: boolean
+}
+
+const NOTHING = { takeOver: false, handBack: false, reply: false, answerDraft: false, openJob: false }
+
+export function heldBy(c: Pick<CaseRow, 'taken_over_by_id'>, me: string): HeldBy {
+  if (c.taken_over_by_id === null) return 'agent'
+  return c.taken_over_by_id === me ? 'me' : 'colleague'
+}
+
+/**
+ * - A resolved case is read only.
+ * - Only Guest Communication talks to the guest; Guest Experience reads the
+ *   conversation and hands work to teams.
+ * - While the agent holds the conversation: take over (a Needs you case is
+ *   waiting for exactly that).
+ * - Once you took over: reply, send or dismiss the agent's drafts, hand back
+ *   to the agent.
+ * - While another colleague holds it: read only, so two people never answer
+ *   the same guest at once. Opening jobs stays possible.
+ */
+export function caseActions(c: Pick<CaseRow, 'status' | 'taken_over_by_id'>, me: { personId: string; desk: AdminDesk | null }): CaseActions {
+  const held = heldBy(c, me.personId)
+  if (c.status === 'resolved') return { heldBy: held, ...NOTHING }
+  if (!mayTalkToGuests(me.desk)) return { heldBy: held, ...NOTHING, openJob: me.desk !== null }
+  switch (held) {
+    case 'agent':
+      return { heldBy: held, ...NOTHING, takeOver: true, openJob: true }
+    case 'me':
+      return { heldBy: held, takeOver: false, handBack: true, reply: true, answerDraft: true, openJob: true }
+    case 'colleague':
+      return { heldBy: held, ...NOTHING, openJob: true }
+  }
+}
