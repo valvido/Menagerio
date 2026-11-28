@@ -335,16 +335,19 @@ describe('every case opens properly, also when the model skips openCase', () => 
     }),
   )
 
-  it(
-    'openCase proposed after the job still names the case, never less urgent than the job',
-    scenario(
-      proposing(heatingJob('urgent'), call('openCase', { title: 'No heating in Loft 31, child on site', guestTitle: 'Heating', urgency: 'medium' })),
-      async (casework, pg) => {
-        const outcome = await casework.handle(said(ANNA, 'The heating is off.'))
-        expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'No heating in Loft 31, child on site', guest_title: 'Heating', urgency: 'urgent' })
-      },
-    ),
-  )
+  it('openCase proposed after the rule and the job still names the case, never less urgent than the job', async () => {
+    // Gemini, S01 10:20 and S02 23:47: followRule first, then openCase.
+    await rolledBack(root, async (pg) => {
+      const ruleId = await heatingRule(pg)
+      const model = proposing(
+        call('followRule', { ruleId }),
+        heatingJob('urgent'),
+        call('openCase', { title: 'No heating in Loft 31, child on site', guestTitle: 'Heating', urgency: 'medium' }),
+      )
+      const outcome = await createCasework({ pg, model }).handle(said(ANNA, 'The heating is off.'))
+      expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'No heating in Loft 31, child on site', guest_title: 'Heating', urgency: 'urgent' })
+    })
+  })
 
   it('a rule followed without openCase names the case after the rule', async () => {
     await rolledBack(root, async (pg) => {
