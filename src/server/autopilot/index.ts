@@ -41,7 +41,13 @@ export function createAutopilot(deps: { launch: Launch }): Autopilot {
       // The windows of a finished run close before the next one opens.
       current?.stop()
       status = { phase: 'preparing', scenario: run.scenario, watch: run.watch, steps: [], error: null }
-      const proc = deps.launch(run, origin)
+      let proc: RunProcess
+      try {
+        proc = deps.launch(run, origin)
+      } catch (error) {
+        status = { ...status, phase: 'failed', error: `The run could not start (${error instanceof Error ? error.message : String(error)}).` }
+        return { ok: true }
+      }
       current = proc
       proc.onLine((line) => {
         if (current !== proc) return
@@ -80,6 +86,21 @@ export function runnerProcess(options: { cwd?: string } = {}): Launch {
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
+    // A runner that never started (npx missing, too many open files) emits
+    // 'error' and maybe no 'exit': it ends the run as failed instead of
+    // crashing the server with an unhandled 'error'.
+    const exited: ((code: number | null) => void)[] = []
+    let ended = false
+    const end = (code: number | null) => {
+      if (ended) return
+      ended = true
+      for (const listener of exited) listener(code)
+    }
+    child.on('exit', end)
+    child.on('error', (error) => {
+      console.error(`[autopilot] the runner failed: ${error.message}`)
+      end(null)
+    })
     const lines = createInterface({ input: child.stdout! })
     // The runner's own log goes to the server's log.
     child.stderr!.on('data', (chunk: Buffer) => process.stderr.write(`[autopilot] ${chunk}`))
@@ -89,7 +110,7 @@ export function runnerProcess(options: { cwd?: string } = {}): Launch {
           if (!line.startsWith('autopilot:')) console.log(`[autopilot] ${line}`)
           listener(line)
         }),
-      onExit: (listener) => child.on('exit', (code) => listener(code)),
+      onExit: (listener) => exited.push(listener),
       stop: () => {
         if (child.exitCode !== null || !child.pid) return
         try {

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { autopilotLine, type AutopilotMessage, type DemoRun } from '../../../domain/autopilot/index.ts'
-import { createAutopilot, type RunProcess } from '../index.ts'
+import { createAutopilot, runnerProcess, type RunProcess } from '../index.ts'
 
 // One run at a time, followed through the lines it prints. The runner stands
 // in: the test prints its lines and ends it.
@@ -78,6 +78,27 @@ describe('the demo autopilot', () => {
     expect({ firstStopped: runs[0].stopped, status: autopilot.status() }).toEqual({
       firstStopped: true,
       status: { phase: 'preparing', scenario: 'S02', watch: ['daniel'], steps: [], error: null },
+    })
+  })
+})
+
+describe('a runner that cannot start', () => {
+  it('fails the run instead of crashing the server', async () => {
+    const autopilot = createAutopilot({ launch: runnerProcess({ cwd: '/no/such/folder/for/the/autopilot' }) })
+    autopilot.start(RUN, 'http://localhost:5173')
+    await vi.waitFor(() => expect(autopilot.status().phase).toBe('failed'))
+    expect(autopilot.status().error).toMatch(/exit code none/)
+  })
+
+  it('fails the run when launching throws', () => {
+    const autopilot = createAutopilot({
+      launch: () => {
+        throw new Error('EMFILE')
+      },
+    })
+    expect({ started: autopilot.start(RUN, 'http://localhost:5173'), status: autopilot.status() }).toEqual({
+      started: { ok: true },
+      status: { phase: 'failed', scenario: 'S01', watch: ['jonas'], steps: [], error: 'The run could not start (EMFILE).' },
     })
   })
 })

@@ -25,7 +25,7 @@ export const autopilot = {
       const res = await fetch('/api/autopilot/run', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ scenario, watch, origin: window.location.origin, screen: { width: window.screen.availWidth, height: window.screen.availHeight } }),
+        body: JSON.stringify({ scenario, watch, screen: { width: window.screen.availWidth, height: window.screen.availHeight } }),
       })
       const json = (await res.json().catch(() => ({}))) as { status?: AutopilotStatus }
       if (res.status === 409) return { ok: false, error: 'busy', status: json.status }
