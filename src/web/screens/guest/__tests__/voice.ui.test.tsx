@@ -116,9 +116,11 @@ describe('talking to the agent', () => {
     await waitFor(() => expect(sent).toEqual([{ text: 'The heating is off', channel: 'voice' }]))
     await orbIs('thinking')
     expect(voice.listening()).toBe(false)
+    expect(screen.getByText('Thinking…')).toBeVisible()
 
     await answer()
     await orbIs('speaking')
+    expect(screen.queryByText('Thinking…')).toBeNull()
     expect({ spoken: voice.spoken.at(-1), shown: screen.queryByText(REPLY), ownWords: screen.queryByText('The heating is off'), listening: voice.listening() }).toEqual({
       spoken: REPLY,
       shown: null,

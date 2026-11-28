@@ -196,8 +196,14 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
         <ButtonLink to="/stay" icon={<Icon name="close" />} label="Close" style={{ borderRadius: '50%' }} />
       </div>
 
-      {/* Arbio's words are heard, not read: they are in the messages. Text shows only when voice is off. */}
+      {/* Arbio's words are heard, not read: they are in the messages. Text shows only when voice is off,
+          and "Thinking…" from the moment the guest presses stop, so the wait never looks like nothing happens. */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 18, padding: '0 28px' }}>
+        {orb === 'think' && call.mode !== 'typed' && (
+          <p className="disp guest-voice-line guest-voice-thinking" aria-hidden="true">
+            Thinking…
+          </p>
+        )}
         {fallback && (
           <p className="disp guest-voice-line" aria-live="polite">
             {fallback}
