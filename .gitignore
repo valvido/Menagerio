@@ -37,3 +37,10 @@ coverage
 # Arbio mock data (shared outside git), and the seed built from it
 data/
 supabase/seed.sql
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+playwright/.auth/

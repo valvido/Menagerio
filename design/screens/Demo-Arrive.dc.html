@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Demo · 1 · Guest at the door</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+
+  <header style="padding: 16px; display: flex; justify-content: space-between; align-items: center"><span class="disp" style="font-size: 24px; letter-spacing: -0.04em">Arbio</span><span class="avatar">DO</span></header>
+  <div style="flex: 1; padding: 0 16px 120px; display: flex; flex-direction: column; gap: 14px; overflow: hidden">
+    <div style="display: flex; flex-direction: column; gap: 6px"><span class="tag-brand" style="align-self: flex-start">Check-in today · from 15:00</span><h1 class="disp d-32">Lindenhof Studio 11</h1><span class="t-sm sec">Rear building, 1st floor · self check-in</span></div>
+    <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <span class="mono-sm muted">Your personal code</span>
+      <span class="mono" style="font-size: 34px; line-height: 40px; letter-spacing: .14em">4 8 1 9 2 7</span>
+      <span class="t-xs sec">Works on the courtyard gate, the house door and your apartment door.</span>
+    </div>
+    <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <span class="mono-sm muted">Getting in</span>
+      <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--text-default); color: var(--background)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span style="flex: 1">Courtyard gate <span class="t-xs muted">· pin pad</span></span><span class="mono-sm muted">23:41</span></div>
+      <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--text-default); color: var(--background)"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span style="flex: 1">House door <span class="t-xs muted">· pin pad</span></span><span class="mono-sm muted">23:44</span></div>
+      <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--danger); color: #fff"><span style='font-size: 12px'>!</span></span><span style="flex: 1">Apartment door <span class="t-xs muted">· keypad blinks red</span></span><span class="mono-sm muted">23:46</span></div>
+    </div>
+  </div>
+  <div style="position: absolute; left: 8px; right: 8px; bottom: 12px; padding: 8px; border-radius: 24px; background: #121212; color: #fff; display: flex; align-items: center; gap: 8px">
+    <a href="Demo-Chat.dc.html" style="display: flex; align-items: center; gap: 12px; flex: 1; text-decoration: none; padding: 4px"><span class="orb sm listen" style="width: 48px; height: 48px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span><span style="display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 500">Can’t get in?</span><span class="t-sm" style="color: #939393">Tell Arbio · we can open it for you</span></span></a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return { dk: (this.props.theme ?? 'light') === 'dark' ? 'dark' : '' }; }
+}
+</script>
+</body>
+</html>

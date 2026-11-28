@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Demo · 3 · Guest is in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+
+  <header style="padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--divider)"><span class="orb sm idle" style="width: 36px; height: 36px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span><span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 500">Arbio</span><span class="t-xs muted">Agent</span></span></header>
+  <div style="flex: 1; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+    <div class="bubble b-guest" style="align-self: flex-start">Yes, I’m in! Thank you.</div>
+    <div class="bubble b-agent" style="align-self: flex-end; max-width: 300px">Great, welcome! The lock battery is low, so a colleague will change it tomorrow morning — you don’t need to be there. Your code keeps working, and if the door ever sticks again, just write here.</div>
+    <div class="attn" style="padding: 16px; display: flex; flex-direction: column; gap: 10px; margin-top: 8px">
+      <span class="mono-sm muted">All set</span>
+      <span class="disp d-24">You’re in. Sleep well.</span>
+      <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Door opened for you · 23:48</span></div>
+      <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Battery change booked · Sun morning</span></div>
+      <span class="t-xs muted">Wi-Fi: Lindenhof-11 · code on the fridge</span>
+    </div>
+    <div style="margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+      <a href="Guest-Home.dc.html" class="btn btn-secondary">My stay</a><button class="btn btn-ghost">House guide</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return { dk: (this.props.theme ?? 'light') === 'dark' ? 'dark' : '' }; }
+}
+</script>
+</body>
+</html>

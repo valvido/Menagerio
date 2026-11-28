@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menagerio · Implementation status</title>
+<style>
+  :root {
+    --bg: #fafaf7; --bg2: #f0efe9; --card: #ffffff; --text: #141413; --sec: #4f4f49; --muted: #6f6f67;
+    --line: #dddcd3; --edge: #c9c8bd; --brand: #ddf299; --accent: #2b5fb8; --hot: #1f6b3a; --warn: #9a4a00;
+    --mono: ui-monospace, "Geist Mono", SFMono-Regular, Menlo, monospace;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121211; --bg2: #1d1d1b; --card: #1a1a18; --text: #f1f0ea; --sec: #c9c8c0; --muted: #a09f95;
+      --line: #34342f; --edge: #45453f; --accent: #8fb4ff; --hot: #ddf299; --warn: #ffb870; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--sans); }
+  a { color: var(--accent); }
+  header.top { padding: 36px 48px 8px; max-width: 1500px; margin: 0 auto; }
+  h1 { font-size: 38px; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 10px; font-weight: 600; }
+  .lead { font-size: 16px; color: var(--sec); max-width: 84ch; margin: 0 0 10px; }
+  .stamp { font: 12px var(--mono); color: var(--muted); margin: 0 0 14px; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  nav.toc a { font: 12px/28px var(--mono); text-transform: uppercase; padding: 0 12px; border-radius: 999px; background: var(--bg2); color: var(--sec); text-decoration: none; }
+  nav.toc a:hover { color: var(--text); }
+  nav.toc a.back { background: var(--brand); color: #121212; }
+  main { padding: 0 48px 96px; max-width: 1500px; margin: 0 auto; }
+  h2 { font-size: 26px; letter-spacing: -0.02em; margin: 56px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 600; }
+  h3 { font-size: 18px; margin: 28px 0 8px; font-weight: 600; }
+  p { margin: 6px 0 12px; max-width: 84ch; }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  code { background: var(--bg2); padding: 1px 5px; border-radius: 5px; }
+  pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 12.5px/1.55 var(--mono); }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  td ul { margin: 0; padding-left: 18px; }
+  .wrap { overflow-x: auto; }
+  .tag { display: inline-block; font: 11px/18px var(--mono); text-transform: uppercase; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--sec); white-space: nowrap; }
+  .tag.done { background: var(--brand); color: #121212; border-color: transparent; }
+  .tag.part { border-style: dashed; color: var(--text); }
+  .tag.check { border-color: var(--accent); color: var(--accent); }
+  .tag.risk { border-color: var(--warn); color: var(--warn); }
+  .tag.wt { border-style: dotted; }
+  .note { border-left: 3px solid var(--brand); background: var(--card); padding: 12px 16px; border-radius: 0 12px 12px 0; margin: 14px 0; max-width: 90ch; }
+  .note.warn { border-left-color: var(--warn); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .card h4 { margin: 0 0 4px; font-size: 15px; }
+  .card p, .card ul { margin: 4px 0; font-size: 14px; color: var(--sec); }
+  .card ul { padding-left: 18px; }
+  .stat { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--text); }
+  .stat small { font-size: 14px; font-weight: 400; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+  .pkgbar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin: 10px 0 4px; }
+  .pkgbar span { height: 10px; border-radius: 4px; background: var(--bg2); border: 1px solid var(--line); }
+  .pkgbar span.done { background: var(--brand); border-color: transparent; }
+  .pkgbar span.part { background: repeating-linear-gradient(45deg, var(--brand) 0 4px, var(--bg2) 4px 8px); border-color: transparent; }
+  ol.steps { padding-left: 22px; } ol.steps li { margin: 5px 0; }
+  .legendline { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--sec); margin: 4px 0 8px; }
+
+  /* ---------- data map ---------- */
+  .arch { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 18px; align-items: start; margin-top: 18px; }
+  .flows { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; align-items: center; }
+  .flows .lbl { font: 12px var(--mono); text-transform: uppercase; color: var(--muted); margin-right: 4px; min-width: 92px; }
+  .chip { font: 12.5px/32px var(--mono); text-transform: uppercase; padding: 0 14px; border-radius: 10px; border: 0; background: var(--bg2); color: var(--text); cursor: pointer; }
+  .chip:hover { outline: 1px solid var(--line); }
+  .chip.on { background: var(--text); color: var(--bg); }
+  .board { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+  .board svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .edges path { fill: none; stroke: var(--edge); stroke-width: 1.2; transition: stroke 0.15s, opacity 0.15s; }
+  .board.focus .edges path { opacity: 0.12; }
+  .board.focus .edges path.hot { opacity: 1; stroke: var(--hot); stroke-width: 2.2; }
+  .cols { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 56px; }
+  .col h5 { margin: 0 0 10px; font: 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .col .sub { font-size: 12px; color: var(--muted); margin: -6px 0 10px; }
+  .node { position: relative; z-index: 1; display: block; width: 100%; text-align: left; margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font: 14px/1.3 var(--sans); cursor: pointer; transition: opacity 0.15s, border-color 0.15s; }
+  .node small { display: block; font: 11px/1.4 var(--mono); color: var(--muted); margin-top: 2px; }
+  .node:hover { border-color: var(--sec); }
+  .node.ours { background: var(--brand); color: #121212; border-color: transparent; font-weight: 600; }
+  .node.ours small { color: #3d4512; font-weight: 400; }
+  .node.arbio { background: var(--card); }
+  .node.access { background: var(--card); border-style: dashed; border-color: var(--accent); }
+  .board.focus .node { opacity: 0.3; }
+  .board.focus .node.hot { opacity: 1; }
+  .node.sel { outline: 2px solid var(--text); outline-offset: 2px; }
+  .node .n { position: absolute; top: -9px; right: -6px; height: 20px; border-radius: 10px; background: var(--text); color: var(--bg); font: 10.5px/20px var(--mono); padding: 0 7px; display: none; white-space: nowrap; font-weight: 400; }
+  .board.badged .node.hot .n:not(:empty) { display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; border: 1px solid var(--line); background: var(--bg2); }
+  .legend i.ours { background: var(--brand); border-color: transparent; }
+  .legend i.arbio { background: var(--card); }
+  .legend i.access { background: var(--card); border: 1px dashed var(--accent); }
+  .panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; }
+  .panel .kicker { font: 11.5px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .panel h4 { font-size: 22px; letter-spacing: -0.02em; margin: 2px 0 8px; }
+  .panel h6 { font: 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 16px 0 4px; }
+  .panel p, .panel li { font-size: 14px; color: var(--sec); }
+  .panel ul, .panel ol { padding-left: 18px; margin: 4px 0; }
+  .panel li { margin: 3px 0; }
+  .panel pre { font-size: 12px; }
+  .panel table { font-size: 13px; }
+  .panel td { padding: 5px 6px; }
+  @media (max-width: 1150px) { .arch { grid-template-columns: 1fr; } .panel { position: static; max-height: none; } }
+  @media (max-width: 760px) { header.top, main { padding-left: 18px; padding-right: 18px; } .cols { grid-template-columns: 1fr 1fr; gap: 28px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Menagerio · implementation status</h1>
+  <p class="lead">What is built, how it is built, and what is still undecided. This page goes with the <a href="implementation-plan.html">implementation plan</a>: the plan says what we will build, this page says where we are. Words follow <code>GLOSSARY.md</code>; architecture words follow <code>.claude/skills/codebase-design/</code>.</p>
+  <p class="stamp">Snapshot · Sat 28 Nov 2026, 14:55 · branch main at 7a2723d, plus uncommitted work in the working tree</p>
+  <div class="legendline">
+    <span><span class="tag done">done</span> built and checked</span>
+    <span><span class="tag part">partial</span> some of it built</span>
+    <span><span class="tag check">verify</span> built, not checked since it changed</span>
+    <span><span class="tag risk">risk</span> may not work as intended</span>
+    <span><span class="tag">to do</span> not started</span>
+    <span><span class="tag wt">uncommitted</span> only in the working tree</span>
+  </div>
+  <nav class="toc" aria-label="Sections">
+    <a class="back" href="implementation-plan.html">← Plan</a>
+    <a href="#glance">At a glance</a><a href="#packages">Packages</a><a href="#log">Built so far</a><a href="#map">Data map</a>
+    <a href="#s01">S01 in the tables</a><a href="#access">Access</a><a href="#diff">Plan vs built</a><a href="#decisions">Open decisions</a>
+    <a href="#verify">Verification</a><a href="#next">Next</a><a href="#update">Keep it current</a>
+  </nav>
+</header>
+
+<main>
+<!-- ============================== GLANCE ============================== -->
+<h2 id="glance">1. At a glance</h2>
+<div class="cards">
+  <div class="card"><h4>Build packages</h4><div class="stat">0<small>of 10 done</small></div>
+    <div class="pkgbar" aria-label="Packages 1 to 10"><span class="part" title="1 Sign-in"></span><span class="part" title="2 Core data"></span><span class="part" title="3 UI kit"></span><span title="4"></span><span title="5"></span><span title="6"></span><span title="7"></span><span title="8"></span><span title="9"></span><span title="10"></span></div>
+    <p>Sign-in, core data and the UI kit are started. Core data is nearly done; it needs one more check run.</p></div>
+  <div class="card"><h4>Database</h4><div class="stat">8<small>our tables</small></div>
+    <p>Plus Arbio's 10 mirrored tables. 2 migrations, 7 staff demo accounts, 6 playbook rules.</p></div>
+  <div class="card"><h4>Screens</h4><div class="stat">0<small>of the design built</small></div>
+    <p>The web app is still the placeholder that checks <code>/api/health</code>.</p></div>
+  <div class="card"><h4>Not committed</h4><div class="stat">1<small>big working tree</small></div>
+    <p>The <code>app_foundation</code> migration, <code>seed_app.sql</code>, auth config, Playwright and the UI kit lint rule exist only locally.</p></div>
+</div>
+<div class="note warn"><b>Two things to do before building on the database.</b> The migration changed after it was last verified (see <a href="#verify">Verification</a>), and <code>src/domain/db.types.ts</code> was generated from the earlier version, so it lacks <code>notifications</code>, <code>job_members</code>, the new job columns and <code>guest_requests()</code>. Run <code>npm run db:reset</code> and <code>npm run db:types</code> first.</div>
+
+<!-- ============================== PACKAGES ============================== -->
+<h2 id="packages">2. Build packages</h2>
+<p>The ten packages from the plan's <a href="implementation-plan.html#build">build plan</a>, and what exists for each.</p>
+<div class="wrap"><table>
+<tr><th>#</th><th>Package</th><th>Status</th><th>What exists</th><th>What is left</th></tr>
+<tr><td>1</td><td><b>Sign-in</b></td><td><span class="tag part">partial</span> <span class="tag wt">uncommitted</span></td>
+  <td><ul><li>Anonymous sign-ins on, for guests</li><li>Sign-ups off: only accounts we create can sign in</li><li>Access token hook: staff role from <code>people</code> by email; guest role kept once our server sets it</li><li>7 staff demo accounts in <code>seed_app.sql</code></li></ul></td>
+  <td><ul><li>Server <code>sessions</code> module and <code>POST /api/session/guest</code></li><li>Web <code>session</code> module, login screen, router guard</li><li>Check that anonymous sign-in still works with sign-ups off (<a href="#d-signup">D2</a>)</li><li><code>supabase config push</code> online</li></ul></td></tr>
+<tr><td>2</td><td><b>Core data</b></td><td><span class="tag check">verify</span> <span class="tag wt">uncommitted</span></td>
+  <td><ul><li>Migration <code>app_foundation</code>: 8 tables, enums, constraints, triggers</li><li>Row-level security for admin, management and guest; grants; Realtime on 5 tables</li><li><code>guest_requests()</code> for guests</li><li>Rule seeds</li></ul></td>
+  <td><ul><li>Re-run all checks on the current version</li><li>Regenerate <code>db.types.ts</code></li><li>Keep the S01 walk-through as repeatable tests (<code>supabase/tests</code>)</li><li>Idempotency for incoming events (<a href="#d-idem">D1</a>)</li></ul></td></tr>
+<tr><td>3</td><td><b>UI kit</b></td><td><span class="tag part">partial</span> <span class="tag wt">uncommitted</span></td>
+  <td>An ESLint rule: outside <code>src/web/ui</code>, screens may not use raw <code>&lt;button&gt;</code>, <code>&lt;input&gt;</code>, <code>&lt;select&gt;</code>, <code>&lt;textarea&gt;</code> or design-system classes (<code>btn</code>, <code>pill</code>, <code>card</code>…). Explained in <code>README.md</code>.</td>
+  <td>The components themselves: Button, Field, Pill, Card, Bubble, Orb, layouts…</td></tr>
+<tr><td>4</td><td><b>Casework and agent</b></td><td><span class="tag">to do</span></td><td>Only the generated database types in <code>src/domain</code>.</td><td><code>src/domain/events</code>, <code>casework.handle</code>, model seam (Gemini + scripted), routes, scenario tests.</td></tr>
+<tr><td>5</td><td><b>Guest app</b></td><td><span class="tag">to do</span></td><td></td><td>Your stay, Chat, Request status; <code>live</code>, <code>api</code>.</td></tr>
+<tr><td>6</td><td><b>Admin dashboard</b></td><td><span class="tag">to do</span></td><td></td><td>Overview, Case, Work by team, Playbook.</td></tr>
+<tr><td>7</td><td><b>Management app</b></td><td><span class="tag">to do</span></td><td>The schema is ready for it: decisions, owner's consent, job report, check, colleagues asked to join, and management's read access.</td><td>Decisions, My jobs, Team board, Job tracker, Job report.</td></tr>
+<tr><td>8</td><td><b>Doors and the outside world</b></td><td><span class="tag">to do</span></td><td></td><td><code>doors</code>, simulated locks, <code>world</code> player, <code>timers</code>.</td></tr>
+<tr><td>9</td><td><b>Partners</b></td><td><span class="tag">to do</span></td><td>The <code>notifications</code> queue table the dispatch worker will read.</td><td>Tavily, ClickHouse, Vonage and the dispatch worker, Gradium voice.</td></tr>
+<tr><td>10</td><td><b>Deploy</b></td><td><span class="tag">to do</span></td><td>Nothing online yet.</td><td>Online Supabase, hosted server and web, keys.</td></tr>
+<tr><td>+</td><td><b>Testing setup</b></td><td><span class="tag part">partial</span> <span class="tag wt">uncommitted</span></td>
+  <td><ul><li>Playwright: <code>playwright.config.ts</code>, <code>e2e/smoke.e2e.ts</code> ("app loads"), <code>npm run test:e2e</code></li><li>Project skills: <code>write-unit-tests</code>, <code>write-ui-tests</code>, <code>write-e2e-tests</code>, <code>code-review</code></li></ul></td>
+  <td>Database tests for RLS and S01; scenario tests once casework exists.</td></tr>
+</table></div>
+
+<!-- ============================== LOG ============================== -->
+<h2 id="log">3. Built so far</h2>
+<p>Newest first. Add a row whenever something lands (see <a href="#update">Keep it current</a>).</p>
+<div class="wrap"><table>
+<tr><th>When</th><th>What</th><th>Where</th><th>Package</th><th>State</th></tr>
+<tr><td>28 Nov</td><td>Jobs follow the glossary: handed to a team, held by a colleague, dispatched to a company, with decision, owner's consent, report and check. <code>job_members</code>, <code>notifications</code>, management access, the access token hook, <code>guest_requests()</code>, 7 staff accounts with their role from the hook. The job link was removed.</td><td><code>supabase/migrations/20261128132705_app_foundation.sql</code>, <code>supabase/seed_app.sql</code>, <code>supabase/config.toml</code></td><td>1, 2</td><td><span class="tag check">verify</span> <span class="tag wt">uncommitted</span></td></tr>
+<tr><td>28 Nov</td><td>Playwright set up with a smoke test; test-writing and review skills.</td><td><code>playwright.config.ts</code>, <code>e2e/</code>, <code>.claude/skills/</code>, <code>package.json</code></td><td>testing</td><td><span class="tag wt">uncommitted</span></td></tr>
+<tr><td>28 Nov</td><td>Lint rule: screens use the UI kit for every primitive.</td><td><code>eslint.config.js</code>, <code>README.md</code></td><td>3</td><td><span class="tag wt">uncommitted</span></td></tr>
+<tr><td>28 Nov</td><td>First version of <code>app_foundation</code>: cases, jobs, case_jobs, messages, events, rules; admin and guest access; Realtime; anonymous sign-ins; 2 admin accounts, 6 rules. Fully verified, see <a href="#verify">Verification</a>.</td><td>same files, <code>src/domain/db.types.ts</code></td><td>2</td><td><span class="tag done">done</span> then changed</td></tr>
+<tr><td>28 Nov</td><td>Planning documents: user scenarios, implementation plan, this page. <code>CLAUDE.md</code> filled in.</td><td><code>documentation/</code>, <code>CLAUDE.md</code></td><td>docs</td><td><span class="tag wt">uncommitted</span></td></tr>
+<tr><td>28 Nov</td><td>Design screens updated: PMApp-*, Demo-* added; Maint-*, Crew-*, PM-Field removed.</td><td><code>design/screens/</code></td><td>design</td><td><span class="tag wt">uncommitted</span></td></tr>
+<tr><td>28 Nov</td><td>Glossary, partner technologies, design screens.</td><td><code>GLOSSARY.md</code>, <code>documentation/partner-technologies.md</code></td><td>docs</td><td><span class="tag done">done</span> <code>7a2723d</code></td></tr>
+<tr><td>28 Nov</td><td>Arbio data mirror: 10 tables, the full record in <code>doc</code>, joinable fields as columns, RLS on; seed builder from <code>data/</code>.</td><td><code>supabase/migrations/20261128113901_arbio_data.sql</code>, <code>scripts/build-seed.ts</code></td><td>2</td><td><span class="tag done">done</span> <code>8688ab0</code></td></tr>
+<tr><td>28 Nov</td><td>Vite + React app, Hono server with <code>/api/health</code>, both started by <code>npm run dev</code>; local Supabase; ESLint import rules (<code>web</code> never imports <code>server</code>, <code>domain</code> imports neither, no reaching into <code>internal/</code>).</td><td><code>src/</code>, <code>eslint.config.js</code>, <code>supabase/config.toml</code></td><td>setup</td><td><span class="tag done">done</span> <code>7ab7403</code></td></tr>
+</table></div>
+
+<!-- ============================== MAP ============================== -->
+<h2 id="map">4. Data map: how the database is built</h2>
+<p>The database as it stands in the working tree. Click a table for its columns, the rules it enforces and who reads it. Pick a reader to see what they can read, or an S01 step to see which tables it writes.</p>
+<div class="flows" role="group" aria-label="Readers">
+  <span class="lbl">Who reads</span>
+  <button class="chip" data-reader="guest">Guest</button>
+  <button class="chip" data-reader="admin">Admin</button>
+  <button class="chip" data-reader="management">Management</button>
+  <button class="chip" data-reader="norole">No role</button>
+  <button class="chip" data-reader="anon">anon</button>
+  <button class="chip" data-reader="server">Our server</button>
+</div>
+<div class="flows" role="group" aria-label="S01 steps">
+  <span class="lbl">S01 step</span>
+  <button class="chip" data-step="s1">1 Reset fails</button>
+  <button class="chip" data-step="s2">2 Repair job</button>
+  <button class="chip" data-step="s3">3 Technician comes</button>
+  <button class="chip" data-step="s4">4 Building check</button>
+  <button class="chip" data-step="s5">5 Needs you</button>
+  <button class="chip" data-step="s6">6 Confirmed</button>
+  <button class="chip" data-clear="1">Clear</button>
+</div>
+
+<div class="arch">
+  <div>
+    <div class="board" id="board">
+      <svg class="edges" id="edges" aria-hidden="true"></svg>
+      <div class="cols">
+        <div class="col">
+          <h5>Arbio · mirror</h5>
+          <div class="sub">read-only, from data/</div>
+          <button class="node arbio" data-id="properties">properties<small>city · property · building</small><span class="n"></span></button>
+          <button class="node arbio" data-id="units">units<small>10 units</small><span class="n"></span></button>
+          <button class="node arbio" data-id="reservations">reservations<small>95 stays</small><span class="n"></span></button>
+          <button class="node arbio" data-id="people">people<small>teams, colleagues, companies</small><span class="n"></span></button>
+          <button class="node arbio" data-id="conversations">conversations<small>chats before 10:00</small><span class="n"></span></button>
+          <button class="node arbio" data-id="arbioMore">5 more<small>plan, locks, codes, knowledge, emails</small><span class="n"></span></button>
+        </div>
+        <div class="col">
+          <h5>Cases and jobs</h5>
+          <div class="sub">our tables</div>
+          <button class="node ours" data-id="cases">cases<small>C-2040 · one guest problem</small><span class="n"></span></button>
+          <button class="node ours" data-id="case_jobs">case_jobs<small>case ↔ job</small><span class="n"></span></button>
+          <button class="node ours" data-id="jobs">jobs<small>J-5120 · one piece of work</small><span class="n"></span></button>
+          <button class="node ours" data-id="job_members">job_members<small>asked to join</small><span class="n"></span></button>
+        </div>
+        <div class="col">
+          <h5>Thread, timeline, playbook</h5>
+          <div class="sub">our tables</div>
+          <button class="node ours" data-id="messages">messages<small>guest thread + drafts</small><span class="n"></span></button>
+          <button class="node ours" data-id="events">events<small>append-only timeline</small><span class="n"></span></button>
+          <button class="node ours" data-id="rules">rules<small>the playbook · 6 seeded</small><span class="n"></span></button>
+          <button class="node ours" data-id="notifications">notifications<small>SMS and email queue</small><span class="n"></span></button>
+        </div>
+        <div class="col">
+          <h5>Access and live</h5>
+          <div class="sub">Supabase pieces</div>
+          <button class="node access" data-id="hook">access token hook<small>role at every sign-in</small><span class="n"></span></button>
+          <button class="node access" data-id="helpers">private helpers<small>what RLS calls</small><span class="n"></span></button>
+          <button class="node access" data-id="guestReq">guest_requests()<small>the guest's view of cases</small><span class="n"></span></button>
+          <button class="node access" data-id="realtime">Realtime<small>5 tables published</small><span class="n"></span></button>
+        </div>
+      </div>
+    </div>
+    <div class="legend"><span><i class="ours"></i>our tables</span><span><i class="arbio"></i>Arbio's mirrored tables</span><span><i class="access"></i>access and live updates</span><span>Lines: references between tables, and which tables each access piece reads</span></div>
+  </div>
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+
+<!-- ============================== S01 ============================== -->
+<h2 id="s01">5. S01 in the tables</h2>
+<p>How the six demo steps of S01 (heating stops on a cold Saturday) are stored with the current schema. Anna Zielińska is in Lindenhof Loft 31 (<code>rsv-3eeb36b503f1</code>); Camille Moreau is in Garden Flat 02 in the same building (<code>bld-650cdd7b0c00</code>).</p>
+<div class="note warn">This walk-through ran, inside a transaction that was rolled back, on the <b>first</b> version of the migration. There, the technician moved the job along through a job link. Since then jobs are held by a Property Management colleague and the job link is gone. Steps 2, 3 and 6 below describe the current schema and still need a new run.</div>
+<div class="wrap"><table>
+<tr><th>Step</th><th>Rows written</th><th>The guest sees</th><th>Last run</th></tr>
+<tr><td><b>1</b> Anna writes or talks to the agent; it follows the heating rule; the reset fails</td><td><code>messages</code> guest and agent lines · <code>cases</code> C-2040, urgent, <code>rule_id</code> = No heating, with <code>title</code> and <code>guest_title</code> · <code>events</code> <code>case_opened</code> (guest-visible), <code>rule_followed</code> and <code>rule_failed</code> (internal) · <code>rules.times_used</code> + 1</td><td>Her messages, and "You told us the heating is off."</td><td><span class="tag done">ran on v1</span></td></tr>
+<tr><td><b>2</b> The agent opens an urgent repair job</td><td><code>jobs</code> J-5120: repair, unit scope, handed to Property Management Berlin, dispatched to Haustechnik Kowalczyk, waiting for a decision with the prepared options (today 16:00 with surcharge, Monday 08:00) · <code>case_jobs</code> · <code>events</code> <code>job_opened</code> · <code>notifications</code> SMS to the colleague on call</td><td>"We are booking a heating technician."</td><td><span class="tag check">not run on v2</span></td></tr>
+<tr><td><b>3</b> Property Management decides; the technician comes</td><td><code>jobs</code>: <code>decision</code>, <code>decided_by_id</code>, <code>booked_for</code> 19:15, status in progress; the holder's own visit moves through <code>stage</code> · <code>events</code>: the technician's calls and notes come in as partner events</td><td>"Technician arrives 19:15"</td><td><span class="tag check">not run on v2</span></td></tr>
+<tr><td><b>4</b> Garden Flat 02 reports the same</td><td><code>cases</code> C-2041 · <code>jobs</code> J-5121: check, multi-unit, building <code>bld-650cdd7b0c00</code> · <code>case_jobs</code> for both cases · a job-only guest-visible event</td><td>Both guests: "We are checking the heating for the whole building." Neither sees the other's case.</td><td><span class="tag done">ran on v1</span></td></tr>
+<tr><td><b>5</b> Anna asks for a person</td><td><code>cases</code>: <code>needs_you</code>, <code>guest_asked</code>, <code>handover_note</code> (required) · <code>messages</code> agent draft (internal, <code>open</code>) · Aylin takes over (<code>taken_over_by_id</code>), sends the edited reply (guest-visible, <code>draft_id</code>), the draft becomes <code>sent</code>, hands back · <code>events</code> <code>taken_over</code>, <code>handed_back</code></td><td>Aylin's reply. Never the draft or the handover note: <code>guest_requests()</code> leaves them out.</td><td><span class="tag done">ran on v1</span> (note was an event then)</td></tr>
+<tr><td><b>6</b> The repair is done; Anna confirms</td><td><code>jobs</code>: <code>outcome</code>, <code>report</code>, then <code>checked_by_id</code>/<code>checked_at</code> by Property Management; only then status <code>done</code> · <code>messages</code> agent asks, Anna confirms · <code>cases</code> <code>waiting_on_guest</code>, then <code>guest_confirmed_at</code>, <code>resolved</code> · <code>events</code> <code>case_resolved</code></td><td>"The repair is done." … "All done. Glad it is warm again."</td><td><span class="tag check">not run on v2</span></td></tr>
+</table></div>
+
+<!-- ============================== ACCESS ============================== -->
+<h2 id="access">6. Access as built</h2>
+<p>Only our server writes (<code>service_role</code>). Everyone else reads, and row-level security decides which rows. The role comes from <code>auth.jwt() → app_metadata</code>, which a signed-in person cannot change.</p>
+<div class="wrap"><table>
+<tr><th>Table</th><th>guest</th><th>admin</th><th>management</th><th>no role, anon</th></tr>
+<tr><td><code>cases</code></td><td>not the table: <code>guest_requests()</code> gives id, guest title, status, dates</td><td>all</td><td>cases of its jobs</td><td>nothing</td></tr>
+<tr><td><code>jobs</code>, <code>case_jobs</code>, <code>job_members</code></td><td>nothing</td><td>all</td><td>jobs handed to its team, held by them, or that they joined</td><td>nothing</td></tr>
+<tr><td><code>messages</code></td><td>own reservation, guest-visible</td><td>all</td><td>nothing: never the guest's messages</td><td>nothing</td></tr>
+<tr><td><code>events</code></td><td>guest-visible, on own cases or on jobs serving them</td><td>all</td><td>events of its jobs and their cases, internal included</td><td>nothing</td></tr>
+<tr><td><code>rules</code></td><td>nothing</td><td>all</td><td>all</td><td>nothing</td></tr>
+<tr><td><code>notifications</code></td><td>nothing</td><td>nothing</td><td>nothing</td><td>nothing (server only)</td></tr>
+<tr><td>Arbio tables</td><td>nothing (door codes, internal notes)</td><td>all</td><td>all except <code>conversations</code></td><td>nothing</td></tr>
+</table></div>
+<div class="cards">
+  <div class="card"><h4>Where the role comes from</h4><ul>
+    <li>A <b>token hook</b> runs at every sign-in and refresh.</li>
+    <li>Staff: a confirmed email found in <code>people.doc.contacts</code> of an active employee. Their team gives the role: Guest Communication and Guest Experience → admin; Property Management → management. It also adds <code>person_id</code> and <code>team_id</code>.</li>
+    <li>Guests: an anonymous session keeps <code>role: guest</code> and <code>reservation_id</code> only if our server set them after checking booking code and last name.</li>
+    <li><code>user_metadata</code> is ignored: anyone can edit their own.</li></ul></div>
+  <div class="card"><h4>Keeping colleagues' notes from guests</h4><ul>
+    <li>Guests don't read <code>cases</code>; <code>guest_requests()</code> leaves out the title for colleagues, rule, handover note and who took over.</li>
+    <li>A guest-visible event must have <code>summary</code> equal to <code>guest_line</code>, and no <code>why</code>, <code>rule_id</code> or <code>data</code>. Whatever else a guest can read on the row is fit for them.</li>
+    <li>An event on a case reaches that case's guest only. An event on a job alone reaches the guests of every case the job serves.</li></ul></div>
+  <div class="card"><h4>Grants and guards</h4><ul>
+    <li>By default, new tables gave <code>anon</code> and <code>authenticated</code> truncate, references and trigger rights. All of that is revoked; <code>authenticated</code> gets read only.</li>
+    <li><code>events</code>: the server may only read and insert, and a trigger refuses update, delete and truncate, even for <code>postgres</code>.</li>
+    <li>Helpers live in a <code>private</code> schema the API doesn't expose. The ones that follow links (case → job) run as their owner, so guests and management never need to read the link tables themselves.</li></ul></div>
+  <div class="card"><h4>Live updates</h4><ul>
+    <li><code>cases</code>, <code>jobs</code>, <code>job_members</code>, <code>messages</code>, <code>events</code> are in the Realtime publication. Each subscriber gets only the rows its policies allow.</li>
+    <li>Guests can't subscribe to <code>cases</code>. A case change the guest should notice must also write a guest-visible event; the guest app then reloads <code>guest_requests()</code>.</li></ul></div>
+</div>
+
+<!-- ============================== DIFF ============================== -->
+<h2 id="diff">7. Plan vs built</h2>
+<p>Where the build differs from the <a href="implementation-plan.html#supabase">plan's Supabase section</a> and access model, and why.</p>
+<div class="wrap"><table>
+<tr><th>Topic</th><th>Plan says</th><th>Built</th><th>Why, or what follows</th></tr>
+<tr><td>Migrations</td><td>2 sign-in, 3 <code>app_foundation</code></td><td>One migration, <code>app_foundation</code>, that also holds the token hook. Accounts in <code>seed_app.sql</code>, settings in <code>config.toml</code>.</td><td>The hook reads our tables and <code>people</code>; one file keeps them together.</td></tr>
+<tr><td>Cases: who holds the conversation</td><td>"held by (agent or colleague)"</td><td><code>taken_over_by_id</code>; empty means the agent talks</td><td>Glossary word: <i>take over, hand back</i>. "Held by" is for jobs.</td></tr>
+<tr><td>Cases: the guest's view</td><td>guest reads own cases</td><td>Through <code>guest_requests()</code>, plus <code>guest_title</code> on cases</td><td>The case row holds the handover note and the colleagues' title. Row-level security can't hide single columns.</td></tr>
+<tr><td>Jobs</td><td>dispatched to, booked for, planned time, status + waiting reason, decision options, owner's consent, report, checked at</td><td>All of it, plus <code>follows_job_id</code>, <code>outcome</code>, <code>decided_by_id</code>. People columns check the person's type with a trigger.</td><td>A dispatched job counts as done only once Property Management has checked it.</td></tr>
+<tr><td>Job link for technicians</td><td>(from the core data task) SMS link, token hash and expiry</td><td>Built in the first version, then <b>removed</b></td><td>Outside companies have no account and no link; their calls and emails come in as events. See <a href="#d-link">D6</a>.</td></tr>
+<tr><td>Colleagues on a job</td><td>"hand over or ask someone to join"</td><td><code>job_members</code>; hand-offs are events</td><td>Management also sees jobs it was asked to join.</td></tr>
+<tr><td>Notifications</td><td>queue: to, channel, body, status, sent at</td><td>Same, plus <code>dedupe_key</code>, <code>attempts</code>, <code>last_error</code>; SMS numbers must be E.164</td><td>Ready for the dispatch worker (package 9).</td></tr>
+<tr><td>Idempotency</td><td><code>events.id</code> unique on the incoming event's id</td><td><b>Not built.</b> <code>events.id</code> is a sequence number; one incoming event writes several timeline rows.</td><td>Needs a place to store handled event ids: <a href="#d-idem">D1</a>.</td></tr>
+<tr><td>Event names</td><td>Incoming events: <code>guest.said</code>, <code>job.changed</code></td><td><code>events.kind</code> is snake_case (<code>job_stage_changed</code>); a check refuses dots</td><td>Two different things: what came in vs what happened. Don't store one in the other's column.</td></tr>
+<tr><td>Management access</td><td>Arbio tables read</td><td>All except <code>conversations</code></td><td>Management never reads the guest's messages.</td></tr>
+<tr><td>Realtime</td><td>cases, jobs, messages, events</td><td>Same, plus <code>job_members</code></td><td></td></tr>
+<tr><td>Online project</td><td><code>db push</code>, <code>config push</code></td><td>Not done</td><td>Package 10. The demo accounts must not be seeded online.</td></tr>
+</table></div>
+
+<!-- ============================== DECISIONS ============================== -->
+<h2 id="decisions">8. Open decisions</h2>
+<p>Open questions first, then the ones settled so far. When one is settled, move it down and say where it was built.</p>
+<div class="wrap"><table>
+<tr><th>#</th><th>Question</th><th>Options</th><th>Suggestion</th><th>Blocks</th><th>Status</th></tr>
+<tr id="d-idem"><td>D1</td><td>Where do we record that an incoming event was already handled, so a retry does nothing?</td><td>A <code>handled_events</code> table keyed on the event id, written in the same transaction · a column on <code>events</code> (not unique: several rows per event)</td><td>The table: small, and it says exactly what it is for.</td><td>4</td><td><span class="tag check">open</span></td></tr>
+<tr id="d-signup"><td>D2</td><td>Do anonymous sign-ins work with sign-ups off? As far as we know, Supabase refuses anonymous sign-ins when sign-ups are disabled.</td><td>Check locally first. If refused: turn sign-ups on with email confirmation required (the hook only trusts confirmed emails, so nobody can claim a colleague's address) · or create guest accounts from our server</td><td>Check first; then sign-ups on with confirmation.</td><td>1, 5</td><td><span class="tag risk">risk</span></td></tr>
+<tr><td>D3</td><td>Must a case have the guest's confirmation before it can be resolved, enforced by the database?</td><td>A database check · a casework rule, where a colleague can override with a recorded reason (guest left, no answer)</td><td>A casework rule with an override. "No answer is not a yes", but someone must be able to close it.</td><td>4</td><td><span class="tag check">open</span></td></tr>
+<tr><td>D4</td><td>How do compensation and other approvals for Guest Experience fit? The design shows "Compensation for a cold night" among the work handed to teams.</td><td>A job kind <code>approval</code> handed to Guest Experience, using the decision columns · a separate table</td><td>The job kind: it reuses decisions, waiting and the timeline.</td><td>6</td><td><span class="tag check">open</span></td></tr>
+<tr><td>D5</td><td>New tables still give <code>anon</code> and <code>authenticated</code> truncate, references and trigger rights by default.</td><td>Revoke in every migration (what we do now) · change the default privileges once</td><td>Change them once, in the next migration.</td><td></td><td><span class="tag check">open</span></td></tr>
+<tr id="d-link"><td>D6</td><td>Without a job link, who records the technician's progress in the demo?</td><td>The Property Management colleague who holds the job, in the management app · the world player replays the technician's calls (S01 11:40, 16:45)</td><td>Both: the world player for the demo, the holder for real use.</td><td>7, 8</td><td><span class="tag check">confirm</span></td></tr>
+<tr><td>D7</td><td>Do we need <i>contained</i> as a case status for the night shift?</td><td>Add the status · record it as an event at handover</td><td>An event: it describes the night shift, not where the case stands.</td><td></td><td><span class="tag check">open</span></td></tr>
+<tr><td>D8</td><td>How do staff accounts get into the online project? The seed's shared password must stay local.</td><td>Create them through the dashboard or the admin API with real passwords · invite by email</td><td>Admin API from a one-off script, passwords outside git.</td><td>10</td><td><span class="tag check">open</span></td></tr>
+<tr><td>D9</td><td>Anonymous sign-ins are limited to 30 per hour per IP address; everyone at the venue may share one.</td><td>Raise the limit for the demo · keep it</td><td>Raise it for the demo project.</td><td>10</td><td><span class="tag check">open</span></td></tr>
+<tr><td>D10</td><td><code>CLAUDE.md</code> uses "ticket", "owner", "operator" and "field staff", which <code>GLOSSARY.md</code> says to avoid. Every agent reads <code>CLAUDE.md</code>.</td><td>Rewrite it in the glossary's words</td><td>Rewrite before more agents start building.</td><td>all</td><td><span class="tag risk">risk</span></td></tr>
+<tr><td>D11</td><td>Gradium audio details: exact PCM sample rate and chunk size (from the plan).</td><td></td><td>Check their docs before building <code>voice</code>.</td><td>9</td><td><span class="tag check">open</span></td></tr>
+<tr><td>D12</td><td>Demo phone numbers: the data pack's are fake (from the plan).</td><td>An <code>.env</code> override that sends every SMS to our own phones</td><td>The override; numbers must be E.164 for <code>notifications</code>.</td><td>9</td><td><span class="tag check">open</span></td></tr>
+<tr><td colspan="6"><b>Settled</b></td></tr>
+<tr><td>S1</td><td>Case and job ids</td><td colspan="2"><code>C-</code> and <code>J-</code> plus a number, as primary keys. Numbering starts at C-2040 and J-5120 so the demo matches the design.</td><td></td><td><span class="tag done">decided</span></td></tr>
+<tr><td>S2</td><td>Where the handover note lives</td><td colspan="2">On <code>cases</code>, required while the case needs a person. Guests can't see it because they read <code>guest_requests()</code>, not the table. The first version used an internal event.</td><td></td><td><span class="tag done">decided</span></td></tr>
+<tr><td>S3</td><td>Who holds a job</td><td colspan="2">Handed to a team, held by a colleague, dispatched to an outside company. A dispatched job is done only once Property Management checked it.</td><td></td><td><span class="tag done">decided</span></td></tr>
+<tr><td>S4</td><td>Where staff roles come from</td><td colspan="2">The access token hook reads <code>people</code> by email at every sign-in; nothing is stored on the account. Sign-ups are off.</td><td></td><td><span class="tag done">decided</span></td></tr>
+<tr><td>S5</td><td>Agent drafts</td><td colspan="2">An internal agent message with <code>draft_status</code>. What the colleague sends is a new message pointing at it, so both stay on record.</td><td></td><td><span class="tag done">decided</span></td></tr>
+<tr><td>S6</td><td>Rule usage counts</td><td colspan="2">Seeded rules start at <code>times_used</code> 0 rather than the design's invented numbers.</td><td></td><td><span class="tag done">decided</span></td></tr>
+</table></div>
+
+<!-- ============================== VERIFY ============================== -->
+<h2 id="verify">9. Verification</h2>
+<div class="cards">
+  <div class="card"><h4><span class="tag done">passed</span> First version (v1)</h4><ul>
+    <li><code>npm run db:reset</code>, <code>db:types</code>, <code>typecheck</code>, <code>lint</code></li>
+    <li>S01: all six steps stored, inside a transaction that was rolled back</li>
+    <li>RLS: admin sees all 391 Arbio rows; a guest of <code>rsv-20f03ee86992</code> sees 1 case, 1 message, 2 events; Anna sees both of her jobs' guest lines; Camille only the building check; management, no role and a role faked in <code>user_metadata</code> see nothing; <code>anon</code> has no rights on any table</li>
+    <li>26 bad writes refused (append-only events, scope, needs you, drafts, another reservation's case, guest writes…)</li>
+    <li>Over HTTP: password sign-in, token claims, admin reads, anon refused, guest after upgrade sees only own rows</li>
+    <li>The seed runs without <code>data/</code></li></ul></div>
+  <div class="card"><h4><span class="tag check">to run</span> Current version (v2)</h4><ul>
+    <li><code>supabase stop &amp;&amp; supabase start</code> (auth settings and the hook only load on start), then <code>npm run db:reset</code></li>
+    <li><code>npm run db:types</code>: the types are stale</li>
+    <li>Staff sign-in for each of the 7 accounts: the hook gives admin or management</li>
+    <li>Anonymous sign-in with sign-ups off (<a href="#d-signup">D2</a>)</li>
+    <li>S01 again with the new job model: decision, booking, report, check</li>
+    <li>RLS for management: Sophie sees Property Management Berlin's jobs, not Vienna's, and never <code>messages</code> or <code>conversations</code></li></ul></div>
+  <div class="card"><h4><span class="tag">to do</span> Make it repeatable</h4>
+    <p>The checks above were one-off SQL and curl runs. Turn the S01 walk-through, the RLS matrix and the refused writes into pgTAP tests in <code>supabase/tests</code>, so <code>supabase test db</code> runs them after every migration.</p></div>
+</div>
+
+<!-- ============================== NEXT ============================== -->
+<h2 id="next">10. Next</h2>
+<ol class="steps">
+<li>Restart Supabase, <code>npm run db:reset</code>, <code>npm run db:types</code>, then <code>typecheck</code> and <code>lint</code>.</li>
+<li>Check anonymous sign-in and the seven staff sign-ins (<a href="#d-signup">D2</a>).</li>
+<li>Re-run S01 on the new job model and keep it as database tests.</li>
+<li>Commit the migration, <code>seed_app.sql</code>, <code>config.toml</code> and <code>db.types.ts</code> together.</li>
+<li>Settle <a href="#d-idem">D1</a> (idempotency) before casework starts.</li>
+<li>Rewrite <code>CLAUDE.md</code> in the glossary's words (D10).</li>
+<li>Start packages 3 (UI kit) and 4 (casework and agent) in parallel; finish package 1 (sessions and login).</li>
+</ol>
+
+<!-- ============================== UPDATE ============================== -->
+<h2 id="update">11. Keep this page current</h2>
+<p>Whoever finishes a piece of work, a person or an agent, updates this page in the same change:</p>
+<ol class="steps">
+<li><b>Built so far:</b> add a row at the top: date, what, files, package, state. Put the commit hash in the state once it is committed.</li>
+<li><b>Build packages:</b> move the status and the "what is left" list.</li>
+<li><b>Data map:</b> if the schema changed, update the table's entry in <code>NODES</code> in the script below, and <code>READERS</code> if access changed.</li>
+<li><b>Plan vs built:</b> add a row whenever the build doesn't do what the plan says.</li>
+<li><b>Open decisions:</b> add new questions with options and a suggestion; when one is settled, move it to the settled rows.</li>
+<li><b>Verification:</b> say what ran, on which version, and the result. If a check failed, say so.</li>
+<li>Update the snapshot line at the top.</li>
+</ol>
+</main>
+
+<script>
+const NODES = {
+  properties: { kicker: 'Arbio · mirror', title: 'properties', html: `
+    <p>City → property → building, linked by <code>pms_id</code>. A multi-unit job points here: a building (<code>bld-</code>) or a whole property (<code>prp-</code>), never a city.</p>
+    <h6>Read by</h6><p>admin, management</p>` },
+  units: { kicker: 'Arbio · mirror', title: 'units', html: `
+    <p>The 10 units. A unit-scope job points here. A unit inherits fields from its building, property and city.</p>
+    <h6>Read by</h6><p>admin, management</p>` },
+  reservations: { kicker: 'Arbio · mirror', title: 'reservations', html: `
+    <p>About 100 stays around the snapshot. Cases, messages and reservation-scope jobs point here. A guest's token carries its <code>reservation_id</code>.</p>
+    <h6>Read by</h6><p>admin, management. Never guests: <code>doc</code> holds door codes and internal notes. Guests get a guest-safe copy from <code>/api/stay</code> (planned).</p>` },
+  people: { kicker: 'Arbio · mirror', title: 'people', html: `
+    <p>Teams, colleagues, cleaners, technicians, owners, the auto-reply and the system.</p>
+    <h6>How our tables use it</h6><ul>
+      <li>A trigger checks every person column: <code>handed_to_id</code> → a Team; <code>held_by_id</code>, <code>decided_by_id</code>, <code>checked_by_id</code>, <code>job_members</code> → an Employee; <code>dispatched_to_id</code> → a Technician, Team or Cleaner.</li>
+      <li>The token hook finds staff here by the email in <code>doc.contacts</code>.</li>
+      <li>Events and messages name the colleague or partner who acted.</li></ul>
+    <h6>Read by</h6><p>admin, management</p>` },
+  conversations: { kicker: 'Arbio · mirror', title: 'conversations', html: `
+    <p>Arbio's guest chats before the snapshot, with their messages in <code>doc</code>. Our own thread continues in <code>messages</code>.</p>
+    <h6>Read by</h6><p>admin only: management never reads the guest's messages.</p>` },
+  arbioMore: { kicker: 'Arbio · mirror', title: '5 more tables', html: `
+    <p><code>cleaning_and_repairs</code> (Arbio's plan), <code>smart_locks</code>, <code>access_codes</code>, <code>knowledge</code>, <code>emails</code>. Each keeps the original record in <code>doc</code>.</p>
+    <h6>Read by</h6><p>admin, management</p>` },
+  cases: { kicker: 'Our table', title: 'cases', html: `
+    <p>One guest problem, from the first message until it is done. Id <code>C-2040</code> upward.</p>
+    <h6>Columns</h6><ul>
+      <li><code>reservation_resource_id</code>: empty later for unverified contacts</li>
+      <li><code>title</code> for colleagues, <code>guest_title</code> as the guest sees it</li>
+      <li><code>status</code>: needs_you, in_progress, waiting_on_guest, resolved · <code>urgency</code></li>
+      <li><code>rule_id</code>: the rule the agent works by now</li>
+      <li><code>needs_you_reason</code>: guest_asked, agent_unsure, rule, unverified_contact · <code>handover_note</code></li>
+      <li><code>taken_over_by_id</code>, <code>taken_over_at</code>: empty means the agent talks to the guest</li>
+      <li><code>guest_confirmed_at</code>, <code>resolved_at</code></li></ul>
+    <h6>Enforced</h6><ul>
+      <li>The reason is set exactly while the case needs a person, and a handover note is required then.</li>
+      <li>A case that needs a person is not taken over by anyone yet.</li>
+      <li>Resolved if and only if <code>resolved_at</code> is set.</li></ul>
+    <h6>Read by</h6><p>admin all; management the cases of its jobs; guests only through <code>guest_requests()</code>. In Realtime.</p>` },
+  case_jobs: { kicker: 'Our table', title: 'case_jobs', html: `
+    <p>Links cases and jobs: a case can have several jobs, and one job can serve several cases (the S01 building check serves two).</p>
+    <h6>Read by</h6><p>admin; management for its jobs. Guests never; the helper that lets a guest's events follow these links runs as its owner.</p>` },
+  jobs: { kicker: 'Our table', title: 'jobs', html: `
+    <p>One piece of work for one team. Id <code>J-5120</code> upward. Kind: repair, check, cleaning, bring_item.</p>
+    <h6>What it covers</h6><p><code>scope</code> reservation, unit or multi_unit, and exactly the one matching column: <code>reservation_resource_id</code>, <code>unit_resource_id</code> or <code>property_resource_id</code>.</p>
+    <h6>Who</h6><ul><li><code>handed_to_id</code>: a team</li><li><code>held_by_id</code>: a colleague; empty means not taken yet</li><li><code>dispatched_to_id</code>: the outside company doing the work</li><li><code>follows_job_id</code>: the job whose report created this one</li></ul>
+    <h6>When</h6><p><code>urgency</code>, <code>due_at</code>, <code>planned_for</code> (the holder's visit), <code>booked_for</code> (the company, needs a dispatch). Overdue is not stored: due in the past and not done.</p>
+    <h6>Where it stands</h6><ul><li><code>status</code> to_do, in_progress, waiting, done; <code>waiting_for</code> decision, owner_consent, parts or building_management, set exactly while waiting</li>
+      <li><code>stage</code>: the holder's visit, accepted → en_route → on_site → in_progress → done; needs a holder; stage done if and only if status done</li></ul>
+    <h6>Decision, consent, report, check</h6><ul>
+      <li><code>decision_options</code>: a JSON array the agent prepared (id, label, cost, when, needs the owner's consent). <code>decision</code> must be one of their ids, with <code>decided_by_id</code> and <code>decided_at</code>.</li>
+      <li><code>owner_consent</code>: asked, given, refused, with a time</li>
+      <li><code>outcome</code> (fixed_on_site, needs_technician, needs_owner_ok, needs_move), <code>report</code>, <code>reported_at</code></li>
+      <li><code>checked_by_id</code>, <code>checked_at</code>: a dispatched job is done only once Property Management checked it</li></ul>
+    <h6>Read by</h6><p>admin; management for jobs handed to its team, held by them or joined. Never guests: they see progress as guest lines on events. In Realtime.</p>` },
+  job_members: { kicker: 'Our table', title: 'job_members', html: `
+    <p>Colleagues the holder asked to join a job ("Ask to join" in the job tracker). Employees only. Hand-offs themselves are events.</p>
+    <h6>Read by</h6><p>admin; management for its jobs. In Realtime.</p>` },
+  messages: { kicker: 'Our table', title: 'messages', html: `
+    <p>The guest's thread with the agent and colleagues, tied to a reservation and optionally a case.</p>
+    <h6>Columns</h6><ul>
+      <li><code>author_kind</code> guest, agent, colleague, system; <code>author_person_id</code> for colleagues; <code>author_name</code> as the guest sees it, because guests can't read <code>people</code></li>
+      <li><code>channel</code> chat, voice, phone, sms, email · <code>visibility</code> guest or internal (internal by default)</li>
+      <li><code>draft_status</code> open, sent, dismissed · <code>draft_id</code></li></ul>
+    <h6>Agent drafts</h6><p>A draft is an internal agent message. The colleague's reply is a new guest-visible message pointing at it, and the draft becomes <code>sent</code>.</p>
+    <h6>Enforced</h6><ul><li>A message on a case shares the case's reservation (a two-column foreign key).</li><li>Guest messages are always guest-visible; drafts are always internal and from the agent; partners never write messages.</li></ul>
+    <h6>Read by</h6><p>admin all; guests their own guest-visible ones; management never. In Realtime.</p>` },
+  events: { kicker: 'Our table', title: 'events', html: `
+    <p>The timeline of cases and jobs. Append-only: the server may only insert, and a trigger refuses update, delete and truncate for everyone.</p>
+    <h6>Columns</h6><ul>
+      <li><code>case_id</code> and/or <code>job_id</code>, at least one</li>
+      <li><code>kind</code> in snake_case (<code>job_stage_changed</code>), <code>summary</code>, <code>why</code>, <code>rule_id</code></li>
+      <li><code>actor_kind</code> guest, agent, colleague, partner, system; <code>actor_person_id</code> for colleagues and partners</li>
+      <li><code>visibility</code>, <code>guest_line</code>, <code>data</code>, <code>occurred_at</code> (can be set, for replaying the day)</li></ul>
+    <h6>Guest-safe by construction</h6><p>A guest-visible row has <code>summary</code> equal to <code>guest_line</code>, and no <code>why</code>, <code>rule_id</code> or <code>data</code>. Internal detail goes on a separate internal event.</p>
+    <h6>Who it reaches</h6><p>An event on a case: that case's guest. An event on a job alone: the guests of every case the job serves.</p>
+    <h6>Read by</h6><p>admin all; management its jobs' and cases' events; guests guest-visible ones. In Realtime.</p>` },
+  rules: { kicker: 'Our table', title: 'rules', html: `
+    <p>The playbook. <code>category</code>, <code>title</code>, <code>applies_when</code> (<code>when</code> is a reserved word in SQL), <code>agent_does</code> (one step per line), <code>tell_guest</code>, <code>hand_to_person</code>, <code>status</code> (active, draft, waiting_for_approval), <code>source</code> (written, learned), <code>times_used</code>.</p>
+    <p>Only a learned rule can wait for approval.</p>
+    <h6>Seeded</h6><p>No heating or hot water · Not clean on arrival · Locked out · Wifi down · Building emergency · Goodwill credit. All active and written; used 0 times.</p>
+    <h6>Read by</h6><p>admin, management</p>` },
+  notifications: { kicker: 'Our table', title: 'notifications', html: `
+    <p>The queue of SMS and emails to send. Casework writes rows inside its transaction, so nothing goes out for a change that rolled back.</p>
+    <h6>How it is sent</h6><ul><li>The dispatch worker (package 9) claims pending rows with <code>for update skip locked</code>, sends them and marks them sent.</li><li>On failure it counts <code>attempts</code> and gives up as <code>failed</code>.</li><li><code>dedupe_key</code> makes queuing the same alert twice do nothing.</li><li>SMS numbers must be E.164; <code>subject</code> is for email only.</li></ul>
+    <h6>Read by</h6><p>Only our server: row-level security is on and there is no policy.</p>` },
+  hook: { kicker: 'Supabase auth', title: 'Access token hook', html: `
+    <p><code>private.custom_access_token_hook</code>, switched on in <code>config.toml</code>. It runs at every sign-in and token refresh and rewrites <code>app_metadata</code>.</p>
+    <h6>Staff</h6><p>A confirmed email found in an active employee's <code>contacts</code>. Their team gives the role: Guest Communication or Guest Experience → admin; Property Management Berlin or Vienna → management. It adds <code>person_id</code> and <code>team_id</code>.</p>
+    <h6>Guests</h6><p>An anonymous session keeps <code>role: guest</code> and <code>reservation_id</code> only when our server set them.</p>
+    <h6>Accounts</h6><p>Sign-ups are off. <code>seed_app.sql</code> creates 7 staff accounts (Aylin, Priya, Lena, Marek → admin; Jonas, Sophie, Katharina → management) with the local password <code>menagerio-demo</code>.</p>` },
+  helpers: { kicker: 'Supabase · private schema', title: 'Private helpers', html: `
+    <p>Functions the policies call, in a schema the API doesn't expose. Only <code>authenticated</code> and <code>service_role</code> may run them.</p>
+    <pre>app_role() · is_admin() · is_staff()
+guest_reservation_id()
+guest_case_ids() · guest_job_ids()           -- run as owner
+management_job_ids() · management_case_ids() -- run as owner</pre>
+    <p>The "run as owner" ones follow links (case → job) that the reader may not read itself, and avoid one table's policy calling another's.</p>
+    <p>Also here: triggers for <code>updated_at</code>, append-only events and person types.</p>` },
+  guestReq: { kicker: 'Supabase · function', title: 'guest_requests()', html: `
+    <p>The guest's view of their cases, called as <code>supabase.rpc('guest_requests')</code>. It returns <code>id</code>, <code>guest_title</code>, <code>status</code>, <code>created_at</code>, <code>guest_confirmed_at</code> and <code>resolved_at</code> for the signed-in guest's reservation.</p>
+    <p>It never returns the colleagues' title, the rule, the handover note or who took over. Only <code>authenticated</code> may call it; it returns nothing for anyone who isn't a guest.</p>` },
+  realtime: { kicker: 'Supabase', title: 'Realtime', html: `
+    <p><code>cases</code>, <code>jobs</code>, <code>job_members</code>, <code>messages</code> and <code>events</code> are in the <code>supabase_realtime</code> publication. Each subscriber gets only the rows its policies allow.</p>
+    <p>Guests can't subscribe to <code>cases</code>. Their request status moves on guest-visible events, after which the app reloads <code>guest_requests()</code>.</p>` },
+};
+
+const EDGES = [
+  ['units','properties'],['reservations','units'],['conversations','reservations'],
+  ['cases','reservations'],['cases','rules'],['cases','people'],
+  ['jobs','reservations'],['jobs','units'],['jobs','properties'],['jobs','people'],
+  ['case_jobs','cases'],['case_jobs','jobs'],['job_members','jobs'],['job_members','people'],
+  ['messages','reservations'],['messages','cases'],['messages','people'],
+  ['events','cases'],['events','jobs'],['events','rules'],['events','people'],
+  ['notifications','cases'],['notifications','jobs'],['notifications','people'],
+  ['hook','people'],
+  ['helpers','cases'],['helpers','case_jobs'],['helpers','jobs'],['helpers','job_members'],
+  ['guestReq','cases'],['guestReq','helpers'],
+  ['realtime','cases'],['realtime','jobs'],['realtime','job_members'],['realtime','messages'],['realtime','events'],
+];
+
+const ARBIO = ['properties','units','reservations','people','conversations','arbioMore'];
+const OURS = ['cases','case_jobs','jobs','job_members','messages','events','rules','notifications'];
+
+const READERS = {
+  guest: { title: 'Guest', nodes: ['messages','events','guestReq','helpers'],
+    badges: { messages: 'own · visible', events: 'visible', guestReq: 'own requests', helpers: 'via' }, html: `
+    <p>Token: <code>role: guest</code> and <code>reservation_id</code>, set by our server after booking code and last name.</p>
+    <table><tr><td><code>guest_requests()</code></td><td>their cases: id, guest title, status, dates</td></tr>
+    <tr><td><code>messages</code></td><td>own reservation, guest-visible only: no drafts, no internal notes</td></tr>
+    <tr><td><code>events</code></td><td>guest-visible, on their cases or on jobs serving them</td></tr>
+    <tr><td>everything else</td><td>nothing: no cases table, jobs, rules or Arbio tables</td></tr></table>
+    <p>Checked on v1: the guest of <code>rsv-20f03ee86992</code> saw 1 case, 1 message, 2 events.</p>` },
+  admin: { title: 'Admin', nodes: [...ARBIO, ...OURS.filter(t => t !== 'notifications')],
+    badges: Object.fromEntries([...ARBIO, ...OURS].map(t => [t, 'all'])), html: `
+    <p>Guest Communication and Guest Experience. Token: <code>role: admin</code>, <code>person_id</code>, <code>team_id</code> from the token hook.</p>
+    <p>Reads every row of our tables and of Arbio's, except <code>notifications</code>, which only the server reads. Writes nothing directly: every change is an event sent to our server.</p>` },
+  management: { title: 'Management', nodes: ['properties','units','reservations','people','arbioMore','jobs','case_jobs','job_members','cases','events','rules','helpers'],
+    badges: { jobs: 'its jobs', case_jobs: 'its jobs', job_members: 'its jobs', cases: 'its cases', events: 'its jobs + cases', rules: 'all', properties: 'all', units: 'all', reservations: 'all', people: 'all', arbioMore: 'all', helpers: 'via' }, html: `
+    <p>Property Management Berlin and Vienna. Token: <code>role: management</code>, <code>person_id</code>, <code>team_id</code>.</p>
+    <table><tr><td><code>jobs</code></td><td>handed to its team, held by them, or that they joined</td></tr>
+    <tr><td><code>cases</code>, <code>events</code></td><td>the cases of those jobs, and their events (internal too)</td></tr>
+    <tr><td><code>rules</code>, Arbio tables</td><td>all, except <code>conversations</code></td></tr>
+    <tr><td><code>messages</code></td><td>never: they get the handover note instead</td></tr></table>
+    <p><span class="tag check">verify</span> not yet checked on v2.</p>` },
+  norole: { title: 'Signed in, no role', nodes: [], badges: {}, html: `
+    <p>An anonymous session our server hasn't upgraded yet, or an account whose email isn't an active employee's in <code>people</code>.</p>
+    <p>Reads nothing: every policy needs a role. Writing <code>role</code> into <code>user_metadata</code> doesn't help (checked on v1).</p>` },
+  anon: { title: 'anon', nodes: [], badges: {}, html: `
+    <p>Requests with only the public key. No rights on any table at all, so the database refuses before row-level security is even asked.</p>` },
+  server: { title: 'Our server (service_role)', nodes: [...OURS, ...ARBIO], badges: { events: 'insert only', notifications: 'no delete' }, html: `
+    <p>The only writer. Bypasses row-level security; the constraints and triggers still apply.</p>
+    <ul><li>Our tables: read, insert, update, delete.</li><li><code>events</code>: read and insert only.</li><li><code>notifications</code>: read, insert, update.</li><li>Arbio tables: full rights from migration 1.</li></ul>
+    <p>Casework will write through a direct Postgres connection, to get transactions (plan).</p>` },
+};
+
+const STEPS = {
+  s1: { title: '1 · Anna reports; the reset fails', nodes: ['messages','cases','events','rules','reservations'], html: `
+    <ul><li><code>messages</code>: Anna by chat or voice, the agent's reset steps, "Did it twice. Nothing."</li>
+    <li><code>cases</code>: C-2040, urgent, <code>rule_id</code> = No heating, colleague and guest titles</li>
+    <li><code>events</code>: <code>case_opened</code> (guest line "You told us the heating is off."), <code>rule_followed</code>, <code>rule_failed</code> (internal)</li>
+    <li><code>rules</code>: <code>times_used</code> + 1</li></ul>` },
+  s2: { title: '2 · Urgent repair job', nodes: ['jobs','case_jobs','cases','events','notifications','people','units'], html: `
+    <ul><li><code>jobs</code>: J-5120, repair, unit Loft 31, handed to Property Management Berlin, dispatched to Haustechnik Kowalczyk, waiting for a decision with two options</li>
+    <li><code>case_jobs</code>: C-2040 ↔ J-5120</li>
+    <li><code>events</code>: <code>job_opened</code>, guest line "We are booking a heating technician."</li>
+    <li><code>notifications</code>: an SMS to the colleague on call</li></ul>
+    <p><span class="tag check">not run on v2</span></p>` },
+  s3: { title: '3 · The technician comes', nodes: ['jobs','events','people'], html: `
+    <ul><li><code>jobs</code>: <code>decision</code> by Jonas or Sophie, <code>booked_for</code> 19:15, status in progress</li>
+    <li><code>events</code>: the technician's calls and notes as partner events; guest line "Technician arrives 19:15"</li></ul>
+    <p>The holder's own visit moves through <code>stage</code>. There is no job link any more (D6).</p>
+    <p><span class="tag check">not run on v2</span></p>` },
+  s4: { title: '4 · Building check for two units', nodes: ['messages','cases','jobs','case_jobs','events','properties'], html: `
+    <ul><li><code>cases</code>: C-2041 for Camille</li>
+    <li><code>jobs</code>: J-5121, check, multi-unit, building <code>bld-650cdd7b0c00</code></li>
+    <li><code>case_jobs</code>: both cases ↔ J-5121</li>
+    <li><code>events</code>: a job-only guest line both guests see; internal <code>job_linked</code> per case</li></ul>
+    <p>Checked on v1: Camille saw only the building line, never Anna's repair.</p>` },
+  s5: { title: '5 · Anna asks for a person', nodes: ['cases','messages','events','people'], html: `
+    <ul><li><code>cases</code>: <code>needs_you</code>, <code>guest_asked</code>, <code>handover_note</code></li>
+    <li><code>messages</code>: agent draft (internal, open)</li>
+    <li>Aylin takes over: <code>taken_over_by_id</code>, event <code>taken_over</code></li>
+    <li><code>messages</code>: her edited reply, guest-visible, <code>draft_id</code>; the draft becomes <code>sent</code></li>
+    <li>She hands back: event <code>handed_back</code></li></ul>` },
+  s6: { title: '6 · Done and confirmed', nodes: ['jobs','messages','cases','events'], html: `
+    <ul><li><code>jobs</code>: <code>outcome</code> and <code>report</code>, then Property Management's check, then status done</li>
+    <li><code>messages</code>: the agent asks; Anna confirms</li>
+    <li><code>cases</code>: <code>waiting_on_guest</code>, then <code>guest_confirmed_at</code> and <code>resolved</code></li>
+    <li><code>events</code>: <code>case_resolved</code>, guest line "All done. Glad it is warm again."</li></ul>
+    <p><span class="tag check">not run on v2</span></p>` },
+};
+
+const board = document.getElementById('board');
+const svg = document.getElementById('edges');
+const panel = document.getElementById('panel');
+const nodeEl = id => board.querySelector(`.node[data-id="${id}"]`);
+let hot = null, selected = null, lines = false, badges = {};
+
+function draw() {
+  const b = board.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);
+  svg.innerHTML = '';
+  for (const [a, c] of EDGES) {
+    const ea = nodeEl(a), ec = nodeEl(c);
+    if (!ea || !ec) continue;
+    const ra = ea.getBoundingClientRect(), rc = ec.getBoundingClientRect();
+    const ay = ra.top - b.top + ra.height / 2, cy = rc.top - b.top + rc.height / 2;
+    let d;
+    if (Math.abs(ra.left - rc.left) < 20) {                 // same column: loop out on the right
+      const x = ra.right - b.left, bend = x + 26;
+      d = `M${x} ${ay} C ${bend} ${ay}, ${bend} ${cy}, ${x} ${cy}`;
+    } else {
+      const leftToRight = ra.left < rc.left;
+      const x1 = leftToRight ? ra.right - b.left : ra.left - b.left;
+      const x2 = leftToRight ? rc.left - b.left : rc.right - b.left;
+      const mid = (x1 + x2) / 2;
+      d = `M${x1} ${ay} C ${mid} ${ay}, ${mid} ${cy}, ${x2} ${cy}`;
+    }
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d); p.dataset.a = a; p.dataset.c = c;
+    svg.appendChild(p);
+  }
+  apply();
+}
+
+function apply() {
+  board.classList.toggle('focus', !!hot);
+  board.classList.toggle('badged', Object.keys(badges).length > 0);
+  board.querySelectorAll('.node').forEach(n => {
+    const id = n.dataset.id;
+    n.classList.toggle('hot', !!hot && hot.includes(id));
+    n.classList.toggle('sel', id === selected);
+    n.querySelector('.n').textContent = badges[id] || '';
+  });
+  svg.querySelectorAll('path').forEach(p => {
+    const on = !!hot && hot.includes(p.dataset.a) && hot.includes(p.dataset.c) &&
+      (lines || p.dataset.a === selected || p.dataset.c === selected);
+    p.classList.toggle('hot', on);
+  });
+}
+
+function chipsOff(except) { document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === except)); }
+
+function showNode(id) {
+  const n = NODES[id]; if (!n) return;
+  selected = id; lines = false; badges = {};
+  const near = EDGES.filter(e => e.includes(id)).flat();
+  hot = [...new Set([id, ...near])];
+  chipsOff(null);
+  const others = [...new Set(near.filter(x => x !== id))].map(x => NODES[x].title);
+  panel.innerHTML = `<div class="kicker">${n.kicker}</div><h4>${n.title}</h4>${n.html}
+    ${others.length ? `<h6>Connected to</h6><p>${others.join(' · ')}</p>` : ''}`;
+  apply();
+}
+
+function showReader(key, btn) {
+  const r = READERS[key]; selected = null; lines = false;
+  hot = r.nodes; badges = r.badges; chipsOff(btn);
+  panel.innerHTML = `<div class="kicker">Who reads</div><h4>${r.title}</h4>${r.html}
+    ${r.nodes.length ? '' : '<p><b>Nothing on the map lights up.</b></p>'}`;
+  apply();
+}
+
+function showStep(key, btn) {
+  const s = STEPS[key]; selected = null; lines = true; badges = {};
+  hot = s.nodes; chipsOff(btn);
+  panel.innerHTML = `<div class="kicker">S01 · rows written</div><h4>${s.title}</h4>${s.html}
+    <p style="margin-top:12px">Lit tables are the ones this step writes or points at. Click any table for its columns.</p>`;
+  apply();
+}
+
+function intro() {
+  hot = null; selected = null; lines = false; badges = {}; chipsOff(null);
+  panel.innerHTML = `<div class="kicker">How to read this</div><h4>Our tables in the middle</h4>
+    <p>Lime boxes are <b>our tables</b> from the <code>app_foundation</code> migration. On the left are <b>Arbio's tables</b>, mirrored from the data pack and never written by us. On the right are the <b>Supabase pieces</b> that decide who reads what and push changes live.</p>
+    <ul><li><b>Only our server writes.</b> Browsers read directly, filtered by row-level security, and stay live through Realtime.</li>
+    <li><b>The role is in the token</b>, set by the access token hook from <code>people</code> (staff) or by our server (guests).</li>
+    <li><b>Guests never see colleagues' notes:</b> they read requests through <code>guest_requests()</code>, and guest-visible events carry only the guest line.</li>
+    <li><b>The timeline can't be rewritten:</b> <code>events</code> is append-only, even for the database owner.</li></ul>
+    <p>Click a table, or pick a reader or an S01 step above.</p>`;
+  apply();
+}
+
+board.addEventListener('click', e => { const n = e.target.closest('.node'); if (n) showNode(n.dataset.id); });
+document.querySelectorAll('.chip[data-reader]').forEach(c => c.addEventListener('click', () => showReader(c.dataset.reader, c)));
+document.querySelectorAll('.chip[data-step]').forEach(c => c.addEventListener('click', () => showStep(c.dataset.step, c)));
+document.querySelectorAll('.chip[data-clear]').forEach(c => c.addEventListener('click', intro));
+window.addEventListener('resize', draw);
+intro();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(draw);
+draw();
+</script>
+</body>
+</html>

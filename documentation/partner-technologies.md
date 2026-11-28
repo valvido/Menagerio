@@ -6,7 +6,7 @@ The Big Berlin Hack partner technologies Menagerio uses, what each one does for 
 |---|---|---|---|
 | [Google Gemini](#google-gemini) | The agent's brain: understands the guest, follows the playbook, opens cases and jobs, writes replies | `src/server/model/` | Core |
 | [Gradium](#gradium) | The agent's voice: guests talk to it out loud and hear it answer | `src/web/voice/` | First after the main path |
-| [Vonage](#vonage) | Texts each job link to the technician; later 2FA for admin sign-in | `src/server/dispatch/` | Core |
+| [Vonage](#vonage) | 2FA for staff sign-in; texts urgent jobs to Property Management on call | `src/server/dispatch/` | Core |
 | [Tavily](#tavily) | Looks things up on the web: appliance manuals, emergency services nearby | `src/server/lookup/` | Core |
 | [ClickHouse](#clickhouse) | Keeps every event for the numbers on the admin dashboard | `src/server/insights/` | Core |
 | [Aikido](#aikido) | Scans the repo for security problems | GitHub | Set up once |
@@ -48,10 +48,10 @@ The browser talks to Gradium directly with a single-use token from our server, s
 
 ## Vonage
 
-**Reaching people without an account.**
+**Securing staff sign-in, and reaching the person on call.**
 
-- **Job links by SMS.** When the agent hands a repair job to a technician (an outside company with no account), Vonage texts them the job link. The technician taps through accepted → on the way → on site → done, and the guest sees it live.
-- **Later: 2FA** for admin dashboard sign-in, with Vonage Verify.
+- **2FA for staff.** Guest Communication and Property Management see door codes, guest details and owners' decisions. After the password, Vonage Verify sends a code by SMS.
+- **Urgent alerts.** When an urgent job lands with Property Management at night or at the weekend, Vonage texts the colleague on call, so nobody has to watch the screen.
 - **Later: phone calls.** A number guests can call, with the audio passed to Gradium.
 
 - Package: `@vonage/server-sdk`
@@ -74,7 +74,7 @@ The agent cites where a fact came from, and never treats a web result as a playb
 
 ## ClickHouse
 
-**Every event, kept for insight.** Each event in a case or job (guest message, job taken, technician on the way, case resolved) is also written to ClickHouse. That feeds:
+**Every event, kept for insight.** Each event in a case or job (guest message, job taken, technician booked, case resolved) is also written to ClickHouse. That feeds:
 
 - **The admin dashboard numbers.** Cases solved by the agent today, open cases per team, first reply time.
 - **Patterns.** Units with the same problem again and again, time to fix per team, which rules the agent uses most.
@@ -94,7 +94,7 @@ It backs up what the code already does:
 
 - Secret keys only on the server; only `VITE_` variables reach the browser.
 - Row-level security on every table; guests only ever see their own guest-visible rows.
-- Technicians get job links that work for one job and expire, instead of shared passwords.
+- Staff sign in with 2FA; Property Management only sees its own city's jobs.
 
 - Setup: sign in at [aikido.dev](https://www.aikido.dev) with GitHub and connect the repo
 - Side challenge: Most Secure Build

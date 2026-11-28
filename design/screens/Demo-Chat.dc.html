@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Demo · 2 · Agent opens the door</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+
+  <header style="padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--divider)">
+    <a href="Demo-Arrive.dc.html" aria-label="Back" class="btn btn-secondary btn-icon" style="border-radius: 50%"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a><span class="orb sm think" style="width: 36px; height: 36px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+    <span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 500">Arbio</span><span class="t-xs muted">Agent · answers at once</span></span>
+    <button class="btn btn-secondary btn-sm">Call</button>
+  </header>
+  <div style="flex: 1; overflow: hidden; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+    <div class="bubble b-guest" style="align-self: flex-start; max-width: 300px">The apartment door doesn’t open. I typed my code twice, the keypad blinks red. I’m in the staircase with my suitcase.</div>
+    <div class="bubble b-agent" style="align-self: flex-end; max-width: 300px">Sorry about that, Daniel. I can see your door from here. Please stand right at the apartment door — I’ll open it now.</div>
+    <div class="panel" style="align-self: flex-end; width: 300px; padding: 14px; border-radius: 20px; border-bottom-right-radius: 6px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center"><span class="mono-sm muted">Apartment door · Studio 11</span><span class="pill p-done">✓ Unlocked</span></div>
+      <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Booking checked · check-in today</span></div>
+      <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Lock online · battery low (5%)</span></div>
+      <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Unlocked remotely · 23:48</span></div>
+      <span class="t-xs muted">Push the door within 30 seconds.</span>
+    </div>
+    <div class="bubble b-agent" style="align-self: flex-end; max-width: 300px">Done — you should have heard a click. Are you in?</div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap; align-self: flex-end; justify-content: flex-end">
+      <a href="Demo-Inside.dc.html" class="btn btn-brand btn-sm" style="border-radius: 999px; text-transform: none; font-family: var(--font-sans); font-size: 13px">Yes, I’m in</a>
+      <button class="btn btn-ghost btn-sm" style="border-radius: 999px; text-transform: none; font-family: var(--font-sans); font-size: 13px">Still locked</button>
+      <button class="btn btn-ghost btn-sm" style="border-radius: 999px; text-transform: none; font-family: var(--font-sans); font-size: 13px">Talk to a person</button>
+    </div>
+  </div>
+  <div style="padding: 10px 12px 18px; display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--divider)">
+    <label style="flex: 1"><span style="position: absolute; left: -9999px">Message</span><input class="input" placeholder="Message Arbio" style="border-radius: 999px; height: 44px; background: var(--background-secondary); border-color: transparent"></label>
+    <button aria-label="Voice" class="btn btn-primary btn-icon" style="border-radius: 50%; width: 44px; height: 44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return { dk: (this.props.theme ?? 'light') === 'dark' ? 'dark' : '' }; }
+}
+</script>
+</body>
+</html>

@@ -48,11 +48,9 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 |---|---|
 | **Guest app** | For guests, on the phone. They sign in with booking code and last name, chat with the agent and follow their request. |
 | **Admin dashboard** | For Arbio's office teams, on desktop, and later on the phone for the night phone. **Guest Communication** works its cases here: every case, conversation and job, and the *Needs you* queue. **Guest Experience** sees the cases handed to it, like compensation above the limits. |
-| **Management app** | For the people on the ground, on the phone: **Property Management** and **cleaning partners**. Not in the first build. |
-| **Technician** | Has no account. Gets each job by SMS or email with a **job link**. |
-| **Owner, Central Ops, FinOps, building management** | No screen. Teams or contacts a case or job can be handed to, or who get asked for something: an owner's consent goes through Property Management. |
+| **Management app** | For **Property Management**, Arbio's local team on the ground in Berlin and Vienna. They sign in with their Arbio email. On desktop: **decisions** waiting for them. On the phone: the **field route** of whoever is on call. |
 | **Unverified contact** | Someone who reaches us without signing in. Goes straight to a person, and gets no door codes before they are verified. |
-| **Role** | Which app someone uses: `guest`, `admin` or `management`. Their **team** (from `people`) decides what they see first: Guest Communication opens on *Needs you*, Guest Experience on its own cases. Kept in the session's `app_metadata`, together with `person_id` (staff) or `reservation_id` (guests). |
+| **Role** | Which app someone uses: `guest`, `admin` or `management`. Their **team** (from `people`) decides what they see: Guest Communication opens on *Needs you*, Guest Experience on its own cases, Property Management Berlin on Berlin's jobs. Carried in the session token, together with `person_id` and `team_id` (staff) or `reservation_id` (guests). For staff it comes from their team in `people`, matched by email. |
 | **Person** | A human, as opposed to the agent, as in *hand to a person* or *talk to a person*. A person on Arbio's team is a **colleague**. |
 
 ## Cases and jobs
@@ -66,12 +64,15 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 | **Scope** | What a job covers: **reservation**, **unit** or **multi-unit**. |
 | **Hand over** | Give a case or job to a team. Arbio's rule: *hand over to a team, not a person.* Guest Communication stays responsible for the guest. |
 | **Handed to** | The team a job is handed to. |
-| **Held by** | The person who has taken a job. Until then it is **not taken yet**, and anyone in the team can **take** it. |
+| **Held by** | The colleague who has taken a job, for example Jonas in Property Management. Until then it is **not taken yet**, and anyone in the team can **take** it. |
 | **Hand-off** | A recorded change of who holds a job. In the management app, whoever holds a job can hand it over to a colleague or **ask someone to join**. |
-| **Job link** | A link to one job, sent to a technician by SMS or email. Opens the job page without an account, works only for that job, and expires. |
+| **Dispatched to** | The outside company doing the work of a job, a technician or a cleaning partner, with the time it is **booked for**. Property Management holds the job; the company does it. |
+| **Decision** | A job waiting for Property Management to choose, with the options the agent prepared: for example book today with the weekend surcharge or Monday at the normal rate, and whether the owner must agree. |
+| **Field route** | The visits of the Property Management colleague on call: bring a heater, change lock batteries, check a boiler room. Each visit is a job they hold. |
+| **Checked** | Property Management has checked a repair after the technician finished. Only then is the job done. |
 | **Urgency** | **Urgent**: at once. **High**: within 2 hours. **Medium**: the same working day. **Low**: within 24 hours. Sets the **due** time. |
 | **Case status** | **Needs you**, **in progress**, **waiting on guest**, **resolved**. |
-| **Job status** | **To do**, **in progress**, **waiting**, **done**, **overdue**. Repair jobs move through `accepted → en_route → on_site → in_progress → done`, each with a time. Cleaning jobs have a checklist. |
+| **Job status** | **To do**, **in progress**, **waiting** (for a decision, the owner's consent, parts), **done**, **overdue**. A repair job: decision → dispatched to a technician, booked for a time → in progress → done once Property Management has **checked** it. Each change is recorded with a time. |
 | **Done** (case) | The fix is confirmed and the guest has been told. A refund alone does not close a case. |
 | **Move** | The guest moves to another flat, for example after a double booking. Arbio's order of preference: same building first. |
 | **Compensation** | Money or credit for a problem. Guest Communication decides within set limits; above them Guest Experience approves. |

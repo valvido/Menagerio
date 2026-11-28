@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menagerio · Implementation plan</title>
+<style>
+  :root {
+    --bg: #fafaf7; --bg2: #f0efe9; --card: #ffffff; --text: #141413; --sec: #4f4f49; --muted: #6f6f67;
+    --line: #dddcd3; --edge: #c9c8bd; --brand: #ddf299; --accent: #2b5fb8; --hot: #1f6b3a;
+    --mono: ui-monospace, "Geist Mono", SFMono-Regular, Menlo, monospace;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121211; --bg2: #1d1d1b; --card: #1a1a18; --text: #f1f0ea; --sec: #c9c8c0; --muted: #a09f95;
+      --line: #34342f; --edge: #45453f; --accent: #8fb4ff; --hot: #ddf299; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--sans); }
+  header.top { padding: 36px 48px 8px; max-width: 1500px; margin: 0 auto; }
+  h1 { font-size: 38px; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 10px; font-weight: 600; }
+  .lead { font-size: 16px; color: var(--sec); max-width: 80ch; margin: 0 0 14px; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  nav.toc a { font: 12px/28px var(--mono); text-transform: uppercase; padding: 0 12px; border-radius: 999px; background: var(--bg2); color: var(--sec); text-decoration: none; }
+  nav.toc a:hover { color: var(--text); }
+  main { padding: 0 48px 96px; max-width: 1500px; margin: 0 auto; }
+  h2 { font-size: 26px; letter-spacing: -0.02em; margin: 56px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 600; }
+  h3 { font-size: 18px; margin: 28px 0 8px; font-weight: 600; }
+  p { margin: 6px 0 12px; max-width: 82ch; }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  code { background: var(--bg2); padding: 1px 5px; border-radius: 5px; }
+  pre { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; font: 12.5px/1.55 var(--mono); }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .wrap { overflow-x: auto; }
+  .tag { display: inline-block; font: 11px/18px var(--mono); text-transform: uppercase; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--sec); white-space: nowrap; }
+  .tag.brand { background: var(--brand); color: #121212; border-color: transparent; }
+  .note { border-left: 3px solid var(--brand); background: var(--card); padding: 12px 16px; border-radius: 0 12px 12px 0; margin: 14px 0; max-width: 86ch; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .card h4 { margin: 0 0 4px; font-size: 15px; }
+  .card p, .card ul { margin: 4px 0; font-size: 14px; color: var(--sec); }
+  .card ul { padding-left: 18px; }
+  ol.steps { padding-left: 22px; } ol.steps li { margin: 5px 0; }
+  .tag.part { border-style: dashed; }
+  .tag.miss { border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- interactive overview ---------- */
+  .arch { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 18px; align-items: start; margin-top: 18px; }
+  .flows { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; align-items: center; }
+  .flows .lbl { font: 12px var(--mono); text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+  .chip { font: 12.5px/32px var(--mono); text-transform: uppercase; padding: 0 14px; border-radius: 10px; border: 0; background: var(--bg2); color: var(--text); cursor: pointer; }
+  .chip:hover { outline: 1px solid var(--line); }
+  .chip.on { background: var(--text); color: var(--bg); }
+  .board { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+  .board svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .edges path { fill: none; stroke: var(--edge); stroke-width: 1.3; transition: stroke 0.15s, opacity 0.15s; }
+  .board.focus .edges path { opacity: 0.18; }
+  .board.focus .edges path.hot { opacity: 1; stroke: var(--hot); stroke-width: 2.4; }
+  .cols { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 56px; }
+  .col h5 { margin: 0 0 10px; font: 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .col .sub { font-size: 12px; color: var(--muted); margin: -6px 0 10px; }
+  .node { position: relative; z-index: 1; display: block; width: 100%; text-align: left; margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font: 14px/1.3 var(--sans); cursor: pointer; transition: transform 0.1s, opacity 0.15s, border-color 0.15s; }
+  .node small { display: block; font: 11px/1.4 var(--mono); color: var(--muted); margin-top: 2px; text-transform: none; }
+  .node:hover { border-color: var(--sec); }
+  .node.core { background: var(--brand); color: #121212; border-color: transparent; font-weight: 600; padding: 14px 12px; }
+  .node.core small { color: #3d4512; }
+  .node.ext { background: var(--card); border-style: dashed; border-color: var(--accent); }
+  .node.app { font-weight: 600; }
+  .rows { position: relative; display: grid; gap: 44px; }
+  .band h5 { margin: 0 0 10px; font: 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .band h5 span { text-transform: none; letter-spacing: 0; font-family: var(--sans); font-size: 12px; margin-left: 8px; }
+  .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .node.group { background: var(--bg); border: 1.5px solid var(--sec); border-radius: 16px; padding: 12px 14px; margin: 0; font-weight: 600; font-size: 15px; }
+  .node.group small { font-family: var(--sans); font-size: 12.5px; }
+  .uses { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+  .uses span { font: 11px/20px var(--mono); padding: 0 7px; border-radius: 6px; background: var(--bg2); border: 1px solid var(--line); color: var(--sec); font-weight: 400; }
+  .uses span.only { background: var(--brand); color: #121212; border-color: transparent; }
+  .webmods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .webmods .node { margin: 0; }
+  .lower { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px; }
+  @media (max-width: 760px) { .groups, .lower { grid-template-columns: 1fr; } .webmods { grid-template-columns: 1fr 1fr; } }
+  .board.focus .node { opacity: 0.35; }
+  .board.focus .node.hot { opacity: 1; }
+  .node.sel { outline: 2px solid var(--text); outline-offset: 2px; }
+  .node .n { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--text); color: var(--bg); font: 11px/20px var(--mono); text-align: center; padding: 0 5px; display: none; }
+  .board.flowing .node.hot .n { display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; border: 1px solid var(--line); background: var(--bg2); }
+  .legend i.core { background: var(--brand); border-color: transparent; }
+  .legend i.ext { background: var(--card); border: 1px dashed var(--accent); }
+  .panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; }
+  .panel .kicker { font: 11.5px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .panel h4 { font-size: 22px; letter-spacing: -0.02em; margin: 2px 0 8px; }
+  .panel h6 { font: 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 16px 0 4px; }
+  .panel p, .panel li { font-size: 14px; color: var(--sec); }
+  .panel ul, .panel ol { padding-left: 18px; margin: 4px 0; }
+  .panel li { margin: 3px 0; }
+  .panel pre { font-size: 12px; }
+  @media (max-width: 1150px) { .arch { grid-template-columns: 1fr; } .panel { position: static; max-height: none; } }
+  @media (max-width: 760px) { header.top, main { padding-left: 18px; padding-right: 18px; } .cols { grid-template-columns: 1fr 1fr; gap: 28px; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Menagerio · implementation plan</h1>
+  <p class="lead">How we build the app in <code>design/</code> and the scenarios in <code>documentation/user-scenarios.md</code>. Start with the system overview: click any box to see how it's built, or pick a flow to follow one request through the system. Words follow <code>GLOSSARY.md</code>; architecture words follow <code>.claude/skills/codebase-design/</code>.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#overview">System overview</a><a href="#events">Events</a><a href="#access">Access</a><a href="#seams">Seams</a>
+    <a href="#scope">Scope</a><a href="#supabase">Supabase</a><a href="#build">Build plan</a><a href="#gaps">Design gaps</a><a href="#open">Open questions</a>
+  </nav>
+</header>
+
+<main>
+<!-- ============================== OVERVIEW ============================== -->
+<h2 id="overview">1. System overview</h2>
+<div class="flows" role="group" aria-label="Flows">
+  <span class="lbl">Follow a flow</span>
+  <button class="chip" data-flow="chat">Chat message</button>
+  <button class="chip" data-flow="voice">Voice turn</button>
+  <button class="chip" data-flow="takeover">Takeover</button>
+  <button class="chip" data-flow="job">Job update</button>
+  <button class="chip" data-flow="lock">Lock alert (S02)</button>
+  <button class="chip" data-flow="signin">Sign-in</button>
+  <button class="chip" data-flow="clear">Clear</button>
+</div>
+
+<div class="arch">
+  <div>
+    <div class="board" id="board">
+      <svg class="edges" id="edges" aria-hidden="true"></svg>
+      <div class="rows">
+        <div class="band">
+          <h5>Screens · src/web/screens<span>callers, not modules: one React app, split by route and role</span></h5>
+          <div class="groups">
+            <button class="node group" data-id="guestApp">Guest screens<small>/stay · Your stay, Chat, Request status, Voice</small>
+              <span class="uses"><span>session</span><span>live</span><span>api</span><span>ui kit</span><span class="only">voice</span></span><span class="n"></span></button>
+            <button class="node group" data-id="adminApp">Admin screens<small>/admin · Overview, Case, Work by team, Playbook</small>
+              <span class="uses"><span>session</span><span>live</span><span>api</span><span>ui kit</span></span><span class="n"></span></button>
+            <button class="node group" data-id="mgmtApp">Management screens<small>/management · Decisions, My jobs, Team board, Job tracker</small>
+              <span class="uses"><span>session</span><span>live</span><span>api</span><span>ui kit</span></span><span class="n"></span></button>
+          </div>
+        </div>
+        <div class="band">
+          <h5>Web modules · src/web<span>shared by the screens above; the only way screens reach Supabase or the server</span></h5>
+          <div class="webmods">
+            <button class="node" data-id="session">session<small>who is signed in · all</small><span class="n"></span></button>
+            <button class="node" data-id="live">live<small>live data · all</small><span class="n"></span></button>
+            <button class="node" data-id="api">api client<small>send(event) · all</small><span class="n"></span></button>
+            <button class="node" data-id="ui">ui kit<small>design system · all</small><span class="n"></span></button>
+            <button class="node" data-id="voice">voice<small>listen · speak · guest</small><span class="n"></span></button>
+          </div>
+        </div>
+      <div class="lower">
+        <div class="col">
+          <h5>Supabase</h5>
+          <div class="sub">local in Docker, online for the demo</div>
+          <button class="node" data-id="auth">Auth + token hook<small>role, person, team, reservation</small><span class="n"></span></button>
+          <button class="node" data-id="db">Postgres + RLS<small>Arbio tables + our tables</small><span class="n"></span></button>
+          <button class="node" data-id="realtime">Realtime<small>row changes → browsers</small><span class="n"></span></button>
+        </div>
+        <div class="col">
+          <h5>Server · src/server</h5>
+          <div class="sub">Hono on Node, holds every key</div>
+          <button class="node" data-id="routes">Routes<small>/api/events · /session/guest · /voice-token</small><span class="n"></span></button>
+          <button class="node" data-id="sessions">sessions<small>guest sign-in</small><span class="n"></span></button>
+          <button class="node core" data-id="casework">casework<small>handle(event) → outcome</small><span class="n"></span></button>
+          <button class="node" data-id="doors">doors<small>remote unlock rules</small><span class="n"></span></button>
+          <button class="node" data-id="timers">timers<small>due times, waits</small><span class="n"></span></button>
+          <button class="node" data-id="world">world player<small>situations' timed events</small><span class="n"></span></button>
+          <button class="node" data-id="dispatch">dispatch worker<small>sends the notification queue</small><span class="n"></span></button>
+          <button class="node" data-id="domain">domain (shared)<small>events · job + case rules</small><span class="n"></span></button>
+        </div>
+        <div class="col">
+          <h5>Outside services</h5>
+          <div class="sub">each behind a seam with a fake</div>
+          <button class="node ext" data-id="gemini">Google Gemini<small>the agent's reasoning</small><span class="n"></span></button>
+          <button class="node ext" data-id="tavily">Tavily<small>web lookups</small><span class="n"></span></button>
+          <button class="node ext" data-id="gradium">Gradium<small>speech to text, text to speech</small><span class="n"></span></button>
+          <button class="node ext" data-id="vonage">Vonage<small>SMS, later 2FA</small><span class="n"></span></button>
+          <button class="node ext" data-id="clickhouse">ClickHouse<small>event history, numbers</small><span class="n"></span></button>
+          <button class="node ext" data-id="locks">Smart locks<small>simulated adapter</small><span class="n"></span></button>
+        </div>
+      </div>
+      </div>
+    </div>
+    <div class="legend"><span><i style="background:var(--bg);border:1.5px solid var(--sec)"></i>screens (callers)</span><span><i class="core"></i>the deep core module</span><span><i></i>our modules</span><span><i class="ext"></i>outside service (real adapter + fake)</span><span><i class="core" style="width:22px"></i>on a screen card: a module only that screen group uses</span></div>
+  </div>
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+</div>
+
+<h3 id="events">Events: the whole write interface</h3>
+<p>Every write from every screen, the timers and the world player is one of these, sent to <code>casework.handle</code>. Defined once in <code>src/domain/events</code>.</p>
+<pre><code>type CaseEvent = { id: string; at: string; actor: Actor } & (
+  | { type: 'guest.said';       reservationId: string; text: string; channel: 'chat' | 'voice' }
+  | { type: 'staff.said';       caseId: string; text: string }
+  | { type: 'staff.tookOver';   caseId: string }
+  | { type: 'staff.handedBack'; caseId: string }
+  | { type: 'draft.sent';       caseId: string; draftId: string; edited?: string }
+  | { type: 'job.opened';       caseId?: string; draft: JobDraft }
+  | { type: 'job.changed';      jobId: string; change: JobChange }   // take, choose option, dispatch,
+                                                                    // start, report, check, hand over
+  | { type: 'device.reported';  lockId: string; report: 'battery_critical' | 'code_used' | 'unreachable' }
+  | { type: 'time.passed';      caseId?: string; jobId?: string; reason: 'due' | 'wait_over' }
+)
+
+type CaseOutcome = {
+  caseId: string
+  replies: string[]        // to the guest, when the agent holds the conversation
+  drafts: Draft[]          // to Guest Communication, when a colleague holds it
+  changed: { cases: string[]; jobs: string[] }
+  needsPerson?: { reason: string }
+}</code></pre>
+
+<h3 id="access">Access model</h3>
+<p>The token carries <code>role</code>, plus <code>person_id</code> and <code>team_id</code> for staff, or <code>reservation_id</code> for guests. Signed-in users only read; every write goes through the server.</p>
+<div class="wrap"><table>
+<tr><th>Table</th><th>guest</th><th>admin</th><th>management</th></tr>
+<tr><td>Arbio tables (units, reservations, people, locks…)</td><td>none (guest-safe copy via <code>/api/stay</code>)</td><td>read</td><td>read</td></tr>
+<tr><td>cases</td><td>own reservation</td><td>read</td><td>cases linked to their team's jobs</td></tr>
+<tr><td>jobs</td><td>none</td><td>read</td><td>handed to their team or held by them</td></tr>
+<tr><td>messages</td><td>own reservation, guest-visible</td><td>read</td><td>none</td></tr>
+<tr><td>events</td><td>own cases, guest-visible</td><td>read</td><td>their jobs and those cases</td></tr>
+<tr><td>rules</td><td>none</td><td>read</td><td>read</td></tr>
+</table></div>
+
+<h3 id="seams">Seams and adapters</h3>
+<p>Dependency categories from <code>DEEPENING.md</code>. A seam exists only where two adapters are justified.</p>
+<div class="wrap"><table>
+<tr><th>Dependency</th><th>Category</th><th>Seam</th><th>Real adapter</th><th>Test adapter</th></tr>
+<tr><td>Postgres</td><td>local-substitutable</td><td>none</td><td>Supabase</td><td>local Supabase</td></tr>
+<tr><td>Job and case rules</td><td>in-process</td><td>none</td><td colspan="2">called directly</td></tr>
+<tr><td>Gemini</td><td>true external</td><td><code>model</code></td><td>@google/genai</td><td>scripted answers</td></tr>
+<tr><td>Tavily</td><td>true external</td><td><code>lookup</code></td><td>@tavily/core</td><td>fixed findings</td></tr>
+<tr><td>Smart locks</td><td>true external</td><td><code>lockDevices</code></td><td>simulated (vendor later)</td><td>simulated</td></tr>
+<tr><td>Vonage, email</td><td>true external</td><td><code>dispatch</code></td><td>@vonage/server-sdk, email</td><td>fake outbox</td></tr>
+<tr><td>ClickHouse</td><td>true external</td><td><code>insights</code></td><td>@clickhouse/client</td><td>in-memory</td></tr>
+<tr><td>Time</td><td>in-process</td><td><code>clock</code></td><td>system</td><td>fixed (snapshot)</td></tr>
+<tr><td>Gradium</td><td>true external</td><td><code>voice</code> (browser)</td><td>WebSocket</td><td>typed input</td></tr>
+</table></div>
+
+<!-- ============================== SCOPE ============================== -->
+<h2 id="scope">2. Scope</h2>
+<div class="wrap"><table>
+<tr><th>Role</th><th>Who</th><th>Core screens</th><th>Later</th></tr>
+<tr><td><span class="tag brand">guest</span></td><td>Guest of a current reservation</td><td>Login, Your stay, Chat, Request status</td><td>Voice (Gradium)</td></tr>
+<tr><td><span class="tag brand">admin</span></td><td>Guest Communication, Guest Experience</td><td>Overview, Case, Work by team, Playbook</td><td>Live call assist, Workflow canvas, Night phone, Guest Experience desk</td></tr>
+<tr><td><span class="tag brand">management</span></td><td>Property Management Berlin and Vienna</td><td>Decisions (PM-Desk), My jobs, Team board, Job tracker, Job report</td><td></td></tr>
+<tr><td><span class="tag">no account</span></td><td>Technicians, cleaning partners, owners, building management, Central Ops, FinOps</td><td></td><td>Contacted by email later</td></tr>
+</table></div>
+<p>Scenarios the app must handle end to end: <b>S01</b> (heating stops; Property Management decides and books a technician; multi-unit building check) and <b>S02</b> (late arrival; dying smart lock; remote unlock; backup key).</p>
+
+<!-- ============================== SUPABASE ============================== -->
+<h2 id="supabase">3. Supabase setup</h2>
+<div class="cards">
+  <div class="card"><h4>Local (every developer)</h4><ul><li>Docker Desktop running, <code>supabase start</code></li><li><code>npm run db:reset</code>: builds <code>seed.sql</code> from <code>data/</code>, applies migrations and seeds</li><li>Studio: <code>http://127.0.0.1:54323</code></li></ul></div>
+  <div class="card"><h4>Online project (demo)</h4><ul><li><code>supabase link --project-ref …</code></li><li><code>supabase db push --include-seed</code> once, then <code>db push</code> per migration</li><li><code>supabase config push</code> for anonymous sign-ins and the token hook</li></ul></div>
+  <div class="card"><h4>Keys</h4><ul><li><code>.env</code> local, <code>.env.remote</code> online; both git-ignored</li><li>Only <code>VITE_*</code> reach the browser</li><li>Server also needs <code>DATABASE_URL</code> for transactions</li></ul></div>
+</div>
+<div class="wrap"><table>
+<tr><th>#</th><th>Migration</th><th>Contents</th><th>Status</th></tr>
+<tr><td>1</td><td><code>arbio_data</code></td><td>Mirror of Arbio's data pack; full record in <code>doc</code>, joinable fields as columns</td><td>done</td></tr>
+<tr><td>2</td><td>sign-in</td><td>Access token hook, anonymous sign-ins, staff accounts in <code>seed_app.sql</code></td><td>in progress</td></tr>
+<tr><td>3</td><td><code>app_foundation</code></td><td>cases, jobs, case_jobs, messages, events, rules, notifications queue; RLS; grants; Realtime publication</td><td>to do</td></tr>
+<tr><td>4</td><td>later</td><td>workflow graphs, unverified contacts</td><td>later</td></tr>
+</table></div>
+<div class="wrap"><table>
+<tr><th>Our table</th><th>Key fields</th></tr>
+<tr><td><code>cases</code></td><td>id <code>C-</code>…, reservation, status (needs_you, in_progress, waiting_on_guest, resolved), urgency, held by (agent or colleague), needs-person reason, handover note</td></tr>
+<tr><td><code>jobs</code></td><td>id <code>J-</code>…, kind, title, scope + target, handed to, held by, dispatched to, booked for, planned time, status + waiting reason, decision options, owner consent, urgency, due, report, checked at</td></tr>
+<tr><td><code>case_jobs</code></td><td>case ↔ job</td></tr>
+<tr><td><code>messages</code></td><td>reservation, case, author kind, author, channel, visibility, draft state</td></tr>
+<tr><td><code>events</code></td><td>append-only: case/job, type, actor, reason, visibility, guest-facing line, data, at</td></tr>
+<tr><td><code>rules</code></td><td>category, title, when, agent does, tell the guest, hand to a person, status, source, times used</td></tr>
+<tr><td><code>notifications</code></td><td>queue for SMS and email: to, channel, body, status, sent at</td></tr>
+</table></div>
+<div class="note">Found so far: new tables give the API roles no rights by default, so grant service_role explicitly. Seeded <code>auth.users</code> need <code>''</code> instead of NULL in token columns. pgcrypto lives in the <code>extensions</code> schema. supabase-js has no transactions, so casework writes through a direct Postgres connection.</div>
+
+<!-- ============================== BUILD ============================== -->
+<h2 id="build">4. Build plan</h2>
+<div class="wrap"><table>
+<tr><th>#</th><th>Package</th><th>Delivers</th><th>Needs</th><th>Status</th></tr>
+<tr><td>1</td><td><b>Sign-in</b></td><td>Accounts, roles, login, routing, <code>sessions</code></td><td></td><td>in progress</td></tr>
+<tr><td>2</td><td><b>Core data</b></td><td>Migration 3, RLS, Realtime, rule seeds</td><td>1</td><td>to do</td></tr>
+<tr><td>3</td><td><b>UI kit</b></td><td><code>src/web/ui</code> and layouts</td><td>design/</td><td>to do</td></tr>
+<tr><td>4</td><td><b>Casework and agent</b></td><td><code>src/domain</code>, <code>casework</code>, model seam (Gemini + scripted), routes, scenario tests</td><td>2</td><td>to do</td></tr>
+<tr><td>5</td><td><b>Guest app</b></td><td>Your stay, Chat, Request status; <code>live</code>, <code>api</code></td><td>2, 3, 4</td><td>to do</td></tr>
+<tr><td>6</td><td><b>Admin dashboard</b></td><td>Overview, Case, Work by team, Playbook</td><td>2, 3, 4</td><td>to do</td></tr>
+<tr><td>7</td><td><b>Management app</b></td><td>Decisions, My jobs, Team board, Job tracker, Job report</td><td>2, 3, 4</td><td>to do</td></tr>
+<tr><td>8</td><td><b>Doors and the outside world</b></td><td><code>doors</code>, simulated locks, <code>world</code> player, <code>timers</code></td><td>4</td><td>to do</td></tr>
+<tr><td>9</td><td><b>Partners</b></td><td>Tavily, ClickHouse, Vonage + dispatch worker, Gradium voice</td><td>4, 5, 6</td><td>to do</td></tr>
+<tr><td>10</td><td><b>Deploy</b></td><td>Online Supabase, hosted server + web, keys</td><td>2, then every merge</td><td>to do</td></tr>
+</table></div>
+<div class="wrap"><table>
+<tr><th>Phase</th><th>Lane 1</th><th>Lane 2</th><th>Lane 3</th><th>People</th></tr>
+<tr><td><b>A</b> · ~2 h</td><td>1 Sign-in</td><td>3 UI kit</td><td>2 Core data</td><td>Aikido, Gemini key, link online Supabase</td></tr>
+<tr><td><b>B</b> · ~4 h</td><td>4 Casework and agent</td><td>5 Guest app</td><td>6 Admin dashboard</td><td>Review and merge</td></tr>
+<tr><td><b>C</b> · ~3 h</td><td>8 Doors and outside world</td><td>7 Management app</td><td>9 Tavily, ClickHouse, Vonage</td><td>Run S01 and S02 end to end</td></tr>
+<tr><td><b>D</b> · ~2 h</td><td>9 Gradium voice</td><td>10 Deploy</td><td>Fixes</td><td>Rehearse</td></tr>
+</table></div>
+<ul>
+<li><b>One branch per agent</b> in its own git worktree; merge into <code>main</code> when a package passes its checks.</li>
+<li><b>Contracts first:</b> package 4 merges <code>src/domain/events</code> early; package 2's tables are the other contract.</li>
+<li><b>Folder ownership:</b> UI kit owns <code>src/web/ui</code>; each app owns <code>src/web/screens/&lt;role&gt;</code>; casework owns <code>src/server</code> modules and <code>src/domain</code>; core data owns its migration.</li>
+<li><b>Done means:</b> <code>db:reset</code>, <code>typecheck</code>, <code>lint</code>, <code>test</code> pass; tests cross the module's interface; it works in <code>npm run dev</code>; the agent reports decisions and open points.</li>
+</ul>
+
+<!-- ============================== GAPS ============================== -->
+<h2 id="gaps">5. Design gaps</h2>
+<p>What the design does not cover yet, checked against Arbio's data pack (<code>data/README.md</code>, <code>data/HOW_WE_WORK.md</code> and the 14 situations in <code>data/SITUATIONS.md</code>). Checked on 28 Nov against the local <code>design/screens</code> and the published design canvas.</p>
+
+<h3>The published canvas is behind the local design</h3>
+<ul>
+<li>The canvas has 20 screens. They still use made-up names that are not in the data pack (Elena Rossi, Mitte Loft 2, Kreuzberg 4B, BER-88190).</li>
+<li>The local <code>design/screens</code> use the data pack's people and flats. They include 15 screens the canvas does not have: Night-Call, Night-Handover, PM-Desk, PMApp-*, GX-Desk, Fin-Desk, COps-Calendar, Owner-*, BM-*, Demo-*.</li>
+<li>The canvas still shows Maint-* and Crew-*, which were deleted locally.</li>
+</ul>
+<div class="note">Build from <code>design/screens</code>, not from the canvas. Re-publish the local screens to the canvas before anyone else reviews the design.</div>
+
+<h3>Situation coverage</h3>
+<p><span class="tag brand">covered</span> designed end to end · <span class="tag part">partial</span> some steps designed · <span class="tag miss">missing</span> no screen</p>
+<div class="wrap"><table>
+<tr><th></th><th>Situation</th><th>Coverage</th><th>Designed in</th><th>What is missing</th></tr>
+<tr><td>S01</td><td>Heating stops, Lindenhof Loft 31</td><td><span class="tag brand">covered</span></td><td>PM-Desk, PMApp-Report, Owner-Consent, GX-Desk</td><td>The 13:30 request to book a hotel for tonight. No screen decides on a hotel or a move for a sick child.</td></tr>
+<tr><td>S02</td><td>Late arrival, dying lock, Studio 11</td><td><span class="tag brand">covered</span></td><td>Demo-*, Night-Call, Night-Handover</td><td>No screen shows the 18:30 battery alert becoming a "change the batteries before 23:30" job, although the Lock alert flow above has it. The Demo screens contradict the scenario; see the note below.</td></tr>
+<tr><td>S03</td><td>Mould, child with asthma</td><td><span class="tag part">partial</span></td><td>COps-Calendar (move requested), Owner-Home</td><td>The guest's "tell us before 18:00" as a tracked promise. The owner's reply ("guests don't air the flat, I won't pay for a move"): no screen decides who pays.</td></tr>
+<tr><td>S04</td><td>Cold shower, building heating</td><td><span class="tag brand">covered</span></td><td>BM-Email, BM-Reply, Night-Handover</td><td></td></tr>
+<tr><td>S05</td><td>Five friends arrive by car</td><td><span class="tag part">partial</span></td><td>GX-Desk, Fin-Desk (parking refund), PM-Desk (washer)</td><td>Cleaning marked finished but the flat is dirty: no quality check. The garage remote is in the kitchen while the guests are outside with the car. The auto-reply said there is a washer, but it is out of order. No proactive message for the 1 Dec door code change.</td></tr>
+<tr><td>S06</td><td>Stay longer, come earlier, Hofgarten Top 7</td><td><span class="tag part">partial</span></td><td>COps-Calendar (cleaner delay)</td><td>No same-day turnover view: late check-out against early check-in against a delayed cleaner. The smoke detector (a safety issue, unanswered since 03:12). The dog. The German messages.</td></tr>
+<tr><td>S07</td><td>Arjun stays one more week</td><td><span class="tag part">partial</span></td><td>COps-Calendar (offer Top 7), Fin-Desk (company invoice)</td><td>An offer and quote the guest sees, with desk and internet as conditions and his "same price per night?". The 14:20 Airbnb booking for Top 12 has no live effect on availability.</td></tr>
+<tr><td>S08</td><td>Double booking, Kanalblick 1.2</td><td><span class="tag brand">covered</span></td><td>COps-Calendar</td><td>Stopping the automatic check-in message on 2 Dec, which would send Mei the codes to a flat someone else is staying in.</td></tr>
+<tr><td>S09</td><td>Internet down before a call</td><td><span class="tag part">partial</span></td><td>GX-Desk (compensation)</td><td>The provider's outage notice coming in as an event. Fixing the wrong knowledge entry: it says Vodafone Station, the flat has a FRITZ!Box. Offering the neighbour's wifi (HOW_WE_WORK §8).</td></tr>
+<tr><td>S10</td><td>Neighbours called the police, Hofgarten Penthouse</td><td><span class="tag part">partial</span></td><td>Night-Call (watch), Night-Handover, Fin-Desk (deposit claim)</td><td>No view for Property Management Vienna: Katharina's statement to the building management, the answer to owner Sabine Reiter, the warning to the guests.</td></tr>
+<tr><td>S11</td><td>Bed bugs, Stadtbahn Studio</td><td><span class="tag part">partial</span></td><td>GX-Desk, Fin-Desk</td><td>Blocking the unit, then moving or cancelling Mateusz, who arrives the next day. The owner Herr Lechner's call ("nobody enters without me"). Booking pest control.</td></tr>
+<tr><td>S12</td><td>An old promise, Owen</td><td><span class="tag brand">covered</span></td><td>GX-Desk</td><td></td></tr>
+<tr><td>S13</td><td>Can I bring my dog?</td><td><span class="tag miss">missing</span></td><td></td><td>The pet request, where the sources conflict: Booking.com says "pets on request", the building forbids dogs. Her request to cancel for free.</td></tr>
+<tr><td>S14</td><td>Questions in Italian</td><td><span class="tag miss">missing</span></td><td></td><td>The travel cot and high chair (HOW_WE_WORK §5) and the parking request (§4).</td></tr>
+</table></div>
+<div class="note"><b>Contradiction in S02.</b> At 23:46 the apartment lock is <i>not reachable</i>. Demo-Agent and Demo-Chat show the agent unlocking it remotely and the lock confirming. Night-Call handles it correctly with the backup key box, and so does the Lock alert flow above. Either change the Demo screens, or set the demo earlier, while the lock is still reachable.</div>
+
+<h3>HOW_WE_WORK processes with no design</h3>
+<div class="wrap"><table>
+<tr><th>Process</th><th>What is missing</th></tr>
+<tr><td>§4 Parking</td><td>Hold the space, send a payment link, show garage access only after payment. HOW_WE_WORK names access before payment as the thing that goes wrong, and no screen guards against it.</td></tr>
+<tr><td>§5 Baby cot or another item</td><td>A check of what each building has, and a job for the cleaning partner to bring the item.</td></tr>
+<tr><td>§2 Early check-in</td><td>The automatic "your flat is ready" message when the cleaner closes the departure cleaning.</td></tr>
+<tr><td>§1 Late check-out</td><td>The payment link, and moving the cleaning time with the check-out. Only hinted at in Guest-Chat.</td></tr>
+<tr><td>§10 Move to another flat</td><td>The guest's screen: one option, any downgrade said clearly, yes or no, and no answer is not a yes. Re-sending the instructions by hand after a manual move.</td></tr>
+<tr><td>§1, 2, 5, 6, 9 (cleaning partner)</td><td>The cleaning partner has had no screens since Crew-* was deleted, and the "Screens by user" table in the design README does not list them. In this plan they have no account and are contacted by email later, but no email design exists now that Crew-Email is gone.</td></tr>
+</table></div>
+
+<h3>Cross-cutting gaps</h3>
+<div class="cards">
+  <div class="card"><h4>Knowledge that disagrees</h4><p>The data pack is messy on purpose, and nothing in the design shows it. A view of facts that disagree or are out of date would catch S05 (washer, garage remote), S09 (router), S13 (pets) and early check-in (free or paid?).</p></div>
+  <div class="card"><h4>Shared ops mailbox</h4><p>Emails from building management and owners drive S01, S03, S10 and S11. Conversations shows only guest chats; there is no inbox for <code>emails</code>.</p></div>
+  <div class="card"><h4>Vienna</h4><p>Every desk is for Berlin; PM-Desk is Jonas's. Katharina (Property Management Vienna) and Sauber &amp; Co don't appear, although S06, S07, S10, S11 and S14 happen in Vienna.</p></div>
+  <div class="card"><h4>Devices and scheduled messages</h4><p>No view of device health, such as lock batteries. No list of upcoming automatic messages that could go wrong: the S05 code change, the S08 check-in message.</p></div>
+  <div class="card"><h4>Replaying the day</h4><p>The world player feeds the timed events, but no screen controls it. A small "play next event" control would make the demo itself work.</p></div>
+</div>
+
+<h3>What to do first</h3>
+<ol class="steps">
+<li>Re-publish the local screens to the canvas.</li>
+<li>Give the cleaning partner a view again: an app screen or the dispatch email.</li>
+<li>Design S13 and S14 through one "guest request" flow for items, parking and pets.</li>
+<li>Add a view of knowledge that disagrees.</li>
+<li>Fix the S02 Demo screens so they match the unreachable lock.</li>
+</ol>
+
+<h2 id="open">6. Open questions</h2>
+<ul>
+<li>Case ids: the design uses both <code>A-</code> and <code>C-</code>; we use <code>C-</code> for cases and <code>J-</code> for jobs.</li>
+<li>Do we need <i>contained</i> as a case status for the night shift?</li>
+<li>Gradium audio details (exact PCM sample rate and chunk size) to confirm in their docs before building <code>voice</code>.</li>
+<li>Demo phone numbers: the data pack's numbers are fake; SMS goes to our own phones via a <code>.env</code> override.</li>
+</ul>
+</main>
+
+<script>
+const NODES = {
+  guestApp: { kicker: 'Screens · caller, not a module', title: 'Guest screens', html: `
+    <p>A folder of screens (<code>src/web/screens/guest</code>) that the router shows at <code>/stay</code> for <code>role: guest</code>. Phone layout. Nothing calls it, so it has no interface of its own: it is a <b>caller</b> of the web modules, and should stay thin (layout and wiring).</p>
+    <h6>Screens and the modules each uses</h6><ul>
+      <li><b>Your stay:</b> session, ui kit, unit and check-in info from <code>/api/stay</code></li>
+      <li><b>Chat:</b> live (<code>useMessages</code>), api (<code>guest.said</code>), ui kit</li>
+      <li><b>Request status:</b> live (<code>useRequestStatus</code>), ui kit</li>
+      <li><b>Voice:</b> voice, api, ui kit (the Orb)</li>
+      <li><b>/help</b> without signing in: ui kit</li></ul>
+    <h6>Shared vs only here</h6><p>session, live, api and ui kit are shared with the other screen groups. <b>voice</b> is only used here.</p>
+    <h6>Shows only</h6><p>Guest-visible messages and events; never the raw Arbio tables.</p>` },
+  adminApp: { kicker: 'Screens · caller, not a module', title: 'Admin screens', html: `
+    <p><code>src/web/screens/admin</code> at <code>/admin</code> for <code>role: admin</code>. Desktop layout with the Ops sidebar.</p>
+    <h6>Screens and the modules each uses</h6><ul>
+      <li><b>Overview:</b> live (<code>useCases</code>, counts), ClickHouse numbers via <code>/api/insights</code></li>
+      <li><b>Case:</b> live (<code>useCase</code>: conversation, jobs, timeline), api (<code>staff.tookOver</code>, <code>draft.sent</code>, <code>staff.said</code>, <code>job.opened</code>)</li>
+      <li><b>Work by team:</b> live (<code>useJobs</code>), job buttons from domain's <code>allowedChanges</code></li>
+      <li><b>Playbook:</b> live (rules), api</li></ul>
+    <h6>Always live</h6><p>Every change arrives without refresh: new cases, takeovers, job updates, messages, timeline steps, sidebar counts. A <i>Live / Reconnecting</i> marker shows the connection; changed rows highlight briefly.</p>` },
+  mgmtApp: { kicker: 'Screens · caller, not a module', title: 'Management screens', html: `
+    <p><code>src/web/screens/management</code> at <code>/management</code> for <code>role: management</code> (Property Management). Desktop for decisions, phone for the colleague on call.</p>
+    <h6>Screens and the modules each uses</h6><ul>
+      <li><b>Decisions:</b> live (<code>useJobs</code> waiting on a decision), api (<code>job.changed</code>: choose option)</li>
+      <li><b>My jobs, Team board:</b> live (<code>useJobs({ team })</code>), api (take, hand over)</li>
+      <li><b>Job tracker, Job report:</b> live, api (I'm here, report, check)</li></ul>
+    <h6>Sees</h6><p>Only their team's jobs and those cases (row-level security). Never the guest's messages; the case summary and handover note instead.</p>` },
+  session: { kicker: 'Browser · module', title: 'session', html: `
+    <h6>Interface</h6><pre>useSession() → { status, role, person | reservation }
+signInGuest(code, lastName)
+signInStaff(email, password)
+signOut()</pre>
+    <h6>How it works</h6><ol><li>Staff: <code>supabase.auth.signInWithPassword</code>; the token hook adds role, person and team.</li><li>Guest: <code>signInAnonymously()</code>, then <code>POST /api/session/guest</code> with code + last name, then <code>refreshSession()</code> to pick up <code>role: guest</code>.</li><li>Router guard reads <code>role</code>: wrong role goes home, signed out goes to <code>/login</code>.</li></ol>
+    <h6>Hides</h6><p>supabase-js auth, token refresh, reading claims.</p>` },
+  live: { kicker: 'Browser · module', title: 'live', html: `
+    <h6>Interface</h6><pre>useCase(id) · useCases(filter) · useJobs(filter)
+useMessages(reservationId) · useRequestStatus(caseId)
+useConnection() → 'live' | 'reconnecting'</pre>
+    <h6>One engine inside, thin hooks outside</h6><p>Every hook is a few lines over one internal engine, so the live behaviour is built once and fixed once:</p>
+    <ol><li>First load with a normal select (RLS filters rows).</li><li>Subscribe: <code>supabase.channel(…).on('postgres_changes', { table, filter })</code>.</li><li>Merge inserts and updates by id, so a change arriving twice does no harm. Rows are never deleted, only change status.</li><li>On reconnect, and when the tab becomes visible again, re-select everything changed since the last update seen.</li><li>Counts (Needs you, open per team) are computed from the live rows, not fetched once.</li><li>Agent typing indicator: a Realtime <b>broadcast</b> on <code>case:&lt;id&gt;</code> from the server.</li></ol>
+    <h6>Hides</h6><p>Channels, filters, ordering, gaps after reconnect.</p>` },
+  api: { kicker: 'Browser · module', title: 'api client', html: `
+    <h6>Interface</h6><pre>send(event: CaseEvent) → Promise&lt;CaseOutcome&gt;</pre>
+    <p>Adds <code>id</code> (UUID, so retries are safe) and <code>at</code>, attaches the session token, posts to <code>/api/events</code>. The chat doesn't need the returned outcome (Realtime brings the reply); voice does, to speak it immediately.</p>` },
+  voice: { kicker: 'Browser · module', title: 'voice', html: `
+    <h6>Interface</h6><pre>listen({ language, onPartial, onTurn }) → stop()
+speak(text) → Promise (stops when the guest talks)</pre>
+    <h6>A voice turn</h6><ol>
+      <li><b>Token:</b> <code>GET /api/voice-token</code>. The server asks Gradium for a single-use token; the API key never reaches the browser. New token for every socket.</li>
+      <li><b>Listen:</b> open <code>wss://api.gradium.ai/api/speech/asr?token=…</code>, send <code>setup</code> (model, PCM input, language). An AudioWorklet captures the mic as 16-bit PCM and sends base64 <code>audio</code> chunks.</li>
+      <li><b>End of turn:</b> Gradium sends <code>text</code> as the guest speaks and a <code>step</code> every 80 ms with the chance the guest has stopped. When that stays high, the turn is over.</li>
+      <li><b>Think:</b> <code>api.send({ type: 'guest.said', channel: 'voice' })</code>. The orb shows <i>think</i>.</li>
+      <li><b>Speak:</b> new token, open <code>/api/speech/tts</code>, send the reply text and <code>end_of_stream</code>, play the audio chunks through an AudioContext queue. The orb shows <i>speak</i>.</li>
+      <li><b>Barge-in:</b> if the guest starts speaking, stop playback and go back to listening.</li></ol>
+    <h6>Fallback</h6><p>No mic permission or no network to Gradium: the same screen offers typing; the conversation is the same case either way.</p>` },
+  ui: { kicker: 'Browser · module', title: 'ui kit', html: `<p>React components for the design system in <code>design/arbio.css</code>: Button, Field, Seg, Chip, Pill, Tag, Scope, Card, Panel, Attn, Glass, Bubble, Sysline, Orb (idle, listen, think, speak), Avatar, NavItem; PhoneLayout and AdminLayout with the Ops sidebar. Day and night via <code>.ar</code> / <code>.ar.dark</code>.</p>` },
+  auth: { kicker: 'Supabase', title: 'Auth + token hook', html: `
+    <h6>Staff</h6><p>Email + password accounts. A <b>custom access token hook</b> (a SQL function) runs at every sign-in: it matches the email to <code>people.doc.contacts</code>, finds the team, and adds <code>role</code>, <code>person_id</code>, <code>team_id</code>. Guest Communication and Guest Experience → admin; Property Management → management; anyone else → no role.</p>
+    <h6>Guests</h6><p>Anonymous sign-in, upgraded by our server (<code>sessions</code>) with <code>role: guest</code> and <code>reservation_id</code>.</p>
+    <h6>Setup</h6><p><code>config.toml</code>: anonymous sign-ins on, hook enabled. Online: <code>supabase config push</code>. Later: 2FA with Vonage Verify after the password.</p>` },
+  db: { kicker: 'Supabase', title: 'Postgres + RLS', html: `
+    <p>Arbio's mirrored tables plus ours (cases, jobs, case_jobs, messages, events, rules, notifications). Browsers read with RLS; only the server writes.</p>
+    <h6>How the server writes</h6><ul><li>A direct connection (<code>DATABASE_URL</code>), because casework needs transactions and an advisory lock per case; supabase-js can't do either.</li><li>One transaction per event: messages, jobs, case status, events, notification rows.</li><li><code>events.id</code> unique on the event id, so a retried event is a no-op.</li></ul>
+    <h6>Policies</h6><p>Read the token claims (<code>auth.jwt()->'app_metadata'</code>); see the access model below.</p>` },
+  realtime: { kicker: 'Supabase', title: 'Realtime', html: `
+    <p>Pushes row changes to browsers that are allowed to read them. cases, jobs, messages and events are in the <code>supabase_realtime</code> publication (migration 3).</p>
+    <ul><li><b>postgres_changes</b>: the chat, request status, the case view and the boards stay current.</li><li><b>broadcast</b>: short-lived signals that aren't data, like "agent is typing".</li></ul>` },
+  routes: { kicker: 'Server', title: 'Routes (Hono)', html: `
+    <pre>POST /api/events          → casework.handle
+POST /api/session/guest   → sessions.startGuestSession
+GET  /api/voice-token     → Gradium single-use token
+GET  /api/stay            → guest-safe unit and check-in info
+GET  /api/insights        → ClickHouse numbers (admin)
+POST /api/world/play      → world player (admin)</pre>
+    <p>Each route verifies the Supabase token, checks the role may send this event type, and calls one module. No logic of their own. In production Hono also serves the built web app, so it's one process.</p>` },
+  sessions: { kicker: 'Server · module', title: 'sessions', html: `
+    <h6>Interface</h6><pre>startGuestSession(token, bookingCode, lastName)
+  → { reservationId } | NotFound</pre>
+    <p>Checks the anonymous session, matches <code>channel_reservation_id</code> exactly and the last name ignoring case and spaces, only current reservations. One error for every mismatch. Writes <code>role: guest</code> and <code>reservation_id</code> into the user's <code>app_metadata</code> with the admin API.</p>` },
+  casework: { kicker: 'Server · the core', title: 'casework', html: `
+    <h6>Interface</h6><pre>createCasework({ db, model, lookup, doors, clock, insights })
+handle(event: CaseEvent): Promise&lt;CaseOutcome&gt;</pre>
+    <h6>Guarantees</h6><ul><li>Idempotent on <code>event.id</code></li><li>One event at a time per case (advisory lock)</li><li>Everything committed before it returns</li><li>Guests only ever get guest-visible content</li></ul>
+    <h6>Inside, for one event</h6><ol>
+      <li>Find or open the case; load reservation, unit, open jobs, recent messages, matching rules.</li>
+      <li>Ask <b>model.decide</b> once: Gemini returns one decision with the reply or draft text, the actions (open job, change job, hand to a person, unlock door, look up) and a handover note when needed.</li>
+      <li>Check every tool call against the rules in code (job rules in domain, door rules in <code>doors</code>). The model proposes; casework decides.</li>
+      <li>If the agent holds the conversation: write the reply. If a colleague holds it: write an agent draft instead.</li>
+      <li>Work out the case status (needs a person, waiting on the guest, resolved only when every job is done and the guest confirmed). This rule lives inside casework, its only user.</li>
+      <li>Write jobs, case status, events with guest-facing lines, and notification rows, in one transaction.</li>
+      <li>After commit: record events to ClickHouse.</li></ol>
+    <h6>Tested by</h6><p>Scenario tests for S01 and S02 through <code>handle</code>, against local Supabase, with the scripted model.</p>` },
+  doors: { kicker: 'Server · module', title: 'doors', html: `
+    <h6>Interface</h6><pre>unlock({ reservationId, door, requestedBy })
+  → 'opened' | 'unreachable' | 'refused'
+status(unitId)</pre>
+    <h6>Rules, in code</h6><ul><li>Only a signed-in guest of a current reservation; never an unverified contact</li><li>Only from check-in time until check-out</li><li>Only that stay's doors (check-in steps: gate, house door, apartment door)</li><li>A limit per stay; after that, a person</li><li>Every attempt is an event</li></ul>
+    <p>Uses the <code>lockDevices</code> seam: simulated now, a real vendor later.</p>` },
+  timers: { kicker: 'Server · module', title: 'timers', html: `<p>A loop every 30 seconds that finds jobs past their due time and waits that are over (e.g. "no technician took it within 15 minutes"), and sends <code>time.passed</code> into casework. Uses the <code>clock</code> seam, so the demo can run at the snapshot time (Sat 28 Nov 2026, 10:00 Berlin).</p>` },
+  world: { kicker: 'Server · module', title: 'world player', html: `
+    <h6>Interface</h6><pre>play(situationId, { from, speed })</pre>
+    <p>Reads the "what can still happen" rows of Arbio's situations (lock battery critical, a code used, a technician calling back, another unit reporting no heating) and sends them into casework at their times. It's the adapter for systems we have no connection to. Started from the admin dashboard.</p>` },
+  dispatch: { kicker: 'Server · module', title: 'dispatch worker', html: `
+    <h6>Interface</h6><pre>send(notification) → sent | failed</pre>
+    <p>Casework only writes rows to <code>notifications</code> inside its transaction, so nothing is sent for a change that rolled back. The worker picks up new rows, sends them and marks them sent; failures retry.</p>
+    <ul><li>SMS through Vonage: urgent jobs to the colleague on call, the night phone</li><li>Email later: owners, building management, technicians</li><li>Demo: a <code>.env</code> override sends everything to our own phones</li></ul>` },
+  domain: { kicker: 'Shared · src/domain', title: 'domain', html: `
+    <pre>roles:  Role, homeFor(role)
+events: CaseEvent, CaseOutcome (zod)
+jobs:   applyChange(job, change, actor), allowedChanges(job, actor)
+db.types (generated)</pre>
+    <p>Pure functions, no I/O. The web uses them to show the right buttons; casework uses the same functions to enforce them.</p>` },
+  gemini: { kicker: 'Outside · Google Gemini', title: 'model seam', html: `
+    <h6>Interface (domain words, not "chat completion")</h6><pre>decide(context) → Decision
+  // { situation, urgency, wantsPerson,
+  //   text (reply, or draft if a colleague holds it),
+  //   actions[], handoverNote? }
+proposeRule(cases) → RuleDraft</pre>
+    <p>Two methods: casework asks once per event instead of orchestrating several calls, the prompts stay inside the adapter, and the scripted fake stays simple.</p>
+    <h6>Built with</h6><ul><li><code>@google/genai</code>, model name in <code>.env</code></li><li><b>Function calling:</b> the actions (reply, open job, change job, hand to a person, unlock door, look up) are tools</li><li><b>Structured output:</b> zod schemas from domain, so answers come back typed</li><li>Prompt built from: matching rules, the case so far, the reservation and unit, and the visibility rules (never tell the guest about costs, teams or other guests)</li></ul>
+    <h6>Fake</h6><p>A scripted adapter returns fixed answers per step for tests and for a demo without network.</p>` },
+  tavily: { kicker: 'Outside · Tavily', title: 'lookup seam', html: `
+    <pre>find(question, unit) → Finding[]  // text + source url</pre>
+    <p><code>@tavily/core</code> search, then extract on the best page. The query is built from the unit's data, e.g. the boiler model and the fault code: "ecoTEC F.28 reset". Results go to the model as context with their sources; never treated as a rule. Cached per query.</p>` },
+  gradium: { kicker: 'Outside · Gradium', title: 'speech', html: `
+    <p>Speech to text and text to speech over WebSockets, straight from the browser with single-use tokens from <code>/api/voice-token</code>. Five languages: English, German, French, Spanish, Portuguese. First audio in under 300 ms. End-of-turn detection drives when the agent answers. See <b>voice</b> for the full turn.</p>
+    <p>No speaker separation: live call assist (later) needs one stream per speaker.</p>` },
+  vonage: { kicker: 'Outside · Vonage', title: 'SMS and 2FA', html: `
+    <ul><li><b>Now:</b> SMS through <code>@vonage/server-sdk</code> from the dispatch worker: urgent jobs at night and at weekends reach whoever is on call.</li><li><b>Later:</b> Vonage Verify as the second step of staff sign-in.</li><li><b>Later:</b> a phone number guests can call, with the audio passed to Gradium.</li></ul>` },
+  clickhouse: { kicker: 'Outside · ClickHouse', title: 'insights seam', html: `
+    <pre>record(event) · report(name, range)</pre>
+    <p><code>@clickhouse/client</code>. After each commit, casework records its events into one ClickHouse table. <code>GET /api/insights</code> runs the reports: solved by the agent today, open cases per team, first reply time, units with repeat problems. Postgres stays the record of what is true now; ClickHouse holds the history.</p>` },
+  locks: { kicker: 'Outside · smart locks', title: 'lockDevices seam', html: `
+    <pre>state(lockId) → { reachable, battery } · open(lockId)</pre>
+    <p>No real lock vendor connection yet, so a <b>simulated adapter</b> starts from <code>smart_locks</code> (battery level, last seen) and is changed by the world player: battery critical at 18:30, unreachable at 23:46. <code>open</code> fails when the lock is unreachable. A real vendor's adapter can replace it without touching casework.</p>` },
+};
+
+const EDGES = [
+  ['guestApp','session'],['guestApp','live'],['guestApp','api'],['guestApp','ui'],['guestApp','voice'],
+  ['adminApp','session'],['adminApp','live'],['adminApp','api'],['adminApp','ui'],
+  ['mgmtApp','session'],['mgmtApp','live'],['mgmtApp','api'],['mgmtApp','ui'],
+  ['voice','api'],['session','auth'],['session','routes'],['live','realtime'],['live','db'],
+  ['api','routes'],['voice','routes'],['voice','gradium'],
+  ['routes','sessions'],['routes','casework'],['routes','gradium'],['sessions','auth'],['auth','db'],
+  ['casework','db'],['db','realtime'],['casework','gemini'],['casework','tavily'],['casework','doors'],
+  ['doors','locks'],['casework','clickhouse'],['casework','domain'],
+  ['timers','casework'],['world','casework'],['dispatch','db'],['dispatch','vonage'],
+];
+
+const FLOWS = {
+  chat: { title: 'Chat message', nodes: ['guestApp','api','routes','casework','gemini','db','realtime','live','adminApp'], steps: [
+    'Guest types in the chat; <b>api.send</b> posts <code>guest.said</code> with the session token.',
+    '<b>Routes</b> verify the token and call <b>casework.handle</b>.',
+    'Casework loads the case and rules and asks <b>Gemini</b> what to do; it checks every proposed action.',
+    'Reply, jobs and events are written to <b>Postgres</b> in one transaction.',
+    '<b>Realtime</b> pushes the new message row.',
+    '<b>live</b> appends it in the guest app and, at the same moment, in the admin dashboard.'] },
+  voice: { title: 'Voice turn', nodes: ['guestApp','voice','routes','gradium','api','casework','gemini','db'], steps: [
+    'Guest taps the mic; <b>voice</b> gets a single-use token from <b>routes</b>, which asks <b>Gradium</b>.',
+    'Mic audio streams to Gradium speech to text; it signals when the guest has finished.',
+    '<b>api.send</b> posts <code>guest.said</code> with <code>channel: voice</code>.',
+    '<b>casework</b> and <b>Gemini</b> decide, and the reply is written to <b>Postgres</b>.',
+    'The reply comes back in the HTTP response; voice streams it to Gradium text to speech and plays it. Talking over it stops playback.'] },
+  takeover: { title: 'Takeover', nodes: ['adminApp','api','routes','casework','gemini','db','realtime','live','guestApp'], steps: [
+    'Lena clicks <i>Take over</i> on a case in Needs you: <code>staff.tookOver</code>.',
+    '<b>casework</b> marks her as holding the conversation; from now on the agent writes drafts, not replies.',
+    'The next guest message gets an agent draft from <b>Gemini</b>, stored as an internal message.',
+    'Lena sends it (<code>draft.sent</code>); it becomes a guest-visible message.',
+    '<b>Realtime</b> updates both screens.'] },
+  job: { title: 'Job update', nodes: ['mgmtApp','api','routes','casework','db','dispatch','vonage','realtime','live','guestApp','clickhouse'], steps: [
+    'Jonas chooses "book today 16:00" in Decisions: <code>job.changed</code>.',
+    '<b>casework</b> applies the job rules from domain, writes the job, an event with the guest line "A technician comes today at 16:00", and a notification row.',
+    '<b>dispatch</b> sends the SMS through <b>Vonage</b>.',
+    '<b>Realtime</b> updates the guest\'s request status live.',
+    'The event is recorded in <b>ClickHouse</b> for the overview numbers.'] },
+  lock: { title: 'Lock alert (S02)', nodes: ['world','casework','doors','locks','db','dispatch','vonage','realtime','live','mgmtApp'], steps: [
+    '18:30: the <b>world player</b> sends <code>device.reported</code> battery critical for Studio 11.',
+    '<b>casework</b> sees an arrival tonight and opens an urgent job "change lock batteries before 23:30" for Property Management.',
+    'An SMS goes to Sophie, on call, via <b>dispatch</b> and <b>Vonage</b>; the job appears on her field route.',
+    'At 23:47 the guest can\'t get in: <b>doors</b> checks the rules and asks the <b>lock</b>; if unreachable, the guest gets the key box code and a "backup key must go back" job opens.'] },
+  signin: { title: 'Sign-in', nodes: ['guestApp','session','auth','routes','sessions','db'], steps: [
+    'Staff: <b>session</b> signs in with email and password; the <b>token hook</b> reads <code>people</code> and adds role, person and team.',
+    'Guest: session starts an anonymous sign-in, then posts code + last name to <b>routes</b>.',
+    '<b>sessions</b> checks the reservation and writes <code>role: guest</code> and the reservation into the account.',
+    'session refreshes the token; the router sends each role to its home.'] },
+};
+
+const board = document.getElementById('board');
+const svg = document.getElementById('edges');
+const panel = document.getElementById('panel');
+const nodeEl = id => board.querySelector(`.node[data-id="${id}"]`);
+
+function draw() {
+  const b = board.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);
+  svg.innerHTML = '';
+  for (const [a, c] of EDGES) {
+    const ea = nodeEl(a), ec = nodeEl(c);
+    if (!ea || !ec) continue;
+    const ra = ea.getBoundingClientRect(), rc = ec.getBoundingClientRect();
+    const ax = ra.left - b.left, ay = ra.top - b.top + ra.height / 2;
+    const cx = rc.left - b.left, cy = rc.top - b.top + rc.height / 2;
+    let d;
+    const rowsApart = Math.abs(ay - cy) > (ra.height + rc.height) / 2 + 20;
+    const colsOverlap = !(ra.right < rc.left - 30 || rc.right < ra.left - 30);
+    if (Math.abs(ax - cx) < 20 && Math.abs(ra.width - rc.width) < 4) {   // same column: loop out on the right
+      const x = ax + ra.width, x2 = cx + rc.width, bend = x + 28;
+      d = `M${x} ${ay} C ${bend} ${ay}, ${bend} ${cy}, ${x2} ${cy}`;
+    } else if (rowsApart && (colsOverlap || Math.abs(ay - cy) > 120)) {    // different rows: bottom → top
+      const down = ay < cy;
+      const x1 = ax + ra.width / 2, x2 = cx + rc.width / 2;
+      const y1 = down ? ra.bottom - b.top : ra.top - b.top, y2 = down ? rc.top - b.top : rc.bottom - b.top;
+      const mid = (y1 + y2) / 2;
+      d = `M${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`;
+    } else {
+      const left = ax < cx;
+      const x1 = left ? ax + ra.width : ax, x2 = left ? cx : cx + rc.width;
+      const mid = (x1 + x2) / 2;
+      d = `M${x1} ${ay} C ${mid} ${ay}, ${mid} ${cy}, ${x2} ${cy}`;
+    }
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d); p.dataset.a = a; p.dataset.c = c;
+    svg.appendChild(p);
+  }
+  applyHot();
+}
+
+let hotNodes = null, selected = null, flowOn = false;
+function applyHot() {
+  board.classList.toggle('focus', !!hotNodes);
+  board.classList.toggle('flowing', flowOn);
+  board.querySelectorAll('.node').forEach(n => {
+    const id = n.dataset.id;
+    const i = hotNodes ? hotNodes.indexOf(id) : -1;
+    n.classList.toggle('hot', i >= 0);
+    n.classList.toggle('sel', id === selected);
+    n.querySelector('.n').textContent = i >= 0 ? i + 1 : '';
+  });
+  svg.querySelectorAll('path').forEach(p => {
+    const hot = hotNodes && hotNodes.includes(p.dataset.a) && hotNodes.includes(p.dataset.c) &&
+      (flowOn || p.dataset.a === selected || p.dataset.c === selected);
+    p.classList.toggle('hot', !!hot);
+  });
+}
+
+function showNode(id) {
+  const n = NODES[id]; if (!n) return;
+  selected = id; flowOn = false;
+  const neighbours = EDGES.filter(e => e.includes(id)).flat();
+  hotNodes = [...new Set([id, ...neighbours])];
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  const GROUPS = ['guestApp', 'adminApp', 'mgmtApp'];
+  const others = neighbours.filter(x => x !== id);
+  const usedBy = others.filter(x => GROUPS.includes(x));
+  const rest = others.filter(x => !GROUPS.includes(x));
+  const usedByHtml = GROUPS.includes(id) ? '' : usedBy.length
+    ? `<h6>Used by</h6><p>${usedBy.map(x => NODES[x].title).join(' · ')}${usedBy.length === 3 ? ' (shared by all three)' : usedBy.length === 1 ? ' (only)' : ''}</p>` : '';
+  panel.innerHTML = `<div class="kicker">${n.kicker}</div><h4>${n.title}</h4>${n.html}${usedByHtml}
+    ${rest.length ? `<h6>${GROUPS.includes(id) ? 'Uses' : 'Talks to'}</h6><p>${rest.map(x => NODES[x].title).join(' · ')}</p>` : ''}`;
+  applyHot();
+}
+
+function showFlow(key, btn) {
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === btn && key !== 'clear'));
+  if (key === 'clear') { hotNodes = null; selected = null; flowOn = false; intro(); applyHot(); return; }
+  const f = FLOWS[key]; selected = null; flowOn = true; hotNodes = f.nodes;
+  panel.innerHTML = `<div class="kicker">Flow</div><h4>${f.title}</h4><ol>${f.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+    <p style="margin-top:12px">Numbers on the boxes show the order they take part. Click any box for how it's built.</p>`;
+  applyHot();
+}
+
+function intro() {
+  panel.innerHTML = `<div class="kicker">How to read this</div><h4>Screens on top, modules underneath</h4>
+    <p>The top row is not modules: it's the three groups of <b>screens</b> in one React app. They are callers. Each card lists the modules it uses; a lime chip is a module only that group uses. Everything below is the modules that build the app.</p>
+    <p>Browsers <b>read</b> Supabase directly, filtered by row-level security, and stay live through Realtime. Every <b>write</b>, from any screen, timer or outside event, is an event sent to <b>casework.handle</b> on our server, which decides and records what happens in one transaction.</p>
+    <ul><li><b>Bot and copilot are one module:</b> who holds the conversation decides whether the outcome is a reply to the guest or a draft for Guest Communication.</li>
+    <li><b>Jobs change themselves:</b> a job update is just another event, so the module that knows the playbook tells the guest, advances or reopens the case.</li>
+    <li><b>The model proposes, code decides:</b> Gemini's tool calls are checked against the job rules and door rules before anything happens.</li>
+    <li><b>Every outside service has a fake,</b> so tests and a demo without network still run.</li></ul>
+    <p>Click a box, or pick a flow above.</p>`;
+}
+
+board.addEventListener('click', e => { const n = e.target.closest('.node'); if (n) showNode(n.dataset.id); });
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => showFlow(c.dataset.flow, c)));
+window.addEventListener('resize', draw);
+intro();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(draw);
+draw();
+</script>
+</body>
+</html>

@@ -17,6 +17,28 @@ const restrictImports = (...patterns) => ({
   'no-restricted-imports': ['error', { patterns: [noInternalImports, ...patterns] }],
 })
 
+// UI primitives come from the ui kit (src/web/ui), never hand-rolled in screens:
+// no raw form controls, and no design-system classes from design/arbio.css.
+const PRIMITIVE_CLASSES = String.raw`(^|\s)(btn|bubble|card|chip|field|input|select|nav-item|orb|panel|attn|pill|seg|tag|scope|avatar|glass|icon-tile|kbd|count)(-[a-z0-9-]+)?(\s|$)`
+const useUiKit = 'Use the primitive from src/web/ui instead of hand-rolling it.'
+const uiKitOnly = {
+  'no-restricted-syntax': [
+    'error',
+    {
+      selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]',
+      message: `Raw <button>, <input>, <select> and <textarea> are not allowed here. ${useUiKit}`,
+    },
+    {
+      selector: `JSXAttribute[name.name='className'] > Literal[value=/${PRIMITIVE_CLASSES}/]`,
+      message: `Design-system classes (btn, pill, card…) belong inside the ui kit. ${useUiKit}`,
+    },
+    {
+      selector: `JSXAttribute[name.name='className'] TemplateElement[value.raw=/${PRIMITIVE_CLASSES}/]`,
+      message: `Design-system classes (btn, pill, card…) belong inside the ui kit. ${useUiKit}`,
+    },
+  ],
+}
+
 export default defineConfig([
   globalIgnores(['dist', 'coverage', 'src/domain/db.types.ts']),
   {
@@ -31,6 +53,11 @@ export default defineConfig([
       regex: String.raw`^\.{1,2}/(.*/)?server(/|$)`,
       message: 'web/ talks to server/ over /api only.',
     }),
+  },
+  {
+    files: ['src/web/**/*.tsx'],
+    ignores: ['src/web/ui/**'],
+    rules: uiKitOnly,
   },
   {
     files: ['src/domain/**/*.ts'],

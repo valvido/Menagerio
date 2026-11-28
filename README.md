@@ -223,6 +223,7 @@ The code follows a deep-module design: a lot of behaviour behind a small interfa
 - `domain/` imports nothing from `web/` or `server/`.
 - From outside a module, import only its `index.ts`, never its `internal/` folder.
 - Vendor SDKs (Gemini, Tavily, Vonage, ClickHouse, Gradium) only appear inside their adapter.
+- Screens use the ui kit (`src/web/ui`) for every primitive. Outside the ui kit, ESLint rejects raw `<button>`, `<input>`, `<select>`, `<textarea>` and design-system classes from `design/arbio.css` (`btn`, `pill`, `card`, `chip`, `bubble`, `orb`…). Typography and layout helpers (`disp`, `mono`, `t-sm`, `muted`) are allowed.
 - Tests go through a module's interface. Arbio's example cases run as scenario tests through `casework.handle`.
 
 ## Status
