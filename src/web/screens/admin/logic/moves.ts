@@ -14,7 +14,7 @@ export type OptionState = 'available' | 'offered' | 'accepted' | 'declined' | 'e
 export function movesFor(jobs: readonly JobRow[], teamId: string): JobRow[] {
   const rank = (j: JobRow) => (j.waiting_for === 'decision' ? 0 : j.waiting_for === 'guest' ? 1 : 2)
   return jobs
-    .filter((j) => j.kind === 'move' && j.handed_to_id === teamId && j.status !== 'done')
+    .filter((j) => j.kind === 'move' && j.handed_to_id === teamId && j.status !== 'done' && j.status !== 'cancelled')
     .sort((a, b) => rank(a) - rank(b) || Date.parse(a.due_at) - Date.parse(b.due_at))
 }
 
