@@ -34,6 +34,9 @@
 .ar .adm-queue-row { display: flex; gap: 10px; padding: 12px; border-radius: 12px; }
 .ar .adm-queue-row[aria-current='page'] { background: var(--background-secondary); }
 .ar .adm-inbox { max-width: 360px; }
+/* Four filters share the inbox column: size each to its label, not to the widest one. */
+.ar .adm-inbox .seg { grid-auto-columns: auto; }
+.ar .adm-inbox .seg > * { padding: 0 10px; }
 .ar .adm-conversation { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
 .ar .adm-empty { padding: 24px; }
 .ar .adm-case-head { padding: 16px 24px; border-bottom: 1px solid var(--divider); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
