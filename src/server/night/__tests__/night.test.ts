@@ -166,6 +166,15 @@ describe('Marek sends the key box code', () => {
       expect(await w.night.sendKeyBox(sophie, call.case_id)).toMatchObject({ ok: false, refusal: { code: 'not_allowed' } })
     }),
   )
+
+  it(
+    'not after check-out: the code goes only to a guest during their stay',
+    s02(async (w) => {
+      const call = await danielCalls(w)
+      w.clock.set('2026-12-01T12:00:00+01:00') // Daniel checks out on 1 December at 11:00
+      expect(await w.night.sendKeyBox(marek, call.case_id)).toMatchObject({ ok: false, refusal: { code: 'not_allowed' } })
+    }),
+  )
 })
 
 describe('the morning handover', () => {

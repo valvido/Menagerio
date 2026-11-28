@@ -109,6 +109,8 @@ export function createNight(deps: { pg: Pg; casework: Pick<Casework, 'handle'>; 
         if (kase.status === 'resolved') return refused('conflict', 'the case is resolved')
         const stay = await loadStayDoors(tx, kase.reservation)
         if (!stay?.backup?.code) return refused('conflict', 'this stay has no backup key, or no key box code is written down')
+        // The same "when" as the doors rules: only a current stay, from check-in until check-out.
+        if (!stay.current || now < stay.checkInAt || now > stay.checkOutAt) return refused('not_allowed', 'the key box code goes only to a guest during their stay')
         const [team] = await tx<{ id: string }[]>`
           select id from people where type = 'Team' and name = ${stay.city === 'Vienna' ? 'property_management_at' : 'property_management_de'}`
         const [open] = await tx<{ id: string }[]>`

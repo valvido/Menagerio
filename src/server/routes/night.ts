@@ -25,7 +25,9 @@ export function nightRoutes(deps: { sessions: Pick<Sessions, 'actorFor'>; night:
   const caseId = z.string().regex(/^C-[0-9]+$/)
   const handOverBody = z.strictObject({
     toId: id,
-    lines: z.array(z.strictObject({ caseId, mark: z.enum(['solved', 'contained', 'open']), line: z.string().trim().min(1).max(1000) })).max(100),
+    lines: z.array(z.strictObject({ caseId, mark: z.enum(['solved', 'contained', 'open']), line: z.string().trim().min(1).max(1000) }))
+      .max(100)
+      .refine((lines) => new Set(lines.map((l) => l.caseId)).size === lines.length, 'each case once'),
   })
 
   type Colleague = Extract<Actor, { kind: 'colleague' }>
