@@ -1,0 +1,267 @@
+// Job rules: when a job is due, who may change it how, and what each change
+// does. Pure: the web uses allowedChanges to show the right buttons, casework
+// uses applyChange to enforce the same rules. Words follow GLOSSARY.md.
+import type { Actor, DecisionOption, JobChange, Refusal } from '../events/index.ts'
+import { atBerlin, berlinDate, whenForGuest } from '../time/index.ts'
+
+export type Urgency = 'urgent' | 'high' | 'medium' | 'low'
+export type JobKind = 'repair' | 'check' | 'cleaning' | 'bring_item'
+export type JobStatus = 'to_do' | 'in_progress' | 'waiting' | 'done'
+export type WaitingFor = 'decision' | 'owner_consent' | 'parts' | 'building_management'
+export type JobStage = 'accepted' | 'en_route' | 'on_site' | 'in_progress' | 'done'
+export type OwnerConsent = 'asked' | 'given' | 'refused'
+export type JobOutcome = 'fixed_on_site' | 'needs_technician' | 'needs_owner_ok' | 'needs_move'
+
+/** A job as the rules see it. Times are ISO strings. */
+export type JobState = {
+  id: string
+  kind: JobKind
+  status: JobStatus
+  waitingFor: WaitingFor | null
+  stage: JobStage | null
+  handedToId: string
+  heldById: string | null
+  dispatchedToId: string | null
+  bookedFor: string | null
+  decisionOptions: DecisionOption[] | null
+  decision: string | null
+  ownerConsent: OwnerConsent | null
+  reportedAt: string | null
+  checkedAt: string | null
+}
+
+/** The fields a change sets. Every key maps to a column of jobs; `addMember` adds a row to job_members. */
+export type JobPatch = Partial<{
+  handedToId: string
+  heldById: string | null
+  dispatchedToId: string | null
+  bookedFor: string | null
+  plannedFor: string
+  status: JobStatus
+  waitingFor: WaitingFor | null
+  stage: JobStage | null
+  decision: string | null
+  decidedById: string | null
+  decidedAt: string | null
+  ownerConsent: OwnerConsent
+  ownerConsentAt: string
+  outcome: JobOutcome
+  report: string | null
+  reportedAt: string
+  checkedById: string
+  checkedAt: string
+  addMember: string
+}>
+
+/** What a change did, for the timeline: a summary for colleagues, and a line for the guest when they need to know. */
+export type JobLine = { kind: string; summary: string; guestLine?: string }
+
+export type ChangeResult = { ok: true; patch: JobPatch; line: JobLine } | { ok: false; refusal: Refusal }
+
+/**
+ * When a job of this urgency, opened at `from`, is due:
+ * urgent at once, high within 2 hours, medium by the end of the working day
+ * (18:00 in Berlin, and never sooner than 2 hours), low within 24 hours.
+ */
+export function dueAt(urgency: Urgency, from: Date): Date {
+  const hours = (h: number) => new Date(from.getTime() + h * 3_600_000)
+  switch (urgency) {
+    case 'urgent':
+      return from
+    case 'high':
+      return hours(2)
+    case 'medium': {
+      const endOfDay = atBerlin(berlinDate(from), '18:00')
+      return endOfDay > hours(2) ? endOfDay : hours(2)
+    }
+    case 'low':
+      return hours(24)
+  }
+}
+
+/** A new job's status: waiting for Property Management to decide when it comes with options. */
+export function openingStatus(hasOptions: boolean): Pick<JobState, 'status' | 'waitingFor'> {
+  return hasOptions ? { status: 'waiting', waitingFor: 'decision' } : { status: 'to_do', waitingFor: null }
+}
+
+/** Overdue is not stored: a job that is not done after its due time. */
+export const isOverdue = (job: { status: JobStatus; dueAt: string }, now: Date) =>
+  job.status !== 'done' && new Date(job.dueAt) < now
+
+const refused = (code: Refusal['code'], reason: string): ChangeResult => ({ ok: false, refusal: { code, reason } })
+
+type Who = { personId: string; teamId: string; role: 'admin' | 'management' } | null
+
+const colleague = (actor: Actor): Who => (actor.kind === 'colleague' ? actor : null)
+
+/**
+ * Whether `actor` may make a change of this kind to the job as it stands, and
+ * if not, why. Only the colleague who holds a job reports on it, plans it or
+ * moves its stage; anyone in the team it is handed to may take it while
+ * nobody holds it, decide it and check it.
+ */
+function mayChange(job: JobState, kind: JobChange['kind'], actor: Actor): Refusal | null {
+  const who = colleague(actor)
+  if (!who) return { code: 'not_allowed', reason: 'only a colleague changes a job' }
+  if (job.status === 'done') return { code: 'conflict', reason: 'the job is done' }
+  const holder = job.heldById === who.personId
+  const inTeam = job.handedToId === who.teamId
+  const notHolder = { code: 'not_allowed', reason: 'only the colleague who holds the job can do this' } as const
+  const waiting = job.status === 'waiting'
+
+  switch (kind) {
+    case 'take':
+      if (!inTeam) return { code: 'not_allowed', reason: 'only the team the job is handed to can take it' }
+      if (holder) return { code: 'conflict', reason: 'you already hold this job' }
+      if (job.heldById) return { code: 'conflict', reason: 'a colleague holds this job; they can hand it over' }
+      return null
+    case 'handOver':
+    case 'askToJoin':
+    case 'plan':
+    case 'report':
+      return holder ? null : notHolder
+    case 'handTo':
+      return holder || (inTeam && !job.heldById) || who.role === 'admin'
+        ? null
+        : { code: 'not_allowed', reason: 'only the holder, or the team while nobody holds it, hands a job to another team' }
+    case 'choose':
+      if (job.waitingFor !== 'decision') return { code: 'conflict', reason: 'the job is not waiting for a decision' }
+      return inTeam || holder ? null : { code: 'not_allowed', reason: 'only the team the job is handed to decides' }
+    case 'ownerConsent':
+      if (job.waitingFor !== 'owner_consent') return { code: 'conflict', reason: "the job is not waiting for the owner's consent" }
+      return inTeam || holder ? null : { code: 'not_allowed', reason: "only the team the job is handed to records the owner's consent" }
+    case 'dispatch':
+      if (job.waitingFor === 'decision' || job.waitingFor === 'owner_consent') return { code: 'conflict', reason: 'decide first' }
+      return holder || (inTeam && !job.heldById) ? null : notHolder
+    case 'stage':
+    case 'wait':
+      if (!holder) return notHolder
+      return waiting && kind === 'stage' ? { code: 'conflict', reason: 'the job is waiting' } : null
+    case 'check':
+      if (waiting) return { code: 'conflict', reason: 'the job is waiting' }
+      return (inTeam || holder) && who.role === 'management'
+        ? null
+        : { code: 'not_allowed', reason: 'Property Management checks the work' }
+  }
+}
+
+const KINDS: JobChange['kind'][] = ['take', 'handOver', 'handTo', 'askToJoin', 'choose', 'ownerConsent', 'dispatch', 'plan', 'stage', 'wait', 'report', 'check']
+
+/** The kinds of change `actor` may make to the job now: the buttons to show. */
+export function allowedChanges(job: JobState, actor: Actor): JobChange['kind'][] {
+  return KINDS.filter((kind) => mayChange(job, kind, actor) === null)
+}
+
+const DONE_LINE: Record<JobKind, string> = {
+  repair: 'The repair is done.',
+  check: 'The check is done.',
+  cleaning: 'The cleaning is done.',
+  bring_item: 'It has been brought to you.',
+}
+
+/**
+ * Applies one change by `actor` at `at` (ISO), or refuses it. A job an
+ * outside company was dispatched to is done only once Property Management
+ * has checked it ("done means checked").
+ */
+export function applyChange(job: JobState, change: JobChange, actor: Actor, at: string): ChangeResult {
+  const refusal = mayChange(job, change.kind, actor)
+  if (refusal) return { ok: false, refusal }
+  const me = (actor as Extract<Actor, { kind: 'colleague' }>).personId
+  const holdIfFree: JobPatch = job.heldById ? {} : { heldById: me, stage: 'accepted' }
+  const started: JobPatch = job.status === 'to_do' ? { status: 'in_progress' } : {}
+
+  switch (change.kind) {
+    case 'take':
+      return { ok: true, patch: { heldById: me, stage: 'accepted' }, line: { kind: 'job_taken', summary: 'Took the job' } }
+    case 'handOver':
+      if (change.toPersonId === me) return refused('conflict', 'you already hold this job')
+      return { ok: true, patch: { heldById: change.toPersonId, stage: null }, line: { kind: 'job_handed_over', summary: 'Handed the job to a colleague' } }
+    case 'handTo':
+      if (change.teamId === job.handedToId) return refused('conflict', 'the job is already handed to this team')
+      return { ok: true, patch: { handedToId: change.teamId, heldById: null, stage: null }, line: { kind: 'job_handed_to', summary: 'Handed the job to another team' } }
+    case 'askToJoin':
+      if (change.personId === me) return refused('conflict', 'you hold this job')
+      return { ok: true, patch: { addMember: change.personId }, line: { kind: 'job_member_asked', summary: 'Asked a colleague to join' } }
+    case 'choose': {
+      const option = job.decisionOptions?.find((o) => o.id === change.optionId)
+      if (!option) return refused('not_found', `no option ${change.optionId}`)
+      const decided: JobPatch = { decision: option.id, decidedById: me, decidedAt: at, ...holdIfFree }
+      if (option.needsOwnerConsent) {
+        return {
+          ok: true,
+          patch: { ...decided, status: 'waiting', waitingFor: 'owner_consent', ownerConsent: 'asked', ownerConsentAt: at },
+          line: { kind: 'job_decided', summary: `Chose: ${option.label}, waiting for the owner's consent` },
+        }
+      }
+      const booked = job.dispatchedToId && option.when ? option.when : null
+      return {
+        ok: true,
+        patch: { ...decided, status: 'in_progress', waitingFor: null, ...(booked ? { bookedFor: booked } : {}) },
+        line: {
+          kind: 'job_decided',
+          summary: `Chose: ${option.label}`,
+          ...(booked ? { guestLine: `A technician comes ${whenForGuest(new Date(booked), new Date(at))}.` } : {}),
+        },
+      }
+    }
+    case 'ownerConsent':
+      if (change.consent === 'asked') return refused('conflict', "the owner's consent is already asked")
+      if (change.consent === 'given') {
+        return { ok: true, patch: { ownerConsent: 'given', ownerConsentAt: at, status: 'in_progress', waitingFor: null }, line: { kind: 'owner_consent_given', summary: 'The owner agreed in writing' } }
+      }
+      return {
+        ok: true,
+        patch: { ownerConsent: 'refused', ownerConsentAt: at, waitingFor: 'decision', decision: null, decidedById: null, decidedAt: null },
+        line: { kind: 'owner_consent_refused', summary: 'The owner refused; decide again' },
+      }
+    case 'dispatch':
+      return {
+        ok: true,
+        patch: { dispatchedToId: change.toId, bookedFor: change.bookedFor ?? null, ...holdIfFree, ...started },
+        line: {
+          kind: 'job_dispatched',
+          summary: 'Dispatched to an outside company',
+          ...(change.bookedFor ? { guestLine: `A technician comes ${whenForGuest(new Date(change.bookedFor), new Date(at))}.` } : {}),
+        },
+      }
+    case 'plan':
+      return { ok: true, patch: { plannedFor: change.plannedFor }, line: { kind: 'job_planned', summary: 'Planned the visit' } }
+    case 'stage':
+      if (change.stage === 'done') {
+        if (job.dispatchedToId) return refused('conflict', 'a dispatched job is done once Property Management has checked it')
+        return { ok: true, patch: { stage: 'done', status: 'done' }, line: { kind: 'job_done', summary: 'Done', guestLine: DONE_LINE[job.kind] } }
+      }
+      return {
+        ok: true,
+        patch: { stage: change.stage, ...started },
+        line: { kind: 'job_stage_changed', summary: `Stage: ${change.stage.replace('_', ' ')}`, ...(change.stage === 'on_site' ? { guestLine: 'Someone from our team is on site.' } : {}) },
+      }
+    case 'wait':
+      if (change.for === 'decision') return refused('conflict', 'only the agent prepares a decision, with options')
+      return {
+        ok: true,
+        patch: { status: 'waiting', waitingFor: change.for, ...(change.for === 'owner_consent' ? { ownerConsent: 'asked', ownerConsentAt: at } : {}) },
+        line: { kind: 'job_waiting', summary: `Waiting for ${change.for.replace('_', ' ')}` },
+      }
+    case 'report': {
+      // Waiting for parts or building management ends when the holder reports back.
+      const resumed: JobPatch =
+        job.waitingFor === 'parts' || job.waitingFor === 'building_management' ? { status: 'in_progress', waitingFor: null } : {}
+      const reported: JobPatch = { outcome: change.outcome, report: change.report ?? null, reportedAt: at, ...resumed }
+      if (change.outcome === 'fixed_on_site' && !job.dispatchedToId) {
+        return { ok: true, patch: { ...reported, status: 'done', waitingFor: null, stage: 'done' }, line: { kind: 'job_done', summary: 'Fixed on site', guestLine: DONE_LINE[job.kind] } }
+      }
+      if (change.outcome === 'needs_owner_ok') {
+        return { ok: true, patch: { ...reported, status: 'waiting', waitingFor: 'owner_consent', ownerConsent: 'asked', ownerConsentAt: at }, line: { kind: 'job_reported', summary: "Reported: needs the owner's consent" } }
+      }
+      return { ok: true, patch: reported, line: { kind: 'job_reported', summary: `Reported: ${change.outcome.replaceAll('_', ' ')}` } }
+    }
+    case 'check':
+      return {
+        ok: true,
+        patch: { checkedById: me, checkedAt: at, status: 'done', waitingFor: null, stage: job.heldById ? 'done' : null },
+        line: { kind: 'job_checked', summary: 'Checked by Property Management', guestLine: DONE_LINE[job.kind] },
+      }
+  }
+}

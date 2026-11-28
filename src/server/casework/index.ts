@@ -1,10 +1,13 @@
 // casework.handle(event): every change to a case goes through here. Words
 // follow GLOSSARY.md; the event and outcome types live in src/domain/events.
 import { outcomeForSender, type CaseEvent, type CaseOutcome } from '../../domain/events/index.ts'
+import type { AgentModel } from '../agent/index.ts'
 import type { Pg } from '../postgres/index.ts'
 import { handleEvent } from './internal/handle.ts'
-import { acknowledge } from './internal/scripted.ts'
 import { createStamps } from './internal/store.ts'
+import { CORE_TOOLS, type Tool } from './internal/tools.ts'
+
+export { ensureCase, note, tool, type AgentSession, type Tool, type ToolCtx } from './internal/tools.ts'
 
 export type Casework = {
   /**
@@ -12,9 +15,11 @@ export type Casework = {
    *
    * - Idempotent per sender and event id: a repeat changes nothing and answers
    *   the stored outcome with `repeated: true`.
-   * - Everything the event changes (messages, cases, events) commits in one
-   *   transaction before it resolves; one guest's conversation is handled one
-   *   event at a time.
+   * - Everything the event changes (messages, cases, jobs, events) commits in
+   *   one transaction before it resolves; one guest's conversation and one job
+   *   are handled one event at a time.
+   * - Who holds the conversation decides the agent's words: replies to the
+   *   guest while the agent holds it, drafts for the colleague who took over.
    * - A refusal (`outcome.refused`) changes nothing.
    * - Guests only ever get guest-visible content.
    *
@@ -24,9 +29,14 @@ export type Casework = {
   handle(event: CaseEvent): Promise<CaseOutcome>
 }
 
-export function createCasework(deps: { pg: Pg }): Casework {
+/**
+ * `model`: the agent's reasoning (createAgentModel: Gemini with a key, scripted without).
+ * `tools`: more tools for the agent, e.g. package 8's unlock and backup key, next to its own.
+ */
+export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[] }): Casework {
+  const agent = { model: deps.model, tools: [...CORE_TOOLS, ...(deps.tools ?? [])] }
   const stamps = createStamps()
   return {
-    handle: async (event) => outcomeForSender(await handleEvent(deps.pg, event, { answer: acknowledge, stamps }), event.actor),
+    handle: async (event) => outcomeForSender(await handleEvent(deps.pg, { ...agent, stamps }, event), event.actor),
   }
 }

@@ -27,8 +27,3 @@ export function outcomeFor(eventId: string) {
 }
 
 export type OutcomeBuilder = ReturnType<typeof outcomeFor>
-
-export const refusedOutcome = (eventId: string, refusal: Refusal): CaseOutcome => ({
-  ...outcomeFor(eventId).build(),
-  refused: refusal,
-})

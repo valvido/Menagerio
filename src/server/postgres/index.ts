@@ -21,11 +21,19 @@ export type Pg = {
 export const LOCAL_DATABASE_URL = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 
 export function createPg(env: NodeJS.ProcessEnv = process.env): Pg {
+  const pooled = /pooler\.supabase\.com/.test(env.DATABASE_URL ?? '')
   const sql = postgres(env.DATABASE_URL || LOCAL_DATABASE_URL, {
     max: 5,
     onnotice: () => {},
-    // Supabase's pooler in transaction mode cannot keep prepared statements.
-    prepare: !/pooler\.supabase\.com/.test(env.DATABASE_URL ?? ''),
+    connect_timeout: 10,
+    // Supabase's pooler in transaction mode cannot keep prepared statements or session settings.
+    prepare: !pooled,
+    // Nothing slow runs inside a transaction (the model runs between them), so
+    // a transaction that waits or idles this long is stuck: end it, free the
+    // connection and its locks.
+    connection: pooled
+      ? {}
+      : { statement_timeout: 15_000, lock_timeout: 10_000, idle_in_transaction_session_timeout: 30_000 },
   })
   return {
     transaction: (fn) => sql.begin((tx) => fn(tx)) as never,

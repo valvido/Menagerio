@@ -36,3 +36,15 @@ export const said = (reservationId: string, text: string, at?: string) =>
 /** Reads inside the test's rolled-back transaction. */
 export const query = <T = Record<string, unknown>>(pg: Pg, text: string, params: unknown[] = []) =>
   pg.transaction(async (tx) => (await tx.unsafe(text, params as never[])) as unknown as T[])
+
+/** The open agent drafts on a case, oldest first. Guests never see drafts, so tests read them here. */
+export const openDrafts = (pg: Pg, caseId: string) =>
+  query<{ id: string; body: string }>(
+    pg,
+    `select id::text, body from messages where case_id = $1 and author_kind = 'agent' and draft_status = 'open' order by created_at`,
+    [caseId],
+  )
+
+/** The case's Needs you reason, or null. */
+export const needsYouReasonOf = async (pg: Pg, caseId: string) =>
+  (await query<{ needs_you_reason: string | null }>(pg, `select needs_you_reason from cases where id = $1`, [caseId]))[0]?.needs_you_reason ?? null

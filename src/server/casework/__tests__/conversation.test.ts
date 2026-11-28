@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import type { CaseOutcome } from '../../../domain/events/index.ts'
+import { scriptedModel } from '../../agent/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { createCasework, type Casework } from '../index.ts'
-import { admin, ANNA, AYLIN, CAMILLE, event, LENA, PAST_GUEST, query, said } from './fixtures.ts'
+import { admin, ANNA, AYLIN, CAMILLE, event, LENA, PAST_GUEST, query, said, openDrafts } from './fixtures.ts'
 
 // The conversation between guest, agent and Guest Communication, through
 // casework.handle against the local database. Each test rolls back.
@@ -13,7 +14,7 @@ afterAll(() => root.end())
 
 /** Runs a test with casework on a database that is rolled back afterwards. */
 const scenario = (fn: (casework: Casework, pg: Pg) => Promise<void>) => () =>
-  rolledBack(root, (pg) => fn(createCasework({ pg }), pg))
+  rolledBack(root, (pg) => fn(createCasework({ pg, model: scriptedModel }), pg))
 
 const empty = (eventId: string): CaseOutcome => ({
   eventId,
@@ -64,7 +65,7 @@ const draftOn = async (pg: Pg, caseId: string, reservationId = ANNA) =>
 
 describe('a guest writes', () => {
   it(
-    'the first message opens a case, and the agent answers the guest',
+    'the first message about a problem opens a case, and the agent answers the guest',
     scenario(async (casework, pg) => {
       const e = said(ANNA, 'The heating is off and it is freezing.')
       const outcome = await casework.handle(e)
@@ -73,7 +74,7 @@ describe('a guest writes', () => {
       expect(outcome).toEqual({
         ...empty(e.id),
         replies: [{ reservationId: ANNA, caseId, text: expect.any(String) }],
-        changed: { cases: [caseId], jobs: [] },
+        changed: { cases: [caseId], jobs: [expect.stringMatching(/^J-/)] },
       })
       expect(caseId).toMatch(/^C-\d+$/)
       expect(await messagesOf(pg, caseId)).toEqual([
@@ -140,21 +141,25 @@ describe('a guest writes', () => {
   )
 
   it(
-    'while a colleague holds the conversation, the agent does not answer the guest',
-    scenario(async (casework) => {
+    'while a colleague holds the conversation, the agent drafts for them instead of answering the guest',
+    scenario(async (casework, pg) => {
       const caseId = await annaOpens(casework)
       await casework.handle(event(admin(), { type: 'staff.tookOver', caseId }))
       const outcome = await casework.handle(said(ANNA, 'Hello?'))
-      expect(outcome.replies).toEqual([])
+      expect({ replies: outcome.replies, drafts: outcome.drafts }).toEqual({ replies: [], drafts: [] }) // drafts are not for the guest
+      expect(await openDrafts(pg, caseId)).toHaveLength(1)
+      expect((await messagesOf(pg, caseId)).at(-1)).toMatchObject({ author_kind: 'agent', visibility: 'internal', draft_status: 'open' })
     }),
   )
 
   it(
-    'while the case waits for a person, the agent does not answer the guest',
+    'while the case waits for a person, the agent drafts for the colleague instead of answering the guest',
     scenario(async (casework, pg) => {
       const caseId = await annaOpens(casework)
       await needsYou(pg, caseId)
-      expect((await casework.handle(said(ANNA, 'Hello?'))).replies).toEqual([])
+      const outcome = await casework.handle(said(ANNA, 'Hello?'))
+      expect(outcome.replies).toEqual([])
+      expect(await openDrafts(pg, caseId)).toHaveLength(1)
     }),
   )
 
@@ -163,8 +168,8 @@ describe('a guest writes', () => {
     scenario(async (casework) => {
       const caseId = await annaOpens(casework)
       await casework.handle(event(admin(), { type: 'staff.resolved', caseId, reason: 'Guest left' }))
-      const outcome = await casework.handle(said(ANNA, 'Now the shower is cold.'))
-      expect(outcome.changed.cases).not.toEqual([caseId])
+      const outcome = await casework.handle(said(ANNA, 'Now there is no hot water.'))
+      expect(outcome.changed.cases).toEqual([expect.not.stringMatching(caseId)])
     }),
   )
 })
@@ -309,10 +314,3 @@ describe('closing a case', () => {
   )
 })
 
-it(
-  'events casework does not handle yet are refused, not lost',
-  scenario(async (casework) => {
-    const e = event(admin(), { type: 'time.passed', caseId: 'C-1', reason: 'due' })
-    expect((await casework.handle(e)).refused?.code).toBe('conflict')
-  }),
-)

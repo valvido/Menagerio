@@ -1,11 +1,11 @@
 // The conversation between the guest, the agent and Guest Communication:
 // guest messages, takeovers, hand-backs, agent drafts and closing a case.
 import { berlinDate } from '../../clock/index.ts'
-import { actorRow, AGENT, type Ctx, type EventOf } from './context.ts'
+import { actorRow, type Ctx, type EventOf } from './context.ts'
+import { wakeAgent } from './agent.ts'
 import { refuse } from './outcome.ts'
 import {
   firstName,
-  insertCase,
   insertEvent,
   insertMessage,
   isCurrentReservation,
@@ -15,11 +15,8 @@ import {
   type CaseRow,
 } from './store.ts'
 
-/** The agent's answer to a guest message, while it holds the conversation. Replaced by the model. */
-export type Answer = (ctx: Ctx<EventOf<'guest.said'>>, kase: CaseRow, isNewCase: boolean) => Promise<void>
-
-/** A guest wrote: the message joins their open case, or opens one, and the agent answers while it holds the conversation. */
-export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>, answer: Answer) {
+/** A guest wrote: the message joins their open case, and the agent answers (or drafts, while a colleague holds the conversation). */
+export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
   const { tx, event, out, stamp } = ctx
   const reservationId = event.reservationId
   if (!(await isCurrentReservation(tx, reservationId, berlinDate(new Date(event.at))))) {
@@ -28,24 +25,24 @@ export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>, answer: Answer)
   await lockReservation(tx, reservationId)
 
   let kase = await lockOpenCase(tx, reservationId)
-  const isNewCase = !kase
-  if (!kase) {
-    const id = await insertCase(tx, { reservationId, title: shorten(event.text), guestTitle: 'Your request', urgency: 'medium' }, stamp())
-    await insertEvent(tx, { caseId: id, kind: 'case_opened', actor: AGENT, visibility: 'guest', guestLine: 'We got your request.' }, stamp())
-    kase = { id, reservation_resource_id: reservationId, status: 'in_progress', taken_over_by_id: null, needs_you_reason: null, handover_note: null }
-  }
-  out.changedCase(kase.id)
-
-  await insertMessage(
+  const guestMessageId = await insertMessage(
     tx,
-    { reservationId, caseId: kase.id, author: { kind: 'guest' }, channel: event.channel, visibility: 'guest', body: event.text },
+    { reservationId, caseId: kase?.id ?? null, author: { kind: 'guest' }, channel: event.channel, visibility: 'guest', body: event.text },
     stamp(),
   )
-  if (kase.status === 'waiting_on_guest') {
-    await tx`update cases set status = 'in_progress' where id = ${kase.id}`
-    kase = { ...kase, status: 'in_progress' }
+  if (kase) {
+    out.changedCase(kase.id)
+    if (kase.status === 'waiting_on_guest') {
+      await tx`update cases set status = 'in_progress' where id = ${kase.id}`
+      kase = { ...kase, status: 'in_progress' }
+    }
   }
-  await answer(ctx, kase, isNewCase)
+  wakeAgent(ctx, {
+    trigger: { kind: 'guest_message', text: event.text, channel: event.channel },
+    reservationId,
+    caseId: kase?.id ?? null,
+    guestMessageId,
+  })
 }
 
 /** The case an event names, locked; refused when it does not exist or, unless allowed, is resolved. */
@@ -179,10 +176,4 @@ export async function staffResolved(ctx: Ctx<EventOf<'staff.resolved'>>) {
     at,
   )
   await insertEvent(ctx.tx, { caseId: kase.id, kind: 'case_resolved', actor: { kind: 'system' }, visibility: 'guest', guestLine: 'Your request is closed.' }, ctx.stamp())
-}
-
-/** A case title from the guest's first words. */
-export function shorten(text: string, max = 80): string {
-  const line = text.replace(/\s+/g, ' ').trim()
-  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`
 }

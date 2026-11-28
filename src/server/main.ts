@@ -1,5 +1,6 @@
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
+import { createAgentModel } from './agent/index.ts'
 import { createCasework } from './casework/index.ts'
 import { fixedClock, systemClock } from './clock/index.ts'
 import { createPg } from './postgres/index.ts'
@@ -23,7 +24,9 @@ const clock = process.env.CLOCK_FIXED_AT ? fixedClock(process.env.CLOCK_FIXED_AT
 const db = createServiceClient()
 const pg = createPg()
 const sessions = createSessions({ db, clock })
-const casework = createCasework({ pg })
+const model = createAgentModel()
+console.log(`agent: ${model.name}`)
+const casework = createCasework({ pg, model })
 const stay = createStay({ db, clock })
 
 const app = new Hono().basePath('/api')
