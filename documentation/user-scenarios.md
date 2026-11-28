@@ -112,3 +112,13 @@ Anna, her partner and their two year old son stay in Lindenhof Loft 31 until Tue
 ### What can follow
 
 The hotel request (13:30) and the move or money back (17:10) are decisions for Guest Communication and Guest Experience, handed to a person by the playbook rule. Designing those desks is open (implementation plan, Design gaps).
+
+### The owner's written OK (follow-up)
+
+The repair above leaves the owner out. When Jonas wants the owner's say (the second boiler failure in three weeks: repair on Monday, or a new boiler above the agreed budget), it goes like this:
+
+1. **Jonas asks the owner.** In *Decisions*, on the repair job, he taps Ask the owner. The job waits for the owner's consent.
+2. **Frau Weiß answers on her phone.** In the owner app (Lindenhof Grundbesitz GmbH) her home shows the boiler under "Needs your written OK". She opens it: the fault, the technician, the earlier repairs of the flat, how many guests stay now (never their names). She chooses "Repair Monday 08:00", signs with her name and ticks "I agree in writing". "Call me first" is the other way: Jonas sees she wants a call.
+3. **Jonas decides.** Her answer lands in *Decisions* with her name; choosing her option needs no further consent, and the technician is booked.
+
+**Done when:** Frau Weiß chose "Repair Monday" in writing and Jonas's decision went ahead. She sees nothing of other owners' flats.
