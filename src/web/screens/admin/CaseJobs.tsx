@@ -90,7 +90,10 @@ export function CaseJobs({ jobs, people, teams, stay, places, now, canOpenJob, b
   )
 }
 
-const KINDS = Object.entries(JOB_KIND).map(([value, label]) => ({ value, label }))
+// A move is never opened by hand: the agent prepares its options (src/domain/moves).
+const KINDS = Object.entries(JOB_KIND)
+  .filter(([value]) => value !== 'move')
+  .map(([value, label]) => ({ value, label }))
 const URGENCIES = [
   { value: 'urgent', label: 'Urgent · at once' },
   { value: 'high', label: 'High · within 2 h' },

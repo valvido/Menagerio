@@ -8,9 +8,9 @@ import type { CaseEvent, CaseOutcome } from '../../domain/events/index.ts'
 import type { Casework } from '../casework/index.ts'
 import type { Clock } from '../clock/index.ts'
 import type { Pg } from '../postgres/index.ts'
-import { timersDue, type OpenJob, type RunningRun, type WaitingCase } from './internal/due.ts'
+import { timersDue, type OpenJob, type OpenOffer, type RunningRun, type WaitingCase } from './internal/due.ts'
 
-export { GUEST_WAIT_MS, TAKE_WITHIN_MS, timersDue, type OpenJob, type RunningRun, type Timer, type WaitingCase } from './internal/due.ts'
+export { GUEST_WAIT_MS, TAKE_WITHIN_MS, timersDue, type OpenJob, type OpenOffer, type RunningRun, type Timer, type WaitingCase } from './internal/due.ts'
 
 export type Timers = {
   /** Sends every timer that ran out by now, in order; answers what casework made of each. */
@@ -27,7 +27,7 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
 
   async function tick(): Promise<CaseOutcome[]> {
     const now = clock.now()
-    const { jobs, cases, runs } = await pg.transaction(async (tx) => {
+    const { jobs, cases, runs, offers } = await pg.transaction(async (tx) => {
       const jobs = await tx<(Omit<OpenJob, 'sent'> & { sentDue: boolean; sentWait: boolean })[]>`
         select j.id, j.status::text, j.urgency::text, j.held_by_id as "heldById", j.due_at as "dueAt", j.created_at as "createdAt",
                exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_overdue' and e.occurred_at >= j.due_at) as "sentDue",
@@ -43,12 +43,15 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
                r.started_at + make_interval(mins => coalesce((v.limits ->> 'handToPersonAfterMinutes')::int, 30)) as "handOverAt"
         from workflow_runs r join workflow_versions v on v.id = r.version_id
         where r.status = 'running' order by r.started_at, r.id`
-      return { jobs, cases, runs }
+      const offers = await tx<OpenOffer[]>`
+        select id::text, case_id as "caseId", answer_by as "answerBy" from offers where status = 'open' order by answer_by, id`
+      return { jobs, cases, runs, offers }
     })
     const due = timersDue({
       jobs: jobs.map(({ sentDue, sentWait, ...job }) => ({ ...job, sent: { due: sentDue, waitOver: sentWait } })),
       cases,
       runs,
+      offers,
       now,
     })
     const outcomes: CaseOutcome[] = []

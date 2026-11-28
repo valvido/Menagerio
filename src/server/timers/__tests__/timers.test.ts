@@ -36,6 +36,14 @@ describe('which timers ran out', () => {
     expect(reasons(jobs, now)).toEqual(expected)
   })
 
+  it('an offer the guest has not answered runs out at its time, and only then', () => {
+    const offer = { id: 'o-1', caseId: 'C-1', answerBy: at('14:45') }
+    expect([at('14:44'), at('14:45')].map((now) => timersDue({ jobs: [], cases: [], offers: [offer], now }))).toEqual([
+      [],
+      [{ caseId: 'C-1', reason: 'wait_over', key: 'offer:o-1' }],
+    ])
+  })
+
   it('a case waiting on the guest for a day, once per wait', () => {
     const kase = { id: 'C-1', waitingSince: at('10:00'), sentWaitOver: false }
     const dayLater = new Date(at('10:00').getTime() + GUEST_WAIT_MS)

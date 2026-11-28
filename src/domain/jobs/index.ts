@@ -2,12 +2,13 @@
 // does. Pure: the web uses allowedChanges to show the right buttons, casework
 // uses applyChange to enforce the same rules. Words follow GLOSSARY.md.
 import type { Actor, DecisionOption, JobChange, JobUpdate, OwnerAnswer, Refusal } from '../events/index.ts'
+import { answerBy, doneLine, offeredLine } from '../moves/index.ts'
 import { atBerlin, berlinDate, whenForGuest } from '../time/index.ts'
 
 export type Urgency = 'urgent' | 'high' | 'medium' | 'low'
-export type JobKind = 'repair' | 'check' | 'cleaning' | 'bring_item'
+export type JobKind = 'repair' | 'check' | 'cleaning' | 'bring_item' | 'move'
 export type JobStatus = 'to_do' | 'in_progress' | 'waiting' | 'done' | 'cancelled'
-export type WaitingFor = 'decision' | 'owner_consent' | 'parts' | 'building_management'
+export type WaitingFor = 'decision' | 'owner_consent' | 'parts' | 'building_management' | 'guest'
 export type JobStage = 'accepted' | 'en_route' | 'on_site' | 'in_progress' | 'done'
 export type OwnerConsent = 'asked' | 'given' | 'refused'
 export type JobOutcome = 'fixed_on_site' | 'needs_technician' | 'needs_owner_ok' | 'needs_move'
@@ -105,6 +106,7 @@ export function offerDecision(
 ): { ok: true; patch: { status: 'waiting'; waitingFor: 'decision'; decisionOptions: DecisionOption[] }; line: JobLine } | { ok: false; refusal: Refusal } {
   const conflict = (reason: string) => ({ ok: false as const, refusal: { code: 'conflict' as const, reason } })
   if (isClosed(job.status)) return { ok: false, refusal: closedRefusal(job.status) }
+  if (job.kind === 'move') return conflict('a move job’s options are prepared in code, not offered by a partner')
   if (job.decision !== null || job.waitingFor === 'owner_consent') return conflict('the job is already decided')
   if (job.bookedFor !== null) return conflict('the job is already booked')
   return {
@@ -146,6 +148,9 @@ function mayChange(job: JobState, kind: JobChange['kind'], actor: Actor): Refusa
   const inTeam = job.handedToId === who.teamId
   const notHolder = { code: 'not_allowed', reason: 'only the colleague who holds the job can do this' } as const
   const waiting = job.status === 'waiting'
+  // While the guest has the offer to answer, the job only changes by their answer (src/domain/moves).
+  const forGuest: JobChange['kind'][] = ['report', 'wait', 'dispatch', 'stage', 'plan', 'check', 'ownerConsent', 'choose']
+  if (job.waitingFor === 'guest' && forGuest.includes(kind)) return { code: 'conflict', reason: 'the guest has an offer to answer first' }
 
   switch (kind) {
     case 'take':
@@ -193,12 +198,14 @@ export function allowedChanges(job: JobState, actor: Actor): JobChange['kind'][]
   return KINDS.filter((kind) => mayChange(job, kind, actor) === null)
 }
 
-const DONE_LINE: Record<JobKind, string> = {
+const DONE_LINE: Record<Exclude<JobKind, 'move'>, string> = {
   repair: 'The repair is done.',
   check: 'The check is done.',
   cleaning: 'The cleaning is done.',
   bring_item: 'It has been brought to you.',
 }
+/** What the guest reads when the job is done. A move job's line depends on what was chosen (a flat, a hotel, a refund). */
+const doneLineOf = (job: Pick<JobState, 'kind' | 'decision'>) => (job.kind === 'move' ? doneLine(job.decision) : DONE_LINE[job.kind])
 
 /** A fresh question to the owner: their earlier answer no longer counts. */
 const askingOwner = (at: string): JobPatch => ({
@@ -256,6 +263,15 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
       const option = job.decisionOptions?.find((o) => o.id === change.optionId)
       if (!option) return refused('not_found', `no option ${change.optionId}`)
       const decided: JobPatch = { decision: option.id, decidedById: me, decidedAt: at, ...holdIfFree }
+      // A move job: the chosen option becomes the guest's one offer, and the job waits for their yes or no.
+      if (job.kind === 'move') {
+        if (!option.offer) return refused('conflict', 'this option has nothing to offer the guest')
+        return {
+          ok: true,
+          patch: { ...decided, status: 'waiting', waitingFor: 'guest' },
+          line: { kind: 'job_decided', summary: `Chose: ${option.label}, offered to the guest`, guestLine: offeredLine(option.offer, answerBy(new Date(at))) },
+        }
+      }
       if (option.needsOwnerConsent && !ownerAgreedTo(job, option.id)) {
         return {
           ok: true,
@@ -297,7 +313,7 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
     case 'stage':
       if (change.stage === 'done') {
         if (job.dispatchedToId) return refused('conflict', 'a dispatched job is done once Property Management has checked it')
-        return { ok: true, patch: { stage: 'done', status: 'done' }, line: { kind: 'job_done', summary: 'Done', guestLine: DONE_LINE[job.kind] } }
+        return { ok: true, patch: { stage: 'done', status: 'done' }, line: { kind: 'job_done', summary: 'Done', guestLine: doneLineOf(job) } }
       }
       return {
         ok: true,
@@ -306,6 +322,7 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
       }
     case 'wait':
       if (change.for === 'decision') return refused('conflict', 'only the agent prepares a decision, with options')
+      if (change.for === 'guest') return refused('conflict', 'a job waits for the guest only while they have an offer to answer')
       return {
         ok: true,
         patch: { status: 'waiting', waitingFor: change.for, ...(change.for === 'owner_consent' ? askingOwner(at) : {}) },
@@ -317,7 +334,7 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
         job.waitingFor === 'parts' || job.waitingFor === 'building_management' ? { status: 'in_progress', waitingFor: null } : {}
       const reported: JobPatch = { outcome: change.outcome, report: change.report ?? null, reportedAt: at, ...resumed }
       if (change.outcome === 'fixed_on_site' && !job.dispatchedToId) {
-        return { ok: true, patch: { ...reported, status: 'done', waitingFor: null, stage: 'done' }, line: { kind: 'job_done', summary: 'Fixed on site', guestLine: DONE_LINE[job.kind] } }
+        return { ok: true, patch: { ...reported, status: 'done', waitingFor: null, stage: 'done' }, line: { kind: 'job_done', summary: 'Fixed on site', guestLine: doneLineOf(job) } }
       }
       if (change.outcome === 'needs_owner_ok') {
         return { ok: true, patch: { ...reported, ...askingOwner(at) }, line: { kind: 'job_reported', summary: "Reported: needs the owner's consent" } }
@@ -328,7 +345,7 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
       return {
         ok: true,
         patch: { checkedById: me, checkedAt: at, status: 'done', waitingFor: null, stage: job.heldById ? 'done' : null },
-        line: { kind: 'job_checked', summary: 'Checked by Property Management', guestLine: DONE_LINE[job.kind] },
+        line: { kind: 'job_checked', summary: 'Checked by Property Management', guestLine: doneLineOf(job) },
       }
   }
 }
