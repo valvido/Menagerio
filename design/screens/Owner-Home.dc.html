@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Owner — home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+
+  <header style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center"><span class="disp" style="font-size: 24px; letter-spacing: -0.04em">Arbio</span><span class="tag">Owner</span></div>
+    <span class="tag-brand" style="align-self: flex-start">Lindenhof Grundbesitz GmbH</span>
+    <h1 class="disp d-32">Guten Morgen, Frau Weiß<span style="color: var(--color-brand)">.</span></h1>
+  </header>
+  <div style="flex: 1; overflow: auto; padding: 0 14px 24px; display: flex; flex-direction: column; gap: 12px">
+    <a href="Owner-Consent.dc.html" class="attn" style="padding: 16px; display: flex; flex-direction: column; gap: 8px; text-decoration: none">
+      <span class="pill p-needs" style="align-self: flex-start"><i></i>Needs your written OK</span>
+      <span class="disp d-20">Gas boiler · Lindenhof Loft 31</span>
+      <span class="t-sm sec">Second failure in 3 weeks. Repair on Monday, or a new boiler?</span>
+      <span class="btn btn-brand btn-sm" style="align-self: flex-start">Review</span>
+    </a>
+    <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <span class="mono-sm muted">For your information</span>
+      <span style="font-weight: 500">Mould · Lindenhof Garden Flat 02</span>
+      <span class="t-sm sec">Guests sent photos on arrival day. Their child has asthma; we are moving them. Our assessment and photos are in the report.</span>
+      <a href="#" class="link">Read the report</a>
+    </div>
+    <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <span style="font-weight: 500">Central heating · front building</span>
+      <span class="t-sm sec">Building management works on it until Monday. Not your cost.</span>
+    </div>
+    <div class="card" style="padding: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+      <div><span class="mono-sm muted">November</span><div class="disp d-32">87%</div><span class="t-xs sec">occupancy · 4 flats</span></div>
+      <div><span class="mono-sm muted">Repairs</span><div class="disp d-32">3</div><span class="t-xs sec">within budget</span></div>
+    </div>
+    <div class="card" style="padding: 14px 16px; display: flex; align-items: center; gap: 12px"><span class="avatar">JA</span><span style="flex: 1; display: flex; flex-direction: column"><span class="t-sm" style="font-weight: 500">Jonas Albrecht</span><span class="t-xs sec">Your contact · Property Management</span></span><button class="btn btn-secondary btn-sm">Call</button></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return { dk: (this.props.theme ?? 'light') === 'dark' ? 'dark' : '' }; }
+}
+</script>
+</body>
+</html>

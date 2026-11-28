@@ -17,12 +17,12 @@
   <header style="padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 14px">
     <div style="display: flex; justify-content: space-between; align-items: center">
       <span class="disp" style="font-size: 24px; letter-spacing: -0.04em">Arbio</span>
-      <a href="Maint-Team.dc.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none"><span class="tag">Technicians · Mitte</span><span class="avatar">TW</span></a>
+      <a href="Maint-Team.dc.html" style="display: flex; align-items: center; gap: 8px; text-decoration: none"><span class="tag">Haustechnik Kowalczyk</span><span class="avatar">TW</span></a>
     </div>
     <div style="display: flex; flex-direction: column; gap: 6px">
       <span class="tag-brand" style="align-self: flex-start">On shift · until 23:00</span>
       <h1 class="disp d-40">3 jobs on you<span style="color: var(--color-brand)">.</span></h1>
-      <span class="t-sm sec">Assigned by Property Management · Clara B.</span>
+      <span class="t-sm sec">Assigned by Property Management · Sophie Wendt</span>
     </div>
     <div style="display: flex; gap: 6px">
       <button class="chip chip-pill chip-sm on">Mine <span class="n">3</span></button>
@@ -43,7 +43,7 @@
           <span class="t-sm sec">{{ j.place }}</span>
         </div>
         <sc-if value="{{ j.shared }}" hint-placeholder-val="{{ false }}">
-          <span class="t-xs" style="display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--background)"><span class="avatar" style="width: 18px; height: 18px; font-size: 9px">AR</span>{{ j.sharedText }}</span>
+          <span class="t-xs" style="display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: var(--background)"><span class="avatar" style="width: 18px; height: 18px; font-size: 9px">PK</span>{{ j.sharedText }}</span>
         </sc-if>
         <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px">
           <sc-for list="{{ j.bars }}" as="b" hint-placeholder-count="5"><span style="height: 4px; border-radius: 4px; background: {{b}}"></span></sc-for>
@@ -70,9 +70,9 @@ class Component extends DCLogic {
     return {
       dk: this.props.theme === 'dark' ? 'dark' : '',
       jobs: [
-        { cls:'attn', pill:'p-urgent', pillText:'Urgent · at once', id:'J-5120', title:'Boiler · no heat', place:'Mitte Loft 2 · Torstr. 140, 2nd floor', shared:false, sharedText:'', bars: bars(1), stage:'Next: I’m on the way', due:'now' },
-        { cls:'card', pill:'p-progress', pillText:'High · within 2 h', id:'J-5123', title:'Building heating check', place:'Torstr. 140 · 6 flats', shared:true, sharedText:'Shared by Ali R. · 18:10 · “You’re in the building anyway”', bars: bars(1), stage:'Next: I’m on the way', due:'by 20:10' },
-        { cls:'card', pill:'p-wait', pillText:'Medium · today', id:'J-5101', title:'Replace kettle', place:'Neukölln 7A · Weserstr. 51', shared:false, sharedText:'', bars: bars(0), stage:'Next: Accept job', due:'by 22:00' }
+        { cls:'attn', pill:'p-urgent', pillText:'Urgent · at once', id:'J-5120', title:'Gas boiler F.28 · no heat', place:'Lindenhof Loft 31 · Lindenhof, roof floor', shared:false, sharedText:'', bars: bars(1), stage:'Next: I’m on the way', due:'now' },
+        { cls:'card', pill:'p-progress', pillText:'High · within 2 h', id:'J-5123', title:'No hot water · Balcony 21', place:'Lindenhof · 6 flats', shared:true, sharedText:'Shared by Piotr K. · 18:10 · “You’re in the building anyway”', bars: bars(1), stage:'Next: I’m on the way', due:'by 20:10' },
+        { cls:'card', pill:'p-wait', pillText:'Medium · today', id:'J-5101', title:'Washing machine “defekt”', place:'Kanalblick 1.2', shared:false, sharedText:'', bars: bars(0), stage:'Next: Accept job', due:'by 22:00' }
       ]
     };
   }

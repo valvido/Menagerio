@@ -17,11 +17,11 @@
   <header style="padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 16px">
     <div style="display: flex; justify-content: space-between; align-items: center">
       <span class="disp" style="font-size: 24px; letter-spacing: -0.04em">Arbio</span>
-      <span style="display: flex; align-items: center; gap: 8px"><span class="tag">Cleaning partner · Mitte</span><span class="avatar">LM</span></span>
+      <span style="display: flex; align-items: center; gap: 8px"><span class="tag">Cleaning partner · Mitte</span><span class="avatar">OS</span></span>
     </div>
     <div style="display: flex; flex-direction: column; gap: 6px">
       <span class="mono-sm muted">Saturday 28 Nov · On shift until 22:00</span>
-      <h1 class="disp d-40">{{ openCount }} jobs left, Lena.</h1>
+      <h1 class="disp d-40">{{ openCount }} jobs left, Olena.</h1>
     </div>
     <div style="display: flex; gap: 6px"><button class="chip chip-pill chip-sm on">Today <span class="n">4</span></button><button class="chip chip-pill chip-sm">Tomorrow <span class="n">6</span></button><button class="chip chip-pill chip-sm">Done <span class="n">3</span></button></div>
   </header>
@@ -63,10 +63,10 @@ class Component extends DCLogic {
   renderVals() {
     const st = this.state.st;
     const data = [
-      { key:'a', id:'A-2041', urgent:true, when:'by 18:40', title:'Re-clean on arrival', place:'Kreuzberg Terrace 4B · Oranienstr. 12', note:'Guest is inside. Towels on floor, beds unmade. Bring full linen set.' },
-      { key:'b', id:'A-2038', when:'19:30', title:'Turnover clean', place:'Mitte Loft 2 · Torstr. 140', note:'Check-out done. Next guest arrives 21:00.' },
-      { key:'c', id:'A-2035', when:'20:15', title:'Replace kettle', place:'Neukölln 7A · Weserstr. 51', note:'Pick up the new kettle from storage room B.' },
-      { key:'d', id:'A-2029', when:'21:00', title:'Restock welcome kit', place:'Prenzlauer Berg 3 · Kastanienallee 8', note:'Coffee, tea, two water bottles.' }
+      { key:'a', id:'A-2041', urgent:true, when:'by 18:40', title:'Re-clean on arrival', place:'Kanalblick Loft 4.1 · Kanalblick, Berlin', note:'Guest is inside. Towels on floor, beds unmade. Bring full linen set.' },
+      { key:'b', id:'A-2038', when:'19:30', title:'Turnover clean', place:'Lindenhof Loft 31 · Lindenhof', note:'Check-out done. Next guest arrives 21:00.' },
+      { key:'c', id:'A-2035', when:'20:15', title:'Replace kettle', place:'Kanalblick 1.2', note:'Pick up the new kettle from storage room B.' },
+      { key:'d', id:'A-2029', when:'21:00', title:'Restock welcome kit', place:'Hofgarten Top 3', note:'Coffee, tea, two water bottles.' }
     ];
     const flow = { new:'going', going:'done', done:'new' };
     const tasks = data.map(d => {

@@ -1,0 +1,117 @@
+# Glossary
+
+The words we use in code, on screens and when we talk about Menagerio. Arbio's own words come first, from [data/README.md](data/README.md) and [data/HOW_WE_WORK.md](data/HOW_WE_WORK.md). Where Arbio has no word, we picked the one that makes the most sense, mostly from the design.
+
+Code uses the same words: `snake_case` in the database, `camelCase` in TypeScript. Words for code design (module, interface, seam, adapter) are in [.claude/skills/codebase-design/SKILL.md](.claude/skills/codebase-design/SKILL.md).
+
+## Places and stays
+
+| Term | Meaning |
+|---|---|
+| **City, property, building** | The layers above a unit. A unit inherits their fields, and its own values win. (`properties.layer`) |
+| **Unit** | One apartment. Say *unit* in code, data and ops screens; say *apartment* to guests. Arbio's team also says *flat*. |
+| **Listing** | A unit's ad on a channel. Its id is the unit's `id_reference`, e.g. `LST-7301`. |
+| **Reservation** | One stay in a unit. Guests call it a *booking*. |
+| **Booking code** | The channel's code for a reservation (`channel_reservation_id`): `HM…` on Airbnb, ten digits on Booking.com, `DIR-…` for direct bookings. Guests sign in with booking code and last name. |
+| **Channel** | Where a reservation was booked: `airbnbOfficial`, `bookingcom`, `expedia`, `homeaway` (Vrbo), `direct`. |
+| **Channel manager** | The booking system where reservations from all channels come together. |
+| **Lifecycle state** | Where a reservation stands: `booked, confirmed, pre_checkin, during_stay, post_checkout, completed, cancelled, expired, no_show`. |
+| **Current reservation** | Not cancelled, expired or no-show, and the departure date is today or later. Only these can sign in. |
+| **Snapshot** | The moment the data pack was taken: Saturday 28 November 2026, 10:00, Europe/Berlin. |
+| **Check-in guide** | The automatic message with codes and steps, sent two days before arrival. |
+| **Check-in steps** | Gate, house door, apartment door. They sit on the property, the building and the unit. |
+| **Pin pad, smart lock** | Pin pads (`vendor_a`) at gates and house doors; smart locks with a keypad (`vendor_b`) on apartment doors. Only smart locks run on batteries. |
+| **Access code** | A code for one lock and one reservation, valid from check-in to check-out. |
+| **Backup code, backup key** | The way in when the access code fails. Once the backup key is used, a job stays open until it is back. |
+| **Extras** | Paid add-ons such as a late check-out, paid by **payment link**. |
+
+## Teams and people
+
+| Term | Meaning |
+|---|---|
+| **People** | Arbio's directory of teams and everyone in them (`people`): `Team, Employee, Cleaner, Technician, Owner, System, Tool`. |
+| **Guest Communication** | Answers guests in all channels, 07:00 to 23:00, with one person on the **night phone**. Stays responsible for the guest for the whole case. |
+| **Property Management** | *The local team* on the ground, one for Berlin and one for Vienna: owners, technicians, cleaning partners, visits. Decides whether to fix, postpone or replace, within budget. |
+| **Guest Experience** | Compensation above the limits, refunds, reviews. |
+| **Central Ops** | Calendars, availability, moves, and the listings on the channels. |
+| **FinOps** | Payments and deposits. |
+| **Cleaning partner** | The cleaning company: CleanCrew Berlin, Sauber & Co Wien. Cleaners belong to it. |
+| **Technician** | An outside company: electrician, heating, plumber, pest control. |
+| **Owner** | Owns the apartment; Arbio runs it. Talks only to Property Management. Repairs over budget and any change to the flat need the owner's **consent in writing**. |
+| **Building management** | *Hausverwaltung*. Runs the common parts of a building, like central heating, the house door or the lift. Not Arbio and not the owner. |
+| **Auto-reply** | Arbio's existing automatic replies. Not our agent. |
+| **On call** | Who is reachable at night and at weekends: the night phone in Guest Communication, the Property Management lead for emergencies. |
+
+## Who uses Menagerio
+
+| Term | Meaning |
+|---|---|
+| **Guest app** | For guests, on the phone. They sign in with booking code and last name, chat with the agent and follow their request. |
+| **Admin dashboard** | For Arbio's office teams, on desktop, and later on the phone for the night phone. **Guest Communication** works its cases here: every case, conversation and job, and the *Needs you* queue. **Guest Experience** sees the cases handed to it, like compensation above the limits. |
+| **Management app** | For the people on the ground, on the phone: **Property Management** and **cleaning partners**. Not in the first build. |
+| **Technician** | Has no account. Gets each job by SMS or email with a **job link**. |
+| **Owner, Central Ops, FinOps, building management** | No screen. Teams or contacts a case or job can be handed to, or who get asked for something: an owner's consent goes through Property Management. |
+| **Unverified contact** | Someone who reaches us without signing in. Goes straight to a person, and gets no door codes before they are verified. |
+| **Role** | Which app someone uses: `guest`, `admin` or `management`. Their **team** (from `people`) decides what they see first: Guest Communication opens on *Needs you*, Guest Experience on its own cases. Kept in the session's `app_metadata`, together with `person_id` (staff) or `reservation_id` (guests). |
+| **Person** | A human, as opposed to the agent, as in *hand to a person* or *talk to a person*. A person on Arbio's team is a **colleague**. |
+
+## Cases and jobs
+
+| Term | Meaning |
+|---|---|
+| **Case** | Arbio's word for a ticket: one guest problem, from the first message until it is done. Guest Communication holds it from start to end; the work goes out as jobs. Id `C-` plus a number. |
+| **Request** | What the guest calls their case, as in *Request status*. |
+| **Job** | One piece of work for one team, an entry in the cleaning and repair plan: departure cleaning, extra cleaning, repair job, a check, bringing an item. Id `J-` plus a number. A case can have several jobs, and one job can serve several cases. |
+| **Cleaning and repair plan** | The plan cleaners and technicians work from (`cleaning_and_repairs`). Department `housekeeping` or `maintenance`. |
+| **Scope** | What a job covers: **reservation**, **unit** or **multi-unit**. |
+| **Hand over** | Give a case or job to a team. Arbio's rule: *hand over to a team, not a person.* Guest Communication stays responsible for the guest. |
+| **Handed to** | The team a job is handed to. |
+| **Held by** | The person who has taken a job. Until then it is **not taken yet**, and anyone in the team can **take** it. |
+| **Hand-off** | A recorded change of who holds a job. In the management app, whoever holds a job can hand it over to a colleague or **ask someone to join**. |
+| **Job link** | A link to one job, sent to a technician by SMS or email. Opens the job page without an account, works only for that job, and expires. |
+| **Urgency** | **Urgent**: at once. **High**: within 2 hours. **Medium**: the same working day. **Low**: within 24 hours. Sets the **due** time. |
+| **Case status** | **Needs you**, **in progress**, **waiting on guest**, **resolved**. |
+| **Job status** | **To do**, **in progress**, **waiting**, **done**, **overdue**. Repair jobs move through `accepted → en_route → on_site → in_progress → done`, each with a time. Cleaning jobs have a checklist. |
+| **Done** (case) | The fix is confirmed and the guest has been told. A refund alone does not close a case. |
+| **Move** | The guest moves to another flat, for example after a double booking. Arbio's order of preference: same building first. |
+| **Compensation** | Money or credit for a problem. Guest Communication decides within set limits; above them Guest Experience approves. |
+| **Building emergency** | A problem with the building, not just one flat: leaks, no heating or water, power cuts, lift, house door. |
+| **Event** | Anything that may change a case: a guest message, a job update, a takeover, a timer, a webhook. Every event goes through `casework.handle(event)`. |
+
+## The agent and its know-how
+
+| Term | Meaning |
+|---|---|
+| **Agent** | Menagerio's AI. It talks to guests and works on cases; on screen it is the orb. |
+| **Needs you** | Guest Communication's queue: cases the agent hands to a person because the guest asked for one, the agent is unsure, a rule says so, or the contact is unverified. |
+| **Take over, hand back** | A Guest Communication colleague takes the conversation from the agent, or gives it back. |
+| **Handover note** | The agent's summary when it hands a case to a person: what it tried, what it opened, why it stopped. |
+| **Agent draft** | A reply or next step the agent suggests to Guest Communication. |
+| **Live assist** | The agent following a live call or chat and suggesting what to say and do. |
+| **Playbook** | Everything the agent knows how to do: rules and workflows. |
+| **Rule** | A written rule: *when*, *agent does*, *tell the guest*, *hand to a person*, and the workflow it *runs as*. A **learned rule** is one the agent proposes from past cases; Guest Communication approves it. |
+| **Workflow** | A rule as runnable steps on a canvas. Versioned, either draft or active. One execution for a case is a **workflow run**. |
+| **Knowledge entry** | A note written by Arbio's team (`knowledge`). Some are out of date. Input for the agent, not a rule. |
+| **Conversation, message** | A guest's chat thread and its messages. A message is sent by the guest, by Auto-reply, by *Arbio (automatic message)*, by a colleague, or by our agent. |
+| **Visibility** | Every message and status is **guest-visible** or **internal**. Guests hear only what they need. |
+
+## Words to avoid
+
+| Avoid | Use | Why |
+|---|---|---|
+| ticket | case or job | Arbio calls a ticket a *case*; the work for teams is a *job*. |
+| owner (meaning "responsible") | handed to, held by | *Owner* is the person who owns the apartment. |
+| bot, auto-reply (for ours) | agent | *Auto-reply* is Arbio's existing system. |
+| user (as a role) | guest, admin, management | Says which app they use. |
+| operator, console, field | admin (the role and dashboard), management (the role and app) | One name per app. For the team, say Guest Communication or Property Management. |
+| booking (in code) | reservation | *Booking* is fine on guest screens, as in *booking code*. |
+| flat, apartment (in code) | unit | Keep one word in code. |
+| escalate | hand over, hand to a person | Arbio's words. |
+| policy | rule | The design's word. |
+| relocation | move | Arbio's word. |
+| assignee | held by | Matches *handed to* and *held by*. |
+
+## Open questions
+
+- **Ids.** The design uses both `A-` and `C-` for cases. This glossary says `C-` for cases and `J-` for jobs.
+- **Night shift.** Arbio marks cases *solved*, *contained* or *open* at the end of the night shift. Do we need *contained* as a case status?

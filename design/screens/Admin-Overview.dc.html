@@ -112,32 +112,32 @@ class Component extends DCLogic {
     const dark = this.state.dark === null ? this.props.theme === 'dark' : this.state.dark;
     const P = { prog:['p-progress','In progress'], wait:['p-wait','Waiting on guest'], need:['p-needs','Needs you'], done:['p-done','Resolved'], todo:['p-wait','To do'] };
     const rows = [
-      ['C-2041','Not clean on arrival','Kreuzberg 4B','Unit','Cleaning partner','Lena M.','LM','prog','Urgent · now'],
-      ['C-2040','No heating · infant on site','Mitte Loft 2','Unit','Technicians','Tomasz W.','TW','need','Urgent · now'],
-      ['C-2043','No heating in building','Torstr. 140 · 6 flats','Multi-unit','Property Mgmt','Clara B.','CB','prog','High · 20:10'],
-      ['C-2039','Late check-out, Monday','Kreuzberg 4B','Reservation','Cleaning partner','Agent','A','done','asked cleaner ✓'],
-      ['C-2037','Backup key used','Neukölln 7A','Unit','Cleaning partner','Next cleaning','–','wait','until key back'],
-      ['C-2033','Broken dishwasher · refund','Prenzlauer Berg 3','Reservation','Guest Experience','Unassigned','–','need','Medium · today']
+      ['C-2041','Not clean on arrival','Kanalblick Loft 4.1','Unit','Cleaning partner','Olena S.','OS','prog','Urgent · now'],
+      ['C-2040','No heating · toddler on site','Lindenhof Loft 31','Unit','Technicians','Tomasz W.','TW','need','Urgent · now'],
+      ['C-2043','No heating in building','Lindenhof · 6 flats','Multi-unit','Property Mgmt','Sophie Wendt','SW','prog','High · 20:10'],
+      ['C-2039','Late check-out, Monday','Kanalblick Loft 4.1','Reservation','Cleaning partner','Agent','A','done','asked cleaner ✓'],
+      ['C-2037','Backup key used','Kanalblick 1.2','Unit','Cleaning partner','Next cleaning','–','wait','until key back'],
+      ['C-2033','Broken dishwasher · refund','Hofgarten Top 3','Reservation','Guest Experience','Unassigned','–','need','Medium · today']
     ];
     return {
       dk: dark ? 'dark' : '', themeName: dark ? 'dark' : 'light',
       toggleTheme: () => this.setState({ dark: !dark }),
       needs: [
-        { cls:'attn', btn2:'btn-secondary', why:'Asked for a person', wait:'6 min', title:'Heating out, baby on site', body:'Agent tried a thermostat reset twice. Guest wants someone today.', meta:'Mitte Loft 2 · BER-88190' },
-        { cls:'attn', btn2:'btn-secondary', why:'Agent unsure', wait:'14 min', title:'Neighbour noise complaint', body:'No rule for third-party complaints. Proposed: warn guest, log on unit.', meta:'Neukölln 7A · BER-88177' },
-        { cls:'attn', btn2:'btn-secondary', why:'Needs Guest Experience', wait:'22 min', title:'Compensation above our limit', body:'Above Guest Communication limits. Guest Experience approves. A review threat doesn’t change the amount.', meta:'Prenzlauer Berg 3 · BER-88102' }
+        { cls:'attn', btn2:'btn-secondary', why:'Asked for a person', wait:'6 min', title:'Heating out, baby on site', body:'Agent tried a thermostat reset twice. Guest wants someone today.', meta:'Lindenhof Loft 31 · BER-88190' },
+        { cls:'attn', btn2:'btn-secondary', why:'Agent unsure', wait:'14 min', title:'Neighbour noise complaint', body:'No rule for third-party complaints. Proposed: warn guest, log on unit.', meta:'Kanalblick 1.2 · BER-88177' },
+        { cls:'attn', btn2:'btn-secondary', why:'Needs Guest Experience', wait:'22 min', title:'Compensation above our limit', body:'Above Guest Communication limits. Guest Experience approves. A review threat doesn’t change the amount.', meta:'Hofgarten Top 3 · BER-88102' }
       ],
       tickets: rows.map(r => ({ id:r[0], title:r[1], unit:r[2], scope:r[3], team:r[4], owner:r[5], ini:r[6], pill:P[r[7]][0], status:P[r[7]][1], upd:r[8] })),
       feed: [
-        { ini:'MZ', who:'Marco Zimmerman', unit:'Kreuzberg 4B', what:'Sent 2 photos. Agent attached them to A-2041 and told Lena.', step:'Dirty on arrival · step 4 of 5' },
-        { ini:'SL', who:'Sophie Laurent', unit:'Mitte Loft 2', what:'Asked where to park. Agent sent the garage code.', step:'Resolved in 40 s' },
-        { ini:'DK', who:'Daniel Kowalski', unit:'Torstr. 140', what:'Can’t open the main door. Linked to A-2037, shared new code.', step:'Joined multi-unit ticket' },
-        { ini:'AH', who:'Aiko Hayashi', unit:'Neukölln 7A', what:'Wants an extra night. Agent quoted €128.', step:'Waiting on guest' }
+        { ini:'CM', who:'Carlos Medina', unit:'Kanalblick Loft 4.1', what:'Sent 2 photos. Agent attached them to A-2041 and told Olena.', step:'Dirty on arrival · step 4 of 5' },
+        { ini:'HL', who:'Henrik Lund', unit:'Lindenhof Loft 31', what:'Asked where to park. Agent sent the garage code.', step:'Resolved in 40 s' },
+        { ini:'DO', who:'Daniel Okafor', unit:'Lindenhof', what:'Can’t open the main door. Linked to A-2037, shared new code.', step:'Joined multi-unit ticket' },
+        { ini:'AM', who:'Arjun Mehta', unit:'Kanalblick 1.2', what:'Wants an extra night. Agent quoted €128.', step:'Waiting on guest' }
       ],
       load: [
         { team:'Guest Communication', open:7, people:2, pct:70 },
         { team:'Property Management', open:6, people:1, pct:85 },
-        { team:'Technicians · Mitte', open:9, people:3, pct:80 },
+        { team:'Haustechnik Kowalczyk', open:9, people:3, pct:80 },
         { team:'Cleaning partner', open:5, people:4, pct:45 }
       ]
     };

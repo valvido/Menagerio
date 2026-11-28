@@ -22,21 +22,21 @@
 
   <div style="flex: 1; overflow: auto; padding: 0 16px 132px; display: flex; flex-direction: column; gap: 16px">
     <div style="display: flex; flex-direction: column; gap: 8px">
-      <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="pill p-urgent"><i></i>Urgent · at once</span><span class="pill p-wait"><i></i>Guest in flat · infant</span></div>
-      <h1 class="disp d-32">Boiler · no heat</h1>
-      <span class="t-sm sec">Mitte Loft 2 · Torstr. 140, 2nd floor, door left</span>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="pill p-urgent"><i></i>Urgent · at once</span><span class="pill p-wait"><i></i>Guest in flat · toddler</span></div>
+      <h1 class="disp d-32">Gas boiler F.28 · no heat</h1>
+      <span class="t-sm sec">Lindenhof Loft 31 · Lindenhof, roof floor</span>
     </div>
 
     <div class="card" style="border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
       <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Held by</span><span style="display: flex; align-items: center; gap: 6px"><span class="avatar" style="width: 20px; height: 20px; font-size: 9px">{{ ownerIni }}</span>{{ owner }}</span></div>
-      <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Team</span><span>Technicians · Mitte</span></div>
-      <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Assigned by</span><span>Clara B. · Property Management</span></div>
+      <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Team</span><span>Haustechnik Kowalczyk</span></div>
+      <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Assigned by</span><span>Sophie Wendt · Property Management</span></div>
       <div class="t-sm" style="display: flex; justify-content: space-between"><span class="sec">Case</span><span>C-2040 · Guest Communication</span></div>
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
       <div class="card" style="border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><span class="mono-sm muted">Door</span><span class="mono" style="font-size: 18px">7730</span></div>
-      <div class="card" style="border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><span class="mono-sm muted">Budget</span><span class="mono" style="font-size: 18px">Std.</span></div>
+      <div class="card" style="border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><span class="mono-sm muted">Weekend</span><span class="mono" style="font-size: 18px">+180€</span></div>
       <div class="card" style="border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 4px"><span class="mono-sm muted">Boiler</span><span style="font-size: 13px; font-weight: 500; line-height: 22px">ecoTEC · hall</span></div>
     </div>
 
@@ -107,7 +107,7 @@
             <span style="width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px {{m.ring}}; display: grid; place-items: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{m.dot}}"></span></span>
           </button>
         </sc-for>
-        <label class="field">Note for them<input class="input input-sm" value="Boiler pressure at 0.4 bar, guest has an infant."></label>
+        <label class="field">Note for them<input class="input input-sm" value="F.28 is back after reset, guest has an toddler."></label>
         <button class="btn btn-primary btn-lg btn-block" onClick="{{ confirmShare }}">{{ shareCta }}</button>
       </div>
     </div>
@@ -116,12 +116,12 @@
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
-  constructor(p){ super(p); this.state = { stage: 1, times: ['17:42'], share: false, mode: 'hand', mate: 'MS', owner: null }; }
+  constructor(p){ super(p); this.state = { stage: 1, times: ['17:42'], share: false, mode: 'hand', mate: 'EM', owner: null }; }
   renderVals() {
     const clock = ['17:42','18:22','18:41','18:44','19:38'];
     const defs = [
       { label:'Job accepted', sub:'You hold this job now', cta:'Accept job', guest:'A technician is booked for today.', ops:'Accepted by Tomasz W.' },
-      { label:'On the way', sub:'Guest Communication gets your ETA', cta:'I’m on the way', guest:'A technician is on the way, around 19:00.', ops:'En route · ETA 19:00' },
+      { label:'On the way', sub:'Guest Communication gets your ETA', cta:'I’m on the way', guest:'A technician is on the way, around 16:00.', ops:'En route · ETA 16:00' },
       { label:'Arrived at the flat', sub:'Only enter if the guest agreed', cta:'I’ve arrived', guest:'The technician is at your door.', ops:'On site since {t}' },
       { label:'Working on it', sub:'Add photos or notes any time', cta:'Start work', guest:'The heating is being fixed now.', ops:'Work started {t}' },
       { label:'Job done', sub:'Goes to Property Management to check', cta:'Mark job done', guest:'The repair is done. Is the heating working for you?', ops:'Done {t} · PM to check · guest to confirm' }
@@ -140,9 +140,9 @@ class Component extends DCLogic {
     const last = Math.max(0, st - 1);
     const finished = st >= defs.length;
     const cur = defs[Math.min(st, defs.length - 1)];
-    const people = [['MS','Marta S.','Free · 8 min away'],['AR','Ali R.','On site · Neukölln 7A'],['DB','Dennis B.','Off shift · back Mon']];
+    const people = [['EM','Ewa M.','Free · 8 min away'],['PK','Piotr K.','On site · Kanalblick 1.2'],['BZ','Bartek Z.','Off shift · back Mon']];
     const mate = this.state.mate, mode = this.state.mode;
-    const owners = { MS:'Marta S.', AR:'Ali R.', DB:'Dennis B.' };
+    const owners = { MS:'Ewa M.', AR:'Piotr K.', DB:'Bartek Z.' };
     const ownerKey = this.state.owner;
     return {
       dk: this.props.theme === 'dark' ? 'dark' : '',

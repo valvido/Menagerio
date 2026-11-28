@@ -60,21 +60,21 @@ class Component extends DCLogic {
     return {
       dk: dark ? 'dark' : '', themeName: dark ? 'dark' : 'light',
       cols: [
-        { team:'Property Management', n:6, people:'Clara B. · on call tonight', cards:[
-          K('C-2043','No heating in building','Multi-unit','Torstr. 140 · 6 flats','CB','Clara B.','prog','High · 20:10'),
-          K('J-5131','Decide: router swap or repair','Unit','Prenzlauer Berg 3','CB','Clara B.','need','Medium · today'),
-          K('J-5098','Owner OK needed · new boiler','Unit','Mitte Loft 2','–','Waiting on owner','wait','in writing') ]},
-        { team:'Technicians · Mitte', n:9, people:'3 on shift · 1 off', cards:[
-          K('J-5120','Boiler · no heat','Unit','Mitte Loft 2','TW','Tomasz W.','prog','Urgent · now'),
-          K('J-5124','Bring 2 oil heaters','Reservation','BER-88190','AR','Ali R. + Tomasz W.','prog','High · 19:00'),
-          K('J-5134','Shower drain slow','Unit','Mitte Loft 1','–','Not taken yet','todo','Low · after stay') ]},
+        { team:'Property Management', n:6, people:'Sophie Wendt · on call tonight', cards:[
+          K('C-2043','No heating in building','Multi-unit','Lindenhof · 6 flats','SW','Sophie Wendt','prog','High · 20:10'),
+          K('J-5131','Decide: router swap or repair','Unit','Hofgarten Top 3','SW','Sophie Wendt','need','Medium · today'),
+          K('J-5098','Owner OK needed · new boiler','Unit','Lindenhof Loft 31','–','Waiting on owner','wait','in writing') ]},
+        { team:'Haustechnik Kowalczyk', n:9, people:'3 on shift · 1 off', cards:[
+          K('J-5120','Gas boiler F.28 · no heat','Unit','Lindenhof Loft 31','TW','Tomasz W.','prog','Urgent · now'),
+          K('J-5124','Bring 2 oil heaters','Reservation','BER-88190','PK','Piotr K. + Tomasz W.','prog','High · 19:00'),
+          K('J-5134','Shower drain slow','Unit','Lindenhof Garden Flat 02','–','Not taken yet','todo','Low · after stay') ]},
         { team:'Cleaning partner', n:5, people:'4 on shift', cards:[
-          K('J-5118','Re-clean on arrival','Unit','Kreuzberg 4B','LM','Lena M.','prog','Urgent · 18:40'),
-          K('J-5119','Move cleaning to 13:00 · late check-out','Reservation','BER-88213','LM','Lena M.','todo','Mon'),
-          K('J-5090','Check backup key is back','Unit','Neukölln 7A','SK','Sara K.','urg','next cleaning',true) ]},
+          K('J-5118','Re-clean on arrival','Unit','Kanalblick Loft 4.1','OS','Olena S.','prog','Urgent · 18:40'),
+          K('J-5119','Move cleaning to 13:00 · late check-out','Reservation','BER-88213','OS','Olena S.','todo','Mon'),
+          K('J-5090','Check backup key is back','Unit','Kanalblick 1.2','AP','Ana P.','urg','next cleaning',true) ]},
         { team:'Guest Experience', n:2, people:'weekdays · Guest Comms decides on weekends', cards:[
           K('C-2045','Compensation · cold night','Reservation','BER-88190','–','Not taken yet','need','after the fix'),
-          K('C-2033','Broken dishwasher · refund','Reservation','BER-88102','JH','Jana H.','wait','Medium · today') ]}
+          K('C-2033','Broken dishwasher · refund','Reservation','BER-88102','PM','Priya M.','wait','Medium · today') ]}
       ]
     };
   }

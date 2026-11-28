@@ -49,6 +49,24 @@ Fonts: Inter Tight (stand-in for Neue Haas Grotesk Display), Inter, Geist Mono (
 | Misc | `avatar`, `avatar-lg`, `icon-tile`, `nav-item` (`.on`), `count`, `kbd`, `row`, `divider` |
 | Type | `disp` + `d-64` `d-48` `d-40` `d-32` `d-24` `d-20`, `mono`, `mono-sm`, `t-sm`, `t-xs`, `muted`, `sec` |
 
+## Screens by user
+
+| User | Screens |
+| --- | --- |
+| Guest | `Login`, `Guest-Home`, `Guest-Chat`, `Guest-Voice`, `Guest-Request` |
+| Guest Communication (day) | `Admin-Overview`, `Admin-Ticket`, `Admin-Board`, `Admin-Assist`, `Admin-Workflows`, `Admin-Playbook`, `Nav-Admin` |
+| Guest Communication (night phone) | `Night-Call`, `Night-Handover` |
+| Property Management | `PM-Desk` (decisions), `PM-Field` (on-call route) |
+| Guest Experience | `GX-Desk` (compensation) |
+| Central Ops | `COps-Calendar` (calendar, double bookings, relocations) |
+| FinOps | `Fin-Desk` (payments, refunds, deposits, invoices) |
+| Technician (external company) | `Maint-Jobs`, `Maint-Team`, `Maint-Job`, `Maint-Done` |
+| Cleaning partner | `Crew-Dispatch` (partner lead), `Crew-Tasks`, `Crew-Task`, `Crew-Email` |
+| Owner | `Owner-Home`, `Owner-Consent` |
+| Building management (no login) | `BM-Email`, `BM-Reply` |
+
+Screen content uses the people, flats and situations from `../data` (snapshot Sat 28 Nov 2026, 10:00).
+
 ## Ticket states (maintenance tracker)
 
 `accepted → en_route → on_site → in_progress → done` — each with a timestamp. Every step updates the guest message and the Ops view.

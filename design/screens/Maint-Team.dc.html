@@ -21,8 +21,8 @@
       <span class="avatar">TW</span>
     </div>
     <div style="display: flex; flex-direction: column; gap: 4px">
-      <h1 class="disp d-32">Technicians · Mitte</h1>
-      <span class="t-sm sec">4 people · 9 open jobs · lead: Clara B., Property Management</span>
+      <h1 class="disp d-32">Haustechnik Kowalczyk</h1>
+      <span class="t-sm sec">4 people · 9 open jobs · lead: Sophie Wendt, Property Management</span>
     </div>
   </header>
 
@@ -82,24 +82,24 @@ class Component extends DCLogic {
     const O = (id, prio, pill, title, place) => { const on = !!t[id]; return { id, prio, pill, title, place,
       cls: on ? 'card' : (pill === 'p-urgent' ? 'attn' : 'card'), btn: on ? 'btn-ghost' : 'btn-brand', cta: on ? 'Yours ✓' : 'Take',
       take: () => this.setState({ taken: { ...t, [id]: !on } }) }; };
-    const mine = [{ id:'J-5120', title:'Boiler · no heat', stage:'On the way' }, { id:'J-5123', title:'Building heating check', stage:'Accepted' }, { id:'J-5101', title:'Replace kettle', stage:'Not started' }];
+    const mine = [{ id:'J-5120', title:'Gas boiler F.28 · no heat', stage:'On the way' }, { id:'J-5123', title:'No hot water · Balcony 21', stage:'Accepted' }, { id:'J-5101', title:'Washing machine “defekt”', stage:'Not started' }];
     if (t['J-5131']) mine.push({ id:'J-5131', title:'Wifi router swap', stage:'Accepted' });
     return {
       dk: this.props.theme === 'dark' ? 'dark' : '',
       open: [
-        O('J-5131', 'High', 'p-progress', 'Wifi router swap · guest works from flat', 'Prenzlauer Berg 3 · Kastanienallee 8'),
-        O('J-5134', 'Low', 'p-wait', 'Shower drain slow', 'Mitte Loft 1 · after guest leaves Mon')
+        O('J-5131', 'High', 'p-progress', 'Wifi router swap · guest works from flat', 'Hofgarten Top 3'),
+        O('J-5134', 'Low', 'p-wait', 'Shower drain slow', 'Lindenhof Garden Flat 02 · after guest leaves Mon')
       ],
       people: [
-        { ini:'TW', name:'Tomasz W. (you)', status:'On the way to Torstr. 140', count: mine.length + ' jobs', jobs: mine },
-        { ini:'AR', name:'Ali R.', status:'On site · Neukölln 7A', count:'2 jobs', jobs:[{ id:'J-5117', title:'Leaking tap kitchen', stage:'Working' }, { id:'J-5109', title:'Door closer', stage:'Not started' }] },
-        { ini:'MS', name:'Marta S.', status:'Free · back at storage B', count:'0 jobs', jobs:[] },
-        { ini:'DB', name:'Dennis B.', status:'Off shift · back Mon 07:00', count:'1 job', jobs:[{ id:'J-5098', title:'Paint touch-up', stage:'Paused · waits for Mon' }] }
+        { ini:'TW', name:'Tomasz W. (you)', status:'On the way to Lindenhof', count: mine.length + ' jobs', jobs: mine },
+        { ini:'PK', name:'Piotr K.', status:'On site · Kanalblick 1.2', count:'2 jobs', jobs:[{ id:'J-5117', title:'Leaking tap kitchen', stage:'Working' }, { id:'J-5109', title:'Door closer', stage:'Not started' }] },
+        { ini:'EM', name:'Ewa M.', status:'Free · back at storage B', count:'0 jobs', jobs:[] },
+        { ini:'BZ', name:'Bartek Z.', status:'Off shift · back Mon 07:00', count:'1 job', jobs:[{ id:'J-5098', title:'Paint touch-up', stage:'Paused · waits for Mon' }] }
       ],
       log: [
-        { at:'18:10', who:'Ali R.', what:'shared J-5123 Building heating check with you' },
-        { at:'17:42', who:'Clara B.', what:'assigned J-5120 Boiler to you (urgent)' },
-        { at:'16:05', who:'Marta S.', what:'took J-5112 Smoke alarm beeping' }
+        { at:'18:10', who:'Piotr K.', what:'shared J-5123 No hot water · Balcony 21 with you' },
+        { at:'17:42', who:'Sophie Wendt', what:'assigned J-5120 Boiler to you (urgent)' },
+        { at:'16:05', who:'Ewa M.', what:'took J-5112 Smoke alarm beeping' }
       ]
     };
   }
