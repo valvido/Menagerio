@@ -153,21 +153,39 @@ describe('a guest writes', () => {
   )
 
   it(
-    'while the case waits for a person, the agent drafts for the colleague instead of answering the guest',
+    'a guest whose case waits for a person still gets answers until a colleague takes over',
     scenario(async (casework, pg) => {
       const caseId = await annaOpens(casework)
       await needsYou(pg, caseId)
       const outcome = await casework.handle(said(ANNA, 'Hello?'))
-      expect(outcome.replies).toEqual([])
-      expect(await openDrafts(pg, caseId)).toHaveLength(1)
+      expect({ replies: outcome.replies.length, drafts: (await openDrafts(pg, caseId)).length, case: await caseRow(pg, caseId) }).toEqual({
+        replies: 1,
+        drafts: 0,
+        case: { status: 'needs_you', taken_over_by_id: null, needs_you_reason: 'guest_asked' }, // still in Needs you for Guest Communication
+      })
+      expect((await messagesOf(pg, caseId)).at(-1)).toMatchObject({ author_kind: 'agent', visibility: 'guest', draft_status: null })
     }),
   )
 
   it(
-    'each new guest message while the case waits for a person leaves one open draft, the latest, not a pile of them',
+    'a guest who asks for a person again while waiting is answered, and the case is not handed over twice',
     scenario(async (casework, pg) => {
       const caseId = await annaOpens(casework)
-      await needsYou(pg, caseId)
+      const first = await casework.handle(said(ANNA, 'I want to talk to a person please.'))
+      const again = await casework.handle(said(ANNA, 'Can I talk to a person?'))
+      expect({ first: first.replies.length, again: again.replies.length, drafts: (await openDrafts(pg, caseId)).length }).toEqual({
+        first: 1,
+        again: 1,
+        drafts: 1, // the one first message for the colleague, from the handover
+      })
+    }),
+  )
+
+  it(
+    'each new guest message while a colleague holds the conversation leaves one open draft, the latest, not a pile of them',
+    scenario(async (casework, pg) => {
+      const caseId = await annaOpens(casework)
+      await casework.handle(event(admin(), { type: 'staff.tookOver', caseId }))
       await casework.handle(said(ANNA, 'Hello?'))
       await casework.handle(said(ANNA, 'Our son has a runny nose now. Can you book us a hotel for tonight?'))
       const drafts = await query<{ draft_status: string }>(pg, `select draft_status::text from messages where case_id = $1 and draft_status is not null order by created_at`, [caseId])

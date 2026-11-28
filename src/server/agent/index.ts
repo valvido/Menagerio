@@ -42,8 +42,9 @@ export type AgentContext = {
   now: string
   trigger: Trigger
   /**
-   * reply: the agent talks to the guest. draft: a colleague holds the
-   * conversation, or the case waits for one; the agent's words become drafts.
+   * reply: the agent talks to the guest, also while the case waits for a
+   * person (case.status needs_you) and nobody took over yet. draft: a colleague
+   * holds the conversation; the agent's words become drafts.
    */
   mode: 'reply' | 'draft'
   stay: {

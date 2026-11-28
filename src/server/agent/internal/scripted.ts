@@ -95,6 +95,10 @@ function heating(context: AgentContext, text: string): ToolCall[] {
 }
 
 function handToPerson(context: AgentContext): ToolCall[] {
+  // Already handed over and nobody took the conversation yet: stay with the guest.
+  if (context.case?.status === 'needs_you') {
+    return [reply('A colleague from our guest team has your request and will write to you here. Until then I am still here: tell me if anything changes.')]
+  }
   const opened = context.jobs.map((j) => `${j.title} (${j.status.replace('_', ' ')})`).join('; ')
   const note = [
     context.case ? `Case: ${context.case.title}.` : 'No case open yet.',

@@ -70,8 +70,11 @@ async function jobsOf(tx: Tx, caseIds: string[]): Promise<(AgentJob & { caseId: 
     where cj.case_id = any(${caseIds}) order by j.created_at`
 }
 
-const modeOf = (kase: CaseRow | null): AgentSession['mode'] =>
-  kase && (kase.taken_over_by_id || kase.status === 'needs_you') ? 'draft' : 'reply'
+/**
+ * The agent talks to the guest until a colleague takes over. A case in Needs
+ * you that nobody took yet still gets answers: a guest is never left in silence.
+ */
+const modeOf = (kase: CaseRow | null): AgentSession['mode'] => (kase?.taken_over_by_id ? 'draft' : 'reply')
 
 /** The case a wake is about, as it is now; null when there is none or it was resolved meanwhile. */
 async function currentCase(tx: Tx, wake: AgentWake, lock: boolean): Promise<CaseRow | null> {
@@ -206,9 +209,9 @@ export async function openLockJob(tx: Tx, lockId: string): Promise<string | null
 
 /**
  * Runs one decision in the apply transaction. While the agent holds the
- * conversation its words go to the guest; while a colleague holds it (or the
- * case waits for one) they become drafts, and actions that change work are
- * only suggested. Decided on the case as it is now, not as the model saw it.
+ * conversation its words go to the guest, also while the case waits in Needs
+ * you; once a colleague holds it they become drafts, and actions that change
+ * work are only suggested. Decided on the case as it is now, not as the model saw it.
  */
 export async function apply(ctx: Ctx, decision: AgentDecision) {
   const { wake, calls } = decision
@@ -232,6 +235,7 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
   const session: AgentSession = {
     trigger: wake.trigger,
     mode: modeOf(kase),
+    waitsForPerson: kase?.status === 'needs_you' && !kase.taken_over_by_id,
     stay: wake.reservationId ? await loadStay(tx, wake.reservationId) : null,
     kase,
     guestMessageId: wake.guestMessageId ?? null,

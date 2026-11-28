@@ -16,6 +16,11 @@ import { insertCase, insertEvent, insertMessage, type CaseRow } from './store.ts
 export type AgentSession = {
   trigger: Trigger
   mode: 'reply' | 'draft'
+  /**
+   * The case was in Needs you when this decision began and no colleague took it yet:
+   * the agent still talks to the guest, but leaves what a person now decides (opening doors) to them.
+   */
+  waitsForPerson: boolean
   stay: Stay | null
   kase: CaseRow | null
   /** The guest message that woke the agent; joins the case when the agent opens one. */
@@ -280,6 +285,8 @@ const handToPerson = tool({
   async run(ctx, { reason, note: handoverNote, draft }) {
     const kase = await ensureCase(ctx)
     if (!kase) return
+    // Already waiting for a person: one handover, one note, one first draft, however often the guest asks.
+    if (kase.status === 'needs_you') return
     await ctx.tx`
       update cases set status = 'needs_you', needs_you_reason = ${reason}, handover_note = ${handoverNote}, resolved_at = null
       where id = ${kase.id}`
