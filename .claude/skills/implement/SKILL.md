@@ -84,9 +84,15 @@ REPO=$(git rev-parse --show-toplevel)
 WT_ROOT="$REPO/../Menagerio-worktrees"
 ```
 
-Units are **stacked**: each branches from the one before it, because the server
-needs the tables and the web needs the routes. The first unit branches from
-`origin/main`.
+**PRs go into `main` by default.** A unit branches from `origin/main` and its PR
+targets `main`. The person reviews it, then merges or closes it.
+
+A unit is **stacked** on another unit's branch only when it can't build or pass
+its checks without that unit's unmerged code (the server needs the new tables,
+the web needs the new routes). Then it branches from that branch and its PR
+targets it. When the lower PR is merged, the stacked PR moves to `main` (see
+"Review fixes and stacked merges"). Don't stack for convenience. If the lower
+PR is already merged, branch from `origin/main`.
 
 ```bash
 # first unit
@@ -95,9 +101,8 @@ git worktree add -b p1-sign-in/1-db "$WT_ROOT/p1-sign-in-1-db" origin/main
 git worktree add -b p1-sign-in/2-server "$WT_ROOT/p1-sign-in-2-server" p1-sign-in/1-db
 ```
 
-If a unit does not depend on the one before it (e.g. a UI kit unit next to a
-server unit), branch it from `origin/main` instead. Fewer stacked layers are
-easier to merge.
+A unit that does not depend on another unit's unmerged code (e.g. a UI kit unit
+next to a server unit) always branches from `origin/main`.
 
 Set up each new worktree. Gitignored files the app needs are linked from the
 main checkout, never copied or committed:
@@ -189,7 +194,7 @@ gh pr create --base <base branch> --head p1-sign-in/1-db \
   --title "Sign-in 1/3: accounts and roles tables" --body-file "$SCRATCH/pr-body.md"
 ```
 
-- `--base` is `main` for the first unit and the previous unit's branch for a stacked one, so the PR shows only this unit's diff.
+- `--base` is `main`. Use another unit's branch only for a stacked unit (step 2), so the PR shows only this unit's diff. In that case, start the PR body with: "Stacked on #<n>. Retargets to `main` once #<n> is merged."
 - Add `--draft` if a check failed or the unit can't stand alone yet.
 - Title: `<Package> <n>/<total>: <what it delivers>`.
 - Write the body to a file in the scratchpad, never to the repo.
@@ -276,7 +281,8 @@ git worktree remove "$WT_ROOT/p1-sign-in-1-db"
 
 ## Rules
 
-- Never merge a PR, never push to `main`, never delete a remote branch.
+- Never merge or close a PR, never push to `main`, never delete a remote branch. The person reviews, merges and closes.
+- PRs target `main` unless the unit is stacked because it truly needs another unit's unmerged code.
 - Never commit `.env`, `data/`, `supabase/seed.sql`, screenshots or other scratch files. Check `git status` before every commit.
 - One unit, one worktree, one branch, one PR. Don't let unit 3's work leak into unit 1 to save time.
 - Logic and its tests ship in the same PR. The only test-only PRs are E2E units, created for the reasons in step 1.
