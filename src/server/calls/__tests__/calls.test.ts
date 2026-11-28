@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import type { Actor, CaseEvent } from '../../../domain/events/index.ts'
 import { scriptedModel } from '../../agent/index.ts'
-import { admin, ANNA, AYLIN, guestExperience, query } from '../../casework/__tests__/fixtures.ts'
+import { admin, ANNA, AYLIN, guestExperience, KOWALCZYK, query } from '../../casework/__tests__/fixtures.ts'
 import { createCasework } from '../../casework/index.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { ANNA_CALL, phrasebookLanguage, SCRIPTED_PHRASES } from '../../language/index.ts'
@@ -147,6 +147,26 @@ describe('on the call', () => {
       })
       // The agent only suggested the job: nothing opened while Marek holds the conversation.
       expect(await one(w.pg, `select count(*)::int as n from jobs j join case_jobs cj on cj.job_id = j.id where cj.case_id = $1 and j.kind = 'bring_item'`, [call.case_id])).toEqual({ n: 0 })
+    }),
+  )
+
+  it(
+    'a cancelled technician job is no longer offered as coming: not in what was looked up, not in what to say',
+    scenario(async (w) => {
+      const call = await annaCalls(w)
+      await w.calls.answer(marek, call.id)
+      await query(
+        w.pg,
+        `update jobs set status = 'cancelled', waiting_for = null, cancelled_at = now(), cancel_reason = 'Not needed', dispatched_to_id = $1, booked_for = '2026-11-28T16:00:00+01:00'
+         where id in (select job_id from case_jobs where case_id = $2)`,
+        [KOWALCZYK, call.case_id],
+      )
+      await w.calls.handle(voice(ANNA_CALL.coming.said, '14:07'))
+      const assist = (await w.calls.assist(call.id))!
+      expect({
+        technician: assist.lookedUp.filter((l) => l.label === 'Technician'),
+        saysBooked: /booked for/.test(assist.sayNext?.text ?? ''),
+      }).toEqual({ technician: [], saysBooked: false })
     }),
   )
 

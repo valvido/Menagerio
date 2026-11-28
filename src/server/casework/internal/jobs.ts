@@ -9,7 +9,7 @@ import type { Tx } from '../../postgres/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
 import { draftFromCase } from './draft.ts'
-import { endRunningRun } from './run-store.ts'
+import { endRunningRun, resumeRunWaitingFor } from './run-store.ts'
 import { checkMoveChoice, offerChosen, withdrawOffers } from './moves.ts'
 import { insertEvent, type ActorRow } from './store.ts'
 
@@ -391,6 +391,11 @@ export async function updateJob(
   const result = updateByAgent(job, update, at.toISOString())
   if (!result.ok) return result.refusal
   if (update.kind === 'handTo' && !(await isPerson(tx, update.teamId, ['Team']))) return { code: 'not_found', reason: 'no team with this id' }
+  if (update.kind === 'cancel') {
+    // Work other guests still wait for is not cancelled from one case.
+    const others = (await openCasesOf(tx, job.id)).filter((id) => id !== input.ownCaseId)
+    if (others.length) return { code: 'conflict', reason: `the job also serves ${others.join(', ')}` }
+  }
   if (update.kind === 'link') {
     if ((await openCasesOf(tx, job.id)).includes(update.caseId)) return { code: 'conflict', reason: `the job serves ${update.caseId} already` }
     if (!(await caseFitsJob(tx, update.caseId, job.id))) return { code: 'not_found', reason: `${update.caseId} is not an open case in the place this job covers` }
@@ -405,7 +410,9 @@ export async function updateJob(
   const cases = await openCasesOf(tx, job.id)
   for (const caseId of cases) {
     await insertEvent(tx, { caseId, kind: result.line.kind, actor: input.actor, visibility: 'internal', summary: `${job.id} ${job.title}: ${result.line.summary}`, data: { jobId: job.id, ...data } }, ctx.stamp())
-    await refreshCase(ctx, caseId, { skipLocked: caseId !== input.ownCaseId })
+    const refreshed = await refreshCase(ctx, caseId, { skipLocked: caseId !== input.ownCaseId })
+    // The last open job closed: a workflow run waiting for the case's work moves on.
+    if (refreshed && refreshed.after === 'waiting_on_guest' && refreshed.before !== 'waiting_on_guest') await resumeRunWaitingFor(ctx, caseId, 'job.changed', { kind: 'job_update', jobTitle: job.title, guestLine: null, allJobsDone: true })
   }
 
   const nowUrgent = update.kind === 'urgency' ? update.urgency === 'urgent' : job.urgency === 'urgent'

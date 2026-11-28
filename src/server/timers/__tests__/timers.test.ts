@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { scriptedModel } from '../../agent/index.ts'
 import { createCasework } from '../../casework/index.ts'
-import { event, management, PM_BERLIN, query } from '../../casework/__tests__/fixtures.ts'
+import { admin, event, GUEST_EXPERIENCE, management, PM_BERLIN, query } from '../../casework/__tests__/fixtures.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { createPg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
@@ -14,7 +14,7 @@ const job = (overrides: Partial<OpenJob> = {}): OpenJob => ({
   urgency: 'urgent',
   heldById: 'sophie',
   dueAt: at('23:30'),
-  createdAt: at('18:30'),
+  handedAt: at('18:30'),
   sent: { due: false, waitOver: false },
   ...overrides,
 })
@@ -64,6 +64,16 @@ describe('which timers ran out', () => {
     expect(timersDue({ jobs: [], cases: [], runs: [run], now }).map((t) => t.key)).toEqual(keys)
   })
 
+  it('a job handed to another team gives that team its own 15 minutes, and its own timer', () => {
+    const notTaken = { heldById: null, dueAt: at('23:59') }
+    const [first] = timersDue({ jobs: [job(notTaken)], cases: [], now: at('18:45') })
+    const handedOn = job({ ...notTaken, handedAt: at('19:00') })
+    expect({
+      before: timersDue({ jobs: [handedOn], cases: [], now: at('19:14') }),
+      after: timersDue({ jobs: [handedOn], cases: [], now: at('19:15') }).map((t) => t.key === first.key),
+    }).toEqual({ before: [], after: [false] })
+  })
+
   it('a due time moved later is a new timer', () => {
     const [first] = timersDue({ jobs: [job()], cases: [], now: at('23:30') })
     const [moved] = timersDue({ jobs: [job({ dueAt: at('23:45') })], cases: [], now: at('23:45') })
@@ -111,4 +121,31 @@ it('a tick sends time.passed through casework, which marks the job overdue once'
     clock.set('2026-11-28T14:00:00+01:00')
     await timers.tick()
     expect(await kinds()).toEqual(['wait_over', 'job_overdue', 'job_overdue'])
+  }))
+
+it('a job nobody took, handed to another team, is "not taken" again 15 minutes later', () =>
+  rolledBack(root, async (pg) => {
+    const casework = createCasework({ pg, model: { name: 'quiet', decide: async () => [] } })
+    const clock = fixedClock('2026-11-28T10:00:00+01:00')
+    const opened = await casework.handle(
+      event(management(), {
+        type: 'job.opened',
+        caseIds: [],
+        job: { kind: 'check', title: 'Check the boiler room', target: { scope: 'unit', unitId: 'unt-04d1cfc2733a' }, handedToId: PM_BERLIN, urgency: 'high' },
+      }, '2026-11-28T10:00:00+01:00'),
+    )
+    const jobId = opened.changed.jobs[0]
+    const timers = createTimers({ pg, casework, clock })
+    const waits = async () => (await query(pg, `select 1 from events where job_id = $1 and kind = 'wait_over'`, [jobId])).length
+
+    clock.set('2026-11-28T10:15:00+01:00')
+    await timers.tick()
+    const handed = await casework.handle(event(admin(), { type: 'job.changed', jobId, change: { kind: 'handTo', teamId: GUEST_EXPERIENCE } }, '2026-11-28T10:20:00+01:00'))
+    expect(handed.refused).toBeUndefined()
+    clock.set('2026-11-28T10:34:00+01:00')
+    await timers.tick()
+    expect(await waits()).toBe(1)
+    clock.set('2026-11-28T10:36:00+01:00')
+    await timers.tick()
+    expect(await waits()).toBe(2)
   }))

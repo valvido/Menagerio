@@ -28,11 +28,17 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
   async function tick(): Promise<CaseOutcome[]> {
     const now = clock.now()
     const { jobs, cases, runs, offers } = await pg.transaction(async (tx) => {
+      // handedAt: when the team that has the job got it, so a job handed on is "not taken" again for the new team.
       const jobs = await tx<(Omit<OpenJob, 'sent'> & { sentDue: boolean; sentWait: boolean })[]>`
-        select j.id, j.status::text, j.urgency::text, j.held_by_id as "heldById", j.due_at as "dueAt", j.created_at as "createdAt",
+        select j.id, j.status::text, j.urgency::text, j.held_by_id as "heldById", j.due_at as "dueAt", h.handed_at as "handedAt",
                exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_overdue' and e.occurred_at >= j.due_at) as "sentDue",
-               exists (select 1 from events e where e.job_id = j.id and e.kind = 'wait_over') as "sentWait"
-        from jobs j where j.status not in ('done', 'cancelled')
+               exists (select 1 from events e where e.job_id = j.id and e.kind = 'wait_over' and e.occurred_at >= h.handed_at) as "sentWait"
+        from jobs j
+        cross join lateral (
+          select greatest(j.created_at, coalesce(max(e.occurred_at), j.created_at)) as handed_at
+          from events e where e.job_id = j.id and e.kind = 'job_handed_to'
+        ) h
+        where j.status not in ('done', 'cancelled')
         order by j.due_at, j.id`
       const cases = await tx<WaitingCase[]>`
         select c.id, c.updated_at as "waitingSince",

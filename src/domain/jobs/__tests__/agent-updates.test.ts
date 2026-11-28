@@ -39,14 +39,14 @@ const patchOf = (j: AgentJobState, update: JobUpdate) => {
 
 describe('what an update does', () => {
   it.each<[string, AgentJobState, JobUpdate, unknown]>([
-    ['handing to another team leaves it for that team to take', job({ heldById: JONAS, stage: 'accepted' }), { kind: 'handTo', teamId: GUEST_EXPERIENCE }, { handedToId: GUEST_EXPERIENCE, heldById: null, stage: null }],
+    ['handing to another team leaves it for that team to take', job(), { kind: 'handTo', teamId: GUEST_EXPERIENCE }, { handedToId: GUEST_EXPERIENCE, heldById: null, stage: null }],
     ['raising to high makes it due in 2 hours from now', job(), { kind: 'urgency', urgency: 'high' }, { urgency: 'high', dueAt: '2026-11-28T12:20:00.000Z' }],
     ['raising to urgent makes it due at once', job(), { kind: 'urgency', urgency: 'urgent' }, { urgency: 'urgent', dueAt: '2026-11-28T10:20:00.000Z' }],
     ['lowering to low gives it 24 hours', job({ urgency: 'high' }), { kind: 'urgency', urgency: 'low' }, { urgency: 'low', dueAt: '2026-11-29T10:20:00.000Z' }],
     ['moving the due time sets it', job(), { kind: 'due', dueAt: '2026-11-30T08:00:00+01:00' }, { dueAt: '2026-11-30T07:00:00.000Z' }],
     [
-      'cancelling closes it with the reason, also while it waits',
-      job({ status: 'waiting', waitingFor: 'parts', heldById: JONAS, stage: 'accepted' }),
+      'cancelling closes it with the reason',
+      job(),
       { kind: 'cancel', reason: 'The guest left early' },
       { status: 'cancelled', waitingFor: null, cancelledAt: AT, cancelReason: 'The guest left early' },
     ],
@@ -55,6 +55,12 @@ describe('what an update does', () => {
       job(),
       { kind: 'close', report: 'The guest reset the router' },
       { status: 'done', waitingFor: null, outcome: 'fixed_on_site', report: 'The guest reset the router', reportedAt: AT },
+    ],
+    [
+      'a move offered to the guest is cancelled when the guest found a place themselves, also though Central Ops holds it',
+      job({ kind: 'move', status: 'waiting', waitingFor: 'guest', heldById: JONAS }),
+      { kind: 'cancel', reason: 'The guest found a place' },
+      { status: 'cancelled', waitingFor: null, cancelledAt: AT, cancelReason: 'The guest found a place' },
     ],
     ['linking changes nothing on the job itself', job(), { kind: 'link', caseId: 'C-2041' }, {}],
   ])('%s', (_, j, update, expected) => {
@@ -75,6 +81,12 @@ describe('what the agent may not do', () => {
     ['close a job a colleague holds', job({ heldById: JONAS, stage: 'accepted' }), { kind: 'close', report: 'done' }, 'not_allowed'],
     ['close a job an outside company works on', job({ dispatchedToId: KOWALCZYK }), { kind: 'close', report: 'done' }, 'conflict'],
     ['close a job waiting for a decision', job({ status: 'waiting', waitingFor: 'decision' }), { kind: 'close', report: 'done' }, 'conflict'],
+    ['cancel a job a colleague holds', job({ heldById: JONAS, stage: 'accepted' }), { kind: 'cancel', reason: 'not needed' }, 'not_allowed'],
+    ['cancel a job an outside company works on', job({ dispatchedToId: KOWALCZYK }), { kind: 'cancel', reason: 'not needed' }, 'conflict'],
+    ['cancel a job waiting for the owner', job({ status: 'waiting', waitingFor: 'owner_consent' }), { kind: 'cancel', reason: 'not needed' }, 'conflict'],
+    ['hand on a job a colleague holds', job({ heldById: JONAS, stage: 'accepted' }), { kind: 'handTo', teamId: GUEST_EXPERIENCE }, 'not_allowed'],
+    ['hand on a job an outside company works on', job({ dispatchedToId: KOWALCZYK }), { kind: 'handTo', teamId: GUEST_EXPERIENCE }, 'conflict'],
+    ['hand on a job waiting for a decision', job({ status: 'waiting', waitingFor: 'decision' }), { kind: 'handTo', teamId: GUEST_EXPERIENCE }, 'conflict'],
   ])('%s', (_, j, update, code) => {
     expect(patchOf(j, update)).toBe(code)
   })

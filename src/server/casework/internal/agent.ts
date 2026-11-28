@@ -192,7 +192,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
     from rules where status = 'active' order by category, title`
   const [voice] = await tx<{ body: string }[]>`select body from agent_voices order by created_at desc limit 1`
   // A guest's new case may follow a live workflow: the agent checks which one applies.
-  const candidates = wake.trigger.kind === 'guest_message' && !wake.run && stay && workflows !== 'off' ? await candidatesFor(tx, kase?.id ?? null) : []
+  const candidates = wake.trigger.kind === 'guest_message' && !wake.run && stay && workflows !== 'off' ? await candidatesFor(tx, kase) : []
   const offered = typeof workflows === 'object' ? candidates.filter((w) => w.id === workflows.only) : candidates
   const strip = (job: AgentJob & { caseId: string }): AgentJob => {
     const { caseId, ...rest } = job

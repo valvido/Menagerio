@@ -1,8 +1,12 @@
 // Workflow runs as casework reads and writes them: one run per case at most,
 // pinned to the workflow version it started with. Every function takes the
 // event's transaction.
+import { CLOSED_STATUSES } from '../../../domain/jobs/index.ts'
 import { fromVersionColumns, type RunStep, type Step, type TriggerEvent, type VersionColumns, type Workflow, type WorkflowRunStatus } from '../../../domain/workflows/index.ts'
+import type { Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
+import type { AgentWake } from './agent.ts'
+import type { Ctx } from './context.ts'
 import { insertEvent, type Stamp } from './store.ts'
 
 export type RunRow = {
@@ -128,3 +132,51 @@ export async function endRunningRun(
 
 /** The step of the workflow with this id. */
 export const stepOf = (workflow: Workflow, stepId: string): Step | undefined => workflow.steps.find((s) => s.id === stepId)
+
+/** What the run's current step waits for, or null when it waits for nothing an event brings. */
+export type Waiting =
+  | { for: 'guest.said'; counts: string | null }
+  | { for: 'job.changed' | 'time' | 'device.reported' | 'partner.reported' | 'time.passed' }
+
+export function waitingOf(run: LoadedRun): Waiting | null {
+  const step = run.current_step_id ? stepOf(run.workflow, run.current_step_id) : undefined
+  if (!step) return null
+  if (step.type === 'ask_guest') return run.waiting_until ? { for: 'guest.said', counts: null } : null
+  if (step.type !== 'wait') return null
+  const kind = step.fields.for ?? 'time'
+  if (kind === 'guest.said') return { for: 'guest.said', counts: step.fields.what?.trim() || null }
+  return { for: kind }
+}
+
+/** An event a run's wait step can be waiting for and that ends it. */
+export type AwaitedEvent = 'guest.said' | 'job.changed' | 'device.reported' | 'partner.reported'
+
+/** The run of `caseId` if it waits for this kind of event; the wake that hands the event to it. */
+export async function runWaitingFor(tx: Tx, caseId: string, kind: AwaitedEvent): Promise<{ wake: NonNullable<AgentWake['run']> } | null> {
+  const run = await runningRun(tx, caseId)
+  const waiting = run && waitingOf(run)
+  if (!run || !waiting || waiting.for !== kind || !run.current_step_id) return null
+  const counts = waiting.for === 'guest.said' ? waiting.counts : null
+  return { wake: { runId: run.id, stepId: run.current_step_id, do: counts ? 'check' : 'resume', outcome: 'worked' } }
+}
+
+/**
+ * The event `kind` happened for the case: if its run waits for it, asks for
+ * the agent to move the run on (no model: a resume). Answers whether it did.
+ */
+export async function resumeRunWaitingFor(ctx: Ctx, caseId: string, kind: Exclude<AwaitedEvent, 'guest.said'>, trigger: Trigger): Promise<boolean> {
+  const [kase] = await ctx.tx<{ reservation_resource_id: string | null; status: string }[]>`select reservation_resource_id, status::text from cases where id = ${caseId}`
+  if (!kase || kase.status === 'resolved') return false
+  const waiting = await runWaitingFor(ctx.tx, caseId, kind)
+  if (!waiting) return false
+  ctx.wakes.push({ trigger, reservationId: kase.reservation_resource_id, caseId, run: waiting.wake })
+  return true
+}
+
+/** Has every job serving the case closed (done or cancelled)? False when it has none. */
+export async function workDone(tx: Tx, caseId: string): Promise<boolean> {
+  const [row] = await tx<{ total: number; open: number }[]>`
+    select count(*)::int as total, count(*) filter (where j.status::text <> all(${[...CLOSED_STATUSES]}))::int as open
+    from case_jobs cj join jobs j on j.id = cj.job_id where cj.case_id = ${caseId}`
+  return row.total > 0 && row.open === 0
+}

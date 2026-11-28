@@ -86,11 +86,21 @@ describe('the agent updates a job serving its case', () => {
   it('handing to another team leaves it for that team to take', () =>
     rolledBack(root, async (pg) => {
       const { caseId, jobId } = await wifiCase(pg)
-      await createCasework({ pg, model: scriptedModel }).handle(event(management(JONAS), { type: 'job.changed', jobId, change: { kind: 'take' } }, at('10:25')))
       await agentDoes(pg, '10:30', call('updateJob', { jobId, change: 'handTo', team: 'guest_experience', reason: 'The guest asks for a refund' }))
 
       expect(await jobOf(pg, jobId)).toMatchObject({ handed_to_id: GUEST_EXPERIENCE, held_by_id: null })
       expect(await caseTimeline(pg, caseId)).toContainEqual({ kind: 'job_handed_to', visibility: 'internal' })
+    }))
+
+  it('a job Jonas holds is neither handed on nor cancelled by the agent: he decides', () =>
+    rolledBack(root, async (pg) => {
+      const { caseId, jobId } = await wifiCase(pg)
+      await createCasework({ pg, model: scriptedModel }).handle(event(management(JONAS), { type: 'job.changed', jobId, change: { kind: 'take' } }, at('10:25')))
+      await agentDoes(pg, '10:30', call('updateJob', { jobId, change: 'handTo', team: 'guest_experience', reason: 'The guest asks for a refund' }))
+      await agentDoes(pg, '10:31', call('updateJob', { jobId, change: 'cancel', reason: 'not needed' }))
+
+      expect(await jobOf(pg, jobId)).toMatchObject({ status: 'to_do', held_by_id: JONAS })
+      expect((await caseTimeline(pg, caseId)).filter((e) => e.kind === 'agent_tool_refused')).toHaveLength(2)
     }))
 
   it("the agent cannot change another guest's job, and says so on the timeline", () =>
@@ -149,6 +159,14 @@ describe('linking a job to another case', () => {
       const { jobId, camilleCase } = await buildingJobAndCamille(pg, 'building')
       await agentDoes(pg, '10:40', call('updateJob', { jobId, change: 'link', caseId: camilleCase }))
       expect(await servedBy(pg, jobId)).toContain(camilleCase)
+    }))
+
+  it("the agent cannot cancel a building job that also serves Camille's open case", () =>
+    rolledBack(root, async (pg) => {
+      const { jobId, camilleCase } = await buildingJobAndCamille(pg, 'building')
+      await agentDoes(pg, '10:40', call('updateJob', { jobId, change: 'link', caseId: camilleCase }))
+      await agentDoes(pg, '10:45', call('updateJob', { jobId, change: 'cancel', reason: 'Anna does not need it any more' }))
+      expect((await jobOf(pg, jobId)).status).toBe('to_do')
     }))
 
   it("a job for Anna's unit cannot serve Camille's case in another unit", () =>

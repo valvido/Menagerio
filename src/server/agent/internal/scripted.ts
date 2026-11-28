@@ -1,6 +1,7 @@
 // The scripted agent: keyword rules that play Arbio's demo situations (S01
 // heating, S02 lock battery and the door that won't open) sensibly without a model. Used in tests, and
 // whenever no GEMINI_API_KEY is set, so the app works end to end without one.
+import { isClosed, type JobStatus } from '../../../domain/jobs/index.ts'
 import { atBerlin, berlinDate } from '../../../domain/time/index.ts'
 import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
 
@@ -230,8 +231,8 @@ function callAssist(context: AgentContext, text: string): ToolCall[] {
   ]
   const rule = context.rules.find((r) => r.id === context.case?.ruleId)
   const step = !rule ? undefined : COLD_ROOM.test(text) ? 6 : CHILD.test(text) ? 1 : context.jobs.length ? 5 : 2
-  const booked = context.jobs.find((j) => j.bookedFor && j.status !== 'done')
-  const heaterOpen = context.jobs.some((j) => j.kind === 'bring_item' && j.status !== 'done')
+  const booked = context.jobs.find((j) => j.bookedFor && !isClosed(j.status as JobStatus))
+  const heaterOpen = context.jobs.some((j) => j.kind === 'bring_item' && !isClosed(j.status as JobStatus))
   const proposeHeater = heatingCase && COLD_ROOM.test(text) && !heaterOpen && context.stay
   const news = GOODBYE.test(text) && !FRUSTRATED.test(text)
     ? `Thank you, ${name}. I will write the technician's time in the app as soon as I have it, and you can always call us again.`

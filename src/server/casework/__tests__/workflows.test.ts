@@ -7,7 +7,7 @@ import { memoryLockStore, simulatedLocks, type LockRecord, type SimulatedLocks }
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { createCasework, type Casework } from '../index.ts'
-import { admin, ANNA, DANIEL, event, management, openDrafts, query, said, SOPHIE } from './fixtures.ts'
+import { admin, ANNA, AYLIN, DANIEL, event, management, openDrafts, query, said, SOPHIE } from './fixtures.ts'
 
 // Workflows in casework: a case picks the live workflow whose trigger applies,
 // runs its steps (code steps in code, judgement steps with the model at the
@@ -222,6 +222,100 @@ describe('who holds the conversation', () => {
   )
 })
 
+describe('a person has the case', () => {
+  /** v2 of the lockout workflow hands to a person at once. */
+  const handsOver = async (pg: Pg) => publish(pg, { ...(await seededLockout(pg)), start: 'hand_over' }, 2)
+
+  it(
+    'while a colleague holds the conversation, no workflow starts and no step acts for them',
+    world(async ({ pg, casework, locks }) => {
+      await handsOver(pg)
+      const caseId = (await casework.handle(said(DANIEL, 'The wifi does not work.', at('22:20')))).changed.cases[0]
+      await casework.handle(event(admin(), { type: 'staff.tookOver', caseId }, at('22:25')))
+      const stuck = await casework.handle(said(DANIEL, STUCK, at('22:30')))
+
+      expect({ replies: stuck.replies, run: await runOf(pg, caseId) }).toEqual({ replies: [], run: undefined })
+      expect((await locks.status(APARTMENT_LOCK))?.battery).toBe(9)
+      expect(await query(pg, `select status::text, taken_over_by_id from cases where id = $1`, [caseId])).toEqual([{ status: 'in_progress', taken_over_by_id: AYLIN }])
+    }),
+  )
+
+  it(
+    'while the case waits in Needs you, no workflow starts either',
+    world(async ({ pg, casework }) => {
+      const caseId = (await casework.handle(said(DANIEL, 'The wifi does not work.', at('22:20')))).changed.cases[0]
+      await casework.handle(said(DANIEL, 'I want to talk to a person please.', at('22:25')))
+      expect((await caseOf(pg, caseId)).status).toBe('needs_you')
+      await casework.handle(said(DANIEL, STUCK, at('22:30')))
+      expect(await runOf(pg, caseId)).toBeUndefined()
+    }),
+  )
+})
+
+describe('waits that end on an event', () => {
+  /** The lockout workflow, starting with `first` steps, then resolving or handing over. */
+  const startingWith = async (pg: Pg, ...first: Step[]) => {
+    const v1 = await seededLockout(pg)
+    await publish(pg, { ...v1, start: first[0].id, steps: [...first, ...v1.steps] }, 2)
+  }
+  const waitFor = (id: string, what: 'device.reported' | 'partner.reported' | 'time.passed' | 'job.changed', next: Record<string, string> = { worked: 'resolve', timed_out: 'hand_over' }): Step =>
+    ({ id, type: 'wait', title: `Wait for ${what}`, fields: { for: what, what: '', minutes: 20 }, next }) as Step
+  const urgentJob = (next: string): Step =>
+    ({ id: 'job', type: 'open_job', title: 'Open a job', fields: { kind: 'repair', team: 'property_management', urgency: 'high', scope: 'unit', title: 'Check the door' }, next: { worked: next } }) as Step
+
+  it(
+    'a wait for a lock report moves on when the lock of the guest\'s stay reports',
+    world(async ({ pg, casework }) => {
+      await startingWith(pg, waitFor('lock', 'device.reported'))
+      const caseId = (await casework.handle(said(DANIEL, STUCK, at('22:30')))).changed.cases[0]
+      await casework.handle(event({ kind: 'system', source: 'lock' }, { type: 'device.reported', lockId: APARTMENT_LOCK, report: 'code_used' }, at('22:35')))
+      expect(path(await runOf(pg, caseId))).toEqual(['lock:worked', 'resolve:worked'])
+    }),
+  )
+
+  it(
+    'a wait for a partner\'s report moves on when one comes about the case',
+    world(async ({ pg, casework }) => {
+      await startingWith(pg, waitFor('partner', 'partner.reported'))
+      const caseId = (await casework.handle(said(DANIEL, STUCK, at('22:30')))).changed.cases[0]
+      await casework.handle(event({ kind: 'system', source: 'world' }, { type: 'partner.reported', caseId, from: 'Schlüsseldienst Berlin', channel: 'phone', text: 'We are there in 20 minutes.' }, at('22:35')))
+      expect(path(await runOf(pg, caseId))).toEqual(['partner:worked', 'resolve:worked'])
+    }),
+  )
+
+  it(
+    'a wait for the timer works once its time is up, rather than timing out',
+    world(async ({ pg, casework }) => {
+      await startingWith(pg, waitFor('later', 'time.passed'))
+      const caseId = (await casework.handle(said(DANIEL, STUCK, at('22:30')))).changed.cases[0]
+      await casework.handle(timer(caseId, at('22:51')))
+      expect(path(await runOf(pg, caseId))).toEqual(['later:worked', 'resolve:worked'])
+    }),
+  )
+
+  it(
+    'a wait for the work to be done moves on at once when a step before closed the last job',
+    world(async ({ pg, casework }) => {
+      const close = { id: 'close', type: 'update_job', title: 'Close the job', fields: { job: 'job', change: 'close', reason: 'Fixed remotely' }, next: { worked: 'done' } } as Step
+      await startingWith(pg, urgentJob('close'), close, waitFor('done', 'job.changed'))
+      const caseId = (await casework.handle(said(DANIEL, STUCK, at('22:30')))).changed.cases[0]
+      expect(path(await runOf(pg, caseId))).toEqual(['job:worked', 'close:worked', 'done:worked', 'resolve:worked'])
+    }),
+  )
+
+  it(
+    'a wait for the work to be done moves on when the agent closes the last job',
+    world(async ({ pg, casework }) => {
+      await startingWith(pg, urgentJob('done'), waitFor('done', 'job.changed'))
+      const opened = await casework.handle(said(DANIEL, STUCK, at('22:30')))
+      const [caseId, jobId] = [opened.changed.cases[0], opened.changed.jobs[0]]
+      const agent = createCasework({ pg, model: { name: 'fixed', decide: async () => [{ name: 'updateJob', args: { jobId, change: 'close', report: 'The guest got in with the code' } }] } })
+      await agent.handle(said(DANIEL, 'It worked with the code now.', at('22:35')))
+      expect(path(await runOf(pg, caseId))).toEqual(['job:worked', 'done:worked', 'resolve:worked'])
+    }),
+  )
+})
+
 describe('no workflow fits', () => {
   it(
     'the agent handles the case freely, and once it is resolved drafts a workflow from what it did, waiting for approval',
@@ -257,6 +351,8 @@ describe('no workflow fits', () => {
         'hand_to_person',
       ])
       expect(read.ok && read.value.trigger).toMatchObject({ event: 'guest.said', topic: 'wifi' })
+      // Colleagues who may not read the case read the playbook: the guest's own words stay out of it.
+      expect(read.ok && read.value.trigger.condition).not.toContain('does not work at all')
       expect((await timeline(pg, caseId)).map((e) => e.kind)).toContain('workflow_drafted')
     }),
   )

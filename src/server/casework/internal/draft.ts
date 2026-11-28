@@ -45,7 +45,7 @@ async function actionsOf(tx: Tx, caseId: string): Promise<Action[]> {
  * when the agent handed the case over, otherwise by waiting for the guest to
  * confirm and resolving. Null when the agent did nothing a workflow could repeat.
  */
-export function workflowFrom(input: { title: string; guestTitle: string; firstMessage: string; actions: Action[] }): Workflow | null {
+export function workflowFrom(input: { title: string; guestTitle: string; actions: Action[] }): Workflow | null {
   const acting = input.actions.filter((a) => a.kind !== 'hand_over')
   if (!acting.length) return null
   const handedOver = input.actions.some((a) => a.kind === 'hand_over')
@@ -83,7 +83,7 @@ export function workflowFrom(input: { title: string; guestTitle: string; firstMe
     if (step.type === 'give_key_box_code') step.next.failed = 'hand_over'
   })
   const workflow: Workflow = {
-    ...emptyWorkflow({ event: 'guest.said', topic: input.guestTitle.toLowerCase().slice(0, 80), condition: `Like case "${input.title}": the guest wrote "${input.firstMessage.slice(0, 300)}"` }),
+    ...emptyWorkflow({ event: 'guest.said', topic: input.guestTitle.toLowerCase().slice(0, 80), condition: `Like case "${input.title.slice(0, 200)}" (${input.guestTitle.slice(0, 80)})` }),
     limits: { ...DEFAULT_LIMITS },
     start: all[0].id,
     steps: all,
@@ -99,12 +99,10 @@ export async function draftFromCase(ctx: Ctx, caseId: string) {
   const { tx } = ctx
   if ((await tx`select 1 from workflow_runs where case_id = ${caseId} limit 1`).length) return
   if ((await tx`select 1 from workflow_versions where drafted_from_case_id = ${caseId} limit 1`).length) return
-  const [kase] = await tx<{ title: string; guest_title: string; first: string | null }[]>`
-    select c.title, c.guest_title,
-           (select m.body from messages m where m.case_id = c.id and m.author_kind = 'guest' order by m.created_at limit 1) as first
-    from cases c where c.id = ${caseId}`
+  // The guest's own words never go into the playbook: colleagues who may not read the case read workflows.
+  const [kase] = await tx<{ title: string; guest_title: string }[]>`select c.title, c.guest_title from cases c where c.id = ${caseId}`
   if (!kase) return
-  const workflow = workflowFrom({ title: kase.title, guestTitle: kase.guest_title, firstMessage: kase.first ?? kase.title, actions: await actionsOf(tx, caseId) })
+  const workflow = workflowFrom({ title: kase.title, guestTitle: kase.guest_title, actions: await actionsOf(tx, caseId) })
   if (!workflow) return
   const columns = toVersionColumns(workflow)
   const name = `${kase.title}`.slice(0, 120)

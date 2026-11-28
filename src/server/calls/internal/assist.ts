@@ -2,6 +2,7 @@
 // agent's draft (Say next), the playbook steps with the one the call is at,
 // the jobs the agent proposed (ready to open), what it looked up, and its tags.
 import type { JobDraft } from '../../../domain/events/index.ts'
+import { CLOSED_STATUSES } from '../../../domain/jobs/index.ts'
 import { onCallOf, type Member } from '../../dispatch/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import type { CallRow } from './calls.ts'
@@ -113,7 +114,7 @@ async function lookedUp(tx: Tx, call: CallRow, since: Date): Promise<Assist['loo
   const jobs = await tx<{ title: string; status: string; booked_for: Date | null; company: string | null }[]>`
     select j.title, j.status::text, j.booked_for, p.name as company
     from case_jobs cj join jobs j on j.id = cj.job_id left join people p on p.id = j.dispatched_to_id
-    where cj.case_id = ${call.case_id} and j.status <> 'done' and j.dispatched_to_id is not null order by j.created_at`
+    where cj.case_id = ${call.case_id} and j.status::text <> all(${[...CLOSED_STATUSES]}) and j.dispatched_to_id is not null order by j.created_at`
   for (const job of jobs) {
     out.push({ label: 'Technician', value: `${job.company}: ${job.booked_for ? `booked for ${berlin(job.booked_for)}` : 'not booked yet'}` })
   }
