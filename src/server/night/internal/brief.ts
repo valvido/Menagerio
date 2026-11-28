@@ -13,6 +13,7 @@ import {
   type Warning,
 } from '../../../domain/night/index.ts'
 import { berlinDate } from '../../../domain/time/index.ts'
+import { workflowSteps } from '../../calls/index.ts'
 import { teamFor } from '../../casework/index.ts'
 import { loadStayDoors, onCallColleague, type DoorName, type StayDoors } from '../../doors/index.ts'
 import type { Tx } from '../../postgres/index.ts'
@@ -27,6 +28,8 @@ export type NightBrief = {
   happened: Happened[]
   warnings: Warning[]
   steps: NightStep[]
+  /** The workflow the case follows (package 12's runtime), with the step it is on; null when it follows none. */
+  workflow: { name: string; step: string | null; n: number | null; of: number } | null
   after: string | null
   alsoOpen: { caseId: string; title: string; mark: 'contained' | 'watch' }[]
 }
@@ -104,6 +107,18 @@ async function buildingProblems(tx: Tx, caseId: string, unitId: string) {
   return rows.map((r) => ({ caseId: r.case_id, title: r.title, until: r.booked_for ? weekday(r.booked_for) : null }))
 }
 
+/** The case's running workflow and the step it is on. */
+async function workflowOf(tx: Tx, caseId: string): Promise<NightBrief['workflow']> {
+  const [run] = await tx<{ name: string; graph: { start: string | null; steps: { id: string; title: string; next?: Record<string, string> }[] }; current: string | null }[]>`
+    select w.name, v.graph, r.current_step_id as current from workflow_runs r
+    join workflows w on w.id = r.workflow_id join workflow_versions v on v.id = r.version_id
+    where r.case_id = ${caseId} and r.status = 'running' limit 1`
+  if (!run) return null
+  const steps = workflowSteps(run.graph)
+  const at = steps.findIndex((s) => s.id === run.current)
+  return { name: run.name, step: at >= 0 ? steps[at].title : null, n: at >= 0 ? at + 1 : null, of: steps.length }
+}
+
 type CallRow = { id: string; case_id: string; reservation_resource_id: string; status: 'ringing' | 'live' | 'ended'; colleague_id: string | null; guest_language: string; rang_at: Date; answered_at: Date | null }
 
 /** Everything the night call screen shows for a call; null when there is no such call. */
@@ -171,6 +186,7 @@ export async function briefOf(tx: Tx, callId: string, now: Date): Promise<NightB
       guestPhoneWarning(guestLines.map((l) => l.body)),
     ].filter((w): w is Warning => w !== null),
     steps,
+    workflow: await workflowOf(tx, call.case_id),
     after: afterSteps(steps),
     alsoOpen: others.slice(0, 5).map((c) => ({ caseId: c.id, title: c.place ? `${c.place} · ${lowerFirst(c.title)}` : c.title, mark: tonightMark(c) })),
   }

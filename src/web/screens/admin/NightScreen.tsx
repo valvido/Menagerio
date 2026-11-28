@@ -175,6 +175,12 @@ function NightCall({ call }: { call: CallRow }) {
               Agent · do this now
             </Mono>
           </div>
+          {b.workflow && (
+            <Text size="xs" tone="sec">
+              Following {b.workflow.name}
+              {b.workflow.step ? ` · step ${b.workflow.n} of ${b.workflow.of}: ${b.workflow.step}` : ''}
+            </Text>
+          )}
           <ol className="night-list night-steps">
             {b.steps.map((step, i) => (
               <li key={step.kind + i}>

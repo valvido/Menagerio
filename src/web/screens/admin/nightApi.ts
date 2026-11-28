@@ -11,6 +11,7 @@ export type NightBrief = {
   happened: { at: string; text: string; ok: boolean }[]
   warnings: Warning[]
   steps: NightStep[]
+  workflow: { name: string; step: string | null; n: number | null; of: number } | null
   after: string | null
   alsoOpen: { caseId: string; title: string; mark: 'contained' | 'watch' }[]
 }
