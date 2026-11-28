@@ -20,7 +20,11 @@ alter type job_waiting_for add value 'guest';
 
 create type offer_kind as enum ('move', 'hotel', 'refund');
 -- open: waiting for the guest · accepted, declined: the guest answered · expired: no answer in time
-create type offer_status as enum ('open', 'accepted', 'declined', 'expired');
+-- withdrawn: the move job was cancelled or closed while the guest had the offer
+create type offer_status as enum ('open', 'accepted', 'declined', 'expired', 'withdrawn');
+
+-- For the exclusion constraint below: one flat, overlapping nights.
+create extension if not exists btree_gist with schema extensions;
 
 -- Offers: the one option a guest is asked to say yes or no to -----------------------
 --
@@ -53,8 +57,11 @@ create table offers (
 create unique index offers_one_open_per_case on offers (case_id) where status = 'open';
 create index on offers (job_id);
 create index on offers (answer_by) where status = 'open';
--- A flat offered or accepted is held for those nights: never offered twice.
-create index on offers (unit_resource_id, nights_from) where unit_resource_id is not null and status in ('open', 'accepted');
+-- A flat offered or accepted is held for those nights: never offered to two guests for the same night.
+alter table offers add constraint offers_flat_held exclude using gist (
+  unit_resource_id with =,
+  daterange(nights_from, nights_to) with &&
+) where (unit_resource_id is not null and status in ('open', 'accepted'));
 
 alter table offers enable row level security;
 

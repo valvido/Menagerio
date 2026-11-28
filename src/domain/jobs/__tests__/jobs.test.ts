@@ -365,6 +365,16 @@ describe('a move job: Central Ops chooses, the guest answers', () => {
     expect(codeOf(moveJob(), { kind: 'choose', optionId: 'hotel' }, aylin)).toBe('not_allowed')
   })
 
+  it.each([
+    ['report on it', { kind: 'report', outcome: 'fixed_on_site' }],
+    ['wait for something else', { kind: 'wait', for: 'parts' }],
+    ['dispatch it', { kind: 'dispatch', toId: KOWALCZYK }],
+    ['move its stage', { kind: 'stage', stage: 'done' }],
+  ] as const)('while the guest has the offer to answer, nobody may %s', (_, change) => {
+    const waiting = heldBy(FELIX, { kind: 'move', handedToId: CENTRAL_OPS, status: 'waiting', waitingFor: 'guest', decision: 'hotel', decisionOptions: [hotel] })
+    expect(codeOf(waiting, change as JobChange, felix)).toBe('conflict')
+  })
+
   it('nobody sets a job to wait for the guest by hand', () => {
     expect(codeOf(heldBy(FELIX, { kind: 'move', handedToId: CENTRAL_OPS, status: 'in_progress' }), { kind: 'wait', for: 'guest' }, felix)).toBe('conflict')
   })

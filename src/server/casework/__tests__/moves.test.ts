@@ -1,6 +1,6 @@
 import { afterAll, expect, it } from 'vitest'
 import type { Actor } from '../../../domain/events/index.ts'
-import { scriptedModel } from '../../agent/index.ts'
+import { scriptedModel, type AgentModel } from '../../agent/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { createTimers } from '../../timers/index.ts'
@@ -18,6 +18,8 @@ afterAll(() => root.end())
 const CENTRAL_OPS = 'd615bfffe2e77d0a4438ee2d'
 const FELIX = 'b98583a0916569eacd8924b7'
 const BALCONY_21 = 'unt-6afae923ccc8'
+const MOVE_BALCONY = `move-${BALCONY_21}`
+const DANIEL = 'rsv-198d6c3f0eda'
 const felix: Actor = { kind: 'colleague', personId: FELIX, teamId: CENTRAL_OPS, role: 'admin' }
 const at = (time: string) => `2026-11-28T${time}:00+01:00`
 const one = async <T>(pg: Pg, sql: string, params: unknown[] = []) => (await query<T>(pg, sql, params))[0]
@@ -52,7 +54,7 @@ it('S01: a hotel for tonight, then the rest of the stay: one option at a time, t
       waiting_for: 'decision',
       urgency: 'high',
     })
-    expect(await optionIds(pg, hotelJob)).toEqual(['hotel', 'refund'])
+    expect(await optionIds(pg, hotelJob)).toEqual(['hotel'])
     expect(asked.replies).toHaveLength(1)
     expect(asked.replies[0].text).toMatch(/No other Arbio apartment is free/)
 
@@ -77,17 +79,17 @@ it('S01: a hotel for tonight, then the rest of the stay: one option at a time, t
     // and Lindenhof Balcony 21 (same address) is free from Sunday.
     const later = await casework.handle(said(ANNA, 'So we will be cold until Monday?? We want to move to another apartment or get money back.', at('17:10')))
     const restJob = later.changed.jobs.find((j) => j !== hotelJob)!
-    expect(await optionIds(pg, restJob)).toEqual(['move', 'hotel', 'refund'])
+    expect(await optionIds(pg, restJob)).toEqual([MOVE_BALCONY, 'hotel', 'refund'])
 
     // Felix offers the move. While Anna has not answered, nothing else can be offered: one option at a time.
-    await choose(casework, restJob, 'move', '17:20')
+    await choose(casework, restJob, MOVE_BALCONY, '17:20')
     const move = await openOffer(pg, caseId)
     expect(move).toMatchObject({ kind: 'move', unit_resource_id: BALCONY_21, nights_from: '2026-11-29', nights_to: '2026-12-01' })
 
     // Anna says no: back to Central Ops, and the move cannot be offered again.
     await answer(casework, ANNA, caseId, move.id, false, '17:30')
     expect(await jobState(pg, restJob)).toMatchObject({ status: 'waiting', waiting_for: 'decision', decision: null })
-    expect((await choose(casework, restJob, 'move', '17:35')).refused?.code).toBe('conflict')
+    expect((await choose(casework, restJob, MOVE_BALCONY, '17:35')).refused?.code).toBe('conflict')
 
     // Felix offers the refund of the two nights; Anna says yes; it goes to Guest Experience to send.
     await choose(casework, restJob, 'refund', '17:40')
@@ -122,4 +124,55 @@ it('no answer is not a yes: the offer runs out, nothing is booked, and a person 
     // The guest can no longer say yes to it.
     const [{ id }] = await query<{ id: string }>(pg, `select id::text from offers where case_id = $1`, [caseId])
     expect((await answer(casework, ANNA, caseId, id, true, '14:50')).refused?.code).toBe('conflict')
+  }))
+
+it('a flat another guest holds for the same nights is never offered twice', () =>
+  rolledBack(root, async (pg) => {
+    const casework = createCasework({ pg, model: scriptedModel })
+    // Sunday morning: Lindenhof Balcony 21 is free from tonight until Anna leaves.
+    const asked = await casework.handle(said(ANNA, 'We want to move to another apartment or get money back.', '2026-11-29T09:00:00+01:00'))
+    const [jobId] = asked.changed.jobs
+    expect(await optionIds(pg, jobId)).toContain(MOVE_BALCONY)
+    // Meanwhile Lindenhof Balcony 21 is offered to another guest for Monday night.
+    await query(pg, `insert into cases (id, reservation_resource_id, title, guest_title, urgency) values ('C-1', $1, 'Move', 'Move', 'high')`, [DANIEL])
+    await query(pg, `insert into jobs (id, kind, title, scope, reservation_resource_id, handed_to_id, urgency, due_at) values ('J-1', 'move', 'Move', 'reservation', $1, $2, 'high', now())`, [DANIEL, CENTRAL_OPS])
+    await query(pg, `insert into offers (case_id, job_id, option_id, kind, unit_resource_id, nights_from, nights_to, title, details, answer_by)
+      values ('C-1', 'J-1', $1, 'move', $2, '2026-11-30', '2026-12-01', 'Move', 'Move', now() + interval '1 hour')`, [MOVE_BALCONY, BALCONY_21])
+
+    const refused = await casework.handle(event(felix, { type: 'job.changed', jobId, change: { kind: 'choose', optionId: MOVE_BALCONY } }, '2026-11-29T09:10:00+01:00'))
+    expect(refused.refused?.code).toBe('conflict')
+    expect(await one(pg, `select count(*)::int as n from offers where job_id = $1`, [jobId])).toEqual({ n: 0 })
+  }))
+
+it('an option whose first night has passed is not offered', () =>
+  rolledBack(root, async (pg) => {
+    const casework = createCasework({ pg, model: scriptedModel })
+    const asked = await casework.handle(said(ANNA, 'Can you book us a hotel for tonight?', at('13:30')))
+    const [jobId] = asked.changed.jobs
+    const late = await casework.handle(event(felix, { type: 'job.changed', jobId, change: { kind: 'choose', optionId: 'hotel' } }, '2026-11-29T10:00:00+01:00'))
+    expect(late.refused?.code).toBe('conflict')
+  }))
+
+it('a move job cancelled while the guest has its offer: the offer is withdrawn, and a late yes is refused, not applied', () =>
+  rolledBack(root, async (pg) => {
+    // The agent cancels the job when the guest writes CANCEL; otherwise it is the scripted agent.
+    let jobId = ''
+    const model: AgentModel = {
+      name: 'cancels',
+      decide: async (context, tools) =>
+        context.trigger.kind === 'guest_message' && context.trigger.text === 'CANCEL'
+          ? [{ name: 'updateJob', args: { jobId, change: 'cancel', reason: 'The guest found a place themselves.' } }]
+          : scriptedModel.decide(context, tools),
+    }
+    const casework = createCasework({ pg, model })
+    const asked = await casework.handle(said(ANNA, 'Can you book us a hotel for tonight?', at('13:30')))
+    const [caseId] = asked.changed.cases
+    jobId = asked.changed.jobs[0]
+    await choose(casework, jobId, 'hotel', '13:45')
+    const offer = await openOffer(pg, caseId)
+
+    await casework.handle(said(ANNA, 'CANCEL', at('13:50')))
+    expect(await one(pg, `select status from jobs where id = $1`, [jobId])).toEqual({ status: 'cancelled' })
+    expect(await one(pg, `select status from offers where id = $1`, [offer.id])).toEqual({ status: 'withdrawn' })
+    expect((await answer(casework, ANNA, caseId, offer.id, true, '13:55')).refused?.code).toBe('conflict')
   }))

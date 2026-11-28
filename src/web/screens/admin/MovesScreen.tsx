@@ -16,6 +16,7 @@ const STATE: Record<OptionState, { label: string; tone: 'progress' | 'wait' | 'd
   accepted: { label: 'The guest said yes', tone: 'done' },
   declined: { label: 'The guest said no', tone: 'needs' },
   expired: { label: 'No answer in time', tone: 'needs' },
+  withdrawn: { label: 'Withdrawn', tone: 'wait' },
 }
 
 const ERRORS: Record<ApiError['reason'], string> = {

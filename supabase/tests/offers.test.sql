@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(9);
+select plan(10);
 
 insert into cases (id, reservation_resource_id, title, guest_title, urgency) values
   ('C-91', 'rsv-3eeb36b503f1', 'Guest asks for another place to stay', 'Heating', 'high'),
@@ -30,6 +30,13 @@ select throws_ok(
   $$update offers set status = 'accepted' where case_id = 'C-91'$$,
   '23514', null, 'an answered offer has the time it was answered');
 
+insert into offers (case_id, job_id, option_id, kind, unit_resource_id, nights_from, nights_to, title, details, status, answered_at, answer_by)
+values ('C-92', 'J-91', 'move-unt-6afae923ccc8', 'move', 'unt-6afae923ccc8', '2026-11-29', '2026-12-01', 'Move', 'Move', 'accepted', now(), now());
+select throws_ok(
+  $$insert into offers (case_id, job_id, option_id, kind, unit_resource_id, nights_from, nights_to, title, details, answer_by)
+    values ('C-92', 'J-91', 'move-unt-6afae923ccc8', 'move', 'unt-6afae923ccc8', '2026-11-30', '2026-12-02', 'Move', 'Move', now() + interval '1 hour')$$,
+  '23P01', null, 'a flat held by another guest''s offer for an overlapping night cannot be offered again');
+
 create function pg_temp.as_user(claims jsonb) returns void language sql as $$
   select set_config('request.jwt.claims', claims::text, true);
 $$;
@@ -40,13 +47,13 @@ select is((select count(*) from offers)::int, 1, 'guest: reads the offer on thei
 select throws_ok($$update offers set status = 'declined', answered_at = now()$$, '42501', null, 'guest: cannot answer by writing the table');
 
 select pg_temp.as_user(jsonb_build_object('role', 'authenticated', 'app_metadata', jsonb_build_object('role', 'guest', 'reservation_id', 'rsv-198d6c3f0eda')));
-select is((select count(*) from offers)::int, 0, 'guest: never another guest''s offer');
+select is((select count(*) from offers where case_id = 'C-91')::int, 0, 'guest: never another guest''s offer');
 
 select pg_temp.as_user(jsonb_build_object('role', 'authenticated', 'app_metadata', jsonb_build_object('role', 'management', 'person_id', 'ee1603d1d91df0af67ac0065', 'team_id', '9b16942684b928b98f33f5f4')));
 select is((select count(*) from offers)::int, 0, 'management: no offers');
 
 select pg_temp.as_user(jsonb_build_object('role', 'authenticated', 'app_metadata', jsonb_build_object('role', 'admin', 'person_id', 'b98583a0916569eacd8924b7', 'team_id', 'd615bfffe2e77d0a4438ee2d')));
-select is((select count(*) from offers)::int, 1, 'admin (Central Ops): reads every offer');
+select is((select count(*) from offers)::int, 2, 'admin (Central Ops): reads every offer');
 
 reset role;
 select is(

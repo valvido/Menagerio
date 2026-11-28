@@ -8,7 +8,7 @@ import type { JobRow } from './jobs'
 export type OfferRow = Tables<'offers'>
 
 /** Where an option stands with the guest. */
-export type OptionState = 'available' | 'offered' | 'accepted' | 'declined' | 'expired'
+export type OptionState = 'available' | 'offered' | 'accepted' | 'declined' | 'expired' | 'withdrawn'
 
 /** The move jobs handed to my team that are not done, the ones needing a choice first, then by due time. */
 export function movesFor(jobs: readonly JobRow[], teamId: string): JobRow[] {

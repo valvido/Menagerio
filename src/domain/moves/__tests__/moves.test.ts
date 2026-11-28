@@ -101,25 +101,50 @@ describe('refund limits', () => {
   it('never more than the guest paid', () => {
     expect(refundFor({ nightlyRate: 118, totalPaid: 150 }, { from: '2026-11-28', to: '2026-12-01' })).toBe(150)
   })
+
+  it('never more than the guest paid, less what was refunded already', () => {
+    expect(refundFor({ nightlyRate: 118, totalPaid: 300 }, { from: '2026-11-29', to: '2026-12-01' }, 100)).toBe(200)
+    expect(refundFor({ nightlyRate: 118, totalPaid: 300 }, { from: '2026-11-29', to: '2026-12-01' }, 300)).toBe(0)
+  })
 })
 
 describe('the options Central Ops gets', () => {
   const today = '2026-11-28'
 
-  it('with no flat free tonight: a hotel up to the cap, then cancelling the night with a refund', () => {
+  it('a hotel for tonight only: no refund, since cancelling one night in the middle of a stay is not a checkout', () => {
     const options = prepareMoveOptions({ stay: ANNA, flats: [], nights: { from: today, to: '2026-11-29' }, today })
-    expect(options.map((o) => [o.id, o.costEur, o.offer?.kind])).toEqual([
-      ['hotel', HOTEL_CAP_EUR_PER_NIGHT, 'hotel'],
-      ['refund', 118, 'refund'],
-    ])
+    expect(options.map((o) => [o.id, o.costEur, o.offer?.kind])).toEqual([['hotel', HOTEL_CAP_EUR_PER_NIGHT, 'hotel']])
     expect(options[0].offer?.title).toBe('A hotel nearby for tonight')
+  })
+
+  it('with no flat free until departure: a hotel up to the cap, then cancelling the nights with a refund', () => {
+    const options = prepareMoveOptions({ stay: ANNA, flats: [], nights: { from: today, to: ANNA.departureDate }, today })
+    expect(options.map((o) => [o.id, o.costEur])).toEqual([
+      ['hotel', 3 * HOTEL_CAP_EUR_PER_NIGHT],
+      ['refund', 354],
+    ])
+  })
+
+  it('no refund option when the nights are refunded already', () => {
+    const options = prepareMoveOptions({ stay: { ...ANNA, totalPaid: 354 }, flats: [], nights: { from: today, to: ANNA.departureDate }, today, alreadyRefunded: 354 })
+    expect(options.map((o) => o.id)).toEqual(['hotel'])
+  })
+
+  it('the two best flats, each its own option keyed on the flat, so another can be offered after the guest declines one', () => {
+    const balcony = flat('Lindenhof Balcony 21')
+    const kanal = flat('Kanalblick Loft', { buildingId: 'bld-kanal', propertyId: 'prp-kanal', bedrooms: 2 })
+    const third = flat('Hofgarten', { buildingId: 'bld-hof', propertyId: 'prp-hof', bedrooms: 3 })
+    const options = prepareMoveOptions({ stay: ANNA, flats: [kanal, third, balcony], nights: { from: '2026-11-29', to: ANNA.departureDate }, today })
+    expect(options.map((o) => o.id)).toEqual([`move-${balcony.unitId}`, `move-${kanal.unitId}`, 'hotel', 'refund'])
+    const result = afterAnswer({ options, declined: [], offer: { optionId: `move-${balcony.unitId}`, kind: 'move' }, answer: 'no' })
+    expect(result.next === 'decide_again' && result.remaining[0].id).toBe(`move-${kanal.unitId}`)
   })
 
   it('with a flat free: the move first, at no cost, with the flat and the nights in the offer', () => {
     const balcony = flat('Lindenhof Balcony 21')
     const nights = { from: '2026-11-29', to: '2026-12-01' }
     const [move, hotel, refund] = prepareMoveOptions({ stay: ANNA, flats: [balcony], nights, today })
-    expect(move).toMatchObject({ id: 'move', costEur: 0, offer: { kind: 'move', unitId: balcony.unitId, from: nights.from, to: nights.to } })
+    expect(move).toMatchObject({ id: `move-${balcony.unitId}`, costEur: 0, offer: { kind: 'move', unitId: balcony.unitId, from: nights.from, to: nights.to } })
     expect(move.offer?.downgrade).toBeUndefined()
     expect([hotel.costEur, refund.offer?.amountEur]).toEqual([2 * HOTEL_CAP_EUR_PER_NIGHT, 236])
   })
@@ -170,12 +195,12 @@ describe('after the answer', () => {
   })
 
   it('no: Central Ops chooses again among the options the guest has not declined', () => {
-    const result = afterAnswer({ options, declined: ['move'], offer: { optionId: 'hotel', kind: 'hotel' }, answer: 'no' })
+    const result = afterAnswer({ options, declined: [options[0].id], offer: { optionId: 'hotel', kind: 'hotel' }, answer: 'no' })
     expect(result.next === 'decide_again' && result.remaining.map((o) => o.id)).toEqual(['refund'])
   })
 
   it('no to the last option: nothing is left, a person takes over', () => {
-    expect(afterAnswer({ options, declined: ['move', 'hotel'], offer: { optionId: 'refund', kind: 'refund' }, answer: 'no' }).next).toBe('nothing_left')
+    expect(afterAnswer({ options, declined: [options[0].id, 'hotel'], offer: { optionId: 'refund', kind: 'refund' }, answer: 'no' }).next).toBe('nothing_left')
   })
 })
 

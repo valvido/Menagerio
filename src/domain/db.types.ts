@@ -1510,7 +1510,7 @@ export type Database = {
       notification_channel: "sms" | "email"
       notification_status: "pending" | "sent" | "failed"
       offer_kind: "move" | "hotel" | "refund"
-      offer_status: "open" | "accepted" | "declined" | "expired"
+      offer_status: "open" | "accepted" | "declined" | "expired" | "withdrawn"
       owner_consent: "asked" | "given" | "refused"
       rule_category:
         | "access"
@@ -1693,7 +1693,7 @@ export const Constants = {
       notification_channel: ["sms", "email"],
       notification_status: ["pending", "sent", "failed"],
       offer_kind: ["move", "hotel", "refund"],
-      offer_status: ["open", "accepted", "declined", "expired"],
+      offer_status: ["open", "accepted", "declined", "expired", "withdrawn"],
       owner_consent: ["asked", "given", "refused"],
       rule_category: [
         "access",

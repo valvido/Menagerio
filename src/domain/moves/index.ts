@@ -18,7 +18,7 @@ export const HOTEL_CAP_EUR_PER_NIGHT = 150
 export const ANSWER_WITHIN_MS = 60 * 60_000
 
 export type OfferKind = PreparedOffer['kind']
-export type OfferStatus = 'open' | 'accepted' | 'declined' | 'expired'
+export type OfferStatus = 'open' | 'accepted' | 'declined' | 'expired' | 'withdrawn'
 
 /** The stay the guest wants to leave, as the move rules see it. Dates are YYYY-MM-DD. */
 export type MoveStay = {
@@ -94,10 +94,19 @@ export function downgradeOf(stay: MoveStay, flat: Pick<FreeFlat, 'bedrooms'>): s
   return `It has ${flat.bedrooms} bedroom${flat.bedrooms === 1 ? '' : 's'}, ${fewer === 1 ? 'one' : fewer} fewer than your apartment.`
 }
 
-/** What the guest gets back for unused nights: the nightly rate for each, never more than they paid. */
-export function refundFor(stay: Pick<MoveStay, 'nightlyRate' | 'totalPaid'>, nights: Nights): number {
-  return Math.max(0, Math.min(stay.nightlyRate * nightCount(nights), stay.totalPaid))
+/**
+ * What the guest gets back for unused nights: the nightly rate for each,
+ * never more than they paid less what was refunded already.
+ */
+export function refundFor(stay: Pick<MoveStay, 'nightlyRate' | 'totalPaid'>, nights: Nights, alreadyRefunded = 0): number {
+  return Math.max(0, Math.min(stay.nightlyRate * nightCount(nights), stay.totalPaid - alreadyRefunded))
 }
+
+/** How many flats Central Ops gets to choose from, best first. */
+export const FLATS_OFFERED = 2
+
+/** The option id of a move to this flat: keyed on the flat, so a declined flat stays declined and another can follow. */
+export const moveOptionId = (unitId: string) => `move-${unitId}`
 
 const dateForGuest = (date: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(day(date)).replace(',', '')
@@ -110,23 +119,23 @@ const nightsForGuest = (nights: Nights, today: string) =>
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
- * The options for Central Ops, in Arbio's order: the best free flat, a hotel
- * up to the cap, and cancelling the nights with a refund. Each carries the
- * offer the guest gets if it is chosen, written for the guest.
+ * The options for Central Ops, in Arbio's order: the best free flats, a hotel
+ * up to the cap, and, when the nights run to departure, cancelling them with
+ * a refund. Each carries the offer the guest gets if it is chosen, written
+ * for the guest.
  */
-export function prepareMoveOptions(input: { stay: MoveStay; flats: readonly FreeFlat[]; nights: Nights; today: string }): DecisionOption[] {
+export function prepareMoveOptions(input: { stay: MoveStay; flats: readonly FreeFlat[]; nights: Nights; today: string; alreadyRefunded?: number }): DecisionOption[] {
   const { stay, nights, today } = input
   const n = nightCount(nights)
   const when = nightsForGuest(nights, today)
   const options: DecisionOption[] = []
 
-  const [flat] = rankFlats(stay, input.flats)
-  if (flat) {
+  for (const flat of rankFlats(stay, input.flats).slice(0, FLATS_OFFERED)) {
     const downgrade = downgradeOf(stay, flat)
     const where = locality(stay, flat) === 0 ? 'in your building' : locality(stay, flat) === 1 ? 'at the same address' : 'in the same city'
     const size = flat.bedrooms === 0 ? 'a studio' : `${plural(flat.bedrooms, 'bedroom')}`
     options.push({
-      id: 'move',
+      id: moveOptionId(flat.unitId),
       label: `Move to ${flat.unitName} (${size}, ${where}) for ${plural(n, 'night')}${downgrade ? ', a downgrade' : ''}`,
       costEur: 0,
       needsOwnerConsent: false,
@@ -156,7 +165,8 @@ export function prepareMoveOptions(input: { stay: MoveStay; flats: readonly Free
     },
   })
 
-  const amount = refundFor(stay, nights)
+  // A refund cancels the rest of the stay: only for nights that run to departure.
+  const amount = nights.to === stay.departureDate ? refundFor(stay, nights, input.alreadyRefunded ?? 0) : 0
   if (amount > 0) {
     const leave = nights.from === today ? 'today' : `on ${dateForGuest(nights.from)}`
     options.push({
@@ -201,6 +211,7 @@ export function mayOffer(input: { optionId: string; openOfferOnCase: boolean; de
 /** Whether the guest may still answer: the offer is open and has not run out. */
 export function mayAnswer(offer: { status: OfferStatus; answerBy: Date }, at: Date): Refusal | null {
   if (offer.status === 'expired' || (offer.status === 'open' && at > offer.answerBy)) return { code: 'conflict', reason: 'the offer ran out; a colleague will contact you' }
+  if (offer.status === 'withdrawn') return { code: 'conflict', reason: 'this option is no longer on offer' }
   if (offer.status !== 'open') return { code: 'conflict', reason: 'you already answered this offer' }
   return null
 }

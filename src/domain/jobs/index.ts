@@ -148,6 +148,9 @@ function mayChange(job: JobState, kind: JobChange['kind'], actor: Actor): Refusa
   const inTeam = job.handedToId === who.teamId
   const notHolder = { code: 'not_allowed', reason: 'only the colleague who holds the job can do this' } as const
   const waiting = job.status === 'waiting'
+  // While the guest has the offer to answer, the job only changes by their answer (src/domain/moves).
+  const forGuest: JobChange['kind'][] = ['report', 'wait', 'dispatch', 'stage', 'plan', 'check', 'ownerConsent', 'choose']
+  if (job.waitingFor === 'guest' && forGuest.includes(kind)) return { code: 'conflict', reason: 'the guest has an offer to answer first' }
 
   switch (kind) {
     case 'take':

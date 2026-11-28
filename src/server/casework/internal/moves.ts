@@ -12,7 +12,6 @@
 //   expireOffers       no answer in time is not a yes: nothing changes, and a
 //                      person in Guest Communication takes the case
 import { z } from 'zod'
-import type { DecisionOption } from '../../../domain/events/index.ts'
 import type { JobState } from '../../../domain/jobs/index.ts'
 import {
   afterAnswer,
@@ -112,10 +111,14 @@ export const findAnotherPlace = tool({
     const today = berlinDate(session.now)
 
     // A move job Central Ops has not decided yet takes the new request; otherwise the nights not covered yet get a new one.
-    const [pending] = await ctx.tx<{ id: string; options: DecisionOption[] }[]>`
-      select j.id, j.decision_options as options from case_jobs cj join jobs j on j.id = cj.job_id
+    const [candidate] = await ctx.tx<{ id: string }[]>`
+      select j.id from case_jobs cj join jobs j on j.id = cj.job_id
       where cj.case_id = ${kase.id} and j.kind = 'move' and j.status = 'waiting' and j.waiting_for = 'decision'
       order by j.created_at desc limit 1`
+    // Locked, and checked again: Central Ops may have chosen meanwhile.
+    const locked = candidate ? await lockJob(ctx.tx, candidate.id) : undefined
+    const pending =
+      locked && locked.status === 'waiting' && locked.waitingFor === 'decision' ? { id: locked.id, options: locked.decisionOptions ?? [] } : undefined
     const [covered] = await ctx.tx<{ until: string | null }[]>`
       select max(o.nights_to)::text as until from offers o
       where o.case_id = ${kase.id} and o.status in ('open', 'accepted') and (${pending?.id ?? null}::text is null or o.job_id <> ${pending?.id ?? null})`
@@ -125,15 +128,17 @@ export const findAnotherPlace = tool({
     if (!nights) {
       return sayToGuest(ctx, `Your nights until you leave are already covered by the option on your request, ${firstName(stay.guestName)}. Please answer it there.`)
     }
-    const options = prepareMoveOptions({ stay, flats: await freeFlats(ctx.tx, stay, nights), nights, today })
+    // Refunds already accepted on this stay count against what the guest paid.
+    const [refunded] = await ctx.tx<{ eur: number }[]>`
+      select coalesce(sum(o.amount_eur), 0)::float8 as eur from offers o join cases c on c.id = o.case_id
+      where c.reservation_resource_id = ${session.stay.reservationId} and o.kind = 'refund' and o.status = 'accepted'`
+    const options = prepareMoveOptions({ stay, flats: await freeFlats(ctx.tx, stay, nights), nights, today, alreadyRefunded: refunded.eur })
     const tonight = nights.from === today
     const urgency = tonight ? 'high' : 'medium'
     const details = `${stay.guestName}, ${stay.guests} guest${stay.guests === 1 ? '' : 's'}, ${nightCount(nights)} night${nightCount(nights) === 1 ? '' : 's'} from ${nights.from} to ${nights.to}. Why: ${args.why}`
 
     let jobId: string
     if (pending) {
-      const job = await lockJob(ctx.tx, pending.id)
-      if (!job) return
       await ctx.tx`update jobs set decision_options = ${ctx.tx.json(options as never)}, details = ${details} where id = ${pending.id}`
       await insertEvent(ctx.tx, { jobId: pending.id, kind: 'decision_offered', actor: AGENT, visibility: 'internal', summary: `The guest asked again; new options: ${options.map((o) => o.label).join(', or ')}`, data: { options } }, ctx.stamp())
       ctx.out.changedJob(pending.id)
@@ -178,12 +183,42 @@ async function declinedOn(tx: Tx, jobId: string): Promise<string[]> {
 }
 
 /** Before Central Ops' choice on a move job is applied: one option at a time, never one the guest declined. */
-export async function checkMoveChoice(ctx: Ctx, job: JobState, optionId: string) {
+export async function checkMoveChoice(ctx: Ctx, job: JobState, optionId: string, at: Date) {
   const caseIds = await openCasesOf(ctx.tx, job.id)
   const [open] = caseIds.length ? await ctx.tx`select 1 from offers where case_id = any(${caseIds}) and status = 'open' limit 1` : []
   const refusal = mayOffer({ optionId, openOfferOnCase: Boolean(open), declined: await declinedOn(ctx.tx, job.id) })
   if (refusal) refuse(refusal.code, refusal.reason)
   if (!caseIds.length) refuse('conflict', 'the guest’s case is closed')
+  const offer = job.decisionOptions?.find((o) => o.id === optionId)?.offer
+  if (!offer) return
+  if (offer.from < berlinDate(at)) refuse('conflict', 'the first night of this option has passed; the agent prepares new options when the guest asks again')
+  if (offer.kind === 'move' && offer.unitId) {
+    // The flat may have been booked or offered to another guest since the options were prepared. One choice per flat at a time.
+    await ctx.tx`select pg_advisory_xact_lock(hashtext(${'flat:' + offer.unitId}))`
+    const [taken] = await ctx.tx`
+      select 1 from reservations r where r.unit_resource_id = ${offer.unitId}
+        and r.lifecycle_state <> all(${NOT_CURRENT_STATES as unknown as string[]})
+        and r.arrival_date < ${offer.to}::date and r.departure_date > ${offer.from}::date
+      union all
+      select 1 from offers o where o.unit_resource_id = ${offer.unitId} and o.status in ('open', 'accepted')
+        and o.nights_from < ${offer.to}::date and o.nights_to > ${offer.from}::date
+      limit 1`
+    if (taken) refuse('conflict', 'this flat is no longer free for those nights')
+  }
+}
+
+/**
+ * A move job was cancelled or closed: an offer the guest has not answered is
+ * withdrawn, so a late yes changes nothing, and the guest is told.
+ */
+export async function withdrawOffers(ctx: Ctx, jobId: string) {
+  const withdrawn = await ctx.tx<{ id: string; case_id: string; title: string }[]>`
+    update offers set status = 'withdrawn' where job_id = ${jobId} and status = 'open' returning id::text, case_id, title`
+  for (const o of withdrawn) {
+    await insertEvent(ctx.tx, { caseId: o.case_id, jobId, kind: 'offer_withdrawn', actor: AGENT, visibility: 'internal', summary: `Withdrew the offer: ${o.title}`, data: { offerId: o.id } }, ctx.stamp())
+    await insertEvent(ctx.tx, { caseId: o.case_id, kind: 'offer_withdrawn', actor: AGENT, visibility: 'guest', guestLine: 'The option we offered you is no longer open. A colleague will contact you if anything changes.' }, ctx.stamp())
+    ctx.out.changedCase(o.case_id)
+  }
 }
 
 /** Central Ops chose an option on a move job: it becomes the guest's one offer, to answer by answerBy(at). */
@@ -232,6 +267,8 @@ export async function guestAnswered(ctx: Ctx<EventOf<'guest.answered'>>) {
   if (refusal) return refuse(refusal.code, refusal.reason)
   const job = await lockJob(tx, offer.job_id)
   if (!job) return refuse('not_found', 'the offer has no job')
+  // Only while the job still waits for this answer: not once it was cancelled, closed or decided otherwise.
+  if (job.status !== 'waiting' || job.waitingFor !== 'guest' || job.decision !== offer.option_id) return refuse('conflict', 'this option is no longer on offer')
 
   const result = afterAnswer({ options: job.decisionOptions ?? [], declined: await declinedOn(tx, job.id), offer: { optionId: offer.option_id, kind: offer.kind }, answer: event.answer })
   const stamp = ctx.stamp()

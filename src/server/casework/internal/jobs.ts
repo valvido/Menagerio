@@ -3,14 +3,14 @@
 // guests of every case it serves.
 import type { DecisionOption, JobDraft, JobUpdate, Refusal } from '../../../domain/events/index.ts'
 import { caseStatus, type CaseStatus } from '../../../domain/cases/index.ts'
-import { answerByOwner, applyChange, dueAt, openingStatus, updateByAgent, type AgentJobState, type ChangeResult, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
+import { answerByOwner, applyChange, dueAt, isClosed, openingStatus, updateByAgent, type AgentJobState, type ChangeResult, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
 import { queueUrgentJobAlert } from '../../dispatch/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
 import { draftFromCase } from './draft.ts'
 import { endRunningRun } from './run-store.ts'
-import { checkMoveChoice, offerChosen } from './moves.ts'
+import { checkMoveChoice, offerChosen, withdrawOffers } from './moves.ts'
 import { insertEvent, type ActorRow } from './store.ts'
 
 const OPENED_LINE: Record<JobDraft['kind'], string> = {
@@ -283,7 +283,7 @@ export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJ
   if (!result.ok) return refuse(result.refusal.code, result.refusal.reason)
   await checkPeople(tx, job, event.change)
   const moveChoice = job.kind === 'move' && event.change.kind === 'choose' ? event.change.optionId : null
-  if (moveChoice) await checkMoveChoice(ctx, job, moveChoice)
+  if (moveChoice) await checkMoveChoice(ctx, job, moveChoice, at)
   // A move job's choice becomes the guest's offer, written with the job's own line.
   await applyToJob(ctx, job, result, at, { change: event.change }, onUpdate, moveChoice ? () => offerChosen(ctx, job, moveChoice, at) : undefined)
 }
@@ -399,6 +399,7 @@ export async function updateJob(
 
   await writePatch(tx, job.id, result.patch)
   ctx.out.changedJob(job.id)
+  if (job.kind === 'move' && result.patch.status && isClosed(result.patch.status)) await withdrawOffers(ctx, job.id)
   const data = { update }
   await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor: input.actor, visibility: 'internal', summary: result.line.summary, data }, at)
   const cases = await openCasesOf(tx, job.id)
