@@ -137,7 +137,9 @@
 .ar .adm-tracker-group { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--divider); }
 .ar .adm-tracker-title { font-weight: 500; line-height: 1.3; text-decoration: none; }
 .ar .adm-tracker-title:hover { text-decoration: underline; }
-.ar .adm-ticket { text-transform: none; }
+/* Long ticket labels (team · status · due) wrap inside the case card instead of running past it. */
+.ar .adm-ticket { text-transform: none; white-space: normal; height: auto; min-height: 24px; padding-block: 4px; max-width: 100%; overflow-wrap: anywhere; }
+.ar .adm-tickets > li { max-width: 100%; min-width: 0; }
 .ar .adm-ticket[data-overdue] { color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
 .ar .adm-ticket[data-closed] { text-decoration: line-through; opacity: .6; }
 .ar .adm-progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
