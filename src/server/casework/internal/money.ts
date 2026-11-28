@@ -5,7 +5,7 @@ import type { MoneyRequest } from '../../../domain/events/index.ts'
 import { doneLine, requestedLine, type MoneyKind } from '../../../domain/money/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
-import { insertEvent, type ActorRow } from './store.ts'
+import { insertEvent, lockReservation, type ActorRow } from './store.ts'
 
 /**
  * Hands FinOps a refund or a deposit claim, inside the event's transaction,
@@ -21,10 +21,11 @@ import { insertEvent, type ActorRow } from './store.ts'
  */
 export async function requestMoney(ctx: Ctx, request: MoneyRequest, by: ActorRow): Promise<string> {
   const { tx } = ctx
-  // Locked, so two refunds for one stay are counted one after the other.
+  // One stay's events one at a time (the lock every casework event on it takes), so two refunds are counted one after the other.
+  await lockReservation(tx, request.reservationId)
   const [stay] = await tx<{ unit_resource_id: string; paid: string }[]>`
     select unit_resource_id, coalesce((doc ->> 'totalPaid')::numeric, 0) as paid
-    from reservations where resource_id = ${request.reservationId} for no key update`
+    from reservations where resource_id = ${request.reservationId}`
   if (!stay) return refuse('not_found', `no reservation ${request.reservationId}`)
   if (request.caseId) {
     const [kase] = await tx<{ reservation_resource_id: string }[]>`select reservation_resource_id from cases where id = ${request.caseId}`
