@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { buildingName } from '../../../domain/places'
 import { teamLabel } from '../../../domain/teams'
 import { Avatar, Card, Chip, Display, Input, jobStatusLook, Mono, Panel, Pill, Row, SegmentedToggle, Select, Tag, Text, UrgencyPill } from '../../ui'
 import { useAdmin, type Person } from './data'
@@ -17,6 +18,7 @@ import {
   type Building,
   type CaseGroup,
   type Stage,
+  type StayPlace,
   type Ticket,
   type TrackedCase,
   type TrackerFilter,
@@ -28,11 +30,19 @@ type View = 'board' | 'list'
 /** The Cases tracker (Nav-Admin "Cases", in the style of Admin-Board): every case by stage, live. */
 export function CasesTrackerScreen() {
   const data = useAdmin()
-  const cases = useMemo(
-    () => trackCases({ cases: data.cases, jobs: data.jobs, caseJobs: data.caseJobs, stays: data.stays, buildings: data.buildings, now: data.now }),
-    [data.cases, data.jobs, data.caseJobs, data.stays, data.buildings, data.now],
+  const buildings = useMemo(
+    () =>
+      data.places.properties
+        .filter((p) => p.layer !== 'city')
+        .map((p): Building => ({ id: p.resource_id, pmsId: p.pms_id, ref: p.id_reference, name: buildingName(p.resource_id, data.places) })),
+    [data.places],
   )
-  return <CasesTracker cases={cases} people={data.people} buildings={data.buildings} me={data.me.personId} now={data.now} />
+  const cases = useMemo(() => {
+    const buildingOfUnit = new Map(data.places.units.map((u) => [u.resource_id, u.parent_pms_id]))
+    const stays = new Map([...data.stays].map(([id, s]): [string, StayPlace] => [id, { ...s, buildingPmsId: buildingOfUnit.get(s.unitId) ?? null }]))
+    return trackCases({ cases: data.cases, jobs: data.jobs, caseJobs: data.caseJobs, stays, buildings, now: data.now })
+  }, [data.cases, data.jobs, data.caseJobs, data.stays, data.places, buildings, data.now])
+  return <CasesTracker cases={cases} people={data.people} buildings={buildings} me={data.me.personId} now={data.now} />
 }
 
 export type CasesTrackerProps = {

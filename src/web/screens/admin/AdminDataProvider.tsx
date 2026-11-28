@@ -6,7 +6,6 @@ import { useLive, useLiveQuery, type Connection } from '../../live'
 import { loadPlaces } from '../../places'
 import { supabase, useSession } from '../../session'
 import { AdminContext, type AdminData, type Person, type Stay } from './data'
-import type { Building } from './logic/tracker'
 import type { CallRow } from './logic/calls'
 
 async function loadPeople(): Promise<Person[]> {
@@ -19,7 +18,7 @@ async function loadStays(ids: string[]): Promise<Stay[]> {
   if (ids.length === 0) return []
   const { data, error } = await supabase
     .from('reservations')
-    .select('resource_id, guest_full_name, channel_reservation_id, channel_name, arrival_date, departure_date, unit_resource_id, units(name, parent_pms_id)')
+    .select('resource_id, guest_full_name, channel_reservation_id, channel_name, arrival_date, departure_date, unit_resource_id, units(name)')
     .in('resource_id', ids)
   if (error) throw new Error(error.message)
   return data.map((r) => ({
@@ -31,24 +30,7 @@ async function loadStays(ids: string[]): Promise<Stay[]> {
     departure: r.departure_date,
     unitId: r.unit_resource_id,
     unitName: (r.units as { name: string } | null)?.name ?? r.unit_resource_id,
-    buildingPmsId: (r.units as { parent_pms_id: string } | null)?.parent_pms_id ?? null,
   }))
-}
-
-/** Buildings and properties, a building named after its property ("Lindenhof"). A handful of rows. */
-async function loadBuildings(): Promise<Building[]> {
-  const { data, error } = await supabase.from('properties').select('resource_id, layer, pms_id, parent_pms_id, id_reference, doc')
-  if (error) throw new Error(error.message)
-  const nameOf = (doc: unknown) => (doc as { profile?: { name?: string } } | null)?.profile?.name ?? null
-  const byPms = new Map(data.map((p) => [p.pms_id, p]))
-  return data
-    .filter((p) => p.layer !== 'city')
-    .map((p) => ({
-      id: p.resource_id,
-      pmsId: p.pms_id,
-      ref: p.id_reference,
-      name: nameOf(p.doc) ?? nameOf(p.parent_pms_id ? byPms.get(p.parent_pms_id)?.doc : null) ?? p.id_reference,
-    }))
 }
 
 const worst = (connections: Connection[]): Connection =>
@@ -66,7 +48,6 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   // Every guest conversation, for the Conversations inbox and its live count.
   const messages = useLive('messages', { order: { column: 'created_at' }, enabled })
   const people = useLiveQuery('people', loadPeople, [], enabled)
-  const buildings = useLiveQuery('buildings', loadBuildings, [], enabled)
   const calls = useLive('calls', { order: { column: 'rang_at' }, enabled })
 
   const stayIds = useMemo(
@@ -101,7 +82,6 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       people: byId,
       teams: (people.value ?? []).filter((p) => p.type === 'Team').sort((a, b) => a.name.localeCompare(b.name)),
       stays: new Map((stays.value ?? []).map((s) => [s.id, s])),
-      buildings: buildings.value ?? [],
       places: places.value
         ? { ...places.value, reservationUnits: new Map((stays.value ?? []).map((s) => [s.id, s.unitId])) }
         : emptyPlaceBook,
@@ -110,7 +90,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       connection: worst([cases.connection, jobs.connection, caseJobs.connection, messages.connection]),
       loading: cases.loading || jobs.loading || people.loading,
     }
-  }, [staff, cases.rows, jobs.rows, caseJobs.rows, messages.rows, messages.connection, people.value, people.loading, stays.value, buildings.value, places.value, calls.rows, now, cases.connection, jobs.connection, caseJobs.connection, cases.loading, jobs.loading])
+  }, [staff, cases.rows, jobs.rows, caseJobs.rows, messages.rows, messages.connection, people.value, people.loading, stays.value, places.value, calls.rows, now, cases.connection, jobs.connection, caseJobs.connection, cases.loading, jobs.loading])
 
   if (!value) return null
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>
