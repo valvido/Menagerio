@@ -7,6 +7,8 @@ import { doorTools } from './doors/index.ts'
 import { databaseLockStore, simulatedLocks } from './locks/index.ts'
 import { createPg } from './postgres/index.ts'
 import { eventRoutes } from './routes/events.ts'
+import { createPlaybook } from './playbook/index.ts'
+import { playbookRoutes } from './routes/playbook.ts'
 import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
 import { worldRoutes } from './routes/world.ts'
@@ -40,6 +42,7 @@ if (process.env.TIMERS !== 'off') timers.start()
 // The world player plays Arbio's situations into the real database: only for a demo or e2e (WORLD=on, with CLOCK_FIXED_AT).
 const world = process.env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg) }) : null
 const stay = createStay({ db, clock })
+const playbook = createPlaybook({ db })
 
 const app = new Hono().basePath('/api')
 
@@ -48,6 +51,7 @@ app.route('/', sessionRoutes(sessions))
 app.route('/', eventRoutes({ sessions, casework, clock }))
 app.route('/', stayRoutes({ db, stay }))
 if (world) app.route('/', worldRoutes({ sessions, world }))
+app.route('/', playbookRoutes({ db, playbook }))
 
 const port = Number(process.env.PORT ?? 8787)
 
