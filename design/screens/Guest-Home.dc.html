@@ -13,16 +13,18 @@
 <style>body{margin:0}a{color:inherit}a:hover{opacity:.85}.hero{background-image:url(/_blob/0726945d8f760da55e556d933a791fe4);background-size:cover;background-position:35% 40%}</style>
 </helmet>
 <div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column">
+  <header style="flex: none; position: sticky; top: 0; z-index: 2; height: 52px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 10px; background: var(--background)">
+    <span class="disp" style="font-size: 22px; letter-spacing: -0.04em">Arbio</span>
+    <nav aria-label="Guest sections" style="margin-left: auto; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--background-secondary)"><a href="Guest-Home.dc.html" class="on" style="text-decoration: none; display: grid; place-items: center; padding: 0 12px; height: 28px; border-radius: 999px; font-size: 13px; background: var(--background); color: var(--text-default); font-weight: 500; box-shadow: 0 1px 4px rgba(0,0,0,.08)">Stay</a><a href="Guest-Chat.dc.html" class="" style="text-decoration: none; display: grid; place-items: center; padding: 0 12px; height: 28px; border-radius: 999px; font-size: 13px; color: var(--text-secondary)">Chat</a><a href="Guest-Request.dc.html" class="" style="text-decoration: none; display: grid; place-items: center; padding: 0 12px; height: 28px; border-radius: 999px; font-size: 13px; color: var(--text-secondary)">Requests</a></nav>
+    <button class="avatar" aria-label="Account and sign out" style="width: 32px; height: 32px; border: 0; font-size: 11px">CM</button>
+  </header>
 
-  <div class="hero" role="img" aria-label="Your apartment" style="height: 260px; flex: none; margin: 8px 8px 0; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between">
-    <div style="display: flex; justify-content: space-between; align-items: center">
-      <span class="disp" style="font-size: 24px; letter-spacing: -0.04em; color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.2)">Arbio</span>
-      <button class="avatar" aria-label="Account" style="width: 40px; height: 40px; border: 0; background: rgba(255,255,255,.85); color: #121212">CM</button>
-    </div>
+  <div class="hero" role="img" aria-label="Your apartment" style="height: 220px; flex: none; margin: 0 8px; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end">
+
     <span class="pill" style="align-self: flex-start; background: rgba(18,18,18,.65); color: #fff; backdrop-filter: blur(12px); height: 28px"><i style="background: #DDF299"></i>Checked in · night 1 of 3</span>
   </div>
 
-  <div style="flex: 1; padding: 20px 16px 120px; display: flex; flex-direction: column; gap: 20px; overflow: hidden">
+  <div style="flex: 1; padding: 20px 16px 96px; display: flex; flex-direction: column; gap: 20px; overflow: hidden">
     <div style="display: flex; flex-direction: column; gap: 6px; padding: 0 4px">
       <span class="mono-sm muted">Your stay · BER-88213</span>
       <h1 class="disp d-32" style="">Kanalblick Loft 4.1</h1>
@@ -58,15 +60,12 @@
     </div>
   </div>
 
-  <div style="position: absolute; left: 8px; right: 8px; bottom: 12px; padding: 8px; border-radius: 24px; background: #121212; color: #fff; display: flex; align-items: center; gap: 8px; box-shadow: 0 18px 40px rgba(0,0,0,.25)">
-    <a href="Guest-Voice.dc.html" aria-label="Talk to Arbio" style="display: flex; align-items: center; gap: 12px; flex: 1; text-decoration: none; padding: 4px">
-      <span class="orb listen" style="width: 48px; height: 48px; box-shadow: none"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
-      <span style="display: flex; flex-direction: column">
-        <span style="font-size: 16px; font-weight: 500">Something wrong?</span>
-        <span class="t-sm" style="color: #939393">Talk to Arbio — we’ll fix it</span>
-      </span>
+  <div style="position: absolute; left: 12px; right: 12px; bottom: 12px; padding: 6px 6px 6px 8px; border-radius: 999px; background: #121212; color: #fff; display: flex; align-items: center; gap: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.22)">
+    <a href="Guest-Voice.dc.html" aria-label="Talk to Arbio" style="display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; text-decoration: none">
+      <span class="orb listen" style="width: 40px; height: 40px; flex: none; box-shadow: none"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+      <span style="font-size: 15px; font-weight: 500; white-space: nowrap">Something wrong? <span style="color: #939393; font-weight: 400">Ask Arbio</span></span>
     </a>
-    <a href="Guest-Chat.dc.html" aria-label="Chat instead" style="width: 48px; height: 48px; border-radius: 16px; background: #2F2F2F; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg></a>
+    <a href="Guest-Chat.dc.html" aria-label="Type instead" style="width: 40px; height: 40px; flex: none; border-radius: 50%; background: #2F2F2F; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg></a>
   </div>
 </div>
 </x-dc>

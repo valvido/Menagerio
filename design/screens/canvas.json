@@ -1,470 +1,547 @@
 {
-"v": 3,
-"createdOnFiles": {
-"v": 1,
-"at": "2026-11-28T00:20:00Z"
-},
-"title": "Arbio Ops",
-"launch": {
-"view": "canvas",
-"page": "demo"
-},
-"pages": [
-{
-"id": "demo",
-"name": "Demo · Can’t get in"
-},
-{
-"id": "guests",
-"name": "Guests"
-},
-{
-"id": "flows",
-"name": "Workflows (admin)"
-},
-{
-"id": "admin",
-"name": "Guest Communication"
-},
-{
-"id": "pm",
-"name": "Property Management"
-},
-{
-"id": "back",
-"name": "Guest Exp · Central Ops · FinOps"
-},
-{
-"id": "ext",
-"name": "Owners & building mgmt"
-}
-],
-"boards": {
-"Admin-Overview.dc.html": {
-"x": 0,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "Overview",
-"page": "admin",
-"expand": "fill",
-"is_interactive": true
-},
-"Admin-Ticket.dc.html": {
-"x": 1520,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "Case · handed to teams",
-"page": "admin",
-"expand": "fill"
-},
-"Admin-Board.dc.html": {
-"x": 3040,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "Work by team",
-"page": "admin",
-"expand": "fill"
-},
-"Nav-Admin.dc.html": {
-"x": 4560,
-"y": 0,
-"w": 248,
-"h": 980,
-"title": "Component · Ops sidebar",
-"page": "admin"
-},
-"Admin-Assist.dc.html": {
-"x": 0,
-"y": 1100,
-"w": 1440,
-"h": 980,
-"title": "Live call assist",
-"page": "admin",
-"expand": "fill"
-},
-"Admin-Playbook.dc.html": {
-"x": 3040,
-"y": 1100,
-"w": 1440,
-"h": 980,
-"title": "Playbook",
-"page": "admin",
-"expand": "fill"
-},
-"Main.dc.html": {
-"x": 0,
-"y": 2500,
-"w": 1440,
-"h": 3400,
-"title": "Design system",
-"page": "admin"
-},
-"Login.dc.html": {
-"x": 0,
-"y": 0,
-"w": 1440,
-"h": 900,
-"title": "Login",
-"page": "guests",
-"expand": "fill",
-"is_interactive": true
-},
-"Guest-Home.dc.html": {
-"x": 0,
-"y": 1300,
-"w": 390,
-"h": 844,
-"title": "Your stay",
-"page": "guests"
-},
-"Guest-Chat.dc.html": {
-"x": 470,
-"y": 1300,
-"w": 390,
-"h": 844,
-"title": "Chat with agent",
-"page": "guests"
-},
-"Guest-Voice.dc.html": {
-"x": 940,
-"y": 1300,
-"w": 390,
-"h": 844,
-"title": "Voice agent",
-"page": "guests"
-},
-"Guest-Request.dc.html": {
-"x": 1410,
-"y": 1300,
-"w": 390,
-"h": 844,
-"title": "Request status",
-"page": "guests"
-},
-"Night-Call.dc.html": {
-"x": 1520,
-"y": 2500,
-"w": 390,
-"h": 844,
-"title": "Night phone · live call",
-"page": "admin"
-},
-"Night-Handover.dc.html": {
-"x": 1990,
-"y": 2500,
-"w": 390,
-"h": 844,
-"title": "Night phone · shift handover",
-"page": "admin"
-},
-"PM-Desk.dc.html": {
-"x": 0,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "Desk · decisions (Jonas)",
-"page": "pm",
-"expand": "fill"
-},
-"GX-Desk.dc.html": {
-"x": 0,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "Guest Experience · compensation",
-"page": "back",
-"expand": "fill"
-},
-"COps-Calendar.dc.html": {
-"x": 1520,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "Central Ops · calendar & relocations",
-"page": "back",
-"expand": "fill"
-},
-"Fin-Desk.dc.html": {
-"x": 3040,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "FinOps · payments, refunds, deposits",
-"page": "back",
-"expand": "fill"
-},
-"Owner-Home.dc.html": {
-"x": 0,
-"y": 0,
-"w": 390,
-"h": 844,
-"title": "Owner · home",
-"page": "ext"
-},
-"Owner-Consent.dc.html": {
-"x": 470,
-"y": 0,
-"w": 390,
-"h": 844,
-"title": "Owner · written consent",
-"page": "ext"
-},
-"BM-Email.dc.html": {
-"x": 1040,
-"y": 0,
-"w": 600,
-"h": 844,
-"title": "Building management · emergency email",
-"page": "ext"
-},
-"BM-Reply.dc.html": {
-"x": 1720,
-"y": 0,
-"w": 390,
-"h": 844,
-"title": "Building management · reply (no login)",
-"page": "ext"
-},
-"PMApp-Jobs.dc.html": {
-"x": 0,
-"y": 1300,
-"w": 390,
-"h": 844,
-"title": "Field app · my jobs",
-"page": "pm"
-},
-"PMApp-Team.dc.html": {
-"x": 470,
-"y": 1300,
-"w": 390,
-"h": 844,
-"title": "Field app · team board",
-"page": "pm"
-},
-"PMApp-Job.dc.html": {
-"x": 940,
-"y": 1300,
-"w": 390,
-"h": 844,
-"title": "Field app · job tracker",
-"page": "pm",
-"is_interactive": true
-},
-"PMApp-Report.dc.html": {
-"x": 1410,
-"y": 1300,
-"w": 390,
-"h": 844,
-"title": "Field app · job report",
-"page": "pm"
-},
-"Demo-Arrive.dc.html": {
-"x": 0,
-"y": 0,
-"w": 390,
-"h": 844,
-"title": "1 · Guest at the door: code rejected",
-"page": "demo"
-},
-"Demo-Chat.dc.html": {
-"x": 470,
-"y": 0,
-"w": 390,
-"h": 844,
-"title": "2 · Tells the agent, agent unlocks",
-"page": "demo"
-},
-"Demo-Inside.dc.html": {
-"x": 940,
-"y": 0,
-"w": 390,
-"h": 844,
-"title": "3 · Guest is in, follow-up booked",
-"page": "demo"
-},
-"Demo-Agent.dc.html": {
-"x": 1490,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "4 · Admin screen: what the agent did",
-"page": "demo",
-"expand": "fill"
-},
-"Flow-Home.dc.html": {
-"x": 0,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "1 · All workflows + describe a new one",
-"page": "flows",
-"expand": "fill"
-},
-"Flow-Build.dc.html": {
-"x": 1520,
-"y": 0,
-"w": 1440,
-"h": 980,
-"title": "2 · Canvas + builder chat (diff to accept)",
-"page": "flows",
-"expand": "fill"
-},
-"Flow-Step.dc.html": {
-"x": 0,
-"y": 1100,
-"w": 1440,
-"h": 980,
-"title": "3 · Step settings: who acts, limits, outcomes",
-"page": "flows",
-"expand": "fill"
-},
-"Flow-Run.dc.html": {
-"x": 1520,
-"y": 1100,
-"w": 1440,
-"h": 980,
-"title": "4 · Try it against S02 + real runs",
-"page": "flows",
-"expand": "fill"
-}
-},
-"order": [
-"Admin-Overview.dc.html",
-"Admin-Ticket.dc.html",
-"Admin-Board.dc.html",
-"Nav-Admin.dc.html",
-"Admin-Assist.dc.html",
-"Admin-Playbook.dc.html",
-"Main.dc.html",
-"Login.dc.html",
-"Guest-Home.dc.html",
-"Guest-Chat.dc.html",
-"Guest-Voice.dc.html",
-"Guest-Request.dc.html",
-"Night-Call.dc.html",
-"Night-Handover.dc.html",
-"PM-Desk.dc.html",
-"GX-Desk.dc.html",
-"COps-Calendar.dc.html",
-"Fin-Desk.dc.html",
-"Owner-Home.dc.html",
-"Owner-Consent.dc.html",
-"BM-Email.dc.html",
-"BM-Reply.dc.html",
-"PMApp-Jobs.dc.html",
-"PMApp-Team.dc.html",
-"PMApp-Job.dc.html",
-"PMApp-Report.dc.html",
-"Demo-Arrive.dc.html",
-"Demo-Chat.dc.html",
-"Demo-Inside.dc.html",
-"Demo-Agent.dc.html",
-"Flow-Home.dc.html",
-"Flow-Build.dc.html",
-"Flow-Step.dc.html",
-"Flow-Run.dc.html"
-],
-"notes": {
-"a1": {
-"x": 0,
-"y": -300,
-"text": "Guest Communication · day shift",
-"kind": "title1",
-"maxW": 4808,
-"page": "admin"
-},
-"a2": {
-"x": 0,
-"y": 2200,
-"text": "Design system",
-"kind": "title1",
-"maxW": 1440,
-"page": "admin"
-},
-"a3": {
-"x": 1520,
-"y": 2200,
-"text": "Night phone (Marek)",
-"kind": "title1",
-"maxW": 860,
-"page": "admin"
-},
-"g1": {
-"x": 0,
-"y": -300,
-"text": "Guests · sign-in",
-"kind": "title1",
-"maxW": 1800,
-"page": "guests"
-},
-"g2": {
-"x": 0,
-"y": 1000,
-"text": "Guest app (phone)",
-"kind": "title1",
-"maxW": 1800,
-"page": "guests"
-},
-"p1": {
-"x": 0,
-"y": -300,
-"text": "Property Management · desk",
-"kind": "title1",
-"maxW": 1440,
-"page": "pm"
-},
-"b1": {
-"x": 0,
-"y": -300,
-"text": "Guest Experience · Central Ops · FinOps",
-"kind": "title1",
-"maxW": 4480,
-"page": "back"
-},
-"e1": {
-"x": 0,
-"y": -300,
-"text": "Owners & building management",
-"kind": "title1",
-"maxW": 2110,
-"page": "ext"
-},
-"p2": {
-"x": 0,
-"y": 1000,
-"text": "Property Management · field app (on the ground)",
-"kind": "title1",
-"maxW": 1800,
-"page": "pm"
-},
-"d1": {
-"x": 0,
-"y": -300,
-"text": "Demo · the guest can’t get in, the agent opens the door",
-"kind": "title1",
-"maxW": 2930,
-"page": "demo"
-},
-"d2": {
-"x": 0,
-"y": 1100,
-"text": "Run it live: phone 1 = guest app (screens 1–3) · laptop = admin screen 4. The agent checks the booking, reads the lock, unlocks, confirms, then books the battery change for Property Management.",
-"w": 1330,
-"page": "demo",
-"fill": "green",
-"size": "l"
-},
-"f1": {
-"x": 0,
-"y": -300,
-"text": "Workflows · admins build what the agent does",
-"kind": "title1",
-"maxW": 2960,
-"page": "flows"
-}
-},
-"designSystems": []
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-28T00:20:00Z"
+ },
+ "title": "Arbio Ops",
+ "launch": {
+  "view": "canvas",
+  "page": "demo"
+ },
+ "pages": [
+  {
+   "id": "demo",
+   "name": "Demo · Can’t get in"
+  },
+  {
+   "id": "guests",
+   "name": "Guests"
+  },
+  {
+   "id": "flows",
+   "name": "Workflows (admin)"
+  },
+  {
+   "id": "agents",
+   "name": "Agents (admin)"
+  },
+  {
+   "id": "admin",
+   "name": "Guest Communication"
+  },
+  {
+   "id": "pm",
+   "name": "Property Management"
+  },
+  {
+   "id": "back",
+   "name": "Guest Exp · Central Ops · FinOps"
+  },
+  {
+   "id": "ext",
+   "name": "Owners & building mgmt"
+  }
+ ],
+ "boards": {
+  "Admin-Overview.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Overview",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Admin-Ticket.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Case · handed to teams",
+   "page": "admin",
+   "expand": "fill"
+  },
+  "Admin-Board.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Work by team",
+   "page": "admin",
+   "expand": "fill"
+  },
+  "Nav-Admin.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 248,
+   "h": 980,
+   "title": "Component · Ops sidebar",
+   "page": "admin"
+  },
+  "Admin-Assist.dc.html": {
+   "x": 0,
+   "y": 1100,
+   "w": 1440,
+   "h": 980,
+   "title": "Live call assist",
+   "page": "admin",
+   "expand": "fill"
+  },
+  "Admin-Playbook.dc.html": {
+   "x": 3040,
+   "y": 1100,
+   "w": 1440,
+   "h": 980,
+   "title": "Playbook",
+   "page": "admin",
+   "expand": "fill"
+  },
+  "Main.dc.html": {
+   "x": 0,
+   "y": 2500,
+   "w": 1440,
+   "h": 3400,
+   "title": "Design system",
+   "page": "admin"
+  },
+  "Login.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Login",
+   "page": "guests",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Guest-Home.dc.html": {
+   "x": 0,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Your stay",
+   "page": "guests"
+  },
+  "Guest-Chat.dc.html": {
+   "x": 470,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Chat with agent",
+   "page": "guests"
+  },
+  "Guest-Voice.dc.html": {
+   "x": 940,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Voice · 1 opens and greets",
+   "page": "guests"
+  },
+  "Guest-Request.dc.html": {
+   "x": 1410,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Request status",
+   "page": "guests"
+  },
+  "Night-Call.dc.html": {
+   "x": 1520,
+   "y": 2500,
+   "w": 390,
+   "h": 844,
+   "title": "Night phone · live call",
+   "page": "admin"
+  },
+  "Night-Handover.dc.html": {
+   "x": 1990,
+   "y": 2500,
+   "w": 390,
+   "h": 844,
+   "title": "Night phone · shift handover",
+   "page": "admin"
+  },
+  "PM-Desk.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Desk · decisions (Jonas)",
+   "page": "pm",
+   "expand": "fill"
+  },
+  "GX-Desk.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Guest Experience · compensation",
+   "page": "back",
+   "expand": "fill"
+  },
+  "COps-Calendar.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Central Ops · calendar & relocations",
+   "page": "back",
+   "expand": "fill"
+  },
+  "Fin-Desk.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "FinOps · payments, refunds, deposits",
+   "page": "back",
+   "expand": "fill"
+  },
+  "Owner-Home.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Owner · home",
+   "page": "ext"
+  },
+  "Owner-Consent.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Owner · written consent",
+   "page": "ext"
+  },
+  "BM-Email.dc.html": {
+   "x": 1040,
+   "y": 0,
+   "w": 600,
+   "h": 844,
+   "title": "Building management · emergency email",
+   "page": "ext"
+  },
+  "BM-Reply.dc.html": {
+   "x": 1720,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Building management · reply (no login)",
+   "page": "ext"
+  },
+  "PMApp-Jobs.dc.html": {
+   "x": 0,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Field app · my jobs",
+   "page": "pm"
+  },
+  "PMApp-Team.dc.html": {
+   "x": 470,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Field app · team board",
+   "page": "pm"
+  },
+  "PMApp-Job.dc.html": {
+   "x": 940,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Field app · job tracker",
+   "page": "pm",
+   "is_interactive": true
+  },
+  "PMApp-Report.dc.html": {
+   "x": 1410,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "Field app · job report",
+   "page": "pm"
+  },
+  "Demo-Arrive.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "1 · Guest at the door: code rejected",
+   "page": "demo"
+  },
+  "Demo-Chat.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "2 · Tells the agent, agent unlocks",
+   "page": "demo"
+  },
+  "Demo-Inside.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "3 · Guest is in, follow-up booked",
+   "page": "demo"
+  },
+  "Demo-Agent.dc.html": {
+   "x": 1490,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "4 · Admin screen: what the agent did",
+   "page": "demo",
+   "expand": "fill"
+  },
+  "Flow-Home.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "1 · All workflows + describe a new one",
+   "page": "flows",
+   "expand": "fill"
+  },
+  "Flow-Build.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "2 · Canvas + builder chat (diff to accept)",
+   "page": "flows",
+   "expand": "fill"
+  },
+  "Flow-Step.dc.html": {
+   "x": 0,
+   "y": 1100,
+   "w": 1440,
+   "h": 980,
+   "title": "3 · Step settings: who acts, limits, outcomes",
+   "page": "flows",
+   "expand": "fill"
+  },
+  "Flow-Run.dc.html": {
+   "x": 1520,
+   "y": 1100,
+   "w": 1440,
+   "h": 980,
+   "title": "4 · Try it against S02 + real runs",
+   "page": "flows",
+   "expand": "fill"
+  },
+  "Agent-Control.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 2020,
+   "title": "Agents · live control and stop",
+   "page": "agents",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Agent-Session.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 980,
+   "title": "Watching one case · step in",
+   "page": "agents",
+   "expand": "fill"
+  },
+  "Guest-Voice-Listen.dc.html": {
+   "x": 940,
+   "y": 2320,
+   "w": 390,
+   "h": 844,
+   "title": "Voice · 2 listening (no text)",
+   "page": "guests"
+  },
+  "Guest-Voice-Answer.dc.html": {
+   "x": 1410,
+   "y": 2320,
+   "w": 390,
+   "h": 844,
+   "title": "Voice · 3 answers and acts",
+   "page": "guests"
+  },
+  "Guest-Voice-Text.dc.html": {
+   "x": 1880,
+   "y": 2320,
+   "w": 390,
+   "h": 844,
+   "title": "Voice · text only if asked",
+   "page": "guests"
+  },
+  "Guest-Voice-Human.dc.html": {
+   "x": 2350,
+   "y": 2320,
+   "w": 390,
+   "h": 844,
+   "title": "Voice · not going well → “Talk to a person”",
+   "page": "guests"
+  }
+ },
+ "order": [
+  "Admin-Overview.dc.html",
+  "Admin-Ticket.dc.html",
+  "Admin-Board.dc.html",
+  "Nav-Admin.dc.html",
+  "Admin-Assist.dc.html",
+  "Admin-Playbook.dc.html",
+  "Main.dc.html",
+  "Login.dc.html",
+  "Guest-Home.dc.html",
+  "Guest-Chat.dc.html",
+  "Guest-Voice.dc.html",
+  "Guest-Voice-Listen.dc.html",
+  "Guest-Voice-Answer.dc.html",
+  "Guest-Voice-Text.dc.html",
+  "Guest-Voice-Human.dc.html",
+  "Guest-Request.dc.html",
+  "Night-Call.dc.html",
+  "Night-Handover.dc.html",
+  "PM-Desk.dc.html",
+  "GX-Desk.dc.html",
+  "COps-Calendar.dc.html",
+  "Fin-Desk.dc.html",
+  "Owner-Home.dc.html",
+  "Owner-Consent.dc.html",
+  "BM-Email.dc.html",
+  "BM-Reply.dc.html",
+  "PMApp-Jobs.dc.html",
+  "PMApp-Team.dc.html",
+  "PMApp-Job.dc.html",
+  "PMApp-Report.dc.html",
+  "Demo-Arrive.dc.html",
+  "Demo-Chat.dc.html",
+  "Demo-Inside.dc.html",
+  "Demo-Agent.dc.html",
+  "Flow-Home.dc.html",
+  "Flow-Build.dc.html",
+  "Flow-Step.dc.html",
+  "Flow-Run.dc.html",
+  "Agent-Control.dc.html",
+  "Agent-Session.dc.html"
+ ],
+ "notes": {
+  "a1": {
+   "x": 0,
+   "y": -300,
+   "text": "Guest Communication · day shift",
+   "kind": "title1",
+   "maxW": 4808,
+   "page": "admin"
+  },
+  "a2": {
+   "x": 0,
+   "y": 2200,
+   "text": "Design system",
+   "kind": "title1",
+   "maxW": 1440,
+   "page": "admin"
+  },
+  "a3": {
+   "x": 1520,
+   "y": 2200,
+   "text": "Night phone (Marek)",
+   "kind": "title1",
+   "maxW": 860,
+   "page": "admin"
+  },
+  "g1": {
+   "x": 0,
+   "y": -300,
+   "text": "Guests · sign-in",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "guests"
+  },
+  "g2": {
+   "x": 0,
+   "y": 1000,
+   "text": "Guest app (phone)",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "guests"
+  },
+  "p1": {
+   "x": 0,
+   "y": -300,
+   "text": "Property Management · desk",
+   "kind": "title1",
+   "maxW": 1440,
+   "page": "pm"
+  },
+  "b1": {
+   "x": 0,
+   "y": -300,
+   "text": "Guest Experience · Central Ops · FinOps",
+   "kind": "title1",
+   "maxW": 4480,
+   "page": "back"
+  },
+  "e1": {
+   "x": 0,
+   "y": -300,
+   "text": "Owners & building management",
+   "kind": "title1",
+   "maxW": 2110,
+   "page": "ext"
+  },
+  "p2": {
+   "x": 0,
+   "y": 1000,
+   "text": "Property Management · field app (on the ground)",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "pm"
+  },
+  "d1": {
+   "x": 0,
+   "y": -300,
+   "text": "Demo · the guest can’t get in, the agent opens the door",
+   "kind": "title1",
+   "maxW": 2930,
+   "page": "demo"
+  },
+  "d2": {
+   "x": 0,
+   "y": 1100,
+   "text": "Run it live: phone 1 = guest app (screens 1–3) · laptop = admin screen 4. The agent checks the booking, reads the lock, unlocks, confirms, then books the battery change for Property Management.",
+   "w": 1330,
+   "page": "demo",
+   "fill": "green",
+   "size": "l"
+  },
+  "f1": {
+   "x": 0,
+   "y": -300,
+   "text": "Workflows · admins build what the agent does",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "flows"
+  },
+  "ag1": {
+   "x": 0,
+   "y": -300,
+   "text": "Agents · see everything it does, stop it any time",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "agents"
+  },
+  "gv1": {
+   "x": 940,
+   "y": 2240,
+   "text": "Voice flow: tap Arbio → it speaks first. Orb at the bottom, no hang-up. Text only on “Show text”.",
+   "kind": "title2",
+   "maxW": 1800,
+   "page": "guests"
+  }
+ },
+ "designSystems": []
 }

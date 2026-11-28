@@ -14,12 +14,16 @@
 </helmet>
 <div class="ar {{dk}}" style="width: 390px; height: 844px; overflow: hidden; position: relative; display: flex; flex-direction: column">
 
-  <header style="padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--divider)">
-    <a href="Guest-Home.dc.html" aria-label="Back" class="btn btn-secondary btn-icon" style="border-radius: 50%"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+  <header style="flex: none; position: sticky; top: 0; z-index: 2; height: 52px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 10px; background: var(--background)">
+    <span class="disp" style="font-size: 22px; letter-spacing: -0.04em">Arbio</span>
+    <nav aria-label="Guest sections" style="margin-left: auto; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--background-secondary)"><a href="Guest-Home.dc.html" class="" style="text-decoration: none; display: grid; place-items: center; padding: 0 12px; height: 28px; border-radius: 999px; font-size: 13px; color: var(--text-secondary)">Stay</a><a href="Guest-Chat.dc.html" class="on" style="text-decoration: none; display: grid; place-items: center; padding: 0 12px; height: 28px; border-radius: 999px; font-size: 13px; background: var(--background); color: var(--text-default); font-weight: 500; box-shadow: 0 1px 4px rgba(0,0,0,.08)">Chat</a><a href="Guest-Request.dc.html" class="" style="text-decoration: none; display: grid; place-items: center; padding: 0 12px; height: 28px; border-radius: 999px; font-size: 13px; color: var(--text-secondary)">Requests</a></nav>
+    <button class="avatar" aria-label="Account and sign out" style="width: 32px; height: 32px; border: 0; font-size: 11px">CM</button>
+  </header>
+  <div style="padding: 8px 16px 12px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--divider)">
     <span class="orb sm listen" style="width: 36px; height: 36px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
     <span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 500">Arbio</span><span class="t-xs muted">Replies in seconds · any language</span></span>
     <a href="Guest-Voice.dc.html" class="btn btn-primary btn-sm">Call</a>
-  </header>
+  </div>
 
   <div style="flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 12px">
     <span class="mono-sm muted" style="align-self: center">Today 18:01</span>

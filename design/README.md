@@ -55,9 +55,10 @@ Fonts: Inter Tight (stand-in for Neue Haas Grotesk Display), Inter, Geist Mono (
 | User | Screens |
 | --- | --- |
 | Demo · can’t get in | `Demo-Arrive`, `Demo-Chat`, `Demo-Inside` (guest phone) → `Demo-Agent` (admin live view: booking check, lock telemetry, unlock rule, remote unlock, follow-up job) |
-| Guest | `Login`, `Guest-Home`, `Guest-Chat`, `Guest-Voice`, `Guest-Request` |
+| Guest | `Login`, `Guest-Home`, `Guest-Chat`, `Guest-Request`, voice flow: `Guest-Voice` (opens and greets) → `Guest-Voice-Listen` → `Guest-Voice-Answer`, `Guest-Voice-Text` (text only when asked), `Guest-Voice-Human` (“Talk to a person” appears when it is not going well) |
 | Guest Communication (day) | `Admin-Overview`, `Admin-Ticket`, `Admin-Board`, `Admin-Assist`, `Admin-Playbook`, `Nav-Admin` |
 | Workflows (admin) | `Flow-Home` (list, describe a new one, drafts to approve), `Flow-Build` (canvas + builder chat with diff), `Flow-Step` (who acts, limits, outcomes), `Flow-Run` (try it against S01/S02, real runs) |
+| Agents (admin) | `Agent-Control` (everything the agent is doing live: pause, stop, approve held actions, switch agents and tools on/off, full action log, Stop all), `Agent-Session` (watch one case: chat + every tool call, held next action, undo, take over, tell the agent what to do instead) |
 | Guest Communication (night phone) | `Night-Call`, `Night-Handover` |
 | Property Management | `PM-Desk` (decisions), field app: `PMApp-Jobs`, `PMApp-Team`, `PMApp-Job`, `PMApp-Report` |
 | Guest Experience | `GX-Desk` (compensation) |
@@ -71,3 +72,34 @@ Screen content uses the people, flats and situations from `../data` (snapshot Sa
 ## Job states (Property Management field app)
 
 `accepted → en_route → on_site → in_progress → done` — each with a timestamp. Every step updates the guest message and the Ops view.
+
+## Guest app on a phone (mobile web)
+
+- **Menu at the top, agent at the bottom.** Stay · Chat · Requests is a small pill switch in a 52 px sticky top bar next to the Arbio wordmark and the account button (sign out lives there). No bottom tab bar.
+- **Agent bar** is one slim pill at the bottom (40 px orb, "Something wrong? Ask Arbio", mic). Tap = chat, mic = voice. Hidden on Chat, where the message box takes its place.
+- **Browser bar.** A web page cannot remove the Safari/Chrome address bar. Two things get close:
+  1. Let the *page* scroll (`window`/`body`), not an inner `overflow: auto` box with `height: 100vh`. Only then does Safari shrink the bar to a small pill when the guest scrolls down and bring it back on scroll up. Use `min-height: 100dvh`, `position: sticky` for the top bar, `position: fixed; bottom: calc(12px + env(safe-area-inset-bottom))` for the agent pill, and `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">`.
+  2. "Add to Home Screen" removes the browser bar completely: a web manifest with `"display": "standalone"` plus `<meta name="apple-mobile-web-app-capable" content="yes">`. Offer it once after check-in ("Keep your door code one tap away").
+  - Set `<meta name="theme-color">` to the page background so the remaining bar blends in.
+
+## Guest voice
+
+- Tapping Arbio on the stay screen opens voice straight away; Arbio speaks first ("Hi Carlos, I’m Arbio. What can I help you with?"). The mic opens with it, no extra tap.
+- Orb sits at the bottom with one word under it (Speaking / Listening). Tap the orb to pause. No hang-up, mute or "A person" buttons: it is not a call. Close (×) top left goes back.
+- Only Arbio’s current line is on screen, large. The guest’s own words are not shown.
+- When Arbio does something, one small pill under its line says what (e.g. "Technician booked · 20:00–20:30").
+- "Show text" (top right) shows the transcript; "Type instead" (under the orb) switches to chat.
+- **"Talk to a person"** is hidden at the start. It appears next to "Type instead" (lime, small glow) only when the conversation is not going well, any of:
+  - 3 guest turns and the agent still has no clear next step (no tool call that moves the case);
+  - the agent asked the same thing twice, or said it didn’t understand twice;
+  - the guest repeats themselves, sounds upset, or asks for a person (then it appears at once and the agent offers it out loud);
+  - an action failed twice (e.g. unlock).
+  Once shown it stays for the rest of the conversation. Tapping it hands the case to Guest Communication (night: night phone) with the transcript and a handover note, and Arbio says who will call back and when.
+
+## Admin overview (keep it calm)
+
+- No big headline ("Two cases need you." is gone). Top row is only the date line, search and "New case".
+- Four tiles: **Needs you** (lime aura `.attn`, whole tile clickable → Needs you queue, small "Open" button), Open cases, Yours, Overdue jobs. The other tiles click through to Work by team.
+- Removed: the "Needs you" case cards (they live on the Needs you page), "Handled by the agent today", "First reply", "Time to fix", and the "Agent, live" feed (now on the Agents page and the sidebar agent card).
+- Below the tiles: "Cases in progress" table and "Team load".
+

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agents — live control</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="min-height: 100vh; display: flex; flex-wrap: wrap">
+  <dc-import name="Nav-Admin" active="agents" theme="{{ themeName }}" hint-size="248px,980px"></dc-import>
+  <main style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">
+  <div style="padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Saturday 28 Nov · 18:12 · everything the agent is doing right now</span><h1 class="disp d-48">Agents</h1></div>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+        <button class="btn btn-secondary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg><span style="margin-left: 6px">Pause all</span></button>
+        <button class="btn btn-danger"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span style="margin-left: 6px">Stop all · hand to people</span></button>
+      </div>
+    </div>
+
+    <section aria-label="Now" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <div class="inverse" style="border-radius: 20px; padding: 20px; display: flex; align-items: center; gap: 16px; background: #121212">
+        <span class="orb sm think" style="width: 56px; height: 56px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+        <span style="display: flex; flex-direction: column; gap: 4px"><span class="mono-sm" style="color: #939393">Agent is on</span><span class="disp d-48" style="color: #fff">7<span style="font-size: 24px; color: #939393"> live</span></span><span class="t-sm" style="color: #939393">5 chat · 1 voice · 1 paused</span></span>
+      </div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Actions last hour</span><span class="disp d-48">38</span><span class="t-sm sec">1 undone by a person</span></div>
+      <div class="attn" style="border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Waiting for you</span><span class="disp d-48">2</span><span class="t-sm sec">€25 voucher · 7-night hold</span></div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Handed to people today</span><span class="disp d-48">11</span><span class="t-sm sec">median after 3 min</span></div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
+        <h2 class="disp d-24">Live now</h2>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="chip chip-pill chip-sm on">All <span class="n">7</span></button><button class="chip chip-pill chip-sm">Needs approval <span class="n">1</span></button><button class="chip chip-pill chip-sm">Voice <span class="n">1</span></button><button class="chip chip-pill chip-sm">Paused <span class="n">1</span></button></div>
+      </div>
+      <div class="panel" style="overflow-x: auto"><div style="min-width: 1040px; padding-bottom: 4px">
+        <div class="mono-sm muted" style="display: grid; grid-template-columns: 1.6fr 1.7fr 2.1fr 1.5fr .8fr 1fr 112px; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--divider)"><span>Guest</span><span>Situation</span><span>Doing now</span><span>Next action</span><span>Since</span><span>Status</span><span style="text-align: right">Control</span></div>
+        <div class="row" style="display: grid; grid-template-columns: 1.6fr 1.7fr 2.1fr 1.5fr .8fr 1fr 112px; gap: 12px; padding: 14px 18px; align-items: center;">
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="Agent-Session.dc.html" style="font-weight: 500; text-decoration: none">Giulia Romano</a><span class="t-xs muted">C-3108 · Kanalblick 1.2</span></span>
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span class="t-sm">S14 · Questions in Italian</span><span class="t-xs muted">Chat · IT · <span class="tag" style="height: 18px; font-size: 10px; padding: 0 6px">Fast</span></span></span>
+      <span class="t-sm sec">Answering in Italian: wifi, check-out, bins</span>
+      <span class="t-sm" style="display: flex; flex-direction: column; gap: 2px"><span>Send reply</span></span>
+      <span class="mono-sm muted">2 min</span>
+      <span><span class="pill p-progress"><i></i>Working</span></span>
+      <span style="display: flex; gap: 4px; justify-content: flex-end"><a href="Agent-Session.dc.html" class="btn btn-sm btn-secondary btn-icon" aria-label="Watch Giulia Romano" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></a><button class="btn btn-sm btn-secondary btn-icon" aria-label="Pause Giulia Romano" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg></button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Stop and take over Giulia Romano" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></button></span>
+    </div><div class="row" style="display: grid; grid-template-columns: 1.6fr 1.7fr 2.1fr 1.5fr .8fr 1fr 112px; gap: 12px; padding: 14px 18px; align-items: center;">
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="Agent-Session.dc.html" style="font-weight: 500; text-decoration: none">Tomasz Nowak</a><span class="t-xs muted">C-3104 · Hofgarten Top 21</span></span>
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span class="t-sm">S04 · Cold shower in flat 21</span><span class="t-xs muted">Voice · <span class="tag" style="height: 18px; font-size: 10px; padding: 0 6px">Balanced</span></span></span>
+      <span class="t-sm sec">Opened J-588 for Haustechnik, today 18:00–20:00</span>
+      <span class="t-sm" style="display: flex; flex-direction: column; gap: 2px"><span>Tell guest the time window</span></span>
+      <span class="mono-sm muted">6 min</span>
+      <span><span class="pill p-progress"><i></i>Working</span></span>
+      <span style="display: flex; gap: 4px; justify-content: flex-end"><a href="Agent-Session.dc.html" class="btn btn-sm btn-secondary btn-icon" aria-label="Watch Tomasz Nowak" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></a><button class="btn btn-sm btn-secondary btn-icon" aria-label="Pause Tomasz Nowak" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg></button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Stop and take over Tomasz Nowak" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></button></span>
+    </div><div class="row" style="display: grid; grid-template-columns: 1.6fr 1.7fr 2.1fr 1.5fr .8fr 1fr 112px; gap: 12px; padding: 14px 18px; align-items: center; box-shadow: inset 0 0 0 1.5px rgba(221,242,153,.95), 0 0 24px 2px rgba(221,242,153,.55); border-radius: 14px;">
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="Agent-Session.dc.html" style="font-weight: 500; text-decoration: none">Marie Dubois</a><span class="t-xs muted">C-3101 · Lindenhof Loft 12</span></span>
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span class="t-sm">S09 · Internet down before a call</span><span class="t-xs muted">Chat · <span class="tag" style="height: 18px; font-size: 10px; padding: 0 6px">Balanced</span></span></span>
+      <span class="t-sm sec">Router restart failed twice</span>
+      <span style="display: flex; flex-direction: column; gap: 6px"><span class="t-sm">Offer €25 voucher + day pass co-working</span><span class="t-xs sec">Above Guest Comms limit for this flat (€20)</span><span style="display: flex; gap: 6px"><button class="btn btn-sm btn-brand">Approve</button><button class="btn btn-sm btn-secondary">Change</button></span></span>
+      <span class="mono-sm muted">11 min</span>
+      <span><span class="pill p-needs"><i></i>Needs approval</span></span>
+      <span style="display: flex; gap: 4px; justify-content: flex-end"><a href="Agent-Session.dc.html" class="btn btn-sm btn-secondary btn-icon" aria-label="Watch Marie Dubois" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></a><button class="btn btn-sm btn-secondary btn-icon" aria-label="Pause Marie Dubois" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg></button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Stop and take over Marie Dubois" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></button></span>
+    </div><div class="row" style="display: grid; grid-template-columns: 1.6fr 1.7fr 2.1fr 1.5fr .8fr 1fr 112px; gap: 12px; padding: 14px 18px; align-items: center;">
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="Agent-Session.dc.html" style="font-weight: 500; text-decoration: none">Arjun Mehta</a><span class="t-xs muted">C-3099 · Kanalblick 1.2</span></span>
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span class="t-sm">S07 · One more week</span><span class="t-xs muted">Chat · <span class="tag" style="height: 18px; font-size: 10px; padding: 0 6px">Fast</span></span></span>
+      <span class="t-sm sec">Quoted €128/night, holding the dates</span>
+      <span class="t-sm" style="display: flex; flex-direction: column; gap: 2px"><span>Wait for guest</span></span>
+      <span class="mono-sm muted">18 min</span>
+      <span><span class="pill p-wait"><i></i>Waiting on guest</span></span>
+      <span style="display: flex; gap: 4px; justify-content: flex-end"><a href="Agent-Session.dc.html" class="btn btn-sm btn-secondary btn-icon" aria-label="Watch Arjun Mehta" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></a><button class="btn btn-sm btn-secondary btn-icon" aria-label="Pause Arjun Mehta" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg></button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Stop and take over Arjun Mehta" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></button></span>
+    </div><div class="row" style="display: grid; grid-template-columns: 1.6fr 1.7fr 2.1fr 1.5fr .8fr 1fr 112px; gap: 12px; padding: 14px 18px; align-items: center;">
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="Agent-Session.dc.html" style="font-weight: 500; text-decoration: none">Carlos Medina</a><span class="t-xs muted">C-3097 · Kanalblick Loft 4.1</span></span>
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span class="t-sm">Not clean on arrival</span><span class="t-xs muted">Chat · <span class="tag" style="height: 18px; font-size: 10px; padding: 0 6px">Balanced</span></span></span>
+      <span class="t-sm sec">Photos attached to A-2041, Olena on her way</span>
+      <span class="t-sm" style="display: flex; flex-direction: column; gap: 2px"><span>Update J-581 when Olena checks in</span></span>
+      <span class="mono-sm muted">24 min</span>
+      <span><span class="pill p-progress"><i></i>Working</span></span>
+      <span style="display: flex; gap: 4px; justify-content: flex-end"><a href="Agent-Session.dc.html" class="btn btn-sm btn-secondary btn-icon" aria-label="Watch Carlos Medina" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></a><button class="btn btn-sm btn-secondary btn-icon" aria-label="Pause Carlos Medina" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg></button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Stop and take over Carlos Medina" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></button></span>
+    </div><div class="row" style="display: grid; grid-template-columns: 1.6fr 1.7fr 2.1fr 1.5fr .8fr 1fr 112px; gap: 12px; padding: 14px 18px; align-items: center; opacity: .6;">
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="Agent-Session.dc.html" style="font-weight: 500; text-decoration: none">Sven Larsen</a><span class="t-xs muted">C-3095 · Spreeufer 3</span></span>
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span class="t-sm">S13 · Can I bring my dog?</span><span class="t-xs muted">Voice · <span class="tag" style="height: 18px; font-size: 10px; padding: 0 6px">Careful</span></span></span>
+      <span class="t-sm sec">Read house rules: dogs need owner OK</span>
+      <span class="t-sm" style="display: flex; flex-direction: column; gap: 2px"><span>Ask owner Weber in writing</span><span class="t-xs" style="color: var(--text-default)">Paused by Lena 18:09</span></span>
+      <span class="mono-sm muted">31 min</span>
+      <span><span class="pill p-wait"><i></i>Paused</span></span>
+      <span style="display: flex; gap: 4px; justify-content: flex-end"><a href="Agent-Session.dc.html" class="btn btn-sm btn-secondary btn-icon" aria-label="Watch Sven Larsen" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></a><button class="btn btn-sm btn-secondary btn-icon" aria-label="Resume Sven Larsen" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5l12 7-12 7z"></path></svg></button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Stop and take over Sven Larsen" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></button></span>
+    </div><div class="row" style="display: grid; grid-template-columns: 1.6fr 1.7fr 2.1fr 1.5fr .8fr 1fr 112px; gap: 12px; padding: 14px 18px; align-items: center;">
+      <span style="display: flex; flex-direction: column; min-width: 0"><a href="Agent-Session.dc.html" style="font-weight: 500; text-decoration: none">Daniel Okafor</a><span class="t-xs muted">C-3090 · Lindenhof</span></span>
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span class="t-sm">Guest can’t get in</span><span class="t-xs muted">Chat · <span class="tag" style="height: 18px; font-size: 10px; padding: 0 6px">Fast</span></span></span>
+      <span class="t-sm sec">Shared new main-door code, joined A-2037</span>
+      <span class="t-sm" style="display: flex; flex-direction: column; gap: 2px"><span>Close when guest confirms</span></span>
+      <span class="mono-sm muted">42 min</span>
+      <span><span class="pill p-wait"><i></i>Waiting on guest</span></span>
+      <span style="display: flex; gap: 4px; justify-content: flex-end"><a href="Agent-Session.dc.html" class="btn btn-sm btn-secondary btn-icon" aria-label="Watch Daniel Okafor" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></a><button class="btn btn-sm btn-secondary btn-icon" aria-label="Pause Daniel Okafor" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg></button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Stop and take over Daniel Okafor" style="width: 32px"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg></button></span>
+    </div>
+      </div></div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 8px; align-items: start">
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="disp d-20">Agents</h2><span class="t-xs muted">off = cases go to people</span></div>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="t-sm" style="font-weight: 500">Guest agent</span><span class="t-xs muted">Chat in 6 languages · answers, quotes, books extras</span><span class="mono-sm muted">5 live · Balanced</span></span>
+  <span role="switch" aria-checked="true" aria-label="Guest agent" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="t-sm" style="font-weight: 500">Voice agent</span><span class="t-xs muted">Calls and night phone · Gradium voice</span><span class="mono-sm muted">1 live · Balanced</span></span>
+  <span role="switch" aria-checked="true" aria-label="Voice agent" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="t-sm" style="font-weight: 500">Ticket agent</span><span class="t-xs muted">Opens, updates and hands jobs to teams (updateJob)</span><span class="mono-sm muted">12 jobs today · Fast</span></span>
+  <span role="switch" aria-checked="true" aria-label="Ticket agent" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="t-sm" style="font-weight: 500">Workflow runner</span><span class="t-xs muted">Runs the 6 live workflows step by step</span><span class="mono-sm muted">41 runs 7d · —</span></span>
+  <span role="switch" aria-checked="true" aria-label="Workflow runner" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--divider); opacity: .55">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="t-sm" style="font-weight: 500">Owner messages</span><span class="t-xs muted">Writes to owners for consent</span><span class="mono-sm muted">off since Thu · Careful</span></span>
+  <span role="switch" aria-checked="false" aria-label="Owner messages" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-secondary)"><span style="position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-muted)"></span></span>
+</div>
+      </div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="disp d-20">What it may do</h2><a href="Flow-Home.dc.html" class="link t-sm">Limits</a></div>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-size: 13px">unlock_door</span><span class="t-xs muted">Opens a door remotely · max 2 per stay</span></span>
+  <span role="switch" aria-checked="true" aria-label="unlock_door" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-size: 13px">send_message</span><span class="t-xs muted">Writes to guests · always</span></span>
+  <span role="switch" aria-checked="true" aria-label="send_message" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-size: 13px">open_job / updateJob</span><span class="t-xs muted">Creates and moves tickets · always</span></span>
+  <span role="switch" aria-checked="true" aria-label="open_job / updateJob" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-size: 13px">offer_compensation</span><span class="t-xs muted">Vouchers and refunds · up to €20, above asks</span></span>
+  <span role="switch" aria-checked="true" aria-label="offer_compensation" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-size: 13px">change_booking</span><span class="t-xs muted">Extends, moves dates · asks a person</span></span>
+  <span role="switch" aria-checked="true" aria-label="change_booking" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+</div><div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--divider)">
+  <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span class="mono" style="font-size: 13px">call_partner</span><span class="t-xs muted">Phones Haustechnik or cleaners · night: asks first</span></span>
+  <span role="switch" aria-checked="false" aria-label="call_partner" style="flex: none; width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-secondary)"><span style="position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-muted)"></span></span>
+</div>
+      </div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px">
+        <span class="mono-sm muted">Stop all does this</span>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Starts no new action, sends nothing more</span></div>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Tells each guest: “a colleague takes over now”</span></div>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Puts all 7 cases in Needs you with the handover note</span></div>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Night: rings the night phone</span></div>
+        <span class="t-xs muted" style="margin-top: 6px">Turn back on per agent above. Every stop is in the log with who did it.</span>
+      </div>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-24">Every action</h2><a href="#" class="link">Full log · export</a></div>
+      <div class="panel"><div class="row" style="display: grid; grid-template-columns: 80px 1.2fr 2.4fr 96px; gap: 12px; padding: 10px 18px; align-items: center">
+  <span class="mono-sm muted">18:12:04</span><span class="mono" style="font-size: 13px">unlock_door</span><span class="t-sm sec">Lindenhof main door · A-2037</span><span><span class="pill p-done"><i></i>done</span></span>
+</div><div class="row" style="display: grid; grid-template-columns: 80px 1.2fr 2.4fr 96px; gap: 12px; padding: 10px 18px; align-items: center">
+  <span class="mono-sm muted">18:11:40</span><span class="mono" style="font-size: 13px">send_message</span><span class="t-sm sec">Giulia Romano · IT · wifi password</span><span><span class="pill p-done"><i></i>done</span></span>
+</div><div class="row" style="display: grid; grid-template-columns: 80px 1.2fr 2.4fr 96px; gap: 12px; padding: 10px 18px; align-items: center">
+  <span class="mono-sm muted">18:11:02</span><span class="mono" style="font-size: 13px">offer_compensation</span><span class="t-sm sec">Marie Dubois · €25 voucher</span><span><span class="pill p-needs"><i></i>waiting</span></span>
+</div><div class="row" style="display: grid; grid-template-columns: 80px 1.2fr 2.4fr 96px; gap: 12px; padding: 10px 18px; align-items: center">
+  <span class="mono-sm muted">18:10:31</span><span class="mono" style="font-size: 13px">open_job</span><span class="t-sm sec">J-588 · Haustechnik · cold water heater</span><span><span class="pill p-done"><i></i>done</span></span>
+</div><div class="row" style="display: grid; grid-template-columns: 80px 1.2fr 2.4fr 96px; gap: 12px; padding: 10px 18px; align-items: center">
+  <span class="mono-sm muted">18:09:55</span><span class="mono" style="font-size: 13px">send_message</span><span class="t-sm sec">Sven Larsen · paused by Lena</span><span><span class="pill p-urgent"><i></i>stopped</span></span>
+</div><div class="row" style="display: grid; grid-template-columns: 80px 1.2fr 2.4fr 96px; gap: 12px; padding: 10px 18px; align-items: center">
+  <span class="mono-sm muted">18:08:12</span><span class="mono" style="font-size: 13px">updateJob</span><span class="t-sm sec">J-581 · Olena · on the way</span><span><span class="pill p-done"><i></i>done</span></span>
+</div><div class="row" style="display: grid; grid-template-columns: 80px 1.2fr 2.4fr 96px; gap: 12px; padding: 10px 18px; align-items: center">
+  <span class="mono-sm muted">18:06:47</span><span class="mono" style="font-size: 13px">change_booking</span><span class="t-sm sec">Arjun Mehta · hold 7 nights</span><span><span class="pill p-needs"><i></i>waiting</span></span>
+</div><div class="row" style="display: grid; grid-template-columns: 80px 1.2fr 2.4fr 96px; gap: 12px; padding: 10px 18px; align-items: center">
+  <span class="mono-sm muted">18:04:20</span><span class="mono" style="font-size: 13px">undo · send_message</span><span class="t-sm sec">Henrik Lund · wrong garage level · undone by Lena</span><span><span class="pill p-wait"><i></i>undone</span></span>
+</div></div>
+    </section>
+  </div></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":2020}}'>
+class Component extends DCLogic {
+  renderVals() { const d = (this.props.theme ?? 'light') === 'dark'; return { dk: d ? 'dark' : '', themeName: d ? 'dark' : 'light' }; }
+}
+</script>
+</body>
+</html>

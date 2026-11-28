@@ -6,8 +6,9 @@
 
 -- Demo accounts: staff and one owner --------------------------------------------
 --
--- Local development only. Shared password: menagerio-demo
--- Never seed these into an online project: anyone could sign in as staff.
+-- Shared password: menagerio-demo. The online project has the same accounts
+-- with the same password, so the demo guide works on both (demo data only:
+-- the password is public in this repo).
 -- The owner, Frau Weiß, signs in with her company's email, as the hook finds
 -- owners by the email on their record in people.
 -- No role here: the access token hook (app_foundation migration) finds each

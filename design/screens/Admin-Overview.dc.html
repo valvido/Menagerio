@@ -16,47 +16,30 @@
   <dc-import name="Nav-Admin" active="overview" theme="{{ themeName }}" on-toggle="{{ toggleTheme }}" hint-size="248px,980px"></dc-import>
 
   <main style="flex: 999 1 640px; min-width: 0; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 32px">
-    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
-      <div style="display: flex; flex-direction: column; gap: 8px">
-        <span class="mono-sm muted">Saturday 28 Nov · 18:12 · Berlin</span>
-        <h1 class="disp d-48">Three things need you.</h1>
-      </div>
+    <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+      <span class="mono-sm muted">Saturday 28 Nov · 18:12 · Berlin</span>
       <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
-        <label style="width: 280px"><span style="position: absolute; left: -9999px">Search</span><input class="input input-sm" placeholder="Search tickets, guests, units"></label>
-        <button class="btn btn-primary">New ticket</button>
+        <label style="width: 280px"><span style="position: absolute; left: -9999px">Search</span><input class="input input-sm" placeholder="Search cases, guests, units"></label>
+        <button class="btn btn-primary">New case</button>
       </div>
     </header>
 
-    <section aria-label="Today" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
-      <div class="inverse" style="border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px; background: #121212"><span class="mono-sm" style="color: #939393">Solved by agent today</span><span class="disp d-48">41<span style="font-size: 24px; color: #939393"> / 52</span></span><span class="t-sm" style="color: #939393">79% without a person</span></div>
-      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Open cases</span><span class="disp d-48">24</span><span class="t-sm sec">across 4 teams</span></div>
-      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">Guests waiting on site</span><span class="disp d-48">2</span><span class="t-sm sec">longest 22 min</span></div>
-      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">First reply</span><span class="disp d-48">9s</span><span class="t-sm sec">median, last 24 h</span></div>
+    <section aria-label="Today" style="display: grid; grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); gap: 8px">
+      <a href="Admin-Ticket.dc.html" class="attn" aria-label="Needs you: 3 cases, open the queue" style="border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 8px; text-decoration: none">
+        <span style="display: flex; justify-content: space-between; align-items: center"><span class="mono-sm" style="color: var(--text-default)">Needs you</span><span class="btn btn-sm btn-brand">Open</span></span>
+        <span class="disp d-48">3</span>
+        <span class="t-sm">1 past due</span>
+      </a>
+      <a href="Admin-Board.dc.html" class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px; text-decoration: none"><span class="mono-sm muted">Open cases</span><span class="disp d-48">24</span><span class="t-sm sec">5 with a colleague</span></a>
+      <a href="Admin-Board.dc.html" class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px; text-decoration: none"><span class="mono-sm muted">Yours</span><span class="disp d-48">4</span><span class="t-sm sec">cases you took over</span></a>
+      <a href="Admin-Board.dc.html" class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px; text-decoration: none"><span class="mono-sm muted">Overdue jobs</span><span class="disp d-48">2</span><span class="t-sm sec">across 3 teams</span></a>
     </section>
 
     <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
       <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 32px">
         <section style="display: flex; flex-direction: column; gap: 12px">
-          <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-24">Needs you</h2><a href="Admin-Ticket.dc.html" class="link">Open queue</a></div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px">
-            <sc-for list="{{ needs }}" as="n" hint-placeholder-count="3">
-              <article class="{{ n.cls }}" style="border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
-                <div style="display: flex; justify-content: space-between; align-items: center"><span class="pill p-needs"><i></i>{{ n.why }}</span><span class="t-xs muted">{{ n.wait }}</span></div>
-                <h3 class="disp d-20">{{ n.title }}</h3>
-                <p class="t-sm sec" style="margin: 0">{{ n.body }}</p>
-                <span class="t-xs muted">{{ n.meta }}</span>
-                <div style="display: flex; gap: 8px; margin-top: 4px">
-                  <a href="Admin-Ticket.dc.html" class="btn btn-sm btn-brand">Take over</a>
-                  <button class="btn btn-sm {{ n.btn2 }}">Hand to team</button>
-                </div>
-              </article>
-            </sc-for>
-          </div>
-        </section>
-
-        <section style="display: flex; flex-direction: column; gap: 12px">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px">
-            <h2 class="disp d-24">Cases</h2>
+            <h2 class="disp d-24">Cases in progress</h2>
             <div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="chip chip-pill chip-sm on">All <span class="n">24</span></button><button class="chip chip-pill chip-sm">Mine <span class="n">4</span></button><button class="chip chip-pill chip-sm">Unassigned <span class="n">3</span></button><a href="Admin-Board.dc.html" class="chip chip-pill chip-sm">By team</a></div>
           </div>
           <div class="panel" style="overflow-x: auto">
@@ -78,19 +61,6 @@
       </div>
 
       <aside style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-        <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 16px">
-          <div style="display: flex; justify-content: space-between; align-items: center"><h2 class="disp d-24">Agent, live</h2><span class="pill p-agent"><i style="background: #9bbf2a"></i>7 now</span></div>
-          <sc-for list="{{ feed }}" as="f" hint-placeholder-count="4">
-            <div style="display: flex; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--divider)">
-              <span class="avatar">{{ f.ini }}</span>
-              <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
-                <span class="t-sm"><b style="font-weight: 600">{{ f.who }}</b> <span class="muted">· {{ f.unit }}</span></span>
-                <span class="t-sm sec">{{ f.what }}</span>
-                <span class="mono-sm muted">{{ f.step }}</span>
-              </div>
-            </div>
-          </sc-for>
-        </div>
         <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
           <h2 class="disp d-20">Team load</h2>
           <sc-for list="{{ load }}" as="l" hint-placeholder-count="4">
