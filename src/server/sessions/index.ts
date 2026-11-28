@@ -1,9 +1,12 @@
 import { berlinDate, type Clock } from '../clock/index.ts'
 import type { Db } from '../supabase/index.ts'
+import type { Actor } from '../../domain/events/index.ts'
+import { actorFromClaims, type TokenClaims } from './internal/actor.ts'
 import { createAttemptLimiter, type AttemptLimits } from './internal/attempts.ts'
 import { bookingCodePattern, findGuestReservation, NOT_CURRENT_STATES } from './internal/match.ts'
 
-export { findGuestReservation, type ReservationForSignIn } from './internal/match.ts'
+export { actorFromClaims, type TokenClaims } from './internal/actor.ts'
+export { findGuestReservation, NOT_CURRENT_STATES, type ReservationForSignIn } from './internal/match.ts'
 export type { AttemptLimits } from './internal/attempts.ts'
 
 export type GuestSignInInput = {
@@ -30,6 +33,12 @@ export type Sessions = {
    * Throws only when Supabase itself fails.
    */
   signInGuest(input: GuestSignInInput): Promise<GuestSignIn>
+  /**
+   * Who sends an event with this access token: a guest of their reservation,
+   * or a colleague with person and team. Null when the token is missing,
+   * expired or forged, or carries no role, or Supabase could not verify it.
+   */
+  actorFor(accessToken: string): Promise<Actor | null>
 }
 
 /** Five tries per anonymous session per 15 minutes; a success starts afresh. */
@@ -72,6 +81,13 @@ export function createSessions(deps: { db: Db; clock: Clock; limits?: AttemptLim
       if (updateError) throw new Error(`upgrading the guest session failed: ${updateError.message}`)
       attempts.succeeded(user.id)
       return { ok: true, reservationId }
+    },
+
+    async actorFor(accessToken) {
+      // Verifies the signature (or asks Supabase, for symmetric keys) before trusting the claims.
+      const { data, error } = await db.auth.getClaims(accessToken)
+      if (error || !data) return null
+      return actorFromClaims(data.claims as TokenClaims)
     },
   }
 }
