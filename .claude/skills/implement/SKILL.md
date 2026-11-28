@@ -1,17 +1,15 @@
 ---
 user-invocable: true
 name: implement
-description: 'Implement a work package from documentation/implementation-plan.md (or any feature) as a stack of small PRs: one git worktree and one branch per logical unit (database, server, web), each shipping its logic together with its own tests (written with the write-*-tests skills), plus separate e2e smoke-test PRs only when a scenario spans units, pushed to GitHub with a full PR description for human review. Use when the user asks to implement, build or ship a package, a phase or a feature from the plan. Never merges.'
+description: 'Implement a work package from documentation/implementation-plan.md (or any feature) as one PR per package: one git worktree and one branch, logic shipped together with its own tests (written with the write-*-tests skills), pushed to GitHub with a full PR description, merged once its checks pass. Code review and e2e runs happen once per phase, not per PR. Use when the user asks to implement, build or ship a package, a phase or a feature from the plan.'
 ---
 
 # Implement
 
-A package from the plan is too big to review as one PR. Split it into
-**logical units**, build each one in its own git worktree, check it, push it and
-open a PR that a person can review on GitHub without reading this chat.
-
-The person merges. You never merge, never push to `main`, never force-push a
-branch someone else has reviewed without saying so in the PR.
+Build a package from the plan in its own git worktree, check it, push it and
+open **one PR** that a person can review on GitHub without reading this chat.
+Speed matters (hackathon): fast checks run on every PR; the slow ones (code
+review, e2e) run once per phase.
 
 ## 0. Before anything
 
@@ -33,79 +31,38 @@ Read, in this order: `CLAUDE.md`, `GLOSSARY.md`,
 the folders it owns), `documentation/user-scenarios.md` for the scenarios it
 touches, and the screens in `design/screens/` it builds.
 
-## 1. Split the package into units
+## 1. One PR per package
 
-A unit is the smallest change that is **reviewable on its own and leaves `main`
-working** if merged alone. The default split, in this order:
+A package is **one branch and one PR** into `main`: its migration, server and
+web changes together, each with its tests. Keep the history readable with one
+commit (or a few) per layer: database, then server, then web.
 
-| # | Unit | Logic | Its tests | Branch suffix |
-|---|---|---|---|---|
-| 1 | **Database** | New migration file(s) in `supabase/migrations/`, seed changes (`supabase/seed_app.sql`, `scripts/build-seed.ts`, `supabase/config.toml` `sql_paths`), regenerated `src/domain/db.types.ts`, RLS policies | Tests of the RLS policies, constraints and database functions against local Supabase (who can read what, what is rejected) | `1-db` |
-| 2 | **Server** | `src/server/` routes, modules and adapters, shared types and pure logic in `src/domain/` | Unit tests of the logic and the routes, with fake adapters at the seams | `2-server` |
-| 3 | **Web** | `src/web/` screens, layouts and UI kit pieces following `design/` | UI tests where they earn their place, and the e2e test for the scenario the unit completes | `3-web` |
-| – | **E2E** (only when needed) | none | End-to-end smoke tests for a scenario no single unit completes | `e2e-<scenario>` |
+Two exceptions get their own small, early PR:
 
-**Every unit ships its logic and its tests together.** A PR that adds logic
-without the tests that protect it is not ready. A reviewer should be able to see
-in one PR both what changed and how it is proven. Which tests a unit gets is
-decided by the test skills, not by habit (see step 3).
+- **Shared contracts** other packages wait for (the event and outcome types in `src/domain/events`, core tables). Ship them first so the others can build on them.
+- **A package too big to review**: over roughly 1500 changed lines of hand-written code (generated files and lockfiles don't count). Split it along a seam into two PRs.
 
-**A separate E2E unit** is the exception. Use one only when a scenario
-can't be tested inside one unit:
+If the person already said to go ahead, don't stop to show a plan. Otherwise
+list in a few lines what the PR will deliver and which files, and start.
 
-- the scenario crosses several packages or roles (a guest reports in the guest app, an operator takes over in the admin dashboard), and those are built in different stacks
-- the smoke test needs the whole stack merged before it can run at all
-- a scenario test is being added for screens that are already on `main`
+## 2. Branch and worktree
 
-An E2E unit branches from `origin/main` once everything it tests is merged. If
-it waits on open PRs, it stacks on the top of them. It is the last PR in its
-stack. Say in the plan split which scenario from
-`documentation/user-scenarios.md` it covers and why it couldn't go in a feature
-unit.
-
-Adjust to the package:
-
-- Skip units the package doesn't need (the UI kit is web only; Core data may be database plus a small server unit).
-- Split a unit further when its diff would be over roughly 600 changed lines of hand-written code (generated files and lockfiles don't count). Split along a seam, e.g. `2a-server-domain-types` then `2b-server-routes`.
-- Shared pieces other packages wait for (the event and outcome types in `src/domain/events`, the core tables) go in their own small, early unit.
-
-Write the split down as a short list (unit, what it delivers, files) and show it
-to the person before starting **unless** they already said to go ahead. This is
-the one moment the person can cheaply change the shape of the work.
-
-## 2. Branches and worktrees
-
-Naming: `p<package#>-<slug>/<unit suffix>`, e.g. `p1-sign-in/1-db`,
-`p1-sign-in/2-server`, `p1-sign-in/3-web`. Worktrees live next to the repo, not
-inside it:
+Naming: `p<package#>-<slug>`, e.g. `p1-sign-in`; an early contract PR gets a
+suffix, e.g. `p4-casework-events`. Worktrees live next to the repo, not inside it:
 
 ```bash
 REPO=$(git rev-parse --show-toplevel)
 WT_ROOT="$REPO/../Menagerio-worktrees"
+git worktree add -b p1-sign-in "$WT_ROOT/p1-sign-in" origin/main
 ```
 
-**PRs go into `main` by default.** A unit branches from `origin/main` and its PR
-targets `main`. The person reviews it, then merges or closes it.
+Branch from `origin/main` and target `main`. Stack on another open PR's branch
+only when the package can't build or pass its checks without that PR's unmerged
+code. Then start the PR body with "Stacked on #<n>. Retargets to `main` once #<n>
+is merged."
 
-A unit is **stacked** on another unit's branch only when it can't build or pass
-its checks without that unit's unmerged code (the server needs the new tables,
-the web needs the new routes). Then it branches from that branch and its PR
-targets it. When the lower PR is merged, the stacked PR moves to `main` (see
-"Review fixes and stacked merges"). Don't stack for convenience. If the lower
-PR is already merged, branch from `origin/main`.
-
-```bash
-# first unit
-git worktree add -b p1-sign-in/1-db "$WT_ROOT/p1-sign-in-1-db" origin/main
-# next unit, stacked on the previous branch
-git worktree add -b p1-sign-in/2-server "$WT_ROOT/p1-sign-in-2-server" p1-sign-in/1-db
-```
-
-A unit that does not depend on another unit's unmerged code (e.g. a UI kit unit
-next to a server unit) always branches from `origin/main`.
-
-Set up each new worktree. Gitignored files the app needs are linked from the
-main checkout, never copied or committed:
+Set up the worktree. Gitignored files the app needs are linked from the main
+checkout, never copied or committed:
 
 ```bash
 cd "$WT"
@@ -114,43 +71,39 @@ ln -s "$REPO/data" data
 npm ci
 ```
 
-Do all the unit's work, commands and file edits inside its worktree. Use
-absolute paths under `$WT`. Before every commit, run `pwd` and
-`git branch --show-current` to make sure you are in the right worktree.
+Do all the work, commands and file edits inside the worktree. Use absolute
+paths under `$WT`. Before every commit, run `pwd` and `git branch --show-current`.
 
-## 3. Build the unit
+## 3. Build it
 
 Follow the project's own rules:
 
 - Architecture, import rules and module design: `CLAUDE.md` and the `codebase-design` skill.
-- Database units: a **new** timestamped migration (`supabase migration new <name>`), never edit an applied one. Enable RLS on every new table. Run `npm run db:types` after the migration and commit the result.
+- Database changes: a **new** timestamped migration (`supabase migration new <name>`), never edit an applied one. Enable RLS on every new table. Run `npm run db:types` after the migration and commit the result.
 - Stay inside the folders the package owns (plan, "Each package owns its folders"). If you must touch another package's folder, keep it minimal and say why in the PR.
 
-### Tests, in the same unit
+### Tests, in the same PR
 
 Load the matching skill **before** writing or proposing a test, and follow its
 rules on what deserves a test and where it goes:
 
-| What the unit adds | Skill | Typical tests |
+| What the package adds | Skill | Typical tests |
 |---|---|---|
 | Logic: rules, validation, parsing, state machines, `casework.handle`, route handlers, RLS policies, a bug fix | `write-unit-tests` | Vitest `*.test.ts` next to the code, edge cases included |
 | A screen or component whose wiring or keyboard and screen reader access could break | `write-ui-tests` | Render tests in the slow tier |
-| The last piece of a user scenario, so the whole flow now works | `write-e2e-tests` | Playwright `e2e/<scenario>.e2e.ts`, run against the real app, server and local Supabase |
+| The last piece of a user scenario, so the whole flow now works | `write-e2e-tests` | Playwright `e2e/<scenario>.e2e.ts`. **Write it in the PR; it runs once per phase** (step 6). |
 
 - Write the tests while building the logic, not as an afterthought. A bug fix starts with a failing test.
 - Don't write tests the skills say not to (layout, looks, pure wiring). Note in the PR what you deliberately left untested and why.
-- If the scenario's e2e test can't run inside this unit, don't fake it with mocks. Plan an **E2E** unit for it (step 1) and name it under **Left open** in the PR.
 
-Commit in small, meaningful steps with imperative messages ("Add cases table
-with guest RLS"). End every commit message with the attribution line from the
-system instructions, if one is given.
+Commit with imperative messages ("Add cases table with guest RLS"). No
+attribution or Co-Authored-By lines in commits or PR descriptions.
 
-## 4. Check the unit
+## 4. Check it
 
-All worktrees share **one** local Supabase (same `project_id`, port 54321), and
-Playwright reuses whatever dev server is already on port 5173. Two agents
-resetting the database or running e2e at the same time will break each other's
-results. Take the shared-stack lock for those steps:
+All worktrees share **one** local Supabase (port 54321) and the dev ports
+5173/8787. Take the shared-stack lock for `db:reset`, `test:db`, `npm run dev`
+and e2e:
 
 ```bash
 LOCK="$(git rev-parse --git-common-dir)/menagerio-stack.lock"
@@ -160,130 +113,105 @@ echo "$(git branch --show-current) $(date)" > "$LOCK/owner"
 rm -rf "$LOCK"
 ```
 
-Always release the lock, also when a step fails. If a lock is older than 30
-minutes and its owner's worktree has no running process, it is stale: tell the
-person and remove it.
+Always release the lock, also when a step fails. A lock older than 30 minutes
+whose owner has no running process is stale: say so and remove it.
 
-Run, from the worktree:
+Every PR, from the worktree:
 
 | Check | Lock? | When |
 |---|---|---|
 | `npm run typecheck` | no | always |
 | `npm run lint` | no | always |
 | `npm test` | no | always |
-| `npm run db:reset` | **yes** | always (it also proves the migrations apply from scratch) |
-| `npm run test:e2e` | **yes**, and nothing else on ports 5173/8787 | web units, and any unit that changes a user flow |
-| `npm run dev`, open the screen | **yes** | web units: look at it next to the design screen |
+| `npm run db:reset` and `npm run test:db` | **yes** | when the package touches `supabase/` or tests need the database |
 
-`db:reset` applies **this worktree's** migrations to the shared database, so
-reset again right before e2e, inside the same lock.
+Not per PR: `code-review` and `npm run test:e2e` (step 6). A quick look in
+`npm run dev` (with the lock) is welcome for web packages, not required.
 
-Then run the `code-review` skill on the unit's diff
-(`git diff <base branch>...HEAD`). Fix every CRITICAL and IMPORTANT finding,
-re-run the checks, and list anything you deliberately did not fix in the PR.
+A PR is ready when every check above passes. If one fails for reasons outside
+the package (a missing key, Docker not running), say so in the PR under
+**Checks** and open it as a **draft**.
 
-A unit is ready only when every check passes. If one fails for reasons outside
-the unit (a flaky test, a missing key, Docker not running), do not hide it: say
-so in the PR under **Checks** and open the PR as a **draft**.
-
-## 5. Push and open the PR
+## 5. Push, open the PR, merge
 
 ```bash
-git push -u origin p1-sign-in/1-db
-gh pr create --base <base branch> --head p1-sign-in/1-db \
-  --title "Sign-in 1/3: accounts and roles tables" --body-file "$SCRATCH/pr-body.md"
+git push -u origin p1-sign-in
+gh pr create --base main --head p1-sign-in \
+  --title "Sign-in: guest and staff login, routing to each role's home" --body-file "$SCRATCH/pr-body.md"
 ```
 
-- `--base` is `main`. Use another unit's branch only for a stacked unit (step 2), so the PR shows only this unit's diff. In that case, start the PR body with: "Stacked on #<n>. Retargets to `main` once #<n> is merged."
-- Add `--draft` if a check failed or the unit can't stand alone yet.
-- Title: `<Package> <n>/<total>: <what it delivers>`.
-- Write the body to a file in the scratchpad, never to the repo.
-
-### PR description
-
-Written for a person reviewing on GitHub who did not see your session. Plain
-words from `GLOSSARY.md`. No filler. Use this shape:
+Write the body to a file in the scratchpad, never to the repo. Written for a
+person reviewing on GitHub who did not see your session. Plain words from
+`GLOSSARY.md`. No filler:
 
 ```markdown
 ## What this does
 Two to four sentences: what a guest, operator or field worker can now do (or
-what the next unit can now build on), and which plan package and scenario it
+what the next package can now build on), and which plan package and scenario it
 belongs to.
-
-## Stack
-1. #12 Database: accounts and roles  ← this PR
-2. #13 Server: login routes
-3. #14 Web: login screen and routing
-Merge in order. Each PR shows only its own changes.
 
 ## What changed
 Grouped by area, one line each, with the file:
-- **Tables:** `profiles` with role from Arbio's team (`supabase/migrations/2026…_accounts.sql`)
-- **Access:** guests read only their own reservation (RLS policy `profiles_guest_read`)
-- ...
+- **Tables:** ...
+- **Server:** ...
+- **Web:** ...
 
 ## Tests
 Which tests this PR adds, by tier, and what rule each protects:
 - **Unit:** `src/domain/roles.test.ts`: maps each Arbio team to the right role; unknown team is rejected
-- **E2E:** `e2e/sign-in.e2e.ts`: scenario S01, guest signs in and lands on Your stay
-- **Not tested:** layout of the login screen (checked by hand against `design/screens/Login.dc.html`)
+- **E2E (runs at phase end):** `e2e/sign-in.e2e.ts`: guest signs in and lands on Your stay
+- **Not tested:** layout of the login screen (checked against `design/screens/Login.dc.html`)
 
 ## Decisions
-Each choice a reviewer might question, and why. Alternatives you rejected.
-
-## How to review
-Where to start reading, what matters most, what is generated and can be skimmed
-(`db.types.ts`, lockfile).
+Each choice a reviewer might question, and why.
 
 ## How to try it
-Exact commands and clicks, e.g. `npm run db:reset && npm run dev`, sign in as
-`guest@…` from the seed, open `/stay`.
+Exact commands and clicks, e.g. `npm run db:reset && npm run dev`, sign in as ..., open `/stay`.
 
 ## Checks
 Actual results, not intentions:
 - [x] typecheck · lint · unit tests (N passed)
-- [x] db:reset from scratch
-- [x] e2e: `e2e/sign-in.e2e.ts` (1 passed)
-- [ ] skipped: … because …
-- Code review: no critical findings; 1 important fixed (…); left open: …
+- [x] db:reset + test:db
+- [ ] e2e and code review: at phase end
 
 ## Left open
-What this PR deliberately does not do, follow-ups, open questions for the reviewer.
+What this PR deliberately does not do, follow-ups, open questions.
 ```
 
-End the body with the attribution line from the system instructions, if one is
-given. Add screenshots for web units when you could take them (`npm run dev` with
-the lock held). Upload them as PR comments or with `gh`, and never commit them.
+**Merging.** A PR whose checks pass may be merged without waiting for a person:
+`gh pr merge <n> --squash`. When a coordinator runs the phase (several package
+agents in parallel), the coordinator merges and package agents only open PRs.
+Never merge a draft or a PR with a failing check. Never push to `main` directly.
 
-After opening every PR in the stack, edit each body so the **Stack** list has all
-the PR numbers (`gh pr edit <n> --body-file …`).
+After a merge, the next PR in line rebases on `origin/main` (step 7) if it
+conflicts or was stacked.
 
-## 6. Hand back to the person
+## 6. End of phase: review and e2e, once
 
-Report in the chat, briefly:
+When every package PR of a phase is merged (or ready), whoever coordinates the
+phase does this on up-to-date `main`, holding the lock:
 
-- the PR links, in merge order, and which are drafts and why
-- decisions the person should look at first
-- what is left open, and anything that blocks the next package in the plan
+1. `npm ci && npm run db:reset && npm run typecheck && npm run lint && npm test && npm run test:db`
+2. `npm run test:e2e`: all scenario tests together.
+3. The `code-review` skill on the phase's changes (`git diff <main before the phase>...origin/main`).
+4. Fix every e2e failure and every CRITICAL and IMPORTANT finding in one **phase fix PR** (`phase-<A|B|C|D>-fixes`), with the same checks, then merge it.
 
-Leave the worktrees in place: review fixes go there. Remove a worktree only after
-its PR is merged or closed:
+Report the results to the person: PRs merged, e2e results, findings fixed and
+left open.
 
-```bash
-git worktree remove "$WT_ROOT/p1-sign-in-1-db"
-```
+## 7. Rebases and fixes
 
-## Review fixes and stacked merges
+- **Review comments or phase fixes for an open PR:** fix in that worktree, commit, push.
+- **Main moved under you:** `git fetch origin && git rebase origin/main`, re-run the checks, `git push --force-with-lease`. A migration whose timestamp is now older than one already on `main` must be renamed to a newer timestamp.
+- **The PR you stacked on was merged:** `git rebase --onto origin/main <merged branch>`, `gh pr edit <n> --base main`, `git push --force-with-lease`.
 
-- **Review comments:** fix them in that unit's worktree, commit, push. Then update the branches stacked above it: `git rebase <fixed branch>` in each worktree, re-run the checks, and `git push --force-with-lease`. Note the rebase in a PR comment.
-- **After the person merges the bottom PR:** in the next unit's worktree run `git fetch origin && git rebase --onto origin/main <merged branch>`, then `gh pr edit <n> --base main` and `git push --force-with-lease`. Repeat up the stack.
-- **Main moved under you** (another package merged): rebase the bottom unit onto `origin/main`, then the rest of the stack, and re-run `db:reset` and the checks. A migration whose timestamp is now older than one already on `main` must be renamed to a newer timestamp.
+Remove a worktree once its PR is merged or closed: `git worktree remove "$WT_ROOT/p1-sign-in"`.
 
 ## Rules
 
-- Never merge or close a PR, never push to `main`, never delete a remote branch. The person reviews, merges and closes.
-- PRs target `main` unless the unit is stacked because it truly needs another unit's unmerged code.
+- Never push to `main` directly, never delete a remote branch other than a merged PR's, never merge a draft or a PR with failing checks.
 - Never commit `.env`, `data/`, `supabase/seed.sql`, screenshots or other scratch files. Check `git status` before every commit.
-- One unit, one worktree, one branch, one PR. Don't let unit 3's work leak into unit 1 to save time.
-- Logic and its tests ship in the same PR. The only test-only PRs are E2E units, created for the reasons in step 1.
+- One package, one worktree, one branch, one PR (plus early contract PRs).
+- Logic and its tests ship in the same PR.
 - A PR says what really happened. A skipped or failing check is reported, never left out.
+- No attribution or Co-Authored-By lines in commits or PR descriptions.
