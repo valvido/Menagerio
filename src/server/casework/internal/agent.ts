@@ -65,8 +65,9 @@ async function jobsOf(tx: Tx, caseIds: string[]): Promise<(AgentJob & { caseId: 
   if (!caseIds.length) return []
   return tx<(AgentJob & { caseId: string })[]>`
     select cj.case_id as "caseId", j.id, j.kind::text, j.title, j.scope::text, j.status::text, j.waiting_for::text as "waitingFor", j.urgency::text,
-           j.due_at as "dueAt", t.name as "handedTo", j.booked_for as "bookedFor"
+           j.due_at as "dueAt", t.name as "handedTo", h.name as "heldBy", d.name as "dispatchedTo", j.booked_for as "bookedFor"
     from case_jobs cj join jobs j on j.id = cj.job_id join people t on t.id = j.handed_to_id
+    left join people h on h.id = j.held_by_id left join people d on d.id = j.dispatched_to_id
     where cj.case_id = any(${caseIds}) order by j.created_at`
 }
 
@@ -201,7 +202,7 @@ async function channelHistory(tx: Tx, reservationId: string, before: Date | stri
 export async function openLockJob(tx: Tx, lockId: string): Promise<string | null> {
   const [row] = await tx<{ id: string }[]>`
     select j.id from jobs j
-    where j.status <> 'done'
+    where j.status not in ('done', 'cancelled')
       and exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_opened' and e.data ->> 'lockId' = ${lockId})
     order by j.created_at limit 1`
   return row?.id ?? null

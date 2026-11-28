@@ -11,6 +11,8 @@ export const at = (hhmm: string) => `2026-11-28T${hhmm}:00+01:00`
 
 export function aJob(fields: Partial<JobRow> = {}): JobRow {
   return {
+    cancelled_at: null,
+    cancel_reason: null,
     id: 'J-5130',
     kind: 'check',
     title: 'Change lock batteries (5%)',

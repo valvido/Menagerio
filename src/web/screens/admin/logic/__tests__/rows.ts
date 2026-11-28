@@ -31,6 +31,8 @@ export function aCase(fields: Partial<CaseRow> & Pick<CaseRow, 'id'>): CaseRow {
 
 export function aJob(fields: Partial<JobRow> & Pick<JobRow, 'id'>): JobRow {
   return {
+    cancelled_at: null,
+    cancel_reason: null,
     kind: 'repair',
     title: 'Heating technician',
     details: null,

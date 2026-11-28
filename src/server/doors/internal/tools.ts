@@ -157,7 +157,7 @@ const whereForGuest = (where: string) => {
 async function openBackupKeyJobs(tx: Tx, unitId: string) {
   return tx<{ id: string; case_ids: string[] }[]>`
     select j.id, coalesce(array(select cj.case_id from case_jobs cj where cj.job_id = j.id), '{}') as case_ids
-    from jobs j where j.status <> 'done'
+    from jobs j where j.status not in ('done', 'cancelled')
       and exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_opened' and e.data ->> 'backupKeyFor' = ${unitId})
     order by j.created_at`
 }

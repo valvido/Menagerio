@@ -72,8 +72,9 @@ export function CaseJobs({ jobs, people, teams, stay, now, canOpenJob, busy, onO
                   <Tag>{teamLabel(people.get(j.handed_to_id)?.name ?? j.handed_to_id)}</Tag>
                 </div>
                 <Text size="xs" tone="muted">
-                  {j.id} · {JOB_KIND[j.kind]} · due {clockTime(j.due_at)}
+                  {j.id} · {JOB_KIND[j.kind]} · {j.status === 'cancelled' ? `cancelled ${j.cancelled_at ? clockTime(j.cancelled_at) : ''}` : `due ${clockTime(j.due_at)}`}
                 </Text>
+                {j.status === 'cancelled' && j.cancel_reason && <Text size="sm" tone="sec">Cancelled: {j.cancel_reason}</Text>}
               </Panel>
             </li>
           )

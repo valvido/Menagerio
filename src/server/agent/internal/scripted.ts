@@ -191,7 +191,16 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
   if (WANTS_PERSON.test(text)) return handToPerson(context)
   const change = stayChange(context, text, tools)
   if (change) return change
-  if (CONFIRMS.test(text) && context.case) return [call('guestConfirmed'), reply(`That is good to hear, ${name}. Thank you for letting us know!`)]
+  if (CONFIRMS.test(text) && context.case) {
+    return [
+      call('guestConfirmed'),
+      // Work nobody has started and no company was sent for is no longer needed: the agent closes it itself.
+      ...context.jobs
+        .filter((j) => j.status === 'to_do' && !j.heldBy && !j.dispatchedTo)
+        .map((j) => call('updateJob', { jobId: j.id, change: 'close', report: 'The guest says it works again.' })),
+      reply(`That is good to hear, ${name}. Thank you for letting us know!`),
+    ]
+  }
   if (HEATING.test(text)) return heating(context, text)
   if (DOOR.test(text) && has(tools, 'unlockDoor')) return door(context, text)
   if (DOOR.test(text)) {
@@ -256,7 +265,7 @@ function dayOf(word: string, now: Date): string {
  */
 function partnerReport(context: AgentContext, trigger: Extract<AgentContext['trigger'], { kind: 'partner_report' }>): ToolCall[] {
   const job = context.jobs.find((j) => j.id === trigger.jobId)
-  if (!job || job.status === 'done' || job.bookedFor || (job.status === 'waiting' && job.waitingFor !== 'decision')) return []
+  if (!job || job.status === 'done' || job.status === 'cancelled' || job.bookedFor || (job.status === 'waiting' && job.waitingFor !== 'decision')) return []
   const now = new Date(context.now)
   const parts = trigger.text.split(/,?\s+\bor\b\s+/i)
   const options = parts.flatMap((part) => {
@@ -274,6 +283,18 @@ function partnerReport(context: AgentContext, trigger: Extract<AgentContext['tri
   return unique.length ? [call('offerDecision', { jobId: job.id, options: unique })] : []
 }
 
+/**
+ * A job ran past its due time, or nobody took it: a job nobody has started is
+ * raised to urgent (which texts the colleague on call at night), with the
+ * reason. A job that is waiting, held or already urgent is left as it is.
+ */
+function jobTimer(context: AgentContext, trigger: Extract<AgentContext['trigger'], { kind: 'job_timer' }>): ToolCall[] {
+  const job = context.jobs.find((j) => j.id === trigger.jobId)
+  if (!job || job.status !== 'to_do' || job.heldBy || job.urgency === 'urgent') return []
+  const reason = trigger.reason === 'not_taken' ? 'Nobody took it within 15 minutes' : 'It is overdue and nobody has started'
+  return [call('updateJob', { jobId: job.id, change: 'urgency', urgency: 'urgent', reason })]
+}
+
 export const scriptedModel: AgentModel = {
   name: 'scripted',
   async decide(context, tools) {
@@ -286,6 +307,8 @@ export const scriptedModel: AgentModel = {
         return trigger.guestLine ? [reply(trigger.guestLine)] : []
       case 'partner_report':
         return partnerReport(context, trigger)
+      case 'job_timer':
+        return jobTimer(context, trigger)
       case 'device':
         if (trigger.report !== 'battery_critical' || !context.stay) return []
         if (has(tools, 'changeLockBatteries')) return [call('changeLockBatteries')]

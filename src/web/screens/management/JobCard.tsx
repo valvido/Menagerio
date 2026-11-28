@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ButtonLink, Card, JobStatusPill, Mono, Text, UrgencyPill } from '../../ui'
+import { isClosed } from '../../../domain/jobs'
 import { placeOf, useManagement } from './data'
 import { overdue, type JobRow } from './logic/jobs'
 import { dueLabel } from './logic/time'
@@ -29,7 +30,7 @@ export function JobCard({ job, next, children }: { job: JobRow; next?: string; c
         {place.detail && ` · ${place.detail}`}
       </Text>
       <Text size="xs" tone="muted">
-        {cases.length ? `From case ${cases.join(', ')}` : 'No case linked'} · {job.status === 'done' ? 'done' : dueLabel(job.due_at, data.now)}
+        {cases.length ? `From case ${cases.join(', ')}` : 'No case linked'} · {isClosed(job.status) ? job.status : dueLabel(job.due_at, data.now)}
       </Text>
       {next && <Text size="sm">Next: {next}</Text>}
       <div className="mg-row-8 mg-wrap" style={{ marginTop: 6 }}>

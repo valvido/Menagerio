@@ -2,7 +2,7 @@
 // Words follow GLOSSARY.md: Job, Held by, Field route, Decision, Checked.
 import type { Tables } from '../../../../domain/db.types'
 import { decisionOptionsSchema, type Actor, type DecisionOption, type JobChange } from '../../../../domain/events'
-import { allowedChanges, isOverdue, type JobStage, type JobState } from '../../../../domain/jobs'
+import { allowedChanges, isClosed, isOverdue, type JobStage, type JobState } from '../../../../domain/jobs'
 
 export type JobRow = Tables<'jobs'>
 export type JobMemberRow = Tables<'job_members'>
@@ -55,7 +55,7 @@ export const overdue = (job: JobRow, now: Date) => isOverdue({ status: job.statu
 export function fieldRoute(jobs: readonly JobRow[], personId: string): { open: JobRow[]; done: JobRow[] } {
   const mine = jobs.filter((j) => j.held_by_id === personId)
   return {
-    open: mine.filter((j) => j.status !== 'done').sort(byDue),
+    open: mine.filter((j) => !isClosed(j.status)).sort(byDue),
     done: mine.filter((j) => j.status === 'done').sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id)),
   }
 }
@@ -80,7 +80,7 @@ export function teamBoard(
   jobs: readonly JobRow[],
   input: { teamId: string; me: string; colleagues: readonly { id: string; name: string }[] },
 ): TeamBoard {
-  const open = jobs.filter((j) => j.handed_to_id === input.teamId && j.status !== 'done').sort(byDue)
+  const open = jobs.filter((j) => j.handed_to_id === input.teamId && !isClosed(j.status)).sort(byDue)
   const colleagues = [...input.colleagues].sort((a, b) => Number(b.id === input.me) - Number(a.id === input.me) || a.name.localeCompare(b.name))
   const partnerIds = [...new Set(open.map((j) => j.dispatched_to_id).filter((id): id is string => id !== null))].sort()
   return {
@@ -128,7 +128,7 @@ const STAGE_ACTION: Record<JobStage, string> = {
  * job would be marked done (it is done once Property Management checked it).
  */
 export function nextStage(row: JobRow, allowed: ReadonlySet<ChangeKind>): { stage: JobStage; action: string } | null {
-  if (!allowed.has('stage') || row.status === 'done') return null
+  if (!allowed.has('stage') || isClosed(row.status)) return null
   const at = row.stage === null ? -1 : STAGES.indexOf(row.stage)
   const stage = STAGES[at + 1]
   if (!stage) return null
@@ -139,6 +139,7 @@ export function nextStage(row: JobRow, allowed: ReadonlySet<ChangeKind>): { stag
 /** What to do next on a job of the field route, in a few words. */
 export function nextLabel(row: JobRow, allowed: ReadonlySet<ChangeKind>): string {
   if (row.status === 'done') return 'Done'
+  if (row.status === 'cancelled') return 'Cancelled'
   if (row.waiting_for === 'decision') return 'Waiting for a decision'
   if (row.waiting_for === 'owner_consent') return 'Waiting for the owner’s consent'
   if (row.waiting_for) return `Waiting for ${row.waiting_for.replace('_', ' ')}`

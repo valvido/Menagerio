@@ -15,6 +15,7 @@ export {
   requestDone,
   sayToGuest,
   tool,
+  updateJobAsAgent,
   type AgentSession,
   type Tool,
   type ToolCtx,

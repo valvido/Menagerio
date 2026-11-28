@@ -1,5 +1,6 @@
 // Events from outside: smart locks, outside companies and building
 // management, and timers. Package 8 plays them from Arbio's situations.
+import { isClosed, type JobStatus } from '../../../domain/jobs/index.ts'
 import { berlinDate } from '../../../domain/time/index.ts'
 import { openLockJob, wakeAgent } from './agent.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
@@ -79,19 +80,38 @@ export async function partnerReported(ctx: Ctx<EventOf<'partner.reported'>>) {
   }
 }
 
-/** A due time or a wait ran out: an overdue job goes on the timeline. */
+/**
+ * A due time or a wait ran out. An overdue job, or an urgent or high job
+ * nobody took, goes on the timeline of the job and of each open case it
+ * serves, and wakes the agent for the first of those cases: it may raise the
+ * urgency, hand the job to another team or hand the case to a person.
+ */
 export async function timePassed(ctx: Ctx<EventOf<'time.passed'>>) {
   const { tx, event } = ctx
   if (event.jobId) {
-    const [job] = await tx<{ status: string; due_at: Date }[]>`select status, due_at from jobs where id = ${event.jobId}`
+    const [job] = await tx<{ status: JobStatus; due_at: Date; title: string }[]>`select status, due_at, title from jobs where id = ${event.jobId}`
     if (!job) return refuse('not_found', `no job ${event.jobId}`)
-    if (job.status === 'done' || (event.reason === 'due' && job.due_at > new Date(event.at))) return
-    await insertEvent(
-      tx,
-      { jobId: event.jobId, caseId: event.caseId ?? null, kind: event.reason === 'due' ? 'job_overdue' : 'wait_over', actor: actorRow(event.actor), visibility: 'internal', summary: event.reason === 'due' ? 'Overdue' : 'The wait is over' },
-      ctx.stamp(),
-    )
+    if (isClosed(job.status) || (event.reason === 'due' && job.due_at > new Date(event.at))) return
+    const kind = event.reason === 'due' ? 'job_overdue' : 'wait_over'
+    const summary = event.reason === 'due' ? 'Overdue' : 'Nobody took the job yet'
+    await insertEvent(tx, { jobId: event.jobId, caseId: event.caseId ?? null, kind, actor: actorRow(event.actor), visibility: 'internal', summary }, ctx.stamp())
     ctx.out.changedJob(event.jobId)
+    const cases = await tx<{ id: string; reservation_resource_id: string }[]>`
+      select c.id, c.reservation_resource_id from case_jobs cj join cases c on c.id = cj.case_id
+      where cj.job_id = ${event.jobId} and c.status <> 'resolved' order by c.id`
+    for (const kase of cases) {
+      if (kase.id === event.caseId) continue // its line is the one above
+      await insertEvent(tx, { caseId: kase.id, kind, actor: actorRow(event.actor), visibility: 'internal', summary: `${event.jobId} ${job.title}: ${summary}`, data: { jobId: event.jobId } }, ctx.stamp())
+      ctx.out.changedCase(kase.id)
+    }
+    // One decision per job, not one per case it serves: a building job would otherwise be escalated several times.
+    if (cases[0]) {
+      wakeAgent(ctx, {
+        trigger: { kind: 'job_timer', jobId: event.jobId, jobTitle: job.title, reason: event.reason === 'due' ? 'overdue' : 'not_taken' },
+        reservationId: cases[0].reservation_resource_id,
+        caseId: cases[0].id,
+      })
+    }
     return
   }
   if (!(await tx`select 1 from cases where id = ${event.caseId!}`).length) return refuse('not_found', `no case ${event.caseId}`)

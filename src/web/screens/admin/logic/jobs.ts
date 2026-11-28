@@ -1,19 +1,20 @@
 // Work by team: jobs grouped by the team they are handed to. Pure, no React.
 // Words follow GLOSSARY.md: Job status, Handed to, Held by, Scope.
 import type { Tables } from '../../../../domain/db.types'
+import { isClosed } from '../../../../domain/jobs'
 
 export type JobRow = Tables<'jobs'>
 export type JobScope = JobRow['scope']
 
-/** Overdue is not stored: a job past its due time that is not done. */
+/** Overdue is not stored: a job past its due time that is not done or cancelled. */
 export function isOverdue(job: Pick<JobRow, 'status' | 'due_at'>, now: Date): boolean {
-  return job.status !== 'done' && new Date(job.due_at) < now
+  return !isClosed(job.status) && new Date(job.due_at) < now
 }
 
 /** Which jobs the board shows. */
 export type BoardFilter = {
   scope: JobScope | 'all'
-  /** open: everything not done · overdue: only overdue · not_taken: open and held by nobody · all: done too */
+  /** open: everything not done or cancelled · overdue: only overdue · not_taken: open and held by nobody · all: done too */
   show: 'open' | 'overdue' | 'not_taken' | 'all'
 }
 
@@ -29,7 +30,7 @@ export type TeamColumn = {
   notTaken: number
 }
 
-const STATUS_ORDER: Record<JobRow['status'], number> = { to_do: 1, in_progress: 2, waiting: 3, done: 4 }
+const STATUS_ORDER: Record<JobRow['status'], number> = { to_do: 1, in_progress: 2, waiting: 3, done: 4, cancelled: 5 }
 
 function rank(job: JobRow, now: Date) {
   return isOverdue(job, now) ? 0 : STATUS_ORDER[job.status]
@@ -39,11 +40,11 @@ function passes(job: JobRow, filter: BoardFilter, now: Date) {
   if (filter.scope !== 'all' && job.scope !== filter.scope) return false
   switch (filter.show) {
     case 'open':
-      return job.status !== 'done'
+      return !isClosed(job.status)
     case 'overdue':
       return isOverdue(job, now)
     case 'not_taken':
-      return job.status !== 'done' && job.held_by_id === null
+      return !isClosed(job.status) && job.held_by_id === null
     case 'all':
       return true
   }
@@ -60,7 +61,7 @@ export function workByTeam(jobs: readonly JobRow[], filter: BoardFilter, now: Da
 
   return [...teams]
     .map(([teamId, all]) => {
-      const open = all.filter((j) => j.status !== 'done')
+      const open = all.filter((j) => !isClosed(j.status))
       return {
         teamId,
         jobs: all
@@ -77,6 +78,6 @@ export function workByTeam(jobs: readonly JobRow[], filter: BoardFilter, now: Da
 /** How many open jobs each scope has, for the filter chips. */
 export function openByScope(jobs: readonly JobRow[]): Record<JobScope, number> {
   const counts: Record<JobScope, number> = { reservation: 0, unit: 0, multi_unit: 0 }
-  for (const job of jobs) if (job.status !== 'done') counts[job.scope] += 1
+  for (const job of jobs) if (!isClosed(job.status)) counts[job.scope] += 1
   return counts
 }

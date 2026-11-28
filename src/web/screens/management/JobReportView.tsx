@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { JobChange } from '../../../domain/events'
-import type { JobStage } from '../../../domain/jobs'
+import { isClosed, type JobStage } from '../../../domain/jobs'
 import { Button, ButtonLink, Card, JobStatusPill, SegmentedToggle, Text, TextArea } from '../../ui'
 import type { Place } from './data'
 import { OUTCOMES, reportEffect, type ChangeKind, type JobRow, type Outcome, type ReportEffect } from './logic/jobs'
@@ -32,7 +32,7 @@ export function JobReportView({ job, place, allowed, dispatchedName, times, busy
   const [reported, setReported] = useState(false)
   const onSite = times.on_site
   const minutes = onSite && times.done ? Math.round((Date.parse(times.done) - Date.parse(onSite)) / 60_000) : null
-  const canReport = allowed.has('report') && job.status !== 'done' && !reported
+  const canReport = allowed.has('report') && !isClosed(job.status) && !reported
 
   return (
     <div className="mg-page">

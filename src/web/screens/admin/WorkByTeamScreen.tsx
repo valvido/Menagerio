@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isClosed } from '../../../domain/jobs'
 import { teamLabel } from '../../../domain/teams'
 import { Avatar, Card, Chip, Display, JobStatusPill, Mono, Panel, Scope, scopeLabel, SegmentedToggle, Text } from '../../ui'
 import { useAdmin, type AdminData } from './data'
@@ -115,7 +116,7 @@ function JobCard({ job, caseId, data }: { job: JobRow; caseId: string | undefine
           )}
         </Text>
         <Text size="sm" tone={overdue ? 'default' : 'muted'} style={overdue ? { fontWeight: 600 } : undefined}>
-          {job.status === 'done' ? 'done' : dueLabel(new Date(job.due_at), data.now)}
+          {isClosed(job.status) ? job.status : dueLabel(new Date(job.due_at), data.now)}
         </Text>
       </div>
     </Panel>

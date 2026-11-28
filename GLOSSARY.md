@@ -72,7 +72,7 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 | **Checked** | Property Management has checked a repair after the technician finished. Only then is the job done. |
 | **Urgency** | **Urgent**: at once. **High**: within 2 hours. **Medium**: the same working day. **Low**: within 24 hours. Sets the **due** time. |
 | **Case status** | **Needs you**, **in progress**, **waiting on guest**, **resolved**. |
-| **Job status** | **To do**, **in progress**, **waiting** (for a decision, the owner's consent, parts), **done**, **overdue**. A repair job: decision → dispatched to a technician, booked for a time → in progress → done once Property Management has **checked** it. Each change is recorded with a time. |
+| **Job status** | **To do**, **in progress**, **waiting** (for a decision, the owner's consent, parts), **done**, **cancelled** (no longer needed, with the reason), **overdue**. Done and cancelled jobs are **closed**. A repair job: decision → dispatched to a technician, booked for a time → in progress → done once Property Management has **checked** it. Each change is recorded with a time. |
 | **Done** (case) | The fix is confirmed and the guest has been told. A refund alone does not close a case. |
 | **Move** | The guest moves to another flat, for example after a double booking. Arbio's order of preference: same building first. |
 | **Compensation** | Money or credit for a problem. Guest Communication decides within set limits; above them Guest Experience approves. |

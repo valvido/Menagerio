@@ -82,6 +82,19 @@ export const jobChangeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('check') }), // Property Management checked the finished work
 ])
 
+/**
+ * One update the agent makes to a job (its updateJob tool, or a workflow's
+ * "update a ticket" step). Not an event: the agent acts inside casework.
+ */
+export const jobUpdateSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('handTo'), teamId: personId, reason: text.optional() }), // to another team
+  z.strictObject({ kind: z.literal('urgency'), urgency, reason: text.optional() }), // raise or lower; the due time follows
+  z.strictObject({ kind: z.literal('due'), dueAt: time, reason: text.optional() }), // move the due time
+  z.strictObject({ kind: z.literal('cancel'), reason: text }), // no longer needed
+  z.strictObject({ kind: z.literal('close'), report: text }), // the agent finished it itself
+  z.strictObject({ kind: z.literal('link'), caseId }), // serves one more case
+])
+
 const atLeastOne = (keys: string[]) => (value: Record<string, unknown>) => keys.some((key) => value[key] !== undefined)
 
 /**

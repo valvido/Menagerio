@@ -1,12 +1,12 @@
 // Job rules: when a job is due, who may change it how, and what each change
 // does. Pure: the web uses allowedChanges to show the right buttons, casework
 // uses applyChange to enforce the same rules. Words follow GLOSSARY.md.
-import type { Actor, DecisionOption, JobChange, Refusal } from '../events/index.ts'
+import type { Actor, DecisionOption, JobChange, JobUpdate, Refusal } from '../events/index.ts'
 import { atBerlin, berlinDate, whenForGuest } from '../time/index.ts'
 
 export type Urgency = 'urgent' | 'high' | 'medium' | 'low'
 export type JobKind = 'repair' | 'check' | 'cleaning' | 'bring_item'
-export type JobStatus = 'to_do' | 'in_progress' | 'waiting' | 'done'
+export type JobStatus = 'to_do' | 'in_progress' | 'waiting' | 'done' | 'cancelled'
 export type WaitingFor = 'decision' | 'owner_consent' | 'parts' | 'building_management'
 export type JobStage = 'accepted' | 'en_route' | 'on_site' | 'in_progress' | 'done'
 export type OwnerConsent = 'asked' | 'given' | 'refused'
@@ -50,6 +50,10 @@ export type JobPatch = Partial<{
   reportedAt: string
   checkedById: string
   checkedAt: string
+  urgency: Urgency
+  dueAt: string
+  cancelledAt: string
+  cancelReason: string
   addMember: string
 }>
 
@@ -95,7 +99,7 @@ export function offerDecision(
   options: DecisionOption[],
 ): { ok: true; patch: { status: 'waiting'; waitingFor: 'decision'; decisionOptions: DecisionOption[] }; line: JobLine } | { ok: false; refusal: Refusal } {
   const conflict = (reason: string) => ({ ok: false as const, refusal: { code: 'conflict' as const, reason } })
-  if (job.status === 'done') return conflict('the job is done')
+  if (isClosed(job.status)) return { ok: false, refusal: closedRefusal(job.status) }
   if (job.decision !== null || job.waitingFor === 'owner_consent') return conflict('the job is already decided')
   if (job.bookedFor !== null) return conflict('the job is already booked')
   return {
@@ -105,9 +109,17 @@ export function offerDecision(
   }
 }
 
-/** Overdue is not stored: a job that is not done after its due time. */
+/** Done or cancelled: nobody works on it any more, no timer runs for it, and its cases no longer wait for it. */
+export const isClosed = (status: JobStatus) => status === 'done' || status === 'cancelled'
+
+/** The job statuses that are closed, for queries (`status <> all(CLOSED_STATUSES)`). */
+export const CLOSED_STATUSES: readonly JobStatus[] = ['done', 'cancelled']
+
+/** Overdue is not stored: a job that is not closed after its due time. */
 export const isOverdue = (job: { status: JobStatus; dueAt: string }, now: Date) =>
-  job.status !== 'done' && new Date(job.dueAt) < now
+  !isClosed(job.status) && new Date(job.dueAt) < now
+
+const closedRefusal = (status: JobStatus): Refusal => ({ code: 'conflict', reason: status === 'done' ? 'the job is done' : 'the job is cancelled' })
 
 const refused = (code: Refusal['code'], reason: string): ChangeResult => ({ ok: false, refusal: { code, reason } })
 
@@ -124,7 +136,7 @@ const colleague = (actor: Actor): Who => (actor.kind === 'colleague' ? actor : n
 function mayChange(job: JobState, kind: JobChange['kind'], actor: Actor): Refusal | null {
   const who = colleague(actor)
   if (!who) return { code: 'not_allowed', reason: 'only a colleague changes a job' }
-  if (job.status === 'done') return { code: 'conflict', reason: 'the job is done' }
+  if (isClosed(job.status)) return closedRefusal(job.status)
   const holder = job.heldById === who.personId
   const inTeam = job.handedToId === who.teamId
   const notHolder = { code: 'not_allowed', reason: 'only the colleague who holds the job can do this' } as const
@@ -284,5 +296,71 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
         patch: { checkedById: me, checkedAt: at, status: 'done', waitingFor: null, stage: job.heldById ? 'done' : null },
         line: { kind: 'job_checked', summary: 'Checked by Property Management', guestLine: DONE_LINE[job.kind] },
       }
+  }
+}
+
+/** A job as the agent's updates see it: the job rules' view plus its urgency and due time. */
+export type AgentJobState = JobState & { urgency: Urgency; dueAt: string }
+
+const URGENCY_RANK: Record<Urgency, number> = { low: 0, medium: 1, high: 2, urgent: 3 }
+const because = (reason: string | undefined) => (reason ? `: ${reason}` : '')
+
+/**
+ * One update the agent (or a workflow step, as the agent) makes to a job, at
+ * `at` (ISO), or why not. A closed job (done or cancelled) is not changed.
+ *
+ * - handTo: to another team; nobody holds it then, the new team takes it.
+ * - urgency: raise or lower; the due time follows from the new urgency, from now.
+ * - due: move the due time, never into the past.
+ * - cancel: the work is no longer needed, with the reason.
+ * - close: work the agent finished itself (the guest fixed it with its help).
+ *   Not a job a colleague holds (they finish it), one an outside company was
+ *   dispatched to (done means checked), or one waiting for a decision or consent.
+ * - link: serve one more case; the job itself does not change (casework checks the case).
+ */
+export function updateByAgent(job: AgentJobState, update: JobUpdate, at: string): ChangeResult {
+  if (isClosed(job.status)) return { ok: false, refusal: closedRefusal(job.status) }
+  switch (update.kind) {
+    case 'handTo':
+      if (update.teamId === job.handedToId) return refused('conflict', 'the job is already handed to this team')
+      return {
+        ok: true,
+        patch: { handedToId: update.teamId, heldById: null, stage: null },
+        line: { kind: 'job_handed_to', summary: `Handed to another team${because(update.reason)}` },
+      }
+    case 'urgency': {
+      if (update.urgency === job.urgency) return refused('conflict', `the job is already ${job.urgency}`)
+      const raised = URGENCY_RANK[update.urgency] > URGENCY_RANK[job.urgency]
+      return {
+        ok: true,
+        patch: { urgency: update.urgency, dueAt: dueAt(update.urgency, new Date(at)).toISOString() },
+        line: { kind: 'job_urgency_changed', summary: `Urgency ${raised ? 'raised' : 'lowered'} to ${update.urgency} (was ${job.urgency})${because(update.reason)}` },
+      }
+    }
+    case 'due':
+      if (new Date(update.dueAt) <= new Date(at)) return refused('conflict', 'the new due time has passed already')
+      if (new Date(update.dueAt).getTime() === new Date(job.dueAt).getTime()) return refused('conflict', 'the job is due then already')
+      return {
+        ok: true,
+        patch: { dueAt: new Date(update.dueAt).toISOString() },
+        line: { kind: 'job_due_moved', summary: `Due time moved${because(update.reason)}` },
+      }
+    case 'cancel':
+      return {
+        ok: true,
+        patch: { status: 'cancelled', waitingFor: null, cancelledAt: at, cancelReason: update.reason },
+        line: { kind: 'job_cancelled', summary: `Cancelled: ${update.reason}` },
+      }
+    case 'close':
+      if (job.heldById) return refused('not_allowed', 'a colleague holds this job; they finish it')
+      if (job.dispatchedToId) return refused('conflict', 'a dispatched job is done once Property Management has checked it')
+      if (job.status === 'waiting') return refused('conflict', 'the job is waiting')
+      return {
+        ok: true,
+        patch: { status: 'done', waitingFor: null, outcome: 'fixed_on_site', report: update.report, reportedAt: at },
+        line: { kind: 'job_closed', summary: `Closed by the agent: ${update.report}` },
+      }
+    case 'link':
+      return { ok: true, patch: {}, line: { kind: 'job_linked', summary: `Linked to ${update.caseId}` } }
   }
 }
