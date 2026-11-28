@@ -21,12 +21,15 @@ try {
   // No .env: use the real environment.
 }
 
-/** The world handles each row once: Anna's 13:30 and 17:10 messages must not have been played into this database yet. */
+/**
+ * The world handles each row once: Anna's 17:10 message must not have been played into this database yet.
+ * Her 13:30 message may have been (the Live assist test in s01-heating plays until 14:06): then its move job is already waiting for Central Ops.
+ */
 async function requireUnplayed(rows: string[]) {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } })
   const { count, error } = await db.from('handled_events').select('id', { count: 'exact', head: true }).in('id', rows.map((r) => `world:${r}`))
   if (error) throw new Error(`checking for a fresh database failed: ${error.message}`)
-  if (count) throw new Error('Anna’s 13:30 and 17:10 messages were already played into this database. Run npm run db:reset first.')
+  if (count) throw new Error('Anna’s 17:10 message was already played into this database. Run npm run db:reset first.')
 }
 
 async function signedIn(browser: Browser, who: 'anna' | keyof typeof STAFF): Promise<Page> {
@@ -60,7 +63,7 @@ const option = (page: Page, label: RegExp) => page.getByRole('region', { name: /
 test.describe('2b. Another place to stay: a hotel for tonight, then move or money back', () => {
   test.describe.configure({ mode: 'serial' })
   test.beforeAll(async () => {
-    await requireUnplayed(['S01-1330-anna', 'S01-1710-anna'])
+    await requireUnplayed(['S01-1710-anna'])
   })
   test.afterAll(async ({ request }) => {
     await world.reset(request)
