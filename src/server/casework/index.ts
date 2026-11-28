@@ -7,7 +7,19 @@ import { handleEvent } from './internal/handle.ts'
 import { createStamps } from './internal/store.ts'
 import { CORE_TOOLS, type Tool } from './internal/tools.ts'
 
-export { ensureCase, note, tool, type AgentSession, type Tool, type ToolCtx } from './internal/tools.ts'
+export {
+  ensureCase,
+  handCaseToPerson,
+  note,
+  openJobAsAgent,
+  sayToGuest,
+  tool,
+  type AgentSession,
+  type Tool,
+  type ToolCtx,
+} from './internal/tools.ts'
+export { teamFor, type Stay } from './internal/stay.ts'
+export { insertEvent as addToTimeline, type ActorRow } from './internal/store.ts'
 
 export type Casework = {
   /**

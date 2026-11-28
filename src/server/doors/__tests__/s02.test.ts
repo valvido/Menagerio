@@ -1,0 +1,202 @@
+import { afterAll, describe, expect, it } from 'vitest'
+import { scriptedModel } from '../../agent/index.ts'
+import { createCasework, type Casework } from '../../casework/index.ts'
+import { DANIEL, event, PM_BERLIN, query, said, SOPHIE } from '../../casework/__tests__/fixtures.ts'
+import { fixedClock } from '../../clock/index.ts'
+import { memoryLockStore, simulatedLocks, type LockRecord, type SimulatedLocks } from '../../locks/index.ts'
+import { createPg, type Pg } from '../../postgres/index.ts'
+import { rolledBack } from '../../postgres/testing.ts'
+import { doorTools, REMOTE_OPENINGS_PER_STAY } from '../index.ts'
+
+// S02, a late arrival at the studio, through casework.handle with the
+// scripted agent and the door tools, against the local database (rolled back).
+// The locks are simulated in memory: Studio 11's smart lock and the two pin pads.
+
+const root = createPg()
+afterAll(() => root.end())
+
+const APARTMENT_LOCK = 'sml-a8eb8ee4c426'
+const GATE_LOCK = 'sml-66f47d830895'
+const MAREK = '17f8847be6bf83c9f64c669a'
+const STUDIO_11 = 'unt-04d1cfc2733a'
+const LOCKS: LockRecord[] = [
+  { lockId: APARTMENT_LOCK, name: 'Lindenhof 11', kind: 'smart_lock', online: true, battery: 9, lastSeenAt: null },
+  { lockId: GATE_LOCK, name: 'Lindenhof gate', kind: 'pinpad', online: true, battery: null, lastSeenAt: null },
+  { lockId: 'sml-32265bcdf9fd', name: 'Lindenhof front building door', kind: 'pinpad', online: true, battery: null, lastSeenAt: null },
+]
+const at = (time: string, day = '28') => `2026-11-${day}T${time}:00+01:00`
+const STUCK = 'The door of the apartment does not open. The keypad blinks red. I am standing in the staircase with my suitcase.'
+
+type World = { casework: Casework; pg: Pg; locks: SimulatedLocks }
+const s02 = (fn: (world: World) => Promise<void>) => () =>
+  rolledBack(root, async (pg) => {
+    const locks = simulatedLocks({ store: memoryLockStore(LOCKS), clock: fixedClock(at('18:30')) })
+    await fn({ casework: createCasework({ pg, model: scriptedModel, tools: doorTools({ locks }) }), pg, locks })
+  })
+
+const lockReport = (report: 'battery_critical' | 'unreachable', time: string) =>
+  event({ kind: 'system', source: 'lock' }, { type: 'device.reported', lockId: APARTMENT_LOCK, report }, at(time))
+
+/** The lock dies before Daniel arrives, as the world player plays it. */
+async function batteryDies({ casework, locks }: World) {
+  await locks.play(APARTMENT_LOCK, 'battery_critical')
+  const battery = await casework.handle(lockReport('battery_critical', '18:30'))
+  await locks.play(APARTMENT_LOCK, 'unreachable')
+  await casework.handle(lockReport('unreachable', '23:46'))
+  return battery
+}
+
+const timeline = (pg: Pg, caseId: string) =>
+  query<{ kind: string; data: Record<string, unknown> }>(pg, `select kind, data from events where case_id = $1 and visibility = 'internal' order by id`, [caseId])
+const jobsOfCase = (pg: Pg, caseId: string) =>
+  query<{ title: string; kind: string; handed_to_id: string; urgency: string; status: string }>(
+    pg,
+    `select j.title, j.kind, j.handed_to_id, j.urgency, j.status from case_jobs cj join jobs j on j.id = cj.job_id where cj.case_id = $1 order by j.created_at`,
+    [caseId],
+  )
+const smsTo = (pg: Pg, personId: string) => query<{ to_address: string; body: string }>(pg, `select to_address, body from notifications where to_person_id = $1 order by created_at`, [personId])
+
+describe('18:30, the lock reports battery critical', () => {
+  it(
+    'an urgent job to change the batteries, due when Daniel arrives, on Sophie\'s field route, and an SMS to her',
+    s02(async (world) => {
+      const { pg } = world
+      await world.locks.play(APARTMENT_LOCK, 'battery_critical')
+      const outcome = await world.casework.handle(lockReport('battery_critical', '18:30'))
+      expect({ replies: outcome.replies, cases: outcome.changed.cases, jobs: outcome.changed.jobs.length }).toEqual({ replies: [], cases: [], jobs: 1 })
+      const [job] = await query(pg, `select title, details, kind, unit_resource_id, handed_to_id, held_by_id, urgency, due_at, status from jobs where id = $1`, [outcome.changed.jobs[0]])
+      expect(job).toEqual({
+        title: 'Change lock batteries (5%) · Lindenhof Studio 11',
+        details: 'Lindenhof 11 reports battery critical. Guest Daniel Okafor arrives around 23:30: must be done before 23:30.',
+        kind: 'repair',
+        unit_resource_id: STUDIO_11,
+        handed_to_id: PM_BERLIN,
+        held_by_id: SOPHIE,
+        urgency: 'urgent',
+        due_at: new Date(at('23:30')),
+        status: 'to_do',
+      })
+      expect(await smsTo(pg, SOPHIE)).toEqual([
+        { to_address: '+491713920053', body: `Urgent: change the lock batteries (5%) in Lindenhof Studio 11 before 23:30, when the guest arrives. Job ${outcome.changed.jobs[0]}.` },
+      ])
+    }),
+  )
+
+  it(
+    'later reports of the same lock go on that job instead of opening another',
+    s02(async ({ pg, casework, locks }) => {
+      await locks.play(APARTMENT_LOCK, 'battery_critical')
+      const battery = await casework.handle(lockReport('battery_critical', '18:30'))
+      const count = async () =>
+        (
+          await query<{ jobs: number; reports: number }>(
+            pg,
+            `select (select count(*)::int from jobs where unit_resource_id = $1) as jobs,
+                    (select count(*)::int from events where job_id = $2 and kind = 'device_reported') as reports`,
+            [STUDIO_11, battery.changed.jobs[0]],
+          )
+        )[0]
+      const before = await count()
+      await locks.play(APARTMENT_LOCK, 'unreachable')
+      await casework.handle(lockReport('unreachable', '23:46'))
+      expect(await count()).toEqual({ jobs: before.jobs, reports: before.reports + 1 })
+    }),
+  )
+})
+
+describe('23:47, Daniel is stuck at the apartment door', () => {
+  it(
+    'the lock does not answer, so Daniel gets the key box code, a job brings the key back, and the night phone is told',
+    s02(async (world) => {
+      const { pg, casework } = world
+      await batteryDies(world)
+      const outcome = await casework.handle(said(DANIEL, STUCK, at('23:47')))
+      const caseId = outcome.changed.cases[0]
+
+      expect(outcome.replies.map((r) => r.text)).toEqual([
+        'I tried to open the apartment door remotely, but its lock does not answer.',
+        'The lock of your apartment door has no power, so please use the backup key. A key box is in the bike room of the courtyard (left side). The code of the key box is 2580. Take the key, open the door, and keep the key in the apartment: our team collects it. Tell me once you are inside.',
+      ])
+      expect((await query(pg, `select status from cases where id = $1`, [caseId]))[0]).toEqual({ status: 'in_progress' })
+      expect((await timeline(pg, caseId)).filter((e) => e.kind.startsWith('door') || e.kind.includes('key') || e.kind === 'night_phone_told')).toEqual([
+        { kind: 'door_unlock', data: { door: 'apartment_door', lockId: APARTMENT_LOCK, requestedBy: `guest:${DANIEL}`, result: 'unreachable' } },
+        { kind: 'backup_key_given', data: { door: 'apartment_door', conflictingCodes: ['1937'] } },
+        { kind: 'night_phone_told', data: {} },
+      ])
+      expect(await jobsOfCase(pg, caseId)).toEqual([
+        { title: 'Backup key must go back · Lindenhof Studio 11', kind: 'check', handed_to_id: PM_BERLIN, urgency: 'low', status: 'to_do' },
+      ])
+      expect((await smsTo(pg, MAREK)).map((s) => s.to_address)).toEqual(['+493023125192'])
+    }),
+  )
+
+  it(
+    '00:15, asked again which code, Daniel gets it again without a second job or SMS',
+    s02(async (world) => {
+      const { pg, casework } = world
+      await batteryDies(world)
+      const first = await casework.handle(said(DANIEL, STUCK, at('23:47')))
+      const again = await casework.handle(said(DANIEL, 'I found the box in the bike room. Which code?', at('00:15', '29')))
+      expect(again.replies.map((r) => r.text.includes('2580'))).toEqual([true])
+      expect({ jobs: (await jobsOfCase(pg, first.changed.cases[0])).length, sms: (await smsTo(pg, MAREK)).length }).toEqual({ jobs: 1, sms: 1 })
+    }),
+  )
+})
+
+describe('when the lock still answers', () => {
+  it(
+    'the agent opens the apartment door remotely and gives no backup key',
+    s02(async ({ pg, casework, locks }) => {
+      const outcome = await casework.handle(said(DANIEL, STUCK, at('22:30')))
+      const caseId = outcome.changed.cases[0]
+      expect(outcome.replies.map((r) => r.text)).toEqual(['I opened the apartment door for you remotely. Please push it open now, and tell me once you are inside.'])
+      expect({
+        jobs: await jobsOfCase(pg, caseId),
+        battery: (await locks.status(APARTMENT_LOCK))?.battery,
+        kinds: (await timeline(pg, caseId)).map((e) => e.kind).filter((k) => k !== 'case_opened' && k !== 'rule_followed'),
+      }).toEqual({ jobs: [], battery: 8, kinds: ['door_unlock', 'agent_tool_refused'] })
+    }),
+  )
+
+  it(
+    'the courtyard gate opens when that is the door Daniel names',
+    s02(async ({ pg, casework }) => {
+      const outcome = await casework.handle(said(DANIEL, 'The code does not work at the courtyard gate.', at('23:41')))
+      const [unlock] = (await timeline(pg, outcome.changed.cases[0])).filter((e) => e.kind === 'door_unlock')
+      expect(unlock.data).toMatchObject({ door: 'gate', lockId: GATE_LOCK, result: 'opened' })
+    }),
+  )
+
+  it(
+    `after ${REMOTE_OPENINGS_PER_STAY} remote openings in the stay, the next request goes to a person and the door stays shut`,
+    s02(async ({ pg, casework, locks }) => {
+      for (let i = 0; i < REMOTE_OPENINGS_PER_STAY; i++) await casework.handle(said(DANIEL, STUCK, at(`22:3${i}`)))
+      const outcome = await casework.handle(said(DANIEL, STUCK, at('22:40')))
+      const caseId = outcome.changed.cases[0]
+      const [kase] = await query(pg, `select status, needs_you_reason from cases where id = $1`, [caseId])
+      expect({
+        kase,
+        battery: (await locks.status(APARTMENT_LOCK))?.battery,
+        last: (await timeline(pg, caseId)).filter((e) => e.kind === 'door_unlock').at(-1)?.data,
+      }).toEqual({
+        kase: { status: 'needs_you', needs_you_reason: 'rule' },
+        battery: 9 - REMOTE_OPENINGS_PER_STAY,
+        last: { door: 'apartment_door', lockId: APARTMENT_LOCK, requestedBy: `guest:${DANIEL}`, result: 'refused', reason: 'limit_reached' },
+      })
+    }),
+  )
+
+  it(
+    'before check-in no door is opened and no key box code given: a person takes it',
+    s02(async ({ pg, casework, locks }) => {
+      const outcome = await casework.handle(said(DANIEL, STUCK, at('10:30')))
+      const caseId = outcome.changed.cases[0]
+      expect({
+        replies: outcome.replies.some((r) => r.text.includes('2580')),
+        needsYou: (await query(pg, `select needs_you_reason from cases where id = $1`, [caseId]))[0].needs_you_reason,
+        battery: (await locks.status(APARTMENT_LOCK))?.battery,
+        unlock: (await timeline(pg, caseId)).find((e) => e.kind === 'door_unlock')?.data.reason,
+      }).toEqual({ replies: false, needsYou: 'rule', battery: 9, unlock: 'before_check_in' })
+    }),
+  )
+})

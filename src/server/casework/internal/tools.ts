@@ -283,5 +283,20 @@ const guestConfirmed = tool({
   },
 })
 
+// For tools added from outside casework (package 8's door tools): the agent's
+// own ways to talk to the guest, hand to a person and open a job, so they stay
+// the same whichever tool uses them.
+
+/** Writes to the guest, or a draft for the colleague who holds the conversation. */
+export const sayToGuest = (ctx: ToolCtx, text: string) => reply.run(ctx, { text } as never)
+
+/** Hands the case to a person in Guest Communication (Needs you), with the handover note. */
+export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | 'agent_unsure' | 'rule'; note: string; draft?: string }) =>
+  handToPerson.run(ctx, args as never)
+
+/** Opens a job as the agent, for the cases given, and answers its id. */
+export const openJobAsAgent = (ctx: ToolCtx, input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown> }) =>
+  createJob(ctx, { ...input, actor: AGENT })
+
 /** The agent's own tools. Door tools come from package 8. */
 export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, handToPerson, proposeRule, guestConfirmed]
