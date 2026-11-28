@@ -54,14 +54,23 @@ export const CONTACT = /^(?:[^\s@]+@[^\s@]+\.[^\s@]+|\+?\d[\d\s()/-]{5,}\d)$/
 /** Three cases for a person per anonymous session per hour: enough for a real guest, not a flood. */
 export const HANDOVER_LIMITS: AttemptLimits = { maxFailures: 3, windowMs: 60 * 60_000 }
 
+/**
+ * Cases for a person from everyone not signed in, per hour. Anonymous sessions
+ * cost nothing, so the per-session limit alone would let one client flood Needs you.
+ */
+export const ALL_HANDOVER_LIMITS: AttemptLimits = { maxFailures: 30, windowMs: 60 * 60_000 }
+
 export function createHelpdesk(deps: {
   sessions: Pick<Sessions, 'signInGuest' | 'anonymousUserId' | 'diagnoseSignIn'>
   casework: Casework
   clock: Clock
   limits?: AttemptLimits
+  /** The limit over all anonymous sessions together. */
+  allLimits?: AttemptLimits
 }): Helpdesk {
   const { sessions, casework, clock } = deps
   const handovers = createAttemptLimiter(deps.limits ?? HANDOVER_LIMITS, clock)
+  const allHandovers = createAttemptLimiter(deps.allLimits ?? ALL_HANDOVER_LIMITS, clock)
 
   const event = (userId: string, input: HelpInput, body: Omit<Extract<CaseEvent, { type: 'help.requested' }>, 'id' | 'at' | 'actor' | 'type' | 'problem' | 'given'>): CaseEvent => ({
     // Per anonymous session, so one browser can never repeat (and so block) another's id.
@@ -91,7 +100,7 @@ export function createHelpdesk(deps: {
   async function toPerson(input: HelpInput): Promise<HelpResult> {
     const userId = await sessions.anonymousUserId(input.accessToken)
     if (!userId) return { ok: false, reason: 'invalid_session' }
-    const retryAfterMs = handovers.begin(userId)
+    const retryAfterMs = handovers.begin(userId) || allHandovers.begin('everyone')
     if (retryAfterMs > 0) return { ok: false, reason: 'too_many_attempts', retryAfterMs }
     const diagnosis = await sessions.diagnoseSignIn({ bookingCode: input.bookingCode, lastName: input.lastName })
     // Only the server's own check ever signs someone in: a match found here still goes to a person.

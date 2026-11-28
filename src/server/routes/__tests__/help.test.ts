@@ -35,11 +35,11 @@ const recording = (refuse = false): Casework => ({
   },
 })
 
-const build = (opts: { limits?: AttemptLimits; handovers?: AttemptLimits; refuse?: boolean } = {}) => {
+const build = (opts: { limits?: AttemptLimits; handovers?: AttemptLimits; allHandovers?: AttemptLimits; refuse?: boolean } = {}) => {
   handled = []
   const clock = fixedClock()
   const sessions = createSessions({ db: createServiceClient(), clock, limits: opts.limits })
-  app = new Hono().route('/', helpRoutes(createHelpdesk({ sessions, casework: recording(opts.refuse), clock, limits: opts.handovers })))
+  app = new Hono().route('/', helpRoutes(createHelpdesk({ sessions, casework: recording(opts.refuse), clock, limits: opts.handovers, allLimits: opts.allHandovers })))
 }
 
 let n = 0
@@ -121,6 +121,13 @@ describe('POST /help', () => {
 
   it('handing to a person is limited per session too', async () => {
     build({ handovers: { maxFailures: 2, windowMs: 60_000 } })
+    const statuses = []
+    for (let i = 0; i < 3; i++) statuses.push((await post({ contact: 'a@b.de' })).status)
+    expect(statuses).toEqual([200, 200, 429])
+  })
+
+  it('handing to a person is limited over all sessions together, so fresh anonymous sessions cannot flood Needs you', async () => {
+    build({ handovers: { maxFailures: 5, windowMs: 60_000 }, allHandovers: { maxFailures: 2, windowMs: 60_000 } })
     const statuses = []
     for (let i = 0; i < 3; i++) statuses.push((await post({ contact: 'a@b.de' })).status)
     expect(statuses).toEqual([200, 200, 429])
