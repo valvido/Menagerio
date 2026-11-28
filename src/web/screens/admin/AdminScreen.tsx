@@ -16,9 +16,13 @@ import { casesForDesk, overviewCounts } from './logic/cases'
 import { conversations, isLive } from './logic/conversations'
 import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
 import { openCaseCount } from './logic/tracker'
+import { movesFor } from '../moves/moves'
+import { MovesScreen } from './MovesScreen'
 import { OverviewScreen } from './OverviewScreen'
 import { PlaybookScreen } from './PlaybookScreen'
 import { WorkByTeamScreen } from './WorkByTeamScreen'
+import { WorkflowScreen } from './workflows/WorkflowScreen'
+import { WorkflowsScreen } from './workflows/WorkflowsScreen'
 import { world } from './worldApi'
 
 /**
@@ -28,7 +32,10 @@ import { world } from './worldApi'
  *   /admin/cases/all    Cases tracker: every case by stage, board or list
  *   /admin/cases/:id    One case: conversation, timeline, jobs
  *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
+ *   /admin/moves/:id?   Moves: Guest Experience sends the refunds guests said yes to (Central Ops decides in /central-ops/moves)
  *   /admin/work         Work by team
+ *   /admin/workflows    Workflows: the list, the agent's drafts to approve
+ *   /admin/workflows/:id One workflow: canvas and builder chat, versions, runs
  *   /admin/playbook     Playbook rules, learned rules to approve
  *   /admin/assist(/:id) Live assist: a call with a guest, the agent helping (package 15)
  *   /admin/demo         The demo control for the world player, only when the server has one (WORLD=on)
@@ -55,14 +62,16 @@ function AdminShell() {
 
   const nav: NavEntry[] = [
     { to: '/admin', label: 'Overview', icon: 'overview', end: true },
-    me.desk === 'guest_experience'
-      ? { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open, except: [TRACKER] }
-      : { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl', except: [TRACKER] },
+    me.desk === 'guest_communication'
+      ? { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl', except: [TRACKER] }
+      : { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open, except: [TRACKER] },
     { to: TRACKER, label: me.desk === 'guest_experience' ? 'All cases' : 'Cases', icon: 'cases', count: openCaseCount(data.cases) },
+    ...(me.desk === 'guest_experience' ? [{ to: '/admin/moves', label: 'Moves', icon: 'forward', count: movesFor(data.jobs, me.teamId).length } as const] : []),
     { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
     // The dot while a call rings or you are on one.
     { to: '/admin/assist', label: 'Live assist', icon: 'call', ...(callIsOn(data.calls, me.personId) ? { count: <span aria-label="Call on">●</span>, countTone: 'hl' as const } : {}) },
+    { to: '/admin/workflows', label: 'Workflows', icon: 'workflows' },
     { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
     ...(demo ? [{ to: '/admin/demo', label: 'Demo', icon: 'clock' } as const] : []),
   ]
@@ -89,7 +98,11 @@ function AdminShell() {
         <Route path="cases/:id" element={<CaseScreen />} />
         <Route path="conversations" element={<ConversationsScreen />} />
         <Route path="conversations/:reservationId" element={<ConversationsScreen />} />
+        <Route path="moves" element={<MovesScreen />} />
+        <Route path="moves/:jobId" element={<MovesScreen />} />
         <Route path="work" element={<WorkByTeamScreen />} />
+        <Route path="workflows" element={<WorkflowsScreen />} />
+        <Route path="workflows/:id" element={<WorkflowScreen />} />
         <Route path="playbook" element={<PlaybookScreen />} />
         <Route path="assist" element={<LiveAssistScreen />} />
         <Route path="assist/:id" element={<LiveAssistScreen />} />

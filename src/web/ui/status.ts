@@ -29,6 +29,7 @@ const WAITING_FOR: Record<JobWaitingFor, string> = {
   owner_consent: 'Waiting for owner',
   parts: 'Waiting for parts',
   building_management: 'Waiting for building management',
+  guest: 'Waiting for the guest',
 }
 
 const JOB: Record<JobStatus, PillLook> = {

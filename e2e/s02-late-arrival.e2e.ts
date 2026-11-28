@@ -43,9 +43,6 @@ async function danielWrites(page: Page, text: string) {
 
 test.describe('1. Late arrival, and the door won’t open', () => {
   test.describe.configure({ mode: 'serial' })
-  test.beforeAll(async () => {
-    await world.requireFresh('S02')
-  })
   test.afterAll(async ({ request }) => {
     await world.reset(request)
   })

@@ -68,3 +68,23 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 .ar .ui-choice { padding: 14px; display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
 .ar .ui-choice input { margin-top: 2px; }
 .ar .ui-choice-text { display: flex; flex-direction: column; gap: 4px; }
+
+/* The agent is writing (TypingBubble): three dots that rise in turn. */
+.ar .ui-typing { display: inline-flex; align-items: center; gap: 5px; padding-block: 14px; }
+.ar .ui-typing > span {
+  width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .4;
+  animation: ui-typing 1.2s ease-in-out infinite;
+}
+.ar .ui-typing > span:nth-child(2) { animation-delay: .15s; }
+.ar .ui-typing > span:nth-child(3) { animation-delay: .3s; }
+@keyframes ui-typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: .4; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ar .ui-typing > span { animation: none; opacity: .7; }
+}
+/* Workflow canvas: a node is a button; groups of controls are fieldsets. */
+.ar .ui-node { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.ar .ui-fieldgroup { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ar .ui-fieldgroup > legend { padding: 0; margin-bottom: 6px; }

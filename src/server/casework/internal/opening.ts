@@ -23,7 +23,8 @@ export function mostUrgent(values: unknown[]): Urgency | null {
 }
 
 /** Calls that put something on a case, so it must be open before they run. */
-const NEEDS_CASE = new Set(['openJob', 'followRule', 'handToPerson', 'followWorkflow'])
+// findAnotherPlace (moves.ts) also opens its own case ("Another place to stay") when the model did not.
+const NEEDS_CASE = new Set(['openJob', 'followRule', 'handToPerson', 'followWorkflow', 'findAnotherPlace'])
 
 /** What the guest sees as their request's title, by the words in a job, rule or message. */
 const TOPICS: [RegExp, string][] = [
@@ -37,6 +38,7 @@ const TOPICS: [RegExp, string][] = [
   [/(?<!\b(fridge|freezer|shower|oven|cupboard|wardrobe|closet|cabinet|balcony|bathroom|toilet) )\bdoor\b.{0,30}?\b(won'?t|doesn'?t|does not|will not|isn'?t|is not|can'?t|cannot) (open|unlock)\b/i, 'Getting in'],
   [/\b(clean\w*|dirty|linen|rubbish|trash)\b/i, 'Cleaning'],
   [/\b(noise|noisy|loud)\b/i, 'Noise'],
+  [/\b(hotel|another (apartment|flat|place)|money back|refund)\b/i, 'Another place to stay'],
 ]
 const topic = (text: string | undefined) => (text ? TOPICS.find(([words]) => words.test(text))?.[1] : undefined)
 

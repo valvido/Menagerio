@@ -52,9 +52,6 @@ async function heatingRequest(page: Page) {
 
 test.describe('2. The heating stops on a cold Saturday', () => {
   test.describe.configure({ mode: 'serial' })
-  test.beforeAll(async () => {
-    await world.requireFresh('S01')
-  })
   test.afterAll(async ({ request }) => {
     await world.reset(request)
   })

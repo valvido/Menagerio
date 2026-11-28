@@ -98,6 +98,27 @@ describe('a message on its way', () => {
   })
 
   it('the agent is thinking while a message is being handled, not once it is sent or failed', () => {
-    expect([agentThinking([pending('e1', 'a')]), agentThinking([pending('e1', 'a', 1, 'failed')]), agentThinking([pending('e1', 'a', 1, 'sent')]), agentThinking([])]).toEqual([true, false, false, false])
+    expect([agentThinking([], [pending('e1', 'a')]), agentThinking([], [pending('e1', 'a', 1, 'failed')]), agentThinking([], [pending('e1', 'a', 1, 'sent')]), agentThinking([], [])]).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it('the agent stops thinking once its answer is in the chat, while the request still runs', () => {
+    const asked = msg('m1', 'guest', STUCK, '2026-11-28T23:47:00+01:00')
+    const earlier = msg('m0', 'agent', 'Welcome to Berlin!', '2026-11-28T20:00:00+01:00')
+    const answer = msg('m2', 'agent', 'Let me open the door for you.', '2026-11-28T23:47:09+01:00')
+    const colleague = msg('m3', 'colleague', 'Marek here, calling you now.', '2026-11-28T23:47:09+01:00')
+    const internal = msg('m4', 'agent', 'Internal note', '2026-11-28T23:47:10+01:00', { visibility: 'internal' })
+    const sending = [pending('e1', STUCK)]
+    expect({
+      notArrivedYet: agentThinking([earlier], sending),
+      arrivedNoAnswer: agentThinking([earlier, asked], sending),
+      answered: agentThinking([earlier, asked, answer], sending),
+      colleagueAnswered: agentThinking([earlier, asked, colleague], sending),
+      onlyInternalSinceThen: agentThinking([earlier, asked, internal], sending),
+    }).toEqual({ notArrivedYet: true, arrivedNoAnswer: true, answered: false, colleagueAnswered: false, onlyInternalSinceThen: true })
   })
 })

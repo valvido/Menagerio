@@ -1,0 +1,76 @@
+/* Workflows: list, canvas, builder chat, step settings. Looks come from the ui kit (node, dotgrid, bubble); this is placement. */
+
+.ar .wf-grow { flex: 1; min-width: 0; }
+.ar .wf-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+
+/* List (Flow-Home) */
+.ar .wf-describe { padding: 18px; }
+.ar .wf-describe-form { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.ar .wf-describe-form .input { height: 52px; font-size: 17px; }
+.ar .wf-describe-form .field { min-width: 280px; }
+.ar .wf-list-col { gap: 10px; }
+.ar .wf-table { width: 100%; min-width: 820px; border-collapse: collapse; }
+.ar .wf-table th { text-align: left; font-weight: 400; padding: 12px 18px; border-bottom: 1px solid var(--divider); }
+.ar .wf-table td { padding: 14px 18px; vertical-align: middle; }
+.ar .wf-name { font-weight: 500; text-decoration: none; }
+.ar .wf-aside { max-width: 360px; gap: 10px; }
+.ar .wf-card { padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.ar .wf-house-rule { display: flex; gap: 10px; align-items: center; }
+.ar .wf-check { width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none; }
+
+/* One workflow (Flow-Build): the admin main column holds header, canvas and side. */
+.ar .ui-admin-main:has(.wf-screen) { padding: 0; }
+.ar .wf-screen { display: flex; flex-direction: column; min-height: 100dvh; }
+.ar .wf-head { padding: 18px 24px; border-bottom: 1px solid var(--divider); display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.ar .wf-head a { text-decoration: none; }
+.ar .wf-bar { padding: 10px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; border-bottom: 1px solid var(--divider); }
+.ar .wf-work { flex: 1; display: flex; flex-wrap: wrap; min-height: 0; }
+.ar .wf-canvas-col { flex: 999 1 520px; min-width: 0; position: relative; display: flex; }
+.ar .wf-canvas { flex: 1; min-height: 520px; overflow: auto; }
+.ar .wf-plane { position: relative; }
+.ar .wf-edges { position: absolute; inset: 0; pointer-events: none; }
+.ar .wf-edge { fill: none; stroke: var(--text-muted); stroke-width: 1.5; }
+.ar .wf-edge.dashed { stroke-dasharray: 5 4; }
+.ar .wf-edges marker path { fill: var(--text-muted); }
+.ar .wf-edge-label { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; fill: var(--text-muted); }
+.ar .wf-node-title { font-weight: 500; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar .wf-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar .wf-outcomes { font-family: var(--font-mono); text-transform: uppercase; font-size: 10px; }
+.ar .wf-node-touched { box-shadow: inset 0 0 0 1.5px rgba(221, 242, 153, .95), 0 0 24px 2px rgba(221, 242, 153, .6); }
+.ar .wf-node-issue:not(.sel):not(.wf-node-touched) { box-shadow: inset 0 0 0 1.5px var(--text-muted); outline: 1.5px dashed var(--text-muted); outline-offset: 3px; }
+.ar .wf-node-mark { position: absolute; top: 10px; right: 10px; height: 20px; font-size: 10px; padding: 0 6px; }
+.ar .wf-first { position: absolute; left: 32px; top: 176px; width: 248px; }
+
+.ar .wf-side-col { flex: 1 1 340px; max-width: 400px; border-left: 1px solid var(--divider); display: flex; flex-direction: column; }
+.ar .wf-side-col[hidden] { display: none; }
+.ar .wf-side-col > .wf-side { border-left: 0; max-width: none; }
+.ar .wf-back { align-self: flex-start; margin: 12px 0 0 14px; }
+.ar .wf-side { flex: 1 1 340px; max-width: 400px; border-left: 1px solid var(--divider); padding: 20px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.ar .wf-issues { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; border-radius: 14px; }
+.ar .wf-kv { padding: 10px 14px; display: flex; justify-content: space-between; border-radius: 14px; }
+.ar .wf-outcome-list { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; border-radius: 14px; }
+.ar .wf-limits { display: flex; flex-direction: column; gap: 10px; }
+.ar .wf-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+
+/* Builder chat */
+.ar .wf-chat { padding: 0; gap: 0; }
+.ar .wf-chat-head { padding: 16px 18px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--divider); }
+.ar .wf-chat-thread { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-height: 240px; }
+.ar .wf-chat-thread .bubble { max-width: 320px; }
+.ar .wf-proposal { padding: 14px; display: flex; flex-direction: column; gap: 8px; border-radius: 16px; }
+.ar .wf-chat-form { padding: 12px 14px 16px; border-top: 1px solid var(--divider); display: flex; gap: 8px; align-items: flex-end; }
+.ar .wf-chat-error { padding: 0 16px 8px; }
+
+/* Versions and runs (Flow-Run) */
+.ar .wf-history { padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 12px; max-width: 920px; }
+.ar .wf-version { padding: 16px; display: flex; flex-direction: column; gap: 8px; border-radius: 16px; }
+.ar .wf-changes { padding-top: 8px; }
+.ar .wf-try { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ar .wf-run { padding: 12px 18px; }
+.ar .wf-run-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; cursor: pointer; }
+.ar .wf-run-steps { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+@media (max-width: 700px) {
+  .ar .wf-side, .ar .wf-side-col { max-width: none; border-left: 0; border-top: 1px solid var(--divider); }
+}
+.ar .wf-issue-link { height: auto; min-height: 28px; white-space: normal; text-align: left; justify-content: flex-start; padding: 4px 0; }

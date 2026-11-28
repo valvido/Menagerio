@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { CaseEvent, CaseOutcome } from '../../../domain/events/index.ts'
 import { fixedClock, SNAPSHOT } from '../../clock/index.ts'
 import { memoryLockStore, simulatedLocks, type LockStatus } from '../../locks/index.ts'
-import { createWorld, type Condition, type WorldFacts, type WorldRow } from '../index.ts'
+import { createWorld, type Condition, type SeededDay, type WorldFacts, type WorldRow } from '../index.ts'
 
 // The world player with casework, the locks and the database's answers
 // standing in: what it sends, in which order, at which time.
 
 const STUDIO_11_LOCK = 'sml-a8eb8ee4c426'
 
-function setup(options: { holds?: Partial<Record<Condition, boolean>>; script?: WorldRow[]; withCase?: boolean } = {}) {
+function setup(options: { holds?: Partial<Record<Condition, boolean>>; script?: WorldRow[]; withCase?: boolean; day?: SeededDay; pause?: () => Promise<void> } = {}) {
   const clock = fixedClock(SNAPSHOT)
   const locks = simulatedLocks({
     store: memoryLockStore([
@@ -30,7 +30,7 @@ function setup(options: { holds?: Partial<Record<Condition, boolean>>; script?: 
     target: async () => (options.withCase === false ? { caseId: null, jobId: null } : { caseId: 'C-1', jobId: 'J-1' }),
     holds: async (condition) => options.holds?.[condition] ?? false,
   }
-  const world = createWorld({ casework, locks, clock, facts, ...(options.script ? { script: options.script } : {}) })
+  const world = createWorld({ casework, locks, clock, facts, ...(options.script ? { script: options.script } : {}), ...(options.day ? { day: options.day } : {}), ...(options.pause ? { pause: options.pause } : {}) })
   return { world, sent, clock, locks }
 }
 
@@ -149,4 +149,30 @@ it('reset: nothing played, the locks as they were, the clock back at the snapsho
     clock: clock.now(),
     lock: await locks.status(STUDIO_11_LOCK),
   }).toEqual({ played: 0, upcoming: 20, clock: SNAPSHOT, lock: expect.objectContaining({ reachable: true, battery: 9 }) })
+})
+
+it('reset puts the seeded day back last, so the seed has the last word on the locks', async () => {
+  const seen: (LockStatus | null)[] = []
+  let locks: ReturnType<typeof setup>['locks'] | null = null
+  const ready = setup({ day: { restore: async () => void seen.push(await locks!.status(STUDIO_11_LOCK)) } })
+  locks = ready.locks
+  await ready.world.playUntil(SAT_2346, { situation: 'S02' })
+  await ready.world.reset()
+  expect(seen.at(-1)).toEqual(expect.objectContaining({ reachable: true, battery: 9 }))
+})
+
+it('when the database cannot be reset, nothing is: the played events, the clock and the locks stay', async () => {
+  const { world, clock, locks } = setup({ day: { restore: async () => Promise.reject(new Error('no seed to return to')) } })
+  await world.playUntil(SAT_2346, { situation: 'S02' })
+  const before = { played: world.state().played.length, clock: clock.now(), lock: await locks.status(STUDIO_11_LOCK) }
+  await expect(world.reset()).rejects.toThrow('no seed to return to')
+  expect({ played: world.state().played.length, clock: clock.now(), lock: await locks.status(STUDIO_11_LOCK) }).toEqual(before)
+})
+
+it('playing several rows in one go pauses between them, never before the first, so Realtime keeps up', async () => {
+  const rowsDoneAtPause: number[] = []
+  let world: ReturnType<typeof setup>['world'] | null = null
+  world = setup({ pause: async () => void rowsDoneAtPause.push(world!.state().played.length) }).world
+  const played = await world.playUntil(SAT_2346, { situation: 'S02' })
+  expect(rowsDoneAtPause).toEqual(played.slice(1).map((_, i) => i + 1))
 })

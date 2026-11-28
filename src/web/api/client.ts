@@ -49,7 +49,9 @@ export type ApiDeps = {
 }
 
 const DEFAULT_RETRY_DELAYS_MS = [300, 1000]
-const DEFAULT_TIMEOUT_MS = 30_000
+// A guest message can take the agent several model rounds (a workflow), each up to 30 s on the server:
+// an attempt given up too early shows "Not sent" under a message the agent is still answering.
+const DEFAULT_TIMEOUT_MS = 120_000
 
 const reasonFor = (status: number): ApiErrorReason | 'retry' => {
   if (status === 400 || status === 422) return 'invalid'

@@ -14,6 +14,9 @@ export const useMessages = (reservationId: string) =>
 /** The guest-visible events on the guest's cases and their jobs (row-level security picks them), oldest first. */
 export const useGuestEvents = () => useLive('events', { filter: { visibility: 'guest' }, order: { column: 'occurred_at' } })
 
+/** The offers on the guest's requests (row-level security picks them), live. */
+export const useOffers = () => useLive('offers', { order: { column: 'created_at' } })
+
 async function loadRequests(): Promise<RequestRow[]> {
   const { data, error } = await supabase.rpc('guest_requests')
   if (error) throw new Error(error.message)

@@ -25,9 +25,9 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: WORLD_SCENARIOS },
     // Scenarios played by the world player move the server's one clock and world: they run after the
-    // others, one file at a time (workers: 1). No retries: the world handles each of its events once
-    // (event ids world:<row>), so a retry after a partial run cannot pass. They need a fresh
-    // npm run db:reset, and say so at the start (e2e/support/world.ts, world.requireFresh).
+    // others, one file at a time (workers: 1). Each test starts with the world's reset, which gives a
+    // clean day (data as seeded), so they need no npm run db:reset in between. No retries: a failure
+    // in a played day is a real one.
     {
       name: 'world',
       use: { ...devices['Desktop Chrome'] },

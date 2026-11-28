@@ -90,7 +90,15 @@ export function newPending(
   return { id, text: normal(text), state: 'sending', waitsFor: guestMessagesWith(messages, text) + onTheWay + 1, channel }
 }
 
-/** The agent is working on an answer while a message is on its way. */
-export function agentThinking(pending: readonly Pending[]): boolean {
-  return pending.some((p) => p.state === 'sending')
+/**
+ * The agent is working on an answer while a message is on its way, until its
+ * answer (or a colleague's) is in the chat. A workflow can keep the agent busy
+ * after its first answer; the guest already has what they asked for then.
+ */
+export function agentThinking(messages: readonly MessageRow[], pending: readonly Pending[]): boolean {
+  if (!pending.some((p) => p.state === 'sending')) return false
+  if (stillPending(messages, pending).some((p) => p.state === 'sending')) return true
+  const visible = messages.filter((m) => m.visibility === 'guest')
+  const newest = visible.reduce<MessageRow | null>((a, m) => (!a || Date.parse(m.created_at) >= Date.parse(a.created_at) ? m : a), null)
+  return newest?.author_kind === 'guest'
 }

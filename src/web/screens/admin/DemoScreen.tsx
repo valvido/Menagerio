@@ -121,7 +121,7 @@ export function DemoScreen() {
                 Reset to Saturday 10:00
               </Button>
               <Text size="xs" tone="muted">
-                Reset moves the clock back and the locks as they were. Cases and jobs stay: for a clean start run npm run db:reset.
+                Reset gives a clean day: cases, jobs, messages, the Playbook and the locks as seeded, the clock back at Saturday 10:00. Open screens show it once reloaded.
               </Text>
             </Card>
           </div>

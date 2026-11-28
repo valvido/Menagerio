@@ -7,6 +7,7 @@ import type { Ctx } from './context.ts'
 import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver } from './conversation.ts'
 import { helpRequested } from './help.ts'
 import { jobChanged, jobOpened, ownerAnswered, type OnJobUpdate } from './jobs.ts'
+import { guestAnswered } from './moves.ts'
 import { outcomeFor, Refused } from './outcome.ts'
 import type { Stamp } from './store.ts'
 import type { Tool } from './tools.ts'
@@ -65,6 +66,8 @@ function run(ctx: Ctx): Promise<void> {
   switch (event.type) {
     case 'guest.said':
       return guestSaid(as<typeof event>())
+    case 'guest.answered':
+      return guestAnswered(as<typeof event>())
     case 'staff.said':
       return staffSaid(as<typeof event>())
     case 'staff.tookOver':

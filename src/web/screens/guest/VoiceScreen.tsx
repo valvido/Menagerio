@@ -42,7 +42,7 @@ export function VoiceScreen({ messages, events, outbox, pending, voice }: Props)
   const endRef = useRef<HTMLDivElement>(null)
 
   const items = chatItems(messages.rows, events, pending)
-  const thinking = agentThinking(pending)
+  const thinking = agentThinking(messages.rows, pending)
   const orb = orbFor(call, thinking)
 
   // The latest copies for the mic's handlers, which outlive a render.

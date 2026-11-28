@@ -115,7 +115,7 @@ One sign-in page sends each role to its own app. Everything updates live.
   </tr>
   <tr>
     <td><b>Your stay.</b> Signed in with booking code and last name. The door code appears at check-in time, not before.</td>
-    <td><b>Chat.</b> The agent answers in seconds. System lines show what was really done.</td>
+    <td><b>Chat.</b> The agent answers in seconds; three dots show it is writing, and the header says so when it takes longer. System lines show what was really done.</td>
     <td><b>Voice.</b> The same conversation, spoken. Typing and a person are one tap away.</td>
     <td><b>Requests.</b> What is open and what is done, in the guest's words. Never internal notes.</td>
   </tr>
@@ -231,7 +231,7 @@ An agent that opens doors and changes bookings has to be safe by construction, n
 - **The model proposes, casework checks.** Arguments are parsed, unknown tools are refused, and every refusal is written to the case timeline. See [agent.ts](src/server/casework/internal/agent.ts).
 - **Consent before money.** A late check-out or extra nights are booked only when an earlier message offered exactly that time and price. An offer and an accept in the same decision book nothing.
 - **Nothing is locked while the model thinks.** The model runs between two transactions. The second one reads the case again, so a colleague who took over meanwhile gets a draft instead of the guest getting a reply.
-- **Every event is handled once.** Events are recorded by sender and id. A retry gets the stored outcome and changes nothing. See [handle.ts](src/server/casework/internal/handle.ts).
+- **Every event is handled once.** Events are recorded by sender and id. A retry gets the stored outcome and changes nothing; a retry that arrives while the agent still thinks waits for that answer, so the model is asked once. See [handle.ts](src/server/casework/internal/handle.ts).
 - **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 19 tables, and the access rules are checked by SQL tests.
 - **It never goes silent.** If Gemini fails or takes longer than 30 seconds, a scripted agent answers. While a case waits for a person, the agent keeps answering the guest.
 - **Guest sign-in is limited.** Five failed attempts in 15 minutes lock it, and a wrong code never says which field was wrong.
@@ -317,7 +317,7 @@ Everything goes through `/api`. Every call but `health`, `clock` and the schedul
 | `POST /api/help` | The *Can't get in?* chat, with an anonymous session: checks booking code and last name (signs the guest in on a match, same limit as sign-in), or with a phone or email hands the request to a person. Answers `signed_in` or `handed_to_person` |
 | `GET /api/stay` | The signed-in guest's own stay: dates, door codes from check-in time, wifi, check-in steps |
 | `POST /api/rules/:id/approve` · `/reject` | Guest Communication decides a learned Playbook rule |
-| `GET /api/world` · `POST /api/world/next` · `/play` · `/reset` | The world player, admin only, and only with `WORLD=on` |
+| `GET /api/world` · `POST /api/world/next` · `/play` · `/reset` | The world player, admin only, and only with `WORLD=on`. `/reset` returns the app's data to the seed |
 | `GET /api/autopilot` · `POST /api/autopilot/run` · `/stop` | The demo autopilot behind **Play a demo**: only on the local server with `WORLD=on`, and only from this machine |
 | `GET /api/voice-token` | A single-use pass for one Gradium socket, for a signed-in guest. Limited per reservation |
 | `GET /api/insights/overview` | The Overview's numbers from the event log, for admins |
@@ -440,7 +440,7 @@ The unit tests use the local database and roll back what they write. They expect
 | `DEMO_SMS_TO`, `VONAGE_REAL_RECIPIENTS` | Who really gets a text: every SMS to one demo number, or `true` for the people directory's numbers. Never with the data pack's numbers, which are invented |
 | `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler. Locally the server ticks the timers itself |
 | `CLOCK_FIXED_AT` | Optional. Freezes the server's clock, for example at the snapshot `2026-11-28T10:00:00+01:00` |
-| `WORLD` | Optional. `on` mounts the world player (`/api/world/*`, admin only) and, on the local server, the demo autopilot (**Play a demo** on the login page). Use it with `CLOCK_FIXED_AT`, never in production |
+| `WORLD` | Optional. `on` mounts the world player (`/api/world/*`, admin only) and, on the local server, the demo autopilot (**Play a demo** on the login page). Use it with `CLOCK_FIXED_AT`, never in production. Its `/reset` gives a clean day without `npm run db:reset`: cases, jobs, messages, events, notifications, workflow runs, the Playbook (rules, workflows), the locks and stay changes (late check-out, extension) go back to the seed (`private.reset_demo_day()`, which refuses on a database that was not seeded locally); Arbio's data and the sign-in accounts stay |
 
 Only variables that start with `VITE_` reach the browser.
 
@@ -469,7 +469,7 @@ Only variables that start with `VITE_` reach the browser.
 | `supabase start` says ports are in use | Another local Supabase project is running: `supabase stop --all` |
 | The server fails with `EADDRINUSE` | Another `npm run dev` is still running |
 | Types do not match the database | `npm run db:types` |
-| Unit tests fail after you used the app | They found your test conversations. `npm run db:reset` |
+| Unit tests fail after you used the app | They found your test conversations. `npm run db:reset`, or Reset on the Demo page when the server runs with `WORLD=on` |
 
 </details>
 

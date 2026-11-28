@@ -1,17 +1,24 @@
 import { Route, Routes } from 'react-router'
 import { signOut } from '../../session'
 import { Button, Display, DeskLayout, Text, type NavEntry } from '../../ui'
+import { MovesScreen } from './MovesScreen'
 
-const NAV: NavEntry[] = [{ to: '/central-ops', label: 'Calendar', icon: 'clock', end: true }]
+const NAV: NavEntry[] = [
+  { to: '/central-ops', label: 'Calendar', icon: 'clock', end: true },
+  { to: '/central-ops/moves', label: 'Moves', icon: 'forward' },
+]
 
 /**
  * The Central Ops app under /central-ops (COps-Calendar), for Felix and his
- * team. A placeholder until package 19 builds the calendar and relocations.
+ * team. Moves (/central-ops/moves): choose the one option a guest who must
+ * leave their flat is offered. The calendar is a placeholder until package 19.
  */
 export function CentralOpsScreen() {
   return (
     <DeskLayout nav={NAV} team="Central Ops">
       <Routes>
+        <Route path="moves" element={<MovesScreen />} />
+        <Route path="moves/:jobId" element={<MovesScreen />} />
         <Route
           index
           element={
