@@ -9,7 +9,7 @@ The Big Berlin Hack partner technologies Menagerio uses, what each one does for 
 | [Vonage](#vonage) | 2FA for staff sign-in; texts urgent jobs to Property Management on call | `src/server/dispatch/`, `src/server/second-factor/` | Built: SMS (#21), 2FA |
 | [Tavily](#tavily) | Looks things up on the web: appliance manuals, emergency services nearby | `src/server/lookup/` | Built (#21) |
 | [ClickHouse](#clickhouse) | Keeps every event for the numbers on the admin dashboard | `src/server/insights/` | Built (#21) |
-| [Aikido](#aikido) | Scans the repo for security problems | GitHub | Set up once |
+| [Aikido](#aikido) | Scans the repo for security problems | GitHub | No scan report in the repo yet |
 
 Every partner sits behind its own module, so the rest of the code never calls a vendor SDK directly. Each module has a fake for tests and for a demo without network: without a key the server uses the fake, and the e2e tests always do. `scripts/smoke-partners.ts`, run by hand, tries the real Tavily, Vonage and ClickHouse with the keys from `.env` and never prints them.
 
@@ -91,13 +91,13 @@ Postgres (Supabase) stays the record of what is true now; ClickHouse holds the h
 
 ## Aikido
 
-**Security scanning.** Aikido is connected to the GitHub repo and checks every push for leaked secrets, vulnerable dependencies and risky code. We fix what it finds before submitting.
+**Security scanning.** Aikido checks a connected GitHub repo on every push for leaked secrets, vulnerable dependencies and risky code. No scan report is in this repository yet, so we do not count it as in use. Checked by hand on 29 Nov: no key in any commit of any branch, and `npm audit --omit=dev` finds 0 vulnerabilities.
 
 It backs up what the code already does:
 
 - Secret keys only on the server; only `VITE_` variables reach the browser.
 - Row-level security on every table; guests only ever see their own guest-visible rows.
-- Property Management only sees its own city's jobs. (2FA for staff sign-in is not built yet.)
+- Colleagues type an SMS code after the password (`STAFF_2FA=on`); Property Management only sees its own city's jobs.
 
 - Setup: sign in at [aikido.dev](https://www.aikido.dev) with GitHub and connect the repo
 - Side challenge: Most Secure Build

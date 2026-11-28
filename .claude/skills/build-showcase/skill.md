@@ -119,6 +119,24 @@ UX side, from watching real people use it:
 - Fix the platform that broke on stage: for LBQ it was iOS video, canvas painting and the TV power button.
 - Remove hints and shots that only exist to explain the demo to yourself.
 Gate: a stranger opens the repo and, without scrolling twice, knows what it is, sees it working and sees one real result.
+## Who Did What
+A judge or a reviewer wants to know who built which part, and a team forgets it faster than it forgets the code. Write it down while it is still true, and let git carry the proof.
+While building:
+- Each person commits and opens pull requests under their own name and GitHub handle. One name per person: fix `git config user.name` and `user.email` on day one, so `git shortlog` does not split one person into three.
+- The pull request says who built it and who reviewed it. A pairing session names both. Work done with an AI assistant is still that person's pull request: say which assistant, once, in the README, not in every commit.
+- Work that leaves no commit (the pitch, the video, partner accounts, the deploy, user tests) goes into the pull request description or the README as it happens. Git will never show it.
+In the README, the Team section is a table, not a list of names:
+| Who | What they built |
+|---|---|
+| Name · handle | The parts they own, named as a reader sees them (the voice call, the event log), not as file paths |
+Rules for that table:
+- Every cell can be checked. Before writing it, read `git shortlog -sn --no-merges` and `git log --no-merges --author=<name> --format=%s`, and name only what those show, plus the no-commit work the person confirms.
+- Name areas, never percentages or commit counts. Squash merges, generated files and seed data make the numbers lie.
+- Shared work is named as shared. Nobody is left with "helped" or "support".
+- Link the merged pull requests and give the `git shortlog` command, so the reader can check it without asking.
+- Each person reads their own row before it merges. It is their name on it.
+On every pull request: if the PR adds an area nobody is credited for yet, add it to its author's row in the same PR.
+Gate: a stranger can name what each person built, and each row holds up against `git log --author`.
 ## Commit Rhythm
 One commit carries the feature, its docs and its image together. The message names the thing built, never the activity.
 ```
@@ -135,6 +153,7 @@ Not: `update docs`, `fixes`, `final`, `wip`, `polish readme`.
 4. Every partner technology has a row, an artifact and a proof.
 5. The caveat and the known limits are written down, not hidden.
 6. Handles and licenses credited: people, data sources, generated assets, trademarks.
+7. The Team table says who built what, each person has read their own row, and it matches `git log --author` (see Who Did What).
 ## Pitfalls
 1. **Documentation at the end.** Produces a README describing an older UI, with the reasoning gone. Write per feature.
 2. **Gray boxes and lorem ipsum.** It reads as unfinished and it is the first thing a judge sees.
