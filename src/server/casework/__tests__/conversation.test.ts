@@ -164,6 +164,18 @@ describe('a guest writes', () => {
   )
 
   it(
+    'each new guest message while the case waits for a person leaves one open draft, the latest, not a pile of them',
+    scenario(async (casework, pg) => {
+      const caseId = await annaOpens(casework)
+      await needsYou(pg, caseId)
+      await casework.handle(said(ANNA, 'Hello?'))
+      await casework.handle(said(ANNA, 'Our son has a runny nose now. Can you book us a hotel for tonight?'))
+      const drafts = await query<{ draft_status: string }>(pg, `select draft_status::text from messages where case_id = $1 and draft_status is not null order by created_at`, [caseId])
+      expect(drafts.map((d) => d.draft_status)).toEqual(['dismissed', 'open'])
+    }),
+  )
+
+  it(
     'a message after the case was resolved opens a new case',
     scenario(async (casework) => {
       const caseId = await annaOpens(casework)
