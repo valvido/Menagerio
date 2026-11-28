@@ -3,7 +3,8 @@
 // over at the top and the conversation beside it. Takes props and reaches no
 // module, so it can be rendered alone.
 import type { ReactNode } from 'react'
-import { Bubble, Button, Card, Display, Icon, Mono, Orb, Pill, SysLine, Text } from '../../ui'
+import { brainNodeUrl } from '../../../domain/playbook'
+import { Bubble, Button, ButtonLink, Card, Display, Icon, Mono, Orb, Pill, SysLine, Text } from '../../ui'
 import type { Stay } from './data'
 import type { AgentStep } from './logic/agentLive'
 import { stepTime } from './logic/agentLive'
@@ -98,6 +99,16 @@ export function AgentLiveView(props: AgentLiveViewProps) {
                         <Text size="xs" tone="muted">
                           {step.detail}
                         </Text>
+                      )}
+                      {step.citations && step.citations.length > 0 && (
+                        <span className="adm-row-8 adm-wrap" role="group" aria-label="Playbook sources used">
+                          {step.citations.map((src) => (
+                            <ButtonLink key={src.id} size="sm" variant="ghost" to={brainNodeUrl(src.id)}>
+                              {src.title}
+                              {src.needsChecking ? ' · check' : ''}
+                            </ButtonLink>
+                          ))}
+                        </span>
                       )}
                     </span>
                   </li>

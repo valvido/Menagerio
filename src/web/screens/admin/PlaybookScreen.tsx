@@ -47,7 +47,7 @@ export function PlaybookScreen() {
   const [category, setCategory] = useState<Category>('all')
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('rule')
-  const initialPlace = params.get('place')
+  const initialSelect = params.get('node') ?? params.get('place')
   const view: View = VIEWS.find((v) => v.value === params.get('view'))?.value ?? 'rules'
   const { brain, loading: brainLoading, error: brainError } = useBrain(rules.rows, now)
   const [busy, setBusy] = useState(false)
@@ -89,7 +89,7 @@ export function PlaybookScreen() {
       ) : view !== 'rules' ? (
         brain ? (
           view === 'brain' ? (
-            <BrainView key={initialPlace ?? 'all'} brain={brain} initialSelect={initialPlace} />
+            <BrainView key={initialSelect ?? 'all'} brain={brain} initialSelect={initialSelect} />
           ) : (
             <OntologyView brain={brain} />
           )

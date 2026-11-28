@@ -7,10 +7,11 @@
 //   3. apply takes the locks again, looks at the case as it is now (a
 //      colleague may have taken over meanwhile) and runs each checked call.
 import { whyOff } from '../../../domain/agents/index.ts'
+import type { PlaybookCitation } from '../../../domain/playbook/index.ts'
 import type { Outcome } from '../../../domain/workflows/index.ts'
 import type { AgentContext, AgentJob, ToolCall, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
-import type { Ctx } from './context.ts'
+import { AGENT, type Ctx } from './context.ts'
 import { loadControls } from './control.ts'
 import { whenOff } from './supervision.ts'
 import { refreshCase } from './jobs.ts'
@@ -69,6 +70,9 @@ export type AgentDecision = {
   timedOut?: boolean
   /** Agent control kept the model from deciding: why (paused on the case, all off, this agent off). */
   off?: string
+  /** Playbook Brain entries handed to the model for this decision, recorded as clickable citations. */
+  citations?: PlaybookCitation[]
+  knowledgeTopic?: string | null
 }
 
 /** What agent control needs to know about a wake (src/domain/agents whyOff). */
@@ -321,6 +325,24 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
     const planned =
       !kase && wake.trigger.kind === 'guest_message' ? await withCaseOpening(tx, proposed, wake.trigger.text, CORE_TOOL_NAMES) : proposed
     await runCalls(toolCtx, planned.map((p) => p.call), decision.tools ?? ctx.agent.tools, planned.map((p) => p.fetched))
+  }
+  if (!off && session.kase && calls.length > 0 && decision.citations?.length) {
+    const shown = decision.citations.slice(0, 3).map((c) => c.title).join(', ')
+    const extra = decision.citations.length > 3 ? ` +${decision.citations.length - 3}` : ''
+    const topic = decision.knowledgeTopic ? ` (${decision.knowledgeTopic})` : ''
+    await insertEvent(
+      tx,
+      {
+        caseId: session.kase.id,
+        kind: 'knowledge_used',
+        actor: AGENT,
+        visibility: 'internal',
+        summary: `Checked Playbook Brain${topic}: ${shown}${extra}`,
+        data: { topic: decision.knowledgeTopic ?? null, sources: decision.citations },
+      },
+      ctx.stamp(),
+    )
+    ctx.out.changedCase(session.kase.id)
   }
   if (wake.signInTrouble) {
     const flagged = await ensureCase(toolCtx)

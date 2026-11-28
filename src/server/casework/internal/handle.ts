@@ -2,6 +2,7 @@ import { actorKey, type CaseEvent, type CaseOutcome } from '../../../domain/even
 import type { AgentModel } from '../../agent/index.ts'
 import { retryOnDeadlock, type Pg } from '../../postgres/index.ts'
 import { offeredTools, whyOff } from '../../../domain/agents/index.ts'
+import { citationsFromKnowledge } from '../../../domain/playbook/index.ts'
 import { apply, fetchFor, prepare, wakeAgent, wakingOf, type AgentDecision, type AgentWake } from './agent.ts'
 import { loadControls } from './control.ts'
 import { planStep, runWaitingFor, type WorkflowChoice } from './runtime.ts'
@@ -61,6 +62,8 @@ async function decide(pg: Pg, agent: Agent, wake: AgentWake, at: Date): Promise<
   if (off) return { wake, calls: [], partnerIds: prepared.partnerIds, off }
   const allowed = offeredTools(agent.tools, controls)
   if (wake.run?.do === 'resume') return { wake, calls: [], partnerIds: prepared.partnerIds }
+  const citations = citationsFromKnowledge(prepared.context.knowledge)
+  const cited = citations.length ? { citations, knowledgeTopic: prepared.context.knowledge?.topic ?? null } : {}
   if (wake.run) {
     const plan = await pg.transaction((tx) => planStep(tx, wake, allowed))
     // The run moved on meanwhile: a guest message it was to check goes to the agent as usual.
@@ -68,7 +71,7 @@ async function decide(pg: Pg, agent: Agent, wake: AgentWake, at: Date): Promise<
     const context = { ...prepared.context, step: plan.step }
     const answer = await Promise.race([agent.model.decide(context, plan.tools, { level: plan.level, timeoutMs: plan.timeoutMs }), timeout(plan.timeoutMs)])
     if (answer === 'timed_out') return { wake, calls: [], partnerIds: prepared.partnerIds, tools: plan.tools, timedOut: true }
-    return { wake, calls: answer, partnerIds: prepared.partnerIds, tools: plan.tools, fetched: await fetchFor(plan.tools, answer, context) }
+    return { wake, calls: answer, partnerIds: prepared.partnerIds, tools: plan.tools, fetched: await fetchFor(plan.tools, answer, context), ...cited }
   }
   // followWorkflow is offered only when there is a workflow to follow.
   const tools = prepared.context.workflows?.length ? allowed : allowed.filter((t) => t.name !== 'followWorkflow')
@@ -76,7 +79,7 @@ async function decide(pg: Pg, agent: Agent, wake: AgentWake, at: Date): Promise<
   const level = controls.case?.level
   const calls = level ? await agent.model.decide(prepared.context, tools, { level }) : await agent.model.decide(prepared.context, tools)
   // Tools that reach outside (a web search) do so here, still with nothing locked.
-  return { wake, calls, partnerIds: prepared.partnerIds, tools, fetched: await fetchFor(tools, calls, prepared.context) }
+  return { wake, calls, partnerIds: prepared.partnerIds, tools, fetched: await fetchFor(tools, calls, prepared.context), ...cited }
 }
 
 function run(ctx: Ctx): Promise<void> {

@@ -2,7 +2,8 @@
 // the guest, the conversation and timeline, the handover note, and the
 // composer. Takes props and reaches no module, so it can be rendered alone.
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Avatar, Bubble, Button, Card, CaseStatusPill, Display, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
+import { brainNodeUrl } from '../../../domain/playbook'
+import { Avatar, Bubble, Button, ButtonLink, Card, CaseStatusPill, Display, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
 import type { Stay } from './data'
 import { languageLine, languageName } from './logic/calls'
 import type { CaseActions } from './logic/caseActions'
@@ -126,10 +127,22 @@ export function CaseView(props: CaseViewProps) {
 function TimelineEntry({ item, english, language }: { item: TimelineItem; english: string | undefined; language: string | null }) {
   if (item.type === 'event') {
     return (
-      <SysLine>
-        {clockTime(item.at)} · {item.summary}
-        {item.internal ? ' · internal' : ''}
-      </SysLine>
+      <div className="adm-stack-4">
+        <SysLine>
+          {clockTime(item.at)} · {item.summary}
+          {item.internal ? ' · internal' : ''}
+        </SysLine>
+        {item.citations && item.citations.length > 0 && (
+          <div className="adm-row-8 adm-wrap" role="group" aria-label="Playbook sources used" style={{ justifyContent: 'center' }}>
+            {item.citations.map((src) => (
+              <ButtonLink key={src.id} size="sm" variant="ghost" to={brainNodeUrl(src.id)}>
+                {src.title}
+                {src.needsChecking ? ' · check' : ''}
+              </ButtonLink>
+            ))}
+          </div>
+        )}
+      </div>
     )
   }
   const ours = item.from !== 'guest'

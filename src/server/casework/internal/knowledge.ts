@@ -44,7 +44,7 @@ export async function knowledgeFor(tx: Tx, unitId: string, texts: string[]): Pro
   return {
     about: brief.layers.map((l) => l.label).join(' · '),
     topic: topic ? TOPICS[topic].label : null,
-    checkFirst: brief.watchOut.map((f) => ({ what: f.title, why: clip(f.why) })),
+    checkFirst: brief.watchOut.map((f) => ({ what: f.title, why: clip(f.why), nodeIds: f.nodeIds })),
     announcements: brief.notices.map((n) => ({
       id: n.id,
       title: n.label,

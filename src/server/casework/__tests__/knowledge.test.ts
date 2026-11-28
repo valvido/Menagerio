@@ -34,11 +34,13 @@ it('S09: the agent is told the router note is out of date, and is given the repa
   expect({
     topic: knowledge.topic,
     checkFirst: knowledge.checkFirst.map((c) => c.what),
+    hasCheckNodeIds: knowledge.checkFirst.every((c) => c.nodeIds.length > 0),
     repair: knowledge.facts.find((f) => f.title.startsWith('Replace the router'))?.text.includes('FRITZ!Box'),
     oldNote: knowledge.facts.find((f) => f.title === 'Kanalblick 1.2 internet')?.needsChecking,
   }).toEqual({
     topic: 'Internet',
     checkFirst: ['Two wifi network names for Kanalblick Work and Stay', '"Kanalblick 1.2 internet" may be out of date'],
+    hasCheckNodeIds: true,
     repair: true,
     oldNote: true,
   })

@@ -5,12 +5,13 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ThemeProvider } from '../../../ui'
 import { CaseView, type CaseViewProps } from '../CaseView'
 import { caseActions } from '../logic/caseActions'
 import { caseTimeline } from '../logic/timeline'
-import { aCase, aMessage, AYLIN, LENA } from '../logic/__tests__/rows'
+import { aCase, aMessage, anEvent, AYLIN, LENA } from '../logic/__tests__/rows'
 
 const NEEDS_YOU = aCase({ id: 'C-2040', title: 'Heating off, baby on site', status: 'needs_you', needs_you_reason: 'guest_asked', handover_note: 'Reset failed twice.' })
 const GUEST = aMessage({ id: 'm1', created_at: '2026-11-28T17:00:00+01:00', body: 'Please can a real person help?' })
@@ -157,5 +158,47 @@ describe('a case', () => {
     expect(within(thread).getByText(/^Guest · translated · /)).toBeInTheDocument()
     expect(within(thread).getByText('In English: can a real person help?')).toBeInTheDocument()
     expect(within(thread).getByText(GUEST.body)).toHaveAttribute('lang', 'it')
+  })
+
+  it('renders clickable Playbook Brain citation links on knowledge_used timeline entries', () => {
+    const used = anEvent({
+      id: 42,
+      case_id: MINE.id,
+      occurred_at: '2026-11-28T17:02:00+01:00',
+      kind: 'knowledge_used',
+      summary: 'Checked Playbook Brain (Internet): Kanalblick 1.2 internet',
+      data: {
+        topic: 'Internet',
+        sources: [{ id: 'knowledge:kb-wifi', title: 'Kanalblick 1.2 internet', kind: 'Knowledge entry', needsChecking: true }],
+      },
+    })
+    render(
+      <MemoryRouter>
+        <ThemeProvider storage={null}>
+          <CaseView
+            c={MINE}
+            stay={undefined}
+            holderName={null}
+            myName="Aylin Demir"
+            actions={caseActions(MINE, ME)}
+            timeline={caseTimeline([GUEST], [used])}
+            draft={null}
+            guestLanguage={null}
+            translations={new Map()}
+            busy={false}
+            error={null}
+            onTakeOver={() => {}}
+            onHandBack={() => {}}
+            onSendDraft={() => {}}
+            onDismissDraft={() => {}}
+            onReply={() => {}}
+            onCallGuest={() => {}}
+            onChangeDraft={async () => null}
+          />
+        </ThemeProvider>
+      </MemoryRouter>,
+    )
+    const link = screen.getByRole('link', { name: 'Kanalblick 1.2 internet · check' })
+    expect(link).toHaveAttribute('href', '/admin/playbook?view=brain&node=knowledge%3Akb-wifi')
   })
 })
