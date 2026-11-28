@@ -6,8 +6,8 @@ import { world } from './support/world.ts'
 // off, and Anna asks for another place to stay. Based on S01 13:30 ("book us a
 // hotel for tonight") and 17:10 ("move to another apartment or money back").
 // The world player plays Anna's messages into the real server (scripted
-// agent); Anna uses the guest app, Felix (Central Ops) and Priya (Guest
-// Experience) the admin dashboard's Moves desk, Marek follows the case.
+// agent); Anna uses the guest app, Felix the Central Ops app's Moves desk, Priya
+// (Guest Experience) the admin dashboard's, Marek follows the case.
 // Runs against the local Supabase after npm run db:reset. It moves the
 // server's clock, so it runs in the world project, one file at a time.
 
@@ -42,7 +42,7 @@ async function signedIn(browser: Browser, who: 'anna' | keyof typeof STAFF): Pro
     await page.getByLabel('Work email').fill(`${STAFF[who]}@arbio.example`)
     await page.getByLabel('Password').fill(PASSWORD)
     await page.getByRole('button', { name: /Sign in/ }).click()
-    await expect(page).toHaveURL(/\/admin$/)
+    await expect(page).toHaveURL(who === 'felix' ? /\/central-ops$/ : /\/admin$/)
   }
   return page
 }
@@ -82,7 +82,7 @@ test.describe('2b. Another place to stay: a hotel for tonight, then move or mone
 
     const felix = await signedIn(browser, 'felix')
     await test.step('Felix, Central Ops, offers the hotel up to the cap', async () => {
-      await felix.goto('/admin/moves')
+      await felix.goto('/central-ops/moves')
       const hotel = option(felix, /^Hotel nearby for 1 night/)
       await expect(hotel).toContainText('150 €')
       await hotel.getByRole('button', { name: 'Offer this to the guest' }).click()
@@ -103,7 +103,7 @@ test.describe('2b. Another place to stay: a hotel for tonight, then move or mone
 
     await test.step('17:10 Anna wants to move or get money back; Felix offers Lindenhof Balcony 21, free from Sunday, and Anna says no', async () => {
       await world.playUntil(request, '17:10', 'S01')
-      await felix.goto('/admin/moves')
+      await felix.goto('/central-ops/moves')
       await option(felix, /^Move to Lindenhof Balcony 21/).getByRole('button', { name: 'Offer this to the guest' }).click()
       await annasRequest(anna)
       await anna.getByRole('region', { name: 'Move to Lindenhof Balcony 21' }).getByRole('button', { name: 'No, thank you' }).click()

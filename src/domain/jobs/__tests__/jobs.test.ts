@@ -334,7 +334,7 @@ describe("the flat's owner chooses in writing (S01: the boiler in Loft 31)", () 
 describe('a move job: Central Ops chooses, the guest answers', () => {
   const CENTRAL_OPS = 'd615bfffe2e77d0a4438ee2d'
   const FELIX = 'b98583a0916569eacd8924b7'
-  const felix: Actor = { kind: 'colleague', personId: FELIX, teamId: CENTRAL_OPS, role: 'admin' }
+  const felix: Actor = { kind: 'colleague', personId: FELIX, teamId: CENTRAL_OPS, role: 'central_ops' }
   const hotel = {
     id: 'hotel',
     label: 'Hotel nearby for 1 night, up to 150 € a night',

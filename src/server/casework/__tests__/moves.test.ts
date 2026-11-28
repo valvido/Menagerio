@@ -20,7 +20,7 @@ const FELIX = 'b98583a0916569eacd8924b7'
 const BALCONY_21 = 'unt-6afae923ccc8'
 const MOVE_BALCONY = `move-${BALCONY_21}`
 const DANIEL = 'rsv-198d6c3f0eda'
-const felix: Actor = { kind: 'colleague', personId: FELIX, teamId: CENTRAL_OPS, role: 'admin' }
+const felix: Actor = { kind: 'colleague', personId: FELIX, teamId: CENTRAL_OPS, role: 'central_ops' }
 const at = (time: string) => `2026-11-28T${time}:00+01:00`
 const one = async <T>(pg: Pg, sql: string, params: unknown[] = []) => (await query<T>(pg, sql, params))[0]
 

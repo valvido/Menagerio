@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { moveActions, movesFor, optionStates, type OfferRow } from '../moves'
-import { aJob } from './rows'
+import { aJob } from '../../admin/logic/__tests__/rows'
 
 const CENTRAL_OPS = 'd615bfffe2e77d0a4438ee2d'
 const FELIX = 'b98583a0916569eacd8924b7'
-const felix = { personId: FELIX, teamId: CENTRAL_OPS }
+const felix = { personId: FELIX, teamId: CENTRAL_OPS, role: 'central_ops' as const }
 
 const offer = (kind: 'hotel' | 'refund') => ({
   kind,
@@ -72,6 +72,6 @@ describe('the Moves desk', () => {
   it('once the guest said yes, the colleague who offered it marks it done; another team cannot offer', () => {
     const accepted = moveJob({ id: 'J-1', status: 'in_progress', waiting_for: null, decision: 'hotel', held_by_id: FELIX, stage: 'accepted' })
     expect(moveActions(accepted, felix, []).canMarkDone).toBe(true)
-    expect(moveActions(moveJob({ id: 'J-1' }), { personId: 'x', teamId: 'other-team' }, []).canOffer('available')).toBe(false)
+    expect(moveActions(moveJob({ id: 'J-1' }), { personId: 'x', teamId: 'other-team', role: 'admin' as const }, []).canOffer('available')).toBe(false)
   })
 })

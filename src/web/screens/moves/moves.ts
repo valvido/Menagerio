@@ -1,9 +1,10 @@
 // The Moves desk: Central Ops' move jobs and Guest Experience's refunds, with
 // each option and where it stands with the guest. Pure: no React, no I/O.
-import type { Tables } from '../../../../domain/db.types'
-import { decisionOptionsSchema, type Actor, type DecisionOption } from '../../../../domain/events'
-import { allowedChanges, type JobState } from '../../../../domain/jobs'
-import type { JobRow } from './jobs'
+import type { Tables } from '../../../domain/db.types'
+import { decisionOptionsSchema, type Actor, type DecisionOption } from '../../../domain/events'
+import { allowedChanges, type JobState } from '../../../domain/jobs'
+
+export type JobRow = Tables<'jobs'>
 
 export type OfferRow = Tables<'offers'>
 
@@ -66,8 +67,8 @@ const asState = (job: JobRow): JobState => ({
  * (choose), take it, and mark it done once the guest said yes. An option the
  * guest declined, or any option while they have one to answer, is not offered.
  */
-export function moveActions(job: JobRow, me: { personId: string; teamId: string }, offers: readonly OfferRow[]) {
-  const actor: Actor = { kind: 'colleague', personId: me.personId, teamId: me.teamId, role: 'admin' }
+export function moveActions(job: JobRow, me: { personId: string; teamId: string; role: 'admin' | 'central_ops' }, offers: readonly OfferRow[]) {
+  const actor: Actor = { kind: 'colleague', personId: me.personId, teamId: me.teamId, role: me.role }
   const allowed = new Set(allowedChanges(asState(job), actor))
   const waitingForGuest = openOfferOf(job, offers) !== null
   return {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
-import { hasMovesDesk, teamLabel } from '../../../domain/teams'
+import { teamLabel } from '../../../domain/teams'
 import { signOut } from '../../session'
 import { AdminLayout, Button, Text, type NavEntry } from '../../ui'
 import './admin.css'
@@ -14,7 +14,7 @@ import { useAdmin } from './data'
 import { casesForDesk, overviewCounts } from './logic/cases'
 import { conversations, isLive } from './logic/conversations'
 import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
-import { movesFor } from './logic/moves'
+import { movesFor } from '../moves/moves'
 import { MovesScreen } from './MovesScreen'
 import { OverviewScreen } from './OverviewScreen'
 import { PlaybookScreen } from './PlaybookScreen'
@@ -27,7 +27,7 @@ import { world } from './worldApi'
  *   /admin/cases        Cases, with the queue on the left
  *   /admin/cases/:id    One case: conversation, timeline, jobs
  *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
- *   /admin/moves/:id?   Moves: Central Ops chooses the guest's one option; Guest Experience sends accepted refunds
+ *   /admin/moves/:id?   Moves: Guest Experience sends the refunds guests said yes to (Central Ops decides in /central-ops/moves)
  *   /admin/work         Work by team
  *   /admin/playbook     Playbook rules, learned rules to approve
  *   /admin/assist(/:id) Live assist: a call with a guest, the agent helping (package 15)
@@ -56,7 +56,7 @@ function AdminShell() {
     me.desk === 'guest_communication'
       ? { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl' }
       : { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open },
-    ...(hasMovesDesk(me.desk) ? [{ to: '/admin/moves', label: 'Moves', icon: 'forward', count: movesFor(data.jobs, me.teamId).length } as const] : []),
+    ...(me.desk === 'guest_experience' ? [{ to: '/admin/moves', label: 'Moves', icon: 'forward', count: movesFor(data.jobs, me.teamId).length } as const] : []),
     { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
     // The dot while a call rings or you are on one.

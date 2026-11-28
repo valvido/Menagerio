@@ -160,7 +160,7 @@ The heating is still off. At 13:30 Anna writes that their son has a runny nose a
 ### What Menagerio does
 
 1. **The agent asks Central Ops for another place.** It opens a **move job** for Central Ops with options prepared in code, never by the model: the best free flat in Arbio's order (same building, then the same address, then the city; it must fit everyone; never a flat another guest holds or one in a building with an open problem), a hotel nearby up to 150 € a night, and cancelling the nights with a refund of the nightly rate (never more than was paid). It tells Anna honestly what happens next and promises nothing.
-2. **Central Ops offers one option.** Felix, on *Moves*, offers the hotel for tonight. Anna reads it on her request: what it is, any downgrade said plainly, and by when to answer (one hour). While she has an offer to answer, nothing else can be offered.
+2. **Central Ops offers one option.** Felix, on *Moves* in the Central Ops app, offers the hotel for tonight. Anna reads it on her request: what it is, any downgrade said plainly, and by when to answer (one hour). While she has an offer to answer, nothing else can be offered.
 3. **Anna says yes.** Central Ops books it and marks it done; Anna reads "Your hotel is booked."
 4. **The rest of the stay.** At 17:10 the agent opens a second move job for the nights not covered yet (Sunday to Tuesday). Felix offers Lindenhof Balcony 21; Anna says no. The move cannot be offered again. Felix offers cancelling the two nights with 236 € back; Anna says yes, and the job goes to Guest Experience. Priya sends the refund, and Anna is told.
 5. **No answer is not a yes.** An offer not answered in time runs out: nothing is booked or cancelled, the job goes back to Central Ops, and the case goes to *Needs you* so a person contacts the guest.
@@ -184,7 +184,7 @@ The heating is still off. At 13:30 Anna writes that their son has a runny nose a
 Linking an unverified contact to a reservation once a colleague has verified them by phone, and a voice call from the sign-in page.
 =======
 | Anna | guest app, her request | We are looking for another place; one option at a time with Yes, I accept and No, thank you; what happened after each answer. Never costs to Arbio or internal notes. |
-| Felix | admin dashboard, Moves | The move jobs for Central Ops: guest, stay, why, each option with its cost, what the guest would read and where it stands (offered, yes, no, no answer). |
+| Felix | Central Ops app, Moves (`/central-ops/moves`) | The move jobs for Central Ops: guest, stay, why, each option with its cost, what the guest would read and where it stands (offered, yes, no, no answer). |
 | Priya | admin dashboard, Moves | The refunds guests said yes to; she takes one and marks it sent. |
 | Marek | admin dashboard, the case | Every offer made and every answer on the case timeline. |
 
