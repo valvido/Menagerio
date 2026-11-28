@@ -33,3 +33,14 @@ it('the agent sees the channel messages before the app, oldest first, written by
       ['guest', ANY_NEWS.slice(0, 30)],
     ])
   }))
+
+// Door and key box codes reach a guest only through the door tools, which check
+// who may open which door and when. The check-in message on the channel carries
+// Anna's personal code (446749): the agent must not see it.
+it("the agent never sees door codes from the channel's check-in message", () =>
+  rolledBack(root, async (pg) => {
+    let seen: AgentContext['messages'] = []
+    const recording: AgentModel = { name: 'recording', decide: async (context) => ((seen = context.messages), []) }
+    await createCasework({ pg, model: recording }).handle(said(ANNA, ANY_NEWS, '2026-11-28T10:20:00+01:00'))
+    expect(seen.filter((m) => m.text.includes('446749'))).toEqual([])
+  }))

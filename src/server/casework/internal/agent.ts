@@ -135,23 +135,38 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date): Promise<{ con
 
 const CHANNEL_MESSAGES = 10
 
+/** Arbio's booking and check-in templates: they carry the door and key box codes and nothing about a case. */
+const CHECK_IN_TEMPLATES = 'Arbio (automatic message)'
+
+/**
+ * Door and key box codes reach a guest only through the door tools, which
+ * check who may open which door and when, so the agent never sees one: a run
+ * of four or more digits in Arbio's messages (e.g. "4471#", "code 8852") is
+ * hidden. Digits that belong to a date, time or price stay.
+ */
+const hideCodes = (text: string) => text.replace(/(?<![\d\-:/]|\d[.,])\d{4,}#?(?![\d\-:/]|[.,]\d)/g, '[code]')
+
 /**
  * What the guest and Arbio wrote on the booking channel before this app
  * (data pack: conversations), oldest first: the last few messages before
  * `before`. S01: Anna wrote at 07:48 that their son is two years old.
  */
 async function channelHistory(tx: Tx, reservationId: string, before: Date | string): Promise<AgentContext['messages']> {
-  const rows = await tx<{ incoming: boolean; automatic: boolean; sent_by: string | null; body: string; at: Date }[]>`
-    select (m ->> 'isIncoming')::boolean as incoming, coalesce((m ->> 'isAutomation')::boolean, false) as automatic,
+  const rows = await tx<{ incoming: boolean; automatic: boolean; sent_by: string | null; body: string | null; at: Date }[]>`
+    select coalesce((m ->> 'isIncoming')::boolean, false) as incoming, coalesce((m ->> 'isAutomation')::boolean, false) as automatic,
            m ->> 'sentBy' as sent_by, m ->> 'body' as body, (m ->> 'date')::timestamptz as at
     from conversations c, jsonb_array_elements(c.doc -> 'messages') m
     where c.reservation_resource_id = ${reservationId} and (m ->> 'date')::timestamptz < ${new Date(before)}
+      and m ->> 'sentBy' is distinct from ${CHECK_IN_TEMPLATES}
     order by (m ->> 'date')::timestamptz desc limit ${CHANNEL_MESSAGES}`
-  return rows.reverse().map((r) => ({
-    from: r.incoming ? 'guest' : r.automatic || r.sent_by === 'Auto-reply' ? 'system' : 'colleague',
-    text: r.body.slice(0, 1000),
-    at: r.at.toISOString(),
-  }))
+  return rows.reverse().map((r) => {
+    const text = (r.body ?? '').slice(0, 1000)
+    return {
+      from: r.incoming ? 'guest' : r.automatic || r.sent_by === 'Auto-reply' ? 'system' : 'colleague',
+      text: r.incoming ? text : hideCodes(text),
+      at: r.at.toISOString(),
+    }
+  })
 }
 
 /** An open job opened for this lock's report, if any. */
