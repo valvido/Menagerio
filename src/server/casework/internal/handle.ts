@@ -3,7 +3,7 @@ import type { Pg } from '../../postgres/index.ts'
 import type { Ctx } from './context.ts'
 import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver, type Answer } from './conversation.ts'
 import { outcomeFor, Refused, refusedOutcome } from './outcome.ts'
-import { stamps } from './store.ts'
+import type { Stamp } from './store.ts'
 
 type Handler = (ctx: Ctx) => Promise<void>
 
@@ -35,7 +35,12 @@ function handlerFor(event: CaseEvent, answer: Answer): Handler | null {
  * and changes nothing. A refusal rolls back what the handler wrote and is
  * stored as the outcome, so a retry is refused the same way.
  */
-export async function handleEvent(pg: Pg, event: CaseEvent, answer: Answer): Promise<CaseOutcome> {
+export async function handleEvent(
+  pg: Pg,
+  event: CaseEvent,
+  deps: { answer: Answer; stamps: (at: string) => Stamp },
+): Promise<CaseOutcome> {
+  const { answer } = deps
   const handler = handlerFor(event, answer)
   if (!handler) return refusedOutcome(event.id, { code: 'conflict', reason: `${event.type} is not handled yet` })
   const actor = actorKey(event.actor)
@@ -53,7 +58,7 @@ export async function handleEvent(pg: Pg, event: CaseEvent, answer: Answer): Pro
     const out = outcomeFor(event.id)
     let outcome: CaseOutcome
     try {
-      await tx.savepoint((sp) => handler({ tx: sp, event, out, stamp: stamps(event.at) }))
+      await tx.savepoint((sp) => handler({ tx: sp, event, out, stamp: deps.stamps(event.at) }))
       outcome = out.build()
     } catch (error) {
       if (!(error instanceof Refused)) throw error

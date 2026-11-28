@@ -6,7 +6,7 @@ import { createAttemptLimiter, type AttemptLimits } from './internal/attempts.ts
 import { findGuestReservation, NOT_CURRENT_STATES } from './internal/match.ts'
 
 export { actorFromClaims, type TokenClaims } from './internal/actor.ts'
-export { findGuestReservation, type ReservationForSignIn } from './internal/match.ts'
+export { findGuestReservation, NOT_CURRENT_STATES, type ReservationForSignIn } from './internal/match.ts'
 export type { AttemptLimits } from './internal/attempts.ts'
 
 export type GuestSignInInput = {

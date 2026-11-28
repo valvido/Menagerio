@@ -93,6 +93,21 @@ describe('a guest writes', () => {
   )
 
   it(
+    'messages keep their order when events carry the same time, as under a frozen clock',
+    scenario(async (casework, pg) => {
+      const at = '2026-11-28T10:00:00+01:00'
+      const caseId = (await casework.handle(said(ANNA, 'The heating is off.', at))).changed.cases[0]
+      await casework.handle(said(ANNA, 'Any news?', at))
+      expect((await messagesOf(pg, caseId)).map((m) => m.body)).toEqual([
+        'The heating is off.',
+        expect.any(String),
+        'Any news?',
+        expect.any(String),
+      ])
+    }),
+  )
+
+  it(
     'the same event sent twice is handled once and answers the stored outcome',
     scenario(async (casework, pg) => {
       const e = said(ANNA, 'The heating is off.')

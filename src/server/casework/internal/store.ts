@@ -1,6 +1,7 @@
 // The rows casework reads and writes, in one place. Every function takes the
 // event's transaction.
 import type { Tx } from '../../postgres/index.ts'
+import { NOT_CURRENT_STATES } from '../../sessions/index.ts'
 
 export type ActorRow = { kind: 'guest' | 'agent' | 'colleague' | 'partner' | 'system'; personId?: string }
 
@@ -13,12 +14,26 @@ export type CaseRow = {
   handover_note: string | null
 }
 
-/** One event's clock: each row it writes is a millisecond after the one before, so threads keep their order. */
-export function stamps(at: string) {
-  let next = new Date(at).getTime()
-  return () => new Date(next++)
+/** The time for the next row an event writes. */
+export type Stamp = () => Date
+
+/**
+ * The row times of one casework instance. Each row is a millisecond after the
+ * row written before it, and never earlier than its event's time. Events about
+ * one conversation are handled one at a time (the locks below), so its rows
+ * keep the order they were written in, also when the clock is frozen
+ * (CLOCK_FIXED_AT) or two events carry the same time. One server process.
+ */
+export function createStamps(): (at: string) => Stamp {
+  let last = Number.NEGATIVE_INFINITY
+  return (at) => {
+    const from = new Date(at).getTime()
+    return () => {
+      last = Math.max(from, last + 1)
+      return new Date(last)
+    }
+  }
 }
-export type Stamp = ReturnType<typeof stamps>
 
 /** The case, locked until the transaction ends. */
 export async function lockCase(tx: Tx, caseId: string): Promise<CaseRow | undefined> {
@@ -47,7 +62,7 @@ export async function isCurrentReservation(tx: Tx, reservationId: string, today:
   const [row] = await tx`
     select 1 from reservations
     where resource_id = ${reservationId}
-      and lifecycle_state not in ('cancelled', 'expired', 'no_show')
+      and lifecycle_state <> all(${NOT_CURRENT_STATES as unknown as string[]})
       and departure_date >= ${today}::date`
   return Boolean(row)
 }

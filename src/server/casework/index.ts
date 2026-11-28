@@ -1,9 +1,10 @@
 // casework.handle(event): every change to a case goes through here. Words
 // follow GLOSSARY.md; the event and outcome types live in src/domain/events.
-import type { CaseEvent, CaseOutcome } from '../../domain/events/index.ts'
+import { outcomeForSender, type CaseEvent, type CaseOutcome } from '../../domain/events/index.ts'
 import type { Pg } from '../postgres/index.ts'
 import { handleEvent } from './internal/handle.ts'
 import { acknowledge } from './internal/scripted.ts'
+import { createStamps } from './internal/store.ts'
 
 export type Casework = {
   /**
@@ -24,5 +25,8 @@ export type Casework = {
 }
 
 export function createCasework(deps: { pg: Pg }): Casework {
-  return { handle: (event) => handleEvent(deps.pg, event, acknowledge) }
+  const stamps = createStamps()
+  return {
+    handle: async (event) => outcomeForSender(await handleEvent(deps.pg, event, { answer: acknowledge, stamps }), event.actor),
+  }
 }

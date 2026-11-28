@@ -2,6 +2,7 @@
 // decides the shape: while the agent talks to the guest, its words go out as
 // replies; once a colleague took over, they become drafts for that colleague.
 import type { z } from 'zod'
+import type { Actor } from './parse.ts'
 import type { needsYouReason } from './values.ts'
 
 /**
@@ -27,3 +28,11 @@ export type CaseOutcome = {
   /** Set when casework refused the event; then nothing else in the outcome changed. */
   refused?: Refusal
 }
+
+/**
+ * What the sender of an event may see of its outcome. Drafts and handovers
+ * are for colleagues: a guest gets only what was said to them, what changed
+ * and whether the event was refused.
+ */
+export const outcomeForSender = (outcome: CaseOutcome, sender: Actor): CaseOutcome =>
+  sender.kind === 'guest' ? { ...outcome, drafts: [], handedToPerson: [] } : outcome
