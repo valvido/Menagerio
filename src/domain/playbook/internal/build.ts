@@ -11,7 +11,7 @@
 import { TEAMS, teamLabel } from '../../teams/index.ts'
 import { findingsOf, type Claim } from './findings.ts'
 import type { Brain, BrainEdge, BrainNode, BrainSources } from './model.ts'
-import { CLASSES, TOPICS, TOPIC_IDS, relationAllows, topicsIn, type RelationId, type TeamKind, type TopicId } from './ontology.ts'
+import { TOPICS, TOPIC_IDS, relationAllows, topicsIn, type RelationId, type TeamKind, type TopicId } from './ontology.ts'
 import { arr, clip, germanDates, hideSecrets, norm, obj, plain, str } from './text.ts'
 
 const TEXT_MAX = 700
@@ -44,17 +44,23 @@ export function buildBrain(sources: BrainSources): Brain {
   const claims: Claim[] = []
 
   function add(node: Omit<BrainNode, 'text' | 'topics'> & { text: string; topics?: TopicId[] }): BrainNode {
-    const made: BrainNode = { ...node, text: clip(hideSecrets(node.text), TEXT_MAX), topics: node.topics ?? topicsIn(node.label, node.text) }
+    // Titles are hidden too: findings quote them. Topics are read before hiding, they need the words only.
+    const made: BrainNode = { ...node, label: hideSecrets(node.label), text: clip(hideSecrets(node.text), TEXT_MAX), topics: node.topics ?? topicsIn(node.label, node.text) }
     nodes.set(made.id, made)
     return made
   }
 
-  /** Links two nodes. False when the record points at something that is not in the data. */
+  /**
+   * Links two nodes. False, and no link, when the record points at something
+   * that is not in the data, or at something the ontology does not allow for
+   * this kind of link (a team inside a team): real records are messy, and one
+   * odd row must not cost the whole brain.
+   */
   function link(from: string, rel: RelationId, to: string): boolean {
     const a = nodes.get(from)
     const b = nodes.get(to)
     if (!a || !b) return false
-    if (!relationAllows(rel, a.class, b.class)) throw new Error(`the ontology does not allow: ${CLASSES[a.class].label} ${rel} ${CLASSES[b.class].label}`)
+    if (!relationAllows(rel, a.class, b.class)) return false
     const key = `${from}|${rel}|${to}`
     if (!linked.has(key)) {
       linked.add(key)
