@@ -9,6 +9,7 @@ import '@fontsource/geist-mono/400.css'
 import '@fontsource/geist-mono/500.css'
 import '../../../design/arbio.css'
 import './ui.css'
+import './layouts/layouts.css'
 
 export { Button, ButtonLink, type ButtonProps, type ButtonLinkProps, type ButtonVariant, type ButtonSize } from './Button'
 export { Input, TextArea, Select, type InputProps, type TextAreaProps, type SelectProps, type SelectOption } from './fields'
@@ -39,3 +40,7 @@ export {
   type JobScope,
 } from './status'
 export { initialsOf } from './initials'
+export { PhoneLayout, type PhoneLayoutProps } from './layouts/PhoneLayout'
+export { AdminLayout, type AdminLayoutProps, type AdminNavSection } from './layouts/AdminLayout'
+export { DeskLayout, type DeskLayoutProps } from './layouts/DeskLayout'
+export type { NavEntry, LayoutUser } from './layouts/nav'

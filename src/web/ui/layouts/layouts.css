@@ -1,0 +1,58 @@
+/* Layouts: admin (sidebar), desk (top bar), phone. Tokens from design/arbio.css. */
+
+.ar .ui-wordmark { font-size: 28px; letter-spacing: -0.04em; line-height: 1; }
+
+.ar .ui-skip {
+  position: absolute; left: 12px; top: -48px; z-index: 10; padding: 8px 12px; border-radius: 8px;
+  background: var(--background-button-primary); color: var(--text-inverse); text-decoration: none;
+}
+.ar .ui-skip:focus { top: 12px; }
+.ar main:focus { outline: none; }
+
+.ar .ui-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.ar .ui-nav-title { padding: 0 12px 6px; }
+.ar .ui-user { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+.ar .ui-user-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+/* Admin: sidebar 248px; on a narrow screen it wraps above the page (as in the design). */
+.ar .ui-admin { min-height: 100dvh; display: flex; flex-wrap: wrap; position: relative; }
+.ar .ui-admin-sidebar {
+  flex: 1 1 248px; max-width: 248px; min-height: 100dvh; padding: 20px 12px;
+  border-right: 1px solid var(--divider); display: flex; flex-direction: column; gap: 24px;
+  position: sticky; top: 0; align-self: flex-start; max-height: 100dvh; overflow-y: auto;
+}
+.ar .ui-admin-brand { display: flex; justify-content: space-between; align-items: center; padding: 0 8px; }
+.ar .ui-admin-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+.ar .ui-admin-main { flex: 999 1 640px; min-width: 0; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 32px; }
+@media (max-width: 900px) {
+  .ar .ui-admin-sidebar { max-width: none; min-height: 0; max-height: none; position: static; border-right: 0; border-bottom: 1px solid var(--divider); }
+  .ar .ui-admin-main { padding: 20px 16px 40px; }
+}
+
+/* Desk: top bar, page below. */
+.ar .ui-desk { min-height: 100dvh; display: flex; flex-direction: column; position: relative; }
+.ar .ui-desk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 14px 28px; border-bottom: 1px solid var(--divider); }
+.ar .ui-desk-bar .ui-wordmark { font-size: 26px; }
+.ar .ui-desk-nav { display: flex; gap: 2px; flex-wrap: wrap; }
+.ar .ui-desk-user { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.ar .ui-desk-main { flex: 1; padding: 24px 28px; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+@media (max-width: 700px) {
+  .ar .ui-desk-bar, .ar .ui-desk-main { padding-left: 16px; padding-right: 16px; }
+}
+
+/* Phone: one column, phone width, full height. */
+.ar .ui-phone {
+  width: 100%; max-width: 480px; margin: 0 auto; height: 100dvh;
+  display: flex; flex-direction: column; position: relative; overflow: hidden;
+}
+@media (min-width: 600px) {
+  .ar .ui-phone { box-shadow: 0 0 0 1px var(--divider); }
+}
+.ar .ui-phone-header { flex: none; }
+.ar .ui-phone-main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.ar .ui-phone-footer { flex: none; padding: 8px 8px max(12px, env(safe-area-inset-bottom)); }
+.ar .ui-phone-tabs {
+  flex: none; height: calc(68px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--divider); background: var(--background); display: grid; align-items: center;
+}
+.ar .ui-phone-tab { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; padding: 8px 0; }

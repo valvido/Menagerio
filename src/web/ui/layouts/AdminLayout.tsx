@@ -1,0 +1,78 @@
+import type { ReactNode } from 'react'
+import { Avatar, Kbd, NavItem } from '../misc'
+import { Text } from '../type'
+import { ThemeToggle } from '../ThemeProvider'
+import { SkipLink } from './SkipLink'
+import { navIcon, type LayoutUser, type NavEntry } from './nav'
+
+export interface AdminNavSection {
+  title: string
+  items: readonly NavEntry[]
+}
+
+export interface AdminLayoutProps {
+  /** The main navigation (Overview, Needs you, Cases...). */
+  nav: readonly NavEntry[]
+  /** Further groups below it, e.g. Teams. */
+  sections?: readonly AdminNavSection[]
+  /** Above the user at the bottom of the sidebar, e.g. the agent status card. */
+  sidebarFooter?: ReactNode
+  user?: LayoutUser
+  children: ReactNode
+}
+
+/** The admin dashboard on desktop: sidebar on the left (as Nav-Admin), page on the right. */
+export function AdminLayout({ nav, sections = [], sidebarFooter, user, children }: AdminLayoutProps) {
+  return (
+    <div className="ui-admin">
+      <SkipLink />
+      <aside className="ui-admin-sidebar">
+        <div className="ui-admin-brand">
+          <span className="disp ui-wordmark">Arbio</span>
+          <Kbd>⌘K</Kbd>
+        </div>
+        <nav aria-label="Main" className="ui-nav-list">
+          {nav.map((e) => (
+            <NavItem key={e.to} to={e.to} end={e.end} icon={navIcon(e)} count={e.count} countTone={e.countTone}>
+              {e.label}
+            </NavItem>
+          ))}
+        </nav>
+        {sections.map((s) => (
+          <nav key={s.title} aria-label={s.title} className="ui-nav-list">
+            <span className="mono-sm muted ui-nav-title">{s.title}</span>
+            {s.items.map((e) => (
+              <NavItem key={e.to} to={e.to} end={e.end} icon={navIcon(e)} count={e.count} countTone={e.countTone}>
+                {e.label}
+              </NavItem>
+            ))}
+          </nav>
+        ))}
+        <div className="ui-admin-foot">
+          {sidebarFooter}
+          <div className="ui-user">
+            {user && (
+              <>
+                <Avatar name={user.name} />
+                <span className="ui-user-text">
+                  <Text size="sm" style={{ fontWeight: 500 }}>
+                    {user.name}
+                  </Text>
+                  {user.detail && (
+                    <Text size="xs" tone="muted">
+                      {user.detail}
+                    </Text>
+                  )}
+                </span>
+              </>
+            )}
+            <ThemeToggle />
+          </div>
+        </div>
+      </aside>
+      <main id="main" tabIndex={-1} className="ui-admin-main">
+        {children}
+      </main>
+    </div>
+  )
+}
