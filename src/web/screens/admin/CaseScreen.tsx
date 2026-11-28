@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError, send, type EventToSend } from '../../api'
-import { Attn, Avatar, Card, Display, Mono, Row, SegmentedToggle, Text } from '../../ui'
+import { Attn, Avatar, Card, Display, Icon, Mono, Row, SegmentedToggle, Text, TextLink, usePhone } from '../../ui'
 import { callsApi } from './callsApi'
 import { AgentLiveView } from './AgentLiveView'
 import { CaseJobs } from './CaseJobs'
@@ -28,30 +28,38 @@ export function CaseScreen() {
   const open = [...needs, ...casesInProgress(mine)]
   const [queue, setQueue] = useState<Queue>(data.me.desk === 'guest_communication' ? 'needs' : 'open')
   const current = data.cases.find((c) => c.id === id)
+  // On a phone: the queue, or the open case with a way back to it, never both.
+  const phone = usePhone()
+  const showQueue = !phone || id === undefined
 
   return (
     <div className="adm-case-screen">
-      <section aria-label="Queue" className="adm-queue">
-        <Display size={24} as="h2">
-          {queue === 'needs' ? 'Needs you' : 'Open cases'}
-        </Display>
-        <SegmentedToggle<Queue>
-          label="Which cases"
-          size="sm"
-          value={queue}
-          onChange={setQueue}
-          options={[
-            { value: 'needs', label: `Needs you ${needs.length}` },
-            { value: 'open', label: `All open ${open.length}` },
-          ]}
-        />
-        <QueueList cases={queue === 'needs' ? needs : open} current={id} data={data} />
-      </section>
+      {showQueue && (
+        <section aria-label="Queue" className="adm-queue">
+          <Display size={24} as="h2">
+            {queue === 'needs' ? 'Needs you' : 'Open cases'}
+          </Display>
+          <SegmentedToggle<Queue>
+            label="Which cases"
+            size="sm"
+            value={queue}
+            onChange={setQueue}
+            options={[
+              { value: 'needs', label: `Needs you ${needs.length}` },
+              { value: 'open', label: `All open ${open.length}` },
+            ]}
+          />
+          <QueueList cases={queue === 'needs' ? needs : open} current={id} data={data} />
+        </section>
+      )}
+      {phone && id !== undefined && <BackTo to="/admin/cases" label="Cases" />}
 
       {id === undefined ? (
-        <div className="adm-conversation adm-empty">
-          <Text tone="sec">Pick a case from the queue.</Text>
-        </div>
+        phone ? null : (
+          <div className="adm-conversation adm-empty">
+            <Text tone="sec">Pick a case from the queue.</Text>
+          </div>
+        )
       ) : current ? (
         <OpenCase key={current.id} c={current} data={data} />
       ) : (
@@ -94,6 +102,16 @@ function QueueList({ cases, current, data }: { cases: CaseRow[]; current: string
         )
       })}
     </nav>
+  )
+}
+
+/** On a phone, above an opened case or conversation: back to the list. */
+export function BackTo({ to, label }: { to: string; label: string }) {
+  return (
+    <TextLink to={to} className="adm-back">
+      <Icon name="back" size={16} />
+      {label}
+    </TextLink>
   )
 }
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useParams } from 'react-router'
-import { Avatar, Display, Row, SegmentedToggle, Text } from '../../ui'
-import { OpenCase } from './CaseScreen'
+import { Avatar, Display, Row, SegmentedToggle, Text, usePhone } from '../../ui'
+import { BackTo, OpenCase } from './CaseScreen'
 import { useAdmin, type AdminData } from './data'
 import { conversationCounts, conversations, filterConversations, type Conversation, type ConversationFilter } from './logic/conversations'
 import { NEEDS_YOU_REASON } from './logic/labels'
@@ -23,32 +23,40 @@ export function ConversationsScreen() {
   const shown = filterConversations(all, filter, data.me.personId)
   const current = all.find((c) => c.reservationId === reservationId)
   const kase = current?.caseId ? data.cases.find((c) => c.id === current.caseId) : undefined
+  // On a phone: the inbox, or the open conversation with a way back to it, never both.
+  const phone = usePhone()
+  const showInbox = !phone || reservationId === undefined
 
   return (
     <div className="adm-case-screen">
-      <section aria-label="Conversations" className="adm-queue adm-inbox">
-        <Display size={24} as="h2">
-          Conversations
-        </Display>
-        <SegmentedToggle<ConversationFilter>
-          label="Which conversations"
-          size="sm"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: 'needs', label: `Needs you ${counts.needs}` },
-            { value: 'all', label: `All ${counts.all}` },
-            { value: 'mine', label: `Yours ${counts.mine}` },
-            { value: 'agent', label: `Agent ${counts.agent}` },
-          ]}
-        />
-        <ConversationList list={shown} current={reservationId} data={data} />
-      </section>
+      {showInbox && (
+        <section aria-label="Conversations" className="adm-queue adm-inbox">
+          <Display size={24} as="h2">
+            Conversations
+          </Display>
+          <SegmentedToggle<ConversationFilter>
+            label="Which conversations"
+            size="sm"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'needs', label: `Needs you ${counts.needs}` },
+              { value: 'all', label: `All ${counts.all}` },
+              { value: 'mine', label: `Yours ${counts.mine}` },
+              { value: 'agent', label: `Agent ${counts.agent}` },
+            ]}
+          />
+          <ConversationList list={shown} current={reservationId} data={data} />
+        </section>
+      )}
+      {phone && reservationId !== undefined && <BackTo to="/admin/conversations" label="Conversations" />}
 
       {reservationId === undefined ? (
-        <div className="adm-conversation adm-empty">
-          <Text tone="sec">Pick a conversation.</Text>
-        </div>
+        phone ? null : (
+          <div className="adm-conversation adm-empty">
+            <Text tone="sec">Pick a conversation.</Text>
+          </div>
+        )
       ) : kase ? (
         <OpenCase key={kase.id} c={kase} data={data} />
       ) : (
