@@ -4,7 +4,6 @@ import { supabase } from '../session'
 import { createApi, createStayReader } from './client.ts'
 
 export { ApiError } from './client.ts'
-export { CLOCK_MOVED } from './clock.ts'
 export { useServerNow } from './useServerNow.ts'
 export type { ApiErrorReason, EventToSend, Send, SendOptions } from './client.ts'
 export type { CaseOutcome } from '../../domain/events'

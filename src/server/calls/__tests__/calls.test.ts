@@ -4,10 +4,9 @@ import { scriptedModel } from '../../agent/index.ts'
 import { admin, ANNA, AYLIN, guestExperience, query } from '../../casework/__tests__/fixtures.ts'
 import { createCasework } from '../../casework/index.ts'
 import { fixedClock } from '../../clock/index.ts'
-import { phrasebookLanguage } from '../../language/index.ts'
+import { ANNA_CALL, phrasebookLanguage, SCRIPTED_PHRASES } from '../../language/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
-import { ANNA_CALL, databaseFacts, SCRIPTED_PHRASES } from '../../world/index.ts'
 import { createCalls, type Calls } from '../index.ts'
 
 // Live assist, S01: Anna calls, asks for a person in Polish, Marek answers;
@@ -109,19 +108,6 @@ describe('a colleague answers', () => {
       const refused = await w.calls.answer(guestExperience() as Extract<Actor, { kind: 'colleague' }>, call.id)
       expect(refused).toEqual({ ok: false, refusal: { code: 'not_allowed', reason: expect.any(String) } })
       expect(await openCall(w.pg)).toMatchObject({ status: 'ringing' })
-    }),
-  )
-})
-
-describe('the world player\'s scripted call', () => {
-  it(
-    'plays Anna\'s lines only while a colleague is on her call',
-    scenario(async (w) => {
-      const live = () => databaseFacts(w.pg).holds('call_live', { reservationId: ANNA }, new Date(at('14:06')))
-      const call = await annaCalls(w)
-      expect(await live()).toBe(false)
-      await w.calls.answer(marek, call.id)
-      expect(await live()).toBe(true)
     }),
   )
 })

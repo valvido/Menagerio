@@ -8,7 +8,7 @@ import { doorTools } from './doors/index.ts'
 import { createInsights, eventLogFromEnv } from './insights/index.ts'
 import { databaseLockStore, simulatedLocks } from './locks/index.ts'
 import { createHelpdesk } from './helpdesk/index.ts'
-import { createLanguage } from './language/index.ts'
+import { createLanguage, SCRIPTED_PHRASES } from './language/index.ts'
 import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
@@ -23,7 +23,6 @@ import { timerRoutes } from './routes/timers.ts'
 import { voiceRoutes } from './routes/voice.ts'
 import { workflowTryRoutes } from './routes/workflow-try.ts'
 import { workflowRoutes } from './routes/workflows.ts'
-import { worldRoutes } from './routes/world.ts'
 import { createSessions } from './sessions/index.ts'
 import { createStay } from './stay/index.ts'
 import { stayChangeTools } from './stay-changes/index.ts'
@@ -32,7 +31,6 @@ import { createTimers } from './timers/index.ts'
 import { createVoice } from './voice/index.ts'
 import { builderModelFromEnv, createWorkflowBuilder } from './workflow-builder/index.ts'
 import { createWorkflows } from './workflows/index.ts'
-import { createWorld, databaseFacts, databaseSeededDay, SCRIPTED_PHRASES } from './world/index.ts'
 import { tryWorkflow } from './workflow-try/index.ts'
 
 /**
@@ -42,8 +40,6 @@ import { tryWorkflow } from './workflow-try/index.ts'
  * Function, where a scheduler calls GET /api/timers/tick instead. Both hand it
  * the environment.
  */
-/** Between two rows the world plays in one go: keeps Realtime under its 100 changes per second. */
-const WORLD_PAUSE_MS = 1000
 
 export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // CLOCK_FIXED_AT (an ISO time) freezes the server's clock, e.g. at the snapshot for a demo.
@@ -74,8 +70,6 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const casework: Casework = { handle: calls.handle }
   // Timers send time.passed into casework. Built here, started by whoever runs the app.
   const timers = createTimers({ pg, casework, clock })
-  // The world player plays Arbio's situations into the real database: only for a demo or e2e (WORLD=on, with CLOCK_FIXED_AT).
-  const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg), day: databaseSeededDay(pg), pause: () => new Promise((done) => setTimeout(done, WORLD_PAUSE_MS)) }) : null
   // "Can't get in?" on the sign-in page: help for someone who cannot sign in.
   const helpdesk = createHelpdesk({ sessions, casework, clock })
   const stay = createStay({ db, clock })
@@ -105,7 +99,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // so this is how to see what a deploy really runs. It does not prove a call succeeds (Gemini falls back on errors).
   const adapters = { agent: model.name, lookup: lookup.name, insights: eventLog.name, sms: dispatch.sms.name, voice: voice.name }
   app.get('/health', (c) => c.json({ ok: true, adapters }))
-  // The server's time, so screens count due times from it (a demo's clock is fixed and moved by the world player).
+  // The server's time, so screens count due times from it (fixed with CLOCK_FIXED_AT for a demo).
   app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !env.CLOCK_FIXED_AT }))
   app.route('/', sessionRoutes(sessions))
   app.route('/', helpRoutes(helpdesk))
@@ -113,7 +107,6 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', stayRoutes({ db, stay }))
   app.route('/', voiceRoutes({ sessions, voice, clock }))
   app.route('/', callRoutes({ sessions, calls }))
-  if (world) app.route('/', worldRoutes({ sessions, world }))
   // Try a workflow on a scenario before publishing it (package 12a; the Playbook canvas calls it).
   app.route('/', workflowTryRoutes({ db, pg, tryWorkflow: (input) => tryWorkflow({ pg }, input) }))
   app.route('/', playbookRoutes({ db, playbook }))
