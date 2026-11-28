@@ -4,6 +4,7 @@ import { z } from 'zod'
 import {
   buildingOrPropertyId,
   caseId,
+  date,
   eventId,
   jobId,
   jobKind,
@@ -34,13 +35,30 @@ export const actorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('system'), source: z.enum(['timer', 'lock', 'world', 'helpdesk']) }),
 ])
 
-/** One option Property Management can choose on a decision job. Stored as is in jobs.decision_options. */
+/**
+ * What the guest is offered when a move job's option is chosen: written for
+ * the guest, prepared by casework in code (src/domain/moves), never by the model.
+ */
+export const preparedOfferSchema = z.strictObject({
+  kind: z.enum(['move', 'hotel', 'refund']),
+  unitId: unitId.optional(), // move: the flat
+  from: date, // the first night
+  to: date, // the morning after the last night
+  amountEur: z.number().nonnegative().optional(), // refund: what the guest gets back
+  title: text.max(200),
+  details: text.max(1000),
+  downgrade: text.max(300).optional(),
+})
+
+/** One option the team a job is handed to can choose on a decision job. Stored as is in jobs.decision_options. */
 export const decisionOptionSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9_-]{1,40}$/),
   label: text,
   costEur: z.number().nonnegative().optional(),
   when: time.optional(),
   needsOwnerConsent: z.boolean().default(false),
+  /** Move jobs only: the offer the guest gets when this option is chosen. */
+  offer: preparedOfferSchema.optional(),
 })
 
 /** The options on a decision job: at least one, each id once. Also parses jobs.decision_options. */
@@ -116,6 +134,8 @@ const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
   z.discriminatedUnion('type', [
     /** A guest wrote or spoke to us, in the guest app. */
     z.strictObject({ ...meta, type: z.literal('guest.said'), reservationId, text, channel: z.enum(['chat', 'voice']) }),
+    /** The guest says yes or no to the one offer on their request (a move, a hotel, a refund). */
+    z.strictObject({ ...meta, type: z.literal('guest.answered'), caseId, offerId: z.uuid(), answer: z.enum(['yes', 'no']) }),
     /** A colleague wrote to the guest directly. */
     z.strictObject({ ...meta, type: z.literal('staff.said'), caseId, text }),
     /** A colleague takes the conversation from the agent. */

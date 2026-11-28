@@ -330,3 +330,51 @@ describe("the flat's owner chooses in writing (S01: the boiler in Loft 31)", () 
     })
   })
 })
+
+describe('a move job: Central Ops chooses, the guest answers', () => {
+  const CENTRAL_OPS = 'd615bfffe2e77d0a4438ee2d'
+  const FELIX = 'b98583a0916569eacd8924b7'
+  const felix: Actor = { kind: 'colleague', personId: FELIX, teamId: CENTRAL_OPS, role: 'admin' }
+  const hotel = {
+    id: 'hotel',
+    label: 'Hotel nearby for 1 night, up to 150 € a night',
+    costEur: 150,
+    needsOwnerConsent: false,
+    offer: { kind: 'hotel' as const, from: '2026-11-28', to: '2026-11-29', title: 'A hotel nearby for tonight', details: 'We book and pay a hotel room.' },
+  }
+  const moveJob = (over: Partial<JobState> = {}) =>
+    job({ kind: 'move', handedToId: CENTRAL_OPS, status: 'waiting', waitingFor: 'decision', decisionOptions: [hotel, { id: 'bare', label: 'No offer', needsOwnerConsent: false }], ...over })
+
+  it('choosing an option makes it the guest’s offer: the job waits for the guest, who reads the one option and by when to answer', () => {
+    expect(applyChange(moveJob(), { kind: 'choose', optionId: 'hotel' }, felix, '2026-11-28T13:45:00+01:00')).toEqual({
+      ok: true,
+      patch: { decision: 'hotel', decidedById: FELIX, decidedAt: '2026-11-28T13:45:00+01:00', heldById: FELIX, stage: 'accepted', status: 'waiting', waitingFor: 'guest' },
+      line: {
+        kind: 'job_decided',
+        summary: 'Chose: Hotel nearby for 1 night, up to 150 € a night, offered to the guest',
+        guestLine: 'We have one option for you: A hotel nearby for tonight. Please answer yes or no on your request by 14:45.',
+      },
+    })
+  })
+
+  it('an option with nothing to offer the guest cannot be chosen', () => {
+    expect(codeOf(moveJob(), { kind: 'choose', optionId: 'bare' }, felix)).toBe('conflict')
+  })
+
+  it('only Central Ops chooses, not Guest Communication', () => {
+    expect(codeOf(moveJob(), { kind: 'choose', optionId: 'hotel' }, aylin)).toBe('not_allowed')
+  })
+
+  it('nobody sets a job to wait for the guest by hand', () => {
+    expect(codeOf(heldBy(FELIX, { kind: 'move', handedToId: CENTRAL_OPS, status: 'in_progress' }), { kind: 'wait', for: 'guest' }, felix)).toBe('conflict')
+  })
+
+  it('a partner’s offered times never replace a move job’s options', () => {
+    expect(offerDecision(moveJob(), OPTIONS).ok).toBe(false)
+  })
+
+  it('done tells the guest what was arranged, by the option chosen', () => {
+    const result = applyChange(heldBy(FELIX, { kind: 'move', handedToId: CENTRAL_OPS, status: 'in_progress', decision: 'hotel', decisionOptions: [hotel] }), { kind: 'stage', stage: 'done' }, felix, AT)
+    expect(result.ok && result.line.guestLine).toBe('Your hotel is booked.')
+  })
+})

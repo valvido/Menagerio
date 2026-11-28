@@ -10,6 +10,7 @@ import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
 import { draftFromCase } from './draft.ts'
 import { endRunningRun } from './run-store.ts'
+import { checkMoveChoice, offerChosen } from './moves.ts'
 import { insertEvent, type ActorRow } from './store.ts'
 
 const OPENED_LINE: Record<JobDraft['kind'], string> = {
@@ -17,6 +18,7 @@ const OPENED_LINE: Record<JobDraft['kind'], string> = {
   check: 'We are sending someone to check.',
   cleaning: 'We are arranging a cleaning.',
   bring_item: 'We are arranging to bring it to you.',
+  move: 'We are looking for another place for you to stay.',
 }
 
 /**
@@ -280,7 +282,10 @@ export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJ
   const result = applyChange(job, event.change, event.actor, at.toISOString())
   if (!result.ok) return refuse(result.refusal.code, result.refusal.reason)
   await checkPeople(tx, job, event.change)
-  await applyToJob(ctx, job, result, at, { change: event.change }, onUpdate)
+  const moveChoice = job.kind === 'move' && event.change.kind === 'choose' ? event.change.optionId : null
+  if (moveChoice) await checkMoveChoice(ctx, job, moveChoice)
+  // A move job's choice becomes the guest's offer, written with the job's own line.
+  await applyToJob(ctx, job, result, at, { change: event.change }, onUpdate, moveChoice ? () => offerChosen(ctx, job, moveChoice, at) : undefined)
 }
 
 /** Is the job about one of this owner's flats (the unit it covers, or the unit of the stay it covers)? */
@@ -316,6 +321,8 @@ async function applyToJob(
   at: Date,
   data: Record<string, unknown>,
   onUpdate: OnJobUpdate,
+  /** Runs right after the job's own line, before the cases are worked out again. */
+  afterWrite?: () => Promise<void>,
 ) {
   const { tx, event } = ctx
   await writePatch(tx, job.id, result.patch)
@@ -323,6 +330,7 @@ async function applyToJob(
 
   const actor = actorRow(event.actor)
   await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor, visibility: 'internal', summary: result.line.summary, data }, at)
+  if (afterWrite) await afterWrite()
   const cases = await openCasesOf(tx, job.id)
   // A job the guests were not told about stays quiet as it moves on (S02: the lock batteries).
   const guestLine = result.line.guestLine && !(await isQuiet(tx, job.id)) ? result.line.guestLine : null

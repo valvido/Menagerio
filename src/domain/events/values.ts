@@ -12,10 +12,10 @@ const sameAs =
   <const T extends readonly [E, ...E[]]>(values: T & ([E] extends [T[number]] ? unknown : 'misses a value')) =>
     z.enum(values)
 
-export const jobKind = sameAs<DbEnum<'job_kind'>>()(['repair', 'check', 'cleaning', 'bring_item'])
+export const jobKind = sameAs<DbEnum<'job_kind'>>()(['repair', 'check', 'cleaning', 'bring_item', 'move'])
 export const urgency = sameAs<DbEnum<'urgency'>>()(['urgent', 'high', 'medium', 'low'])
 export const jobStage = sameAs<DbEnum<'job_stage'>>()(['accepted', 'en_route', 'on_site', 'in_progress', 'done'])
-export const jobWaitingFor = sameAs<DbEnum<'job_waiting_for'>>()(['decision', 'owner_consent', 'parts', 'building_management'])
+export const jobWaitingFor = sameAs<DbEnum<'job_waiting_for'>>()(['decision', 'owner_consent', 'parts', 'building_management', 'guest'])
 export const ownerConsent = sameAs<DbEnum<'owner_consent'>>()(['asked', 'given', 'refused'])
 export const jobOutcome = sameAs<DbEnum<'job_outcome'>>()(['fixed_on_site', 'needs_technician', 'needs_owner_ok', 'needs_move'])
 export const needsYouReason = sameAs<DbEnum<'needs_you_reason'>>()(['guest_asked', 'agent_unsure', 'rule', 'unverified_contact'])
@@ -33,6 +33,7 @@ export const lockId = z.string().min(1).max(100)
 export const eventId = z.string().regex(/^[A-Za-z0-9._:-]{1,200}$/, 'an event id: letters, digits and . _ : -')
 
 export const time = z.iso.datetime({ offset: true })
+export const date = z.iso.date()
 export const text = z.string().trim().min(1).max(4000)
 export const shortText = z.string().trim().min(1).max(200)
 
