@@ -38,7 +38,7 @@ export function createStay(deps: { db: Db; clock: Clock }): Stay {
       if ((NOT_CURRENT_STATES as readonly string[]).includes(reservation.lifecycle_state)) return 'ended'
 
       const [unit, codes] = await Promise.all([
-        db.from('units').select('name, parent_pms_id, doc').eq('resource_id', reservation.unit_resource_id).maybeSingle(),
+        db.from('units').select('name, id_reference, parent_pms_id, doc').eq('resource_id', reservation.unit_resource_id).maybeSingle(),
         db
           .from('access_codes')
           .select('smart_lock_resource_id, status, valid_from, valid_until, doc')

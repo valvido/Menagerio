@@ -17,7 +17,7 @@ export type StayRecords = {
     departure_date: string
     doc: Json
   }
-  unit: { name: string; doc: Json }
+  unit: { name: string; id_reference: string; doc: Json }
   /** The layers above the unit, nearest first: building, property, city. */
   layers: { layer: string; doc: Json }[]
   accessCodes: { smart_lock_resource_id: string; status: string; valid_from: string; valid_until: string; doc: Json }[]
@@ -160,6 +160,7 @@ export function guestStay(records: StayRecords, now: Date): GuestStay {
     bookingCode: reservation.channel_reservation_id,
     guestFirstName: str(path(doc, 'guest', 'firstName')) ?? '',
     apartment: {
+      listingId: unit.id_reference,
       name: str(path(unit.doc, 'profile', 'name')) ?? unit.name,
       headline: str(path(unit.doc, 'profile', 'headline')),
       address,

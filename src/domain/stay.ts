@@ -7,6 +7,8 @@ export type GuestStay = {
   bookingCode: string
   guestFirstName: string
   apartment: {
+    /** The unit's listing id, e.g. "LST-7304". */
+    listingId: string
     name: string
     headline: string | null
     /** Street address of the building, e.g. "Lindenhofer Straße 38, 10437 Berlin". */

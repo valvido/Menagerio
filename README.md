@@ -16,7 +16,7 @@ The know-how of what to do in a case lives in the **Playbook**: rules and editab
 
 ## Roles and screens
 
-- **Guest:** sign in with booking code and last name; your stay, chat, voice, request status. The voice agent also works without signing in.
+- **Guest:** sign in with booking code and last name; your stay (with a photo of the apartment), chat, voice, request status. The voice agent also works without signing in.
 - **Field staff:** cleaning tasks (my tasks, task detail) and maintenance jobs (my jobs, job tracker, finish job).
 - **Operations:** overview, cases that need you, conversations, tickets by team, live call assist, workflow canvas, playbook.
 
