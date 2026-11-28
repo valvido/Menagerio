@@ -8,6 +8,7 @@ import { clickhouseLog } from './internal/clickhouse.ts'
 import { memoryLog } from './internal/memory.ts'
 import { createShipper } from './internal/sync.ts'
 
+export { clickhouseLog } from './internal/clickhouse.ts'
 export { memoryLog } from './internal/memory.ts'
 export { overviewOf, startOfBerlinDay } from './internal/overview.ts'
 
@@ -60,9 +61,9 @@ export function createInsights(deps: { pg: Pg; log: EventLog }): Insights {
   }
 }
 
-/** ClickHouse when CLICKHOUSE_URL is set, the in-memory log otherwise. */
+/** ClickHouse when CLICKHOUSE_URL is set (table CLICKHOUSE_TABLE, default menagerio_log), the in-memory log otherwise. */
 export function eventLogFromEnv(env: NodeJS.ProcessEnv = process.env): EventLog {
   return env.CLICKHOUSE_URL
-    ? clickhouseLog({ url: env.CLICKHOUSE_URL, username: env.CLICKHOUSE_USER, password: env.CLICKHOUSE_PASSWORD })
+    ? clickhouseLog({ url: env.CLICKHOUSE_URL, username: env.CLICKHOUSE_USER, password: env.CLICKHOUSE_PASSWORD, table: env.CLICKHOUSE_TABLE || undefined })
     : memoryLog()
 }

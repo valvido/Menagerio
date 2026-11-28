@@ -62,18 +62,20 @@ export function createDispatcher(deps: {
 }
 
 /**
- * The senders and the SMS override from the environment: Vonage when its keys
- * are set, else a fake outbox that logs what it would send. DEMO_SMS_TO
- * (E.164) sends every SMS to that number instead. Throws when DEMO_SMS_TO is
- * set but not a phone number.
+ * The senders and the SMS override from the environment. Vonage sends real
+ * SMS only when its keys are set and either DEMO_SMS_TO (E.164) catches every
+ * SMS, or VONAGE_REAL_RECIPIENTS=true says the people directory's numbers are
+ * real (they are fake in the data pack, and may belong to someone). Otherwise
+ * a fake outbox logs what it would send. Email always goes to the fake outbox.
+ * Throws when DEMO_SMS_TO is set but not a phone number.
  */
 export function dispatchFromEnv(env: NodeJS.ProcessEnv = process.env, log: (line: string) => void = console.log) {
   const outbox = fakeOutbox((line) => log(`dispatch (fake): ${line}`))
   const demoSmsTo = env.DEMO_SMS_TO ? toE164(env.DEMO_SMS_TO) : null
   if (env.DEMO_SMS_TO && !demoSmsTo) throw new Error('DEMO_SMS_TO must be a phone number in E.164, e.g. +491701234567')
-  const sms =
-    env.VONAGE_API_KEY && env.VONAGE_API_SECRET
-      ? vonageSms({ apiKey: env.VONAGE_API_KEY, apiSecret: env.VONAGE_API_SECRET, from: env.VONAGE_SMS_FROM || 'Menagerio' })
-      : outbox.sms
+  const live = Boolean(env.VONAGE_API_KEY && env.VONAGE_API_SECRET && (demoSmsTo || env.VONAGE_REAL_RECIPIENTS === 'true'))
+  const sms = live
+    ? vonageSms({ apiKey: env.VONAGE_API_KEY!, apiSecret: env.VONAGE_API_SECRET!, from: env.VONAGE_SMS_FROM || 'Menagerio' })
+    : outbox.sms
   return { sms, email: outbox.email, demoSmsTo }
 }

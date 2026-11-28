@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressOf, alertText, officeClosed, onCallOf, retryDelayMs, toE164, type Member } from '../index.ts'
+import { addressOf, alertText, dispatchFromEnv, officeClosed, onCallOf, retryDelayMs, toE164, type Member } from '../index.ts'
 
 const member = (name: string, availability: string, contacts: Member['contacts'] = [], description = ''): Member => ({
   id: name.toLowerCase().replace(/\s+/g, '-'),
@@ -77,5 +77,23 @@ describe('the alert text', () => {
 describe('retries', () => {
   it('wait twice as long after each failed attempt', () => {
     expect([0, 1, 2, 3, 4].map(retryDelayMs)).toEqual([0, 30_000, 60_000, 120_000, 240_000])
+  })
+})
+
+describe('which SMS sender the environment gets', () => {
+  const keys = { VONAGE_API_KEY: 'k', VONAGE_API_SECRET: 's' }
+  it.each([
+    ['no keys: the fake outbox', {}, 'fake-sms', null],
+    ['keys but nowhere safe to send: the fake outbox', keys, 'fake-sms', null],
+    ['keys and DEMO_SMS_TO: Vonage, to our own phone', { ...keys, DEMO_SMS_TO: '+49 170 1234567' }, 'vonage', '+491701234567'],
+    ['keys and real recipients allowed: Vonage', { ...keys, VONAGE_REAL_RECIPIENTS: 'true' }, 'vonage', null],
+    ['DEMO_SMS_TO without keys: the fake outbox', { DEMO_SMS_TO: '+491701234567' }, 'fake-sms', '+491701234567'],
+  ])('%s', (_, env, sender, demoSmsTo) => {
+    const d = dispatchFromEnv(env, () => {})
+    expect({ sender: d.sms.name, demoSmsTo: d.demoSmsTo }).toEqual({ sender, demoSmsTo })
+  })
+
+  it('refuses a DEMO_SMS_TO that is not a phone number', () => {
+    expect(() => dispatchFromEnv({ DEMO_SMS_TO: 'my phone' }, () => {})).toThrow(/E\.164/)
   })
 })

@@ -4,9 +4,7 @@ import { createClient } from '@clickhouse/client'
 import type { EventLog, LogRow } from '../index.ts'
 import { PERSON_KINDS, STATE_KINDS, startOfBerlinDay } from './overview.ts'
 
-const TABLE = 'menagerio_log'
-
-const CREATE = `
+const create = (TABLE: string) => `
   CREATE TABLE IF NOT EXISTS ${TABLE} (
     source      LowCardinality(String),
     id          String,
@@ -23,7 +21,7 @@ const CREATE = `
 // wins; a person stepped in when a needs_you or taken_over event or anything
 // from a colleague is on the case; first reply is the first guest-visible
 // answer at or after the guest's first message.
-const OVERVIEW = `
+const overviewSql = (TABLE: string) => `
   WITH per_case AS (
     SELECT
       case_id,
@@ -46,29 +44,29 @@ const OVERVIEW = `
     FROM per_case
   )
   SELECT
-    countIf(has_opened AND opened >= fromUnixTimestamp64Milli({day: Int64})) AS opened,
-    countIf(has_opened AND opened >= fromUnixTimestamp64Milli({day: Int64}) AND NOT person) AS without_person,
-    countIf(state = 'case_resolved' AND resolved_at >= fromUnixTimestamp64Milli({day: Int64})) AS resolved,
-    countIf(state = 'case_resolved' AND resolved_at >= fromUnixTimestamp64Milli({day: Int64}) AND NOT person) AS resolved_without_person,
-    countIf(state = 'needs_you') AS needs_you,
+    countIf(has_opened AND opened >= fromUnixTimestamp64Milli({day: Int64})) AS out_opened,
+    countIf(has_opened AND opened >= fromUnixTimestamp64Milli({day: Int64}) AND NOT person) AS out_without_person,
+    countIf(state = 'case_resolved' AND resolved_at >= fromUnixTimestamp64Milli({day: Int64})) AS out_resolved,
+    countIf(state = 'case_resolved' AND resolved_at >= fromUnixTimestamp64Milli({day: Int64}) AND NOT person) AS out_resolved_without_person,
+    countIf(state = 'needs_you') AS out_needs_you,
     quantileExactIf(0.5)(dateDiff('millisecond', first_guest, first_reply) / 1000,
-      has_guest AND has_reply AND first_guest >= fromUnixTimestamp64Milli({day24: Int64})) AS first_reply_median,
-    countIf(has_guest AND has_reply AND first_guest >= fromUnixTimestamp64Milli({day24: Int64})) AS first_reply_cases,
+      has_guest AND has_reply AND first_guest >= fromUnixTimestamp64Milli({day24: Int64})) AS out_first_reply_median,
+    countIf(has_guest AND has_reply AND first_guest >= fromUnixTimestamp64Milli({day24: Int64})) AS out_first_reply_cases,
     quantileExactIf(0.5)(dateDiff('millisecond', opened, resolved_at) / 60000,
-      state = 'case_resolved' AND has_opened AND resolved_at >= fromUnixTimestamp64Milli({week: Int64})) AS fix_median,
-    countIf(state = 'case_resolved' AND has_opened AND resolved_at >= fromUnixTimestamp64Milli({week: Int64})) AS fix_cases
+      state = 'case_resolved' AND has_opened AND resolved_at >= fromUnixTimestamp64Milli({week: Int64})) AS out_fix_median,
+    countIf(state = 'case_resolved' AND has_opened AND resolved_at >= fromUnixTimestamp64Milli({week: Int64})) AS out_fix_cases
   FROM facts`
 
 type OverviewRow = {
-  opened: string
-  without_person: string
-  resolved: string
-  resolved_without_person: string
-  needs_you: string
-  first_reply_median: number
-  first_reply_cases: string
-  fix_median: number
-  fix_cases: string
+  out_opened: string
+  out_without_person: string
+  out_resolved: string
+  out_resolved_without_person: string
+  out_needs_you: string
+  out_first_reply_median: number
+  out_first_reply_cases: string
+  out_fix_median: number
+  out_fix_cases: string
 }
 
 const toRow = (r: LogRow) => ({
@@ -84,11 +82,13 @@ const toRow = (r: LogRow) => ({
   at: new Date(r.at).toISOString().replace('T', ' ').replace('Z', ''),
 })
 
-/** ClickHouse Cloud (or any ClickHouse over HTTP). Creates its table on first use. */
-export function clickhouseLog(input: { url: string; username?: string; password?: string }): EventLog {
+/** ClickHouse Cloud (or any ClickHouse over HTTP). Creates its table (default menagerio_log) on first use. */
+export function clickhouseLog(input: { url: string; username?: string; password?: string; table?: string }): EventLog {
+  const TABLE = input.table ?? 'menagerio_log'
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(TABLE)) throw new Error('CLICKHOUSE_TABLE must be letters, digits and _')
   const client = createClient({ url: input.url, username: input.username || 'default', password: input.password ?? '' })
   let ready: Promise<unknown> | null = null
-  const table = () => (ready ??= client.command({ query: CREATE }).catch((error) => {
+  const table = () => (ready ??= client.command({ query: create(TABLE) }).catch((error) => {
     ready = null
     throw error
   }))
@@ -115,7 +115,7 @@ export function clickhouseLog(input: { url: string; username?: string; password?
       await table()
       const t = now.getTime()
       const res = await client.query({
-        query: OVERVIEW,
+        query: overviewSql(TABLE),
         query_params: {
           now: t,
           day: startOfBerlinDay(now).getTime(),
@@ -131,10 +131,10 @@ export function clickhouseLog(input: { url: string; username?: string; password?
       const med = (value: number, cases: string) => ({ median: n(cases) > 0 && Number.isFinite(value) ? value : null, cases: n(cases) })
       return {
         at: now.toISOString(),
-        today: { opened: n(r?.opened), withoutPerson: n(r?.without_person), resolved: n(r?.resolved), resolvedWithoutPerson: n(r?.resolved_without_person) },
-        needsYouNow: n(r?.needs_you),
-        firstReplySeconds: med(r?.first_reply_median, r?.first_reply_cases),
-        timeToFixMinutes: med(r?.fix_median, r?.fix_cases),
+        today: { opened: n(r?.out_opened), withoutPerson: n(r?.out_without_person), resolved: n(r?.out_resolved), resolvedWithoutPerson: n(r?.out_resolved_without_person) },
+        needsYouNow: n(r?.out_needs_you),
+        firstReplySeconds: med(r?.out_first_reply_median, r?.out_first_reply_cases),
+        timeToFixMinutes: med(r?.out_fix_median, r?.out_fix_cases),
       }
     },
   }

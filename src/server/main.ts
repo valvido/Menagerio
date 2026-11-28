@@ -43,7 +43,8 @@ const eventLog = eventLogFromEnv()
 const insights = createInsights({ pg, log: eventLog })
 const dispatch = dispatchFromEnv()
 const dispatcher = createDispatcher({ pg, ...dispatch, clock: systemClock, onError: (e) => console.error('dispatch:', e) })
-console.log(`partners: lookup ${lookup.name}, insights ${eventLog.name}, sms ${dispatch.sms.name}${dispatch.demoSmsTo ? ` (all SMS to ${dispatch.demoSmsTo})` : ''}`)
+const smsNote = dispatch.demoSmsTo ? ' (every SMS to DEMO_SMS_TO)' : dispatch.sms.name === 'fake-sms' && process.env.VONAGE_API_KEY ? ' (Vonage keys set: set DEMO_SMS_TO to send real SMS)' : ''
+console.log(`partners: lookup ${lookup.name}, insights ${eventLog.name}, sms ${dispatch.sms.name}${smsNote}`)
 const shipInsights = () => void insights.sync().catch((e) => console.error('insights:', e))
 const partnerTools = [webLookupTool(lookup)]
 // Locks: simulated over smart_locks until a real vendor's adapter replaces it.
