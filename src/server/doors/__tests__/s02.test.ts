@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { scriptedModel } from '../../agent/index.ts'
 import { createCasework, type Casework } from '../../casework/index.ts'
-import { DANIEL, event, PM_BERLIN, query, said, SOPHIE } from '../../casework/__tests__/fixtures.ts'
+import { DANIEL, event, management, PM_BERLIN, query, said, SOPHIE } from '../../casework/__tests__/fixtures.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { memoryLockStore, simulatedLocks, type LockRecord, type SimulatedLocks } from '../../locks/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
@@ -99,6 +99,35 @@ describe('18:30, the lock reports battery critical', () => {
         jobs: (await jobsOfCase(pg, caseId)).map((j) => j.title),
         guestLines: await query(pg, `select guest_line from events where case_id = $1 and visibility = 'guest' and job_id is not null`, [caseId]),
       }).toEqual({ replies: [], jobs: ['Change lock batteries (5%) · Lindenhof Studio 11'], guestLines: [] })
+    }),
+  )
+
+  it(
+    "a case of Daniel's that waited for his answer is back in progress once the batteries job joins it",
+    s02(async ({ pg, casework, locks }) => {
+      const [{ id: caseId }] = await query<{ id: string }>(
+        pg,
+        `insert into cases (reservation_resource_id, title, guest_title, urgency, status) values ($1, 'Parking tonight', 'Parking', 'low', 'waiting_on_guest') returning id`,
+        [DANIEL],
+      )
+      await locks.play(APARTMENT_LOCK, 'battery_critical')
+      await casework.handle(lockReport('battery_critical', '18:30'))
+      expect((await query(pg, `select status from cases where id = $1`, [caseId]))[0]).toEqual({ status: 'in_progress' })
+    }),
+  )
+
+  it(
+    'when Sophie is on site and changes the batteries, Daniel is still not told',
+    s02(async ({ pg, casework, locks }) => {
+      await query(pg, `insert into cases (reservation_resource_id, title, guest_title, urgency) values ($1, 'Parking tonight', 'Parking', 'low')`, [DANIEL])
+      await locks.play(APARTMENT_LOCK, 'battery_critical')
+      const [jobId] = (await casework.handle(lockReport('battery_critical', '18:30'))).changed.jobs
+      const onSite = await casework.handle(event(management(SOPHIE), { type: 'job.changed', jobId, change: { kind: 'stage', stage: 'on_site' } }, at('19:10')))
+      await casework.handle(event(management(SOPHIE), { type: 'job.changed', jobId, change: { kind: 'stage', stage: 'done' } }, at('19:20')))
+      expect({
+        replies: onSite.replies,
+        guestLines: await query(pg, `select guest_line from events where job_id = $1 and visibility = 'guest'`, [jobId]),
+      }).toEqual({ replies: [], guestLines: [] })
     }),
   )
 

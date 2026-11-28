@@ -302,11 +302,16 @@ export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | '
   handToPerson.run(ctx, args as never)
 
 /** Opens a job as the agent, for the cases given, and answers its id. */
-export const openJobAsAgent = (
+export const openJobAsAgent = async (
   ctx: ToolCtx,
   input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; tellGuest?: boolean; data?: Record<string, unknown> },
-) =>
-  createJob(ctx, { ...input, actor: AGENT })
+) => {
+  const jobId = await createJob(ctx, { ...input, actor: AGENT })
+  // The agent's own case is worked out when its decision ends; any other case now has open work too.
+  // A case another event holds right now works its status out itself.
+  for (const other of input.caseIds) if (other !== ctx.session.kase?.id) await refreshCase(ctx, other, { skipLocked: true })
+  return jobId
+}
 
 /** The agent's own tools. Door tools come from package 8. */
 export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, handToPerson, proposeRule, guestConfirmed]

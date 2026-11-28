@@ -54,7 +54,7 @@ export async function createJob(
   ctx.out.changedJob(jobId)
   await insertEvent(
     tx,
-    { jobId, kind: 'job_opened', actor: input.actor, visibility: 'internal', summary: `Opened: ${draft.title}`, data: { urgency: draft.urgency, caseIds: input.caseIds, ...input.data } },
+    { jobId, kind: 'job_opened', actor: input.actor, visibility: 'internal', summary: `Opened: ${draft.title}`, data: { urgency: draft.urgency, caseIds: input.caseIds, ...input.data, ...(input.tellGuest === false ? { tellGuest: false } : {}) } },
     at,
   )
   await linkJob(ctx, jobId, input.caseIds)
@@ -74,6 +74,13 @@ export async function linkJob(ctx: Ctx, jobId: string, caseIds: string[]) {
     ctx.out.changedCase(caseId)
   }
   if (caseIds.length) ctx.out.changedJob(jobId)
+}
+
+/** Was the job opened without telling the guests (createJob with tellGuest: false)? */
+async function isQuiet(tx: Tx, jobId: string): Promise<boolean> {
+  const [row] = await tx`
+    select 1 from events where job_id = ${jobId} and kind = 'job_opened' and (data ->> 'tellGuest') = 'false' limit 1`
+  return Boolean(row)
 }
 
 /** The cases a job serves that are not resolved yet. */
@@ -246,14 +253,16 @@ export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJ
   const actor = actorRow(event.actor)
   await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor, visibility: 'internal', summary: result.line.summary, data: { change: event.change } }, at)
   const cases = await openCasesOf(tx, job.id)
-  if (result.line.guestLine && cases.length) {
-    await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor: { kind: 'system' }, visibility: 'guest', guestLine: result.line.guestLine }, ctx.stamp())
+  // A job the guests were not told about stays quiet as it moves on (S02: the lock batteries).
+  const guestLine = result.line.guestLine && !(await isQuiet(tx, job.id)) ? result.line.guestLine : null
+  if (guestLine && cases.length) {
+    await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor: { kind: 'system' }, visibility: 'guest', guestLine }, ctx.stamp())
   }
   for (const caseId of cases) {
     const { before, after } = (await refreshCase(ctx, caseId))!
     const allJobsDone = after === 'waiting_on_guest' && before !== 'waiting_on_guest'
-    if (result.line.guestLine || allJobsDone) {
-      await onUpdate(ctx, caseId, { jobTitle: job.title, guestLine: result.line.guestLine ?? null, allJobsDone })
+    if (guestLine || allJobsDone) {
+      await onUpdate(ctx, caseId, { jobTitle: job.title, guestLine, allJobsDone })
     }
   }
 }
