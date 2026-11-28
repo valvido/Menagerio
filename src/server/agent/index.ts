@@ -20,8 +20,22 @@ export type Trigger =
   | { kind: 'job_update'; jobTitle: string; guestLine: string | null; allJobsDone: boolean }
   /** A smart lock reported a problem. */
   | { kind: 'device'; lockName: string; report: 'battery_critical' | 'code_used' | 'unreachable'; batteryLevel: number | null }
+  /** An outside company called, texted or emailed about the case, e.g. a technician offering times for a job. */
+  | { kind: 'partner_report'; from: string; channel: 'phone' | 'sms' | 'email'; text: string; jobId: string | null }
 
-export type AgentJob = { id: string; kind: string; title: string; scope: string; status: string; urgency: string; dueAt: string; handedTo: string; bookedFor: string | null }
+export type AgentJob = {
+  id: string
+  kind: string
+  title: string
+  scope: string
+  status: string
+  /** What a waiting job waits for, e.g. "decision": Property Management chooses between its options. */
+  waitingFor: string | null
+  urgency: string
+  dueAt: string
+  handedTo: string
+  bookedFor: string | null
+}
 
 /** Everything the agent may know for one decision. Internal: never shown to guests as is. */
 export type AgentContext = {

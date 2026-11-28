@@ -44,11 +44,17 @@ export async function deviceReported(ctx: Ctx<EventOf<'device.reported'>>) {
   })
 }
 
-/** An outside company or building management called, texted or emailed: it goes on the timeline for colleagues. */
+/**
+ * An outside company or building management called, texted or emailed: it
+ * goes on the timeline for colleagues. When it is about a case, the agent
+ * acts on it, e.g. puts a technician's offered times up for Property
+ * Management to decide (S01, 11:40).
+ */
 export async function partnerReported(ctx: Ctx<EventOf<'partner.reported'>>) {
   const { tx, event } = ctx
   if (event.jobId && !(await tx`select 1 from jobs where id = ${event.jobId}`).length) refuse('not_found', `no job ${event.jobId}`)
-  if (event.caseId && !(await tx`select 1 from cases where id = ${event.caseId}`).length) refuse('not_found', `no case ${event.caseId}`)
+  const [kase] = event.caseId ? await tx<{ reservation_resource_id: string; status: string }[]>`select reservation_resource_id, status from cases where id = ${event.caseId}` : []
+  if (event.caseId && !kase) refuse('not_found', `no case ${event.caseId}`)
   await insertEvent(
     tx,
     {
@@ -64,6 +70,13 @@ export async function partnerReported(ctx: Ctx<EventOf<'partner.reported'>>) {
   )
   if (event.jobId) ctx.out.changedJob(event.jobId)
   if (event.caseId) ctx.out.changedCase(event.caseId)
+  if (kase && kase.status !== 'resolved') {
+    wakeAgent(ctx, {
+      trigger: { kind: 'partner_report', from: event.from, channel: event.channel, text: event.text, jobId: event.jobId ?? null },
+      reservationId: kase.reservation_resource_id,
+      caseId: event.caseId!,
+    })
+  }
 }
 
 /** A due time or a wait ran out: an overdue job goes on the timeline. */

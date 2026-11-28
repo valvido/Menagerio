@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Actor, JobChange } from '../../events/index.ts'
-import { allowedChanges, applyChange, dueAt, isOverdue, openingStatus, type JobState } from '../index.ts'
+import { allowedChanges, applyChange, dueAt, isOverdue, offerDecision, openingStatus, type JobState } from '../index.ts'
 
 const AT = '2026-11-28T11:20:00+01:00'
 const PM_BERLIN = '9b16942684b928b98f33f5f4'
@@ -196,5 +196,33 @@ describe('what a change does', () => {
       ok: true,
       patch: { handedToId: PM_VIENNA, heldById: null, stage: null },
     })
+  })
+})
+
+describe('an outside company offers times: the job waits for Property Management to decide', () => {
+  const OFFERS = [
+    { id: 'today', label: 'Today 16:00, weekend surcharge', costEur: 180, when: '2026-11-28T16:00:00+01:00', needsOwnerConsent: false },
+    { id: 'monday', label: 'Monday 08:00, normal rate', when: '2026-11-30T08:00:00+01:00', needsOwnerConsent: false },
+  ]
+
+  it('a job nobody decided yet waits for a decision between the offers', () => {
+    expect(offerDecision(job({ dispatchedToId: KOWALCZYK }), OFFERS)).toEqual({
+      ok: true,
+      patch: { status: 'waiting', waitingFor: 'decision', decisionOptions: OFFERS },
+      line: { kind: 'decision_offered', summary: 'Waiting for a decision: Today 16:00, weekend surcharge, or Monday 08:00, normal rate' },
+    })
+  })
+
+  it('a job already waiting for a decision gets the latest offers', () => {
+    expect(offerDecision(decisionJob(), OFFERS)).toMatchObject({ ok: true, patch: { decisionOptions: OFFERS } })
+  })
+
+  it.each([
+    ['decided', decisionJob({ status: 'in_progress', waitingFor: null, decision: 'today' })],
+    ['booked', job({ status: 'in_progress', bookedFor: '2026-11-28T16:00:00+01:00' })],
+    ["waiting for the owner's consent", decisionJob({ waitingFor: 'owner_consent', decision: 'replace', ownerConsent: 'asked' })],
+    ['done', job({ status: 'done' })],
+  ])('a job already %s is not reopened', (_, j) => {
+    expect(offerDecision(j, OFFERS)).toMatchObject({ ok: false, refusal: { code: 'conflict' } })
   })
 })

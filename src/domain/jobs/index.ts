@@ -84,6 +84,27 @@ export function openingStatus(hasOptions: boolean): Pick<JobState, 'status' | 'w
   return hasOptions ? { status: 'waiting', waitingFor: 'decision' } : { status: 'to_do', waitingFor: null }
 }
 
+/**
+ * An outside company offered times for a job (S01: "today 16:00 with the
+ * weekend surcharge, or Monday 08:00"): the job waits for Property Management
+ * to choose one. A job already decided, booked, waiting for the owner or done
+ * is not reopened; one still waiting for a decision gets the latest offers.
+ */
+export function offerDecision(
+  job: JobState,
+  options: DecisionOption[],
+): { ok: true; patch: { status: 'waiting'; waitingFor: 'decision'; decisionOptions: DecisionOption[] }; line: JobLine } | { ok: false; refusal: Refusal } {
+  const conflict = (reason: string) => ({ ok: false as const, refusal: { code: 'conflict' as const, reason } })
+  if (job.status === 'done') return conflict('the job is done')
+  if (job.decision !== null || job.waitingFor === 'owner_consent') return conflict('the job is already decided')
+  if (job.bookedFor !== null) return conflict('the job is already booked')
+  return {
+    ok: true,
+    patch: { status: 'waiting', waitingFor: 'decision', decisionOptions: options },
+    line: { kind: 'decision_offered', summary: `Waiting for a decision: ${options.map((o) => o.label).join(', or ')}` },
+  }
+}
+
 /** Overdue is not stored: a job that is not done after its due time. */
 export const isOverdue = (job: { status: JobStatus; dueAt: string }, now: Date) =>
   job.status !== 'done' && new Date(job.dueAt) < now
