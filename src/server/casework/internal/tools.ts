@@ -295,7 +295,10 @@ export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | '
   handToPerson.run(ctx, args as never)
 
 /** Opens a job as the agent, for the cases given, and answers its id. */
-export const openJobAsAgent = (ctx: ToolCtx, input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown> }) =>
+export const openJobAsAgent = (
+  ctx: ToolCtx,
+  input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown>; alertOnCall?: boolean },
+) =>
   createJob(ctx, { ...input, actor: AGENT })
 
 /** The agent's own tools. Door tools come from package 8. */

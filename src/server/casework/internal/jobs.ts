@@ -24,7 +24,15 @@ const OPENED_LINE: Record<JobDraft['kind'], string> = {
  */
 export async function createJob(
   ctx: Ctx,
-  input: { draft: JobDraft; caseIds: string[]; actor: ActorRow; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown> },
+  input: {
+    draft: JobDraft
+    caseIds: string[]
+    actor: ActorRow
+    guestLine?: { caseId: string; text: string }
+    data?: Record<string, unknown>
+    /** false: the caller texts the colleague on call itself (e.g. the lock battery job). */
+    alertOnCall?: boolean
+  },
 ): Promise<string> {
   const { tx, stamp } = ctx
   const { draft } = input
@@ -52,7 +60,7 @@ export async function createJob(
   )
   await linkJob(ctx, jobId, input.caseIds)
   // An urgent job texts the colleague on call, in this transaction (sent by the dispatch worker).
-  await queueUrgentJobAlert(tx, jobId, new Date(ctx.event.at))
+  if (input.alertOnCall !== false) await queueUrgentJobAlert(tx, jobId, new Date(ctx.event.at))
   // Each guest reads it on their own request. Only the case the agent works on
   // may get the agent's own words; every other guest gets the fixed line.
   for (const caseId of input.caseIds) {
