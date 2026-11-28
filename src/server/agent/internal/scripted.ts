@@ -184,6 +184,43 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
   return [reply(context.case ? `Thank you, ${name}. I added this to your request.` : `Hello ${name}! How can I help with your stay?`)]
 }
 
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const OFFER = /\b(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b[^,.;]*?\bat (\d{1,2})[:.](\d{2})/gi
+
+/** The day `word` (today, tomorrow or a weekday) means, seen from `now`, as YYYY-MM-DD in Berlin. */
+function dayOf(word: string, now: Date): string {
+  const d = new Date(`${berlinDate(now)}T12:00:00Z`)
+  const w = word.toLowerCase()
+  const ahead = w === 'today' ? 0 : w === 'tomorrow' ? 1 : (DAYS.indexOf(w) - d.getUTCDay() + 7) % 7 || 7
+  d.setUTCDate(d.getUTCDate() + ahead)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * An outside company offers times for a job ("today at 16:00 with the weekend
+ * surcharge, or Monday at 08:00 at the normal rate"): each time becomes an
+ * option for Property Management, unless the job is decided or booked already.
+ */
+function partnerReport(context: AgentContext, trigger: Extract<AgentContext['trigger'], { kind: 'partner_report' }>): ToolCall[] {
+  const job = context.jobs.find((j) => j.id === trigger.jobId)
+  if (!job || job.status === 'done' || job.bookedFor || (job.status === 'waiting' && job.waitingFor !== 'decision')) return []
+  const now = new Date(context.now)
+  const parts = trigger.text.split(/,?\s+\bor\b\s+/i)
+  const options = parts.flatMap((part) => {
+    const [m] = [...part.matchAll(OFFER)]
+    if (!m) return []
+    const day = m[1].toLowerCase()
+    const time = `${m[2].padStart(2, '0')}:${m[3]}`
+    const when = atBerlin(dayOf(day, now), time)
+    if (when <= now) return []
+    const cost = part.match(/(\d+)\s*(?:EUR|€)/i)
+    const note = /surcharge/i.test(part) ? ', weekend surcharge' : /normal rate/i.test(part) ? ', normal rate' : ''
+    return [{ id: day, label: `${day[0].toUpperCase()}${day.slice(1)} ${time}${note}`, ...(cost ? { costEur: Number(cost[1]) } : {}), when: when.toISOString(), needsOwnerConsent: false }]
+  })
+  const unique = options.filter((o, i) => options.findIndex((p) => p.id === o.id) === i)
+  return unique.length ? [call('offerDecision', { jobId: job.id, options: unique })] : []
+}
+
 export const scriptedModel: AgentModel = {
   name: 'scripted',
   async decide(context, tools) {
@@ -194,6 +231,8 @@ export const scriptedModel: AgentModel = {
       case 'job_update':
         if (trigger.allJobsDone) return [reply(`${trigger.guestLine ?? 'Everything is done.'} Is everything working again?`)]
         return trigger.guestLine ? [reply(trigger.guestLine)] : []
+      case 'partner_report':
+        return partnerReport(context, trigger)
       case 'device':
         if (trigger.report !== 'battery_critical' || !context.stay) return []
         if (has(tools, 'changeLockBatteries')) return [call('changeLockBatteries')]
