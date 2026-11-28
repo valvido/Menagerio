@@ -158,7 +158,7 @@ One sign-in page sends each role to its own app. Everything updates live.
     <td>
       <b>Team board.</b> Jobs are handed to a team, then taken by a colleague. What nobody took yet is at the top.<br><br>
       <b>Job tracker.</b> One job, the cases it serves and why, from <i>take</i> through <i>I'm here</i> to the report. A dispatched job is done only once Property Management has checked it.<br><br>
-      Also built: <b>My jobs</b>, <b>Decisions</b> (pick an option, with cost and owner's consent) and the <b>Job report</b>. For a demo (<code>WORLD=on</code>), the admin dashboard has a <b>Demo control</b> that plays Arbio's situations into the app.
+      Also built: <b>My jobs</b>, <b>Decisions</b> (pick an option, with cost and owner's consent) and the <b>Job report</b>.
     </td>
   </tr>
 </table>
@@ -241,7 +241,7 @@ An agent that opens doors and changes bookings has to be safe by construction, n
 
 ## Arbio's situations, replayed
 
-Arbio's data pack comes with timed situations. Erio replays them as tests, and live through the **world player**, which feeds the lock reports, guest messages and partner calls into the running app at their real times.
+Arbio's data pack comes with timed situations. Erio replays them as tests, and the **▶ Demo** button next to the light and dark switch plays them out on screen, step by step, made up in the browser.
 
 | Situation | What Erio does | Proven by |
 |---|---|---|
@@ -258,7 +258,7 @@ The Arbio track is judged on four things, and says that "how your solution looks
 |---|---|
 | **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 19 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
 | **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [Three apps](#three-apps) |
-| **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. The agent proposes new Playbook rules from cases no rule fits. A world player replays Arbio's situations into the live app. |
+| **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. The agent proposes new Playbook rules from cases no rule fits. A Demo button plays Arbio's situations out on screen, step by step. |
 | **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 792 unit, 34 UI, 13 browser and 102 SQL checks. And it says what is not built: [Status](#status) |
 
 And the three layers of the brief:
@@ -317,8 +317,6 @@ Everything goes through `/api`. Every call but `health`, `clock` and the schedul
 | `POST /api/help` | The *Can't get in?* chat, with an anonymous session: checks booking code and last name (signs the guest in on a match, same limit as sign-in), or with a phone or email hands the request to a person. Answers `signed_in` or `handed_to_person` |
 | `GET /api/stay` | The signed-in guest's own stay: dates, door codes from check-in time, wifi, check-in steps |
 | `POST /api/rules/:id/approve` · `/reject` | Guest Communication decides a learned Playbook rule |
-| `GET /api/world` · `POST /api/world/next` · `/play` · `/reset` | The world player, admin only, and only with `WORLD=on`. `/reset` returns the app's data to the seed |
-| `GET /api/autopilot` · `POST /api/autopilot/run` · `/stop` | The demo autopilot behind **Play a demo**: only on the local server with `WORLD=on`, and only from this machine |
 | `GET /api/voice-token` | A single-use pass for one Gradium socket, for a signed-in guest. Limited per reservation |
 | `GET /api/insights/overview` | The Overview's numbers from the event log, for admins |
 | `GET /api/timers/tick` | One pass of the background work, for a scheduler that sends `CRON_SECRET`. Mounted only when that is set |
@@ -348,7 +346,6 @@ src/
 │   ├── insights/           the event log: ClickHouse, and an in-memory one
 │   ├── voice/              single-use passes for Gradium
 │   ├── locks/              the lock seam and its simulated adapter
-│   ├── world/              the world player: replays Arbio's situations into casework
 │   ├── timers/             time passing as events
 │   ├── playbook/           approving and rejecting learned rules
 │   ├── sessions/           guest and staff sign-in
@@ -405,13 +402,9 @@ The password of the local demo accounts is in [supabase/seed_app.sql](supabase/s
 
 Then, as the guest, tap **Late check-out**, or write that the door will not open, or ask for a person, or tap the microphone and say it, and watch the admin dashboard in a second window.
 
-**Play a demo by itself**
+**Play a demo**
 
-```bash
-WORLD=on CLOCK_FIXED_AT=2026-11-28T10:00:00+01:00 npm run dev
-```
-
-On http://localhost:5173/login press **Play a demo** (top right, only with `WORLD=on`). Pick S01 or S02, then **Everyone** to see every person's window side by side, or one name (Marek, Anna, Jonas, …) to watch only their screen. Browser windows open and play the whole story: each person signs in with their own account and does their part, with a caption saying what happens. The others play their part out of sight. A scenario played before starts from a fresh database (about 30 seconds). The windows stay open at the end; **Close the demo windows** ends the run. From a terminal: `npx tsx scripts/autopilot/run.ts '{"scenario":"S01","watch":"everyone"}'`.
+Press **▶ Demo** next to the light and dark switch (on the sign-in page and every staff screen) and pick a scenario: S01 the heating, S02 the late arrival, or the hotel, then move or money back. It plays out on screen by itself, with the guest's chat, Guest Communication's cases and the team's jobs side by side and a caption for each step. Pause, Back and Next step through it. It is made up in the browser: nothing is sent to the server or saved, so it works the same on the deployed site.
 
 **Check it**
 
@@ -440,7 +433,6 @@ The unit tests use the local database and roll back what they write. They expect
 | `DEMO_SMS_TO`, `VONAGE_REAL_RECIPIENTS` | Who really gets a text: every SMS to one demo number, or `true` for the people directory's numbers. Never with the data pack's numbers, which are invented |
 | `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler. Locally the server ticks the timers itself |
 | `CLOCK_FIXED_AT` | Optional. Freezes the server's clock, for example at the snapshot `2026-11-28T10:00:00+01:00` |
-| `WORLD` | Optional. `on` mounts the world player (`/api/world/*`, admin only) and, on the local server, the demo autopilot (**Play a demo** on the login page). Use it with `CLOCK_FIXED_AT`, never in production. Its `/reset` gives a clean day without `npm run db:reset`: cases, jobs, messages, events, notifications, workflow runs, the Playbook (rules, workflows), the locks and stay changes (late check-out, extension) go back to the seed (`private.reset_demo_day()`, which refuses on a database that was not seeded locally); Arbio's data and the sign-in accounts stay |
 
 Only variables that start with `VITE_` reach the browser.
 
@@ -469,7 +461,7 @@ Only variables that start with `VITE_` reach the browser.
 | `supabase start` says ports are in use | Another local Supabase project is running: `supabase stop --all` |
 | The server fails with `EADDRINUSE` | Another `npm run dev` is still running |
 | Types do not match the database | `npm run db:types` |
-| Unit tests fail after you used the app | They found your test conversations. `npm run db:reset`, or Reset on the Demo page when the server runs with `WORLD=on` |
+| Unit tests fail after you used the app | They found your test conversations. `npm run db:reset` |
 
 </details>
 
@@ -542,7 +534,7 @@ One Vercel project serves both halves:
 | `CLOCK_FIXED_AT` | optional, e.g. `2026-11-28T10:00:00+01:00` on demo day so the snapshot's reservations stay current | Production |
 | `CRON_SECRET` | a long random string (`openssl rand -hex 32`); turns on `GET /api/timers/tick` for the scheduler, see Background work | Production |
 
-`PORT`, `TIMERS` and `WORLD` are not needed: leave `WORLD` off on Vercel, its clock lives in one instance only. A change to a `VITE_` variable needs a new deploy.
+`PORT` and `TIMERS` are not needed. A change to a `VITE_` variable needs a new deploy.
 
 ### Check a Preview deploy first
 
@@ -577,7 +569,7 @@ Honest, as of 28 November 2026.
 | Admin dashboard: Overview with its numbers, Needs you, takeover, drafts, hand to team, work by team, demo control | Other apartments when a unit is taken: the agent says so and offers a colleague |
 | Management app: jobs, team board, decisions, tracker, report | |
 | Web lookups, urgent-job SMS, the event log, each behind a seam with a fake | |
-| Simulated locks, timers, and the world player for S01 and S02 | |
+| Simulated locks and timers for S01 and S02 | |
 | The Vercel setup: web as static files, server as one Function, background work on a schedule | |
 
 Two things to know before relying on it: the price of a late check-out is a placeholder (Arbio's data names none; it is one constant in [rules.ts](src/server/stay-changes/internal/rules.ts)), and the messages that tools write themselves are in English only, while the agent's own replies follow the guest's language.

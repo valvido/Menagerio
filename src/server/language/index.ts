@@ -7,6 +7,7 @@ import { geminiLanguage } from './internal/gemini.ts'
 import { phrasebookLanguage, type Phrase } from './internal/phrasebook.ts'
 
 export { phrasebookLanguage, type Phrase } from './internal/phrasebook.ts'
+export { ANNA_CALL, SCRIPTED_PHRASES } from './internal/scripted-phrases.ts'
 
 /** One line of a call, for its summary. */
 export type SummaryLine = { speaker: 'guest' | 'colleague'; english: string }

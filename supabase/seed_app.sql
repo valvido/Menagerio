@@ -249,9 +249,3 @@ update workflows set live_version_id = v.id
 from workflow_versions v
 where v.workflow_id = workflows.id and v.status = 'published';
 
--- The seeded state the Demo page's Reset returns to --------------------------
---
--- Last in the seed: what private.reset_demo_day() puts back (migration
--- demo_reset). Only a seeded, local database has it, so Reset refuses anywhere else.
-
-select private.take_demo_seed();

@@ -25,5 +25,3 @@ export async function readClock(fetcher: (url: string) => Promise<Response>, bro
   }
 }
 
-/** Fired on window when something moved the server's clock (the demo's world player), so screens read it again at once. */
-export const CLOCK_MOVED = 'menagerio:clock-moved'

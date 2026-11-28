@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
 import { Button, Display, Glass, Input, Orb, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
-import { DemoAutopilot } from './DemoAutopilot'
 import loginPhoto from './login-photo.webp'
 import './login.css'
 import { DemoLauncher } from '../../demo'
@@ -74,7 +73,6 @@ export function LoginScreen() {
             Arbio
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <DemoAutopilot />
             <DemoLauncher />
             <ThemeToggle />
           </div>

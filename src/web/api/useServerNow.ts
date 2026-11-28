@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CLOCK_MOVED, readClock, serverTime, type ClockSample } from './clock.ts'
+import { readClock, serverTime, type ClockSample } from './clock.ts'
 
 /**
  * The server's time, for due times and overdue jobs: read from GET /api/clock
- * every `readEveryMs` and whenever the world player moves it, and moving on
+ * every `readEveryMs`, and moving on
  * every `tickMs` in between.
  */
 export function useServerNow({ tickMs = 30_000, readEveryMs = 15_000 } = {}): Date {
@@ -21,11 +21,9 @@ export function useServerNow({ tickMs = 30_000, readEveryMs = 15_000 } = {}): Da
     }
     void read()
     const reader = setInterval(() => void read(), readEveryMs)
-    window.addEventListener(CLOCK_MOVED, read)
     return () => {
       live = false
       clearInterval(reader)
-      window.removeEventListener(CLOCK_MOVED, read)
     }
   }, [readEveryMs])
 

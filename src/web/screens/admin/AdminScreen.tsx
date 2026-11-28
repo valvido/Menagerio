@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
 import { teamLabel } from '../../../domain/teams'
 import { signOut } from '../../session'
@@ -7,7 +6,6 @@ import './admin.css'
 import { CaseScreen } from './CaseScreen'
 import { CasesTrackerScreen } from './CasesTrackerScreen'
 import { ConversationsScreen } from './ConversationsScreen'
-import { DemoScreen } from './DemoScreen'
 import { LiveAssistScreen } from './LiveAssistScreen'
 import { callIsOn } from './logic/calls'
 import { AdminDataProvider } from './AdminDataProvider'
@@ -23,7 +21,6 @@ import { PlaybookScreen } from './PlaybookScreen'
 import { WorkByTeamScreen } from './WorkByTeamScreen'
 import { WorkflowScreen } from './workflows/WorkflowScreen'
 import { WorkflowsScreen } from './workflows/WorkflowsScreen'
-import { world } from './worldApi'
 import { DemoLauncher } from '../../demo'
 
 /**
@@ -39,7 +36,6 @@ import { DemoLauncher } from '../../demo'
  *   /admin/workflows/:id One workflow: canvas and builder chat, versions, runs
  *   /admin/playbook     Playbook rules, learned rules to approve
  *   /admin/assist(/:id) Live assist: a call with a guest, the agent helping (package 15)
- *   /admin/demo         The demo control for the world player, only when the server has one (WORLD=on)
  */
 export function AdminScreen() {
   return (
@@ -59,7 +55,6 @@ function AdminShell() {
   const openJobs = workByTeam(data.jobs, DEFAULT_FILTER, data.now).reduce((n, t) => n + t.open, 0)
   const team = data.people.get(me.teamId)
   const liveConversations = conversations(data.messages, data.cases).filter((c) => isLive(c, data.now)).length
-  const demo = useWorldPlayer()
 
   const nav: NavEntry[] = [
     { to: '/admin', label: 'Overview', icon: 'overview', end: true },
@@ -74,7 +69,6 @@ function AdminShell() {
     { to: '/admin/assist', label: 'Live assist', icon: 'call', ...(callIsOn(data.calls, me.personId) ? { count: <span aria-label="Call on">●</span>, countTone: 'hl' as const } : {}) },
     { to: '/admin/workflows', label: 'Workflows', icon: 'workflows' },
     { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
-    ...(demo ? [{ to: '/admin/demo', label: 'Demo', icon: 'clock' } as const] : []),
   ]
 
   return (
@@ -108,33 +102,9 @@ function AdminShell() {
         <Route path="playbook" element={<PlaybookScreen />} />
         <Route path="assist" element={<LiveAssistScreen />} />
         <Route path="assist/:id" element={<LiveAssistScreen />} />
-        {demo && <Route path="demo" element={<DemoScreen />} />}
         <Route path="*" element={<OverviewScreen />} />
       </Routes>
     </AdminLayout>
   )
 }
 
-/**
- * Whether the server plays the world (WORLD=on): GET /api/world answers 404
- * when not. A server that did not answer (still starting) is asked again a few times.
- */
-function useWorldPlayer(): boolean {
-  const [on, setOn] = useState(false)
-  useEffect(() => {
-    let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const probe = async (triesLeft: number) => {
-      const answer = await world.state()
-      if (!live) return
-      if (answer.ok) return setOn(true)
-      if ((answer.error === 'unavailable' || answer.error === 'signed_out') && triesLeft > 0) timer = setTimeout(() => void probe(triesLeft - 1), 5_000)
-    }
-    void probe(5)
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [])
-  return on
-}
