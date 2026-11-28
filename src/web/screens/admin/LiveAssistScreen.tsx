@@ -4,7 +4,7 @@
 // timeline, messages or jobs change. The colleague's mic goes through the
 // voice module (Gradium); without one, they type what they say.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { send } from '../../api'
 import { useLive, useLiveQuery } from '../../live'
 import { Text } from '../../ui'
@@ -32,6 +32,7 @@ export function LiveAssistScreen() {
 
 function OpenCall({ call }: { call: CallRow }) {
   const data = useAdmin()
+  const navigate = useNavigate()
   const mine = call.status === 'live' && call.colleague_id === data.me.personId
   const lines = useLive('call_lines', { filter: { call_id: call.id }, order: { column: 'at' } })
   const assist = useLiveQuery<Assist>(
@@ -109,7 +110,12 @@ function OpenCall({ call }: { call: CallRow }) {
       }}
       onEnd={(handBack) => {
         mic.stop()
-        void run(() => callsApi.end(call.id, handBack))
+        void run(async () => {
+          const answer = await callsApi.end(call.id, handBack)
+          // Stay on this call once it is over, to read its summary: without an id the screen shows the next call.
+          if (answer.ok) navigate(`/admin/assist/${call.id}`, { replace: true })
+          return answer
+        })
       }}
       onMic={mic.toggle}
     />

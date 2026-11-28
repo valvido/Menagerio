@@ -21,7 +21,7 @@ export function callRoutes(deps: { sessions: Pick<Sessions, 'actorFor'>; calls: 
   const { calls } = deps
   const app = new Hono()
   const text = z.string().trim().min(1).max(2000)
-  const sayBody = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9._:-]{8,100}$/), text, draftId: z.string().regex(/^\d+$/).optional() })
+  const sayBody = z.strictObject({ id: z.string().regex(/^[A-Za-z0-9._:-]{8,100}$/), text, draftId: z.uuid().optional() })
   const shorterBody = z.strictObject({ text })
   const endBody = z.strictObject({ handBack: z.boolean() })
   const callId = z.uuid()

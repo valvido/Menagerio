@@ -47,10 +47,10 @@ describe('call routes', () => {
     expect(asked).toEqual([])
   })
 
-  it('an admin says something on the call as themselves', async () => {
+  it('an admin says something on the call as themselves, or says the agent draft by its id', async () => {
     const { calls, asked } = fakeCalls({ ok: true })
-    expect(await post(calls, 'marek', `/calls/${CALL}/say`, { id: 'turn-0001', text: 'He comes at 16:00.', draftId: '42' })).toEqual({ status: 200, body: { call: { id: CALL } } })
-    expect(asked).toEqual([[ACTORS.marek, CALL, { id: 'turn-0001', text: 'He comes at 16:00.', draftId: '42' }]])
+    expect(await post(calls, 'marek', `/calls/${CALL}/say`, { id: 'turn-0001', text: 'He comes at 16:00.', draftId: '7a1c6b9e-1f5e-4c2b-9f0a-3d7e2b8c4a10' })).toEqual({ status: 200, body: { call: { id: CALL } } })
+    expect(asked).toEqual([[ACTORS.marek, CALL, { id: 'turn-0001', text: 'He comes at 16:00.', draftId: '7a1c6b9e-1f5e-4c2b-9f0a-3d7e2b8c4a10' }]])
   })
 
   it.each([
