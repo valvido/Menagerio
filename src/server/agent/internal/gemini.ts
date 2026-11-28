@@ -1,4 +1,4 @@
-import { FunctionCallingConfigMode, GoogleGenAI } from '@google/genai'
+import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { z } from 'zod'
 import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
 
@@ -38,7 +38,10 @@ export function geminiModel(options: { apiKey: string; model: string; fallback: 
           model: options.model,
           contents: [{ role: 'user', parts: [{ text: `Context for this decision (JSON):\n${JSON.stringify(context)}` }] }],
           config: {
-            abortSignal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
+            // With the full context a decision took ~14 s on default thinking; low thinking is
+            // faster and enough for choosing tools. 30 s keeps slow answers from falling back.
+            abortSignal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             systemInstruction: INSTRUCTIONS,
             temperature: 0.3,
             tools: [
