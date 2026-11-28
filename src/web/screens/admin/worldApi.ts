@@ -16,12 +16,13 @@ async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promi
       headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
+    // Any answer to a POST may mean the clock moved (a play can fail half way): screens read it again.
+    if (method === 'POST') window.dispatchEvent(new Event(CLOCK_MOVED))
     if (res.status === 404) return { ok: false, error: 'off' }
     if (res.status === 401) return { ok: false, error: 'signed_out' }
     if (res.status === 403) return { ok: false, error: 'forbidden' }
     if (!res.ok) return { ok: false, error: 'unavailable' }
     const json = (await res.json()) as WorldState | { state: WorldState }
-    if (method === 'POST') window.dispatchEvent(new Event(CLOCK_MOVED)) // screens read the moved clock at once
     return { ok: true, state: 'state' in json ? json.state : json }
   } catch {
     return { ok: false, error: 'unavailable' }

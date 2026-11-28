@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { demoView, type WorldState } from '../demo'
+import { demoView, stopToPlay, type WorldState } from '../demo'
 
 // The demo control (design gap "Replaying the day"): what the world player
 // played, what comes next, and the times it can play until.
@@ -43,5 +43,17 @@ describe('the demo control', () => {
   it('the played rows read newest first', () => {
     const played = [...STATE.played, { ...row('S02-1830-battery', 'S02', sat('18:30'), 'battery'), result: 'skipped' as const, why: 'only if x' }]
     expect(demoView({ ...STATE, played }, 'all').played.map((p) => p.id)).toEqual(['S02-1830-battery', 'S01-1020-anna'])
+  })
+
+  it('"Play until" starts at the next stop, keeps the time chosen while it is still ahead, and moves on once it was played', () => {
+    const stops = demoView(STATE, 'S02').stops
+    const later = new Date(sat('23:41')).toISOString()
+    const played = new Date(sat('11:40')).toISOString()
+    expect([stopToPlay(stops, ''), stopToPlay(stops, later), stopToPlay(stops, played), stopToPlay([], '')]).toEqual([
+      new Date(sat('18:30')).toISOString(),
+      later,
+      new Date(sat('18:30')).toISOString(),
+      '',
+    ])
   })
 })

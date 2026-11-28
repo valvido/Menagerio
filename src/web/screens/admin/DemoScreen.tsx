@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button, Card, Chip, Display, Mono, Panel, Select, Tag, Text } from '../../ui'
-import { demoView, type Situation, type WorldState } from './logic/demo'
+import { demoView, stopToPlay, type Situation, type WorldState } from './logic/demo'
 import { clockTime, dayAndTime } from './logic/time'
 import { world, type WorldAnswer } from './worldApi'
 
@@ -39,7 +39,13 @@ export function DemoScreen() {
   }, [])
   const run = async (action: () => Promise<WorldAnswer>) => {
     setBusy(true)
-    take(await action())
+    const answer = await action()
+    take(answer)
+    // A play that failed half way may have played some rows: show where the world stands now, keeping the error.
+    if (!answer.ok) {
+      const now = await world.state()
+      if (now.ok) setState(now.state)
+    }
     setBusy(false)
   }
 
@@ -48,7 +54,7 @@ export function DemoScreen() {
   }, [take])
 
   const view = state ? demoView(state, situation) : null
-  const stop = view?.stops.find((s) => s.at === until) ? until : (view?.stops.at(-1)?.at ?? '')
+  const stop = view ? stopToPlay(view.stops, until) : ''
 
   return (
     <>

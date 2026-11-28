@@ -37,3 +37,8 @@ export function demoView(state: WorldState, situation: Situation | 'all'): DemoV
     stops,
   }
 }
+
+/** The time "Play until" plays to: the one picked while it is still ahead, else the next stop ('' when none is left). */
+export function stopToPlay(stops: DemoView['stops'], picked: string): string {
+  return stops.some((s) => s.at === picked) ? picked : (stops[0]?.at ?? '')
+}
