@@ -103,3 +103,58 @@ describe('problems that keep coming back', () => {
     expect(found(world(extra), 'keeps_coming_back')).toEqual(expected)
   })
 })
+
+describe('paid double bookings (S08)', () => {
+  const stay = (
+    id: string,
+    unit: string,
+    guest: string,
+    arrival: string,
+    departure: string,
+    extra: Partial<NonNullable<BrainSources['reservations']>[number]> = {},
+  ) => ({
+    resource_id: id,
+    unit_resource_id: unit,
+    guest_full_name: guest,
+    channel_name: 'bookingcom',
+    arrival_date: arrival,
+    departure_date: departure,
+    lifecycle_state: 'confirmed',
+    payment_state: 'paid',
+    doc: { reservationCreatedAt: '2026-11-12T03:18:00+01:00' },
+    ...extra,
+  })
+
+  const HENRIK = stay('rsv-henrik', IDS.workAndStay, 'Henrik Lund', '2026-11-21', '2026-12-03', { lifecycle_state: 'during_stay' })
+  const MEI = stay('rsv-mei', IDS.workAndStay, 'Mei Tanaka', '2026-12-04', '2026-12-07', { channel_name: 'airbnbOfficial' })
+  const ROBERT = stay('rsv-robert', IDS.workAndStay, 'Robert Kline', '2026-12-03', '2026-12-06', {
+    channel_name: 'expedia',
+    doc: { reservationCreatedAt: '2026-11-26T22:14:00+01:00' },
+  })
+
+  it('catches Kanalblick 1.2 (Kline vs. Tanaka) at snapshot time, sorted first and marked staff-only', () => {
+    const brain = buildBrain(world({ reservations: [HENRIK, ROBERT, MEI], today: '2026-11-28' }))
+    const [first] = brain.findings
+    expect(first).toMatchObject({
+      kind: 'double_booking',
+      placeId: IDS.workAndStay,
+      topic: 'stay',
+      nodeIds: [IDS.workAndStay],
+      staffOnly: true,
+    })
+    expect(first.title).toContain('Kanalblick Work and Stay')
+    expect(first.why).toContain('Mei Tanaka')
+    expect(first.why).toContain('Robert Kline')
+    expect(first.why).toContain('Robert Kline moves')
+    expect(first.why).toContain('1 Dec')
+  })
+
+  it.each([
+    ['same-day turnover is fine', [HENRIK, ROBERT], 0],
+    ['unpaid overlap does not count', [MEI, { ...ROBERT, payment_state: 'awaiting_charge' }], 0],
+    ['cancelled overlap does not count', [MEI, { ...ROBERT, lifecycle_state: 'cancelled' }], 0],
+    ['overlap more than 7 days away waits', [stay('a', IDS.workAndStay, 'A', '2026-12-10', '2026-12-13'), stay('b', IDS.workAndStay, 'B', '2026-12-11', '2026-12-14')], 0],
+  ])('%s', (_, reservations, count) => {
+    expect(found(world({ reservations, today: '2026-11-28' }), 'double_booking')).toHaveLength(count)
+  })
+})

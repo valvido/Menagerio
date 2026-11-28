@@ -293,7 +293,7 @@ export function buildBrain(sources: BrainSources): Brain {
   }
 
   // --- Compare the sources ---------------------------------------------------
-  const { findings, inferred } = findingsOf({ nodes: nodes.values(), edges }, claims)
+  const { findings, inferred } = findingsOf({ nodes: nodes.values(), edges }, claims, { reservations: sources.reservations, today: sources.today })
   for (const edge of inferred) link(edge.from, edge.rel, edge.to)
 
   return { nodes: [...nodes.values()], edges, findings }

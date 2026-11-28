@@ -14,6 +14,20 @@ export type BrainSources = {
   emails: { id: string; received_at: string; subject: string; doc: unknown }[]
   rules: { id: string; category: string; title: string; applies_when: string; agent_does: string; status: string }[]
   workflows?: { id: string; name: string; rule_id: string | null; live_version_id: string | null }[]
+  /** Current and upcoming reservations, to catch paid double bookings (HOW_WE_WORK §10 step 1). */
+  reservations?: {
+    resource_id: string
+    unit_resource_id: string
+    guest_full_name: string
+    channel_name: string
+    arrival_date: string
+    departure_date: string
+    lifecycle_state: string
+    payment_state: string
+    doc?: unknown
+  }[]
+  /** Berlin date (YYYY-MM-DD) for windowing upcoming double bookings; when omitted, checks all future/present paid clashes. */
+  today?: string
 }
 
 /** The record a node was read from, so a colleague can check and fix it at the source. */
@@ -45,7 +59,7 @@ export type BrainNode = {
 
 export type BrainEdge = { from: string; rel: RelationId; to: string }
 
-export type FindingKind = 'disagrees' | 'out_of_date' | 'not_working' | 'keeps_coming_back'
+export type FindingKind = 'double_booking' | 'disagrees' | 'out_of_date' | 'not_working' | 'keeps_coming_back'
 
 /** Something a colleague should check before the agent or a person relies on it. */
 export type Finding = {
@@ -60,6 +74,8 @@ export type Finding = {
   topic: TopicId | null
   /** The entries involved, the one to check first. */
   nodeIds: string[]
+  /** Staff-only finding (e.g. a double booking naming guests): colleagues see it, the agent never does. */
+  staffOnly?: true
 }
 
 /**

@@ -5,6 +5,7 @@ import { BrainGraph } from './BrainGraph'
 import { GROUPS, groupOf, layoutBrain, linksOf, litAround, placeOptions, visible, type GroupId } from './logic/brain'
 
 const FINDING_KIND: Record<FindingKind, string> = {
+  double_booking: 'Double booking',
   disagrees: 'Sources disagree',
   out_of_date: 'May be out of date',
   not_working: 'Not working',
@@ -31,8 +32,8 @@ const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 
  * checking and who acts. Pick any entry to see where it comes from and what
  * it is linked to.
  */
-export function BrainView({ brain }: { brain: Brain }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+export function BrainView({ brain, initialSelect = null }: { brain: Brain; initialSelect?: string | null }) {
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelect)
   const [topic, setTopic] = useState<TopicId | null>(null)
   const [hidden, setHidden] = useState<ReadonlySet<GroupId>>(new Set())
 

@@ -41,14 +41,15 @@ type View = (typeof VIEWS)[number]['value']
  * the brain is built on (/admin/playbook?view=ontology).
  */
 export function PlaybookScreen() {
-  const { me } = useAdmin()
+  const { me, now } = useAdmin()
   const rules = useLive('rules', { order: { column: 'title' } })
   const workflows = useLive('workflows')
   const [category, setCategory] = useState<Category>('all')
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('rule')
+  const initialPlace = params.get('place')
   const view: View = VIEWS.find((v) => v.value === params.get('view'))?.value ?? 'rules'
-  const { brain, loading: brainLoading, error: brainError } = useBrain(rules.rows)
+  const { brain, loading: brainLoading, error: brainError } = useBrain(rules.rows, now)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const canDecide = mayDecideLearnedRules(me.desk)
@@ -88,7 +89,7 @@ export function PlaybookScreen() {
       ) : view !== 'rules' ? (
         brain ? (
           view === 'brain' ? (
-            <BrainView brain={brain} />
+            <BrainView key={initialPlace ?? 'all'} brain={brain} initialSelect={initialPlace} />
           ) : (
             <OntologyView brain={brain} />
           )
