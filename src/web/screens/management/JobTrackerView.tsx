@@ -1,5 +1,5 @@
 import type { JobChange } from '../../../domain/events'
-import type { JobStage } from '../../../domain/jobs'
+import { isClosed, type JobStage } from '../../../domain/jobs'
 import { Button, ButtonLink, Card, CaseStatusPill, Icon, JobStatusPill, Mono, Panel, Text, UrgencyPill } from '../../ui'
 import type { CaseRow, Place } from './data'
 import { nextStage, OUTCOMES, STAGE_LABEL, STAGES, type ChangeKind, type JobRow } from './logic/jobs'
@@ -41,7 +41,7 @@ export function JobTrackerView(props: JobTrackerViewProps) {
         <UrgencyPill urgency={job.urgency} />
         <JobStatusPill status={job.status} overdue={props.overdue} waitingFor={job.waiting_for} />
         <Text size="xs" tone="muted">
-          {job.status === 'done' ? 'done' : `${dueLabel(job.due_at, props.now)} · ${dayTime(job.due_at)}`}
+          {isClosed(job.status) ? job.status : `${dueLabel(job.due_at, props.now)} · ${dayTime(job.due_at)}`}
         </Text>
       </div>
       <div className="mg-stack-4">
@@ -115,7 +115,7 @@ export function JobTrackerView(props: JobTrackerViewProps) {
           {next.action}
         </Button>
       )}
-      {allowed.has('report') && job.status !== 'done' && (
+      {allowed.has('report') && !isClosed(job.status) && (
         <ButtonLink to={`/management/jobs/${job.id}/report`} block variant={next ? 'secondary' : 'primary'}>
           Write job report
         </ButtonLink>

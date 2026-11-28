@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { isClosed } from '../../../domain/jobs'
 import { signOut } from '../../session'
 import { Avatar, Button, DeskLayout, Mono, PhoneLayout, Text, type NavEntry } from '../../ui'
 import { useManagement } from './data'
@@ -7,7 +8,7 @@ import { decisionsFor } from './logic/jobs'
 /** The field app on the phone (PMApp-*): a header with the team and who is signed in, tabs below. */
 export function FieldLayout({ header, children }: { header?: ReactNode; children: ReactNode }) {
   const data = useManagement()
-  const mine = data.jobs.filter((j) => j.held_by_id === data.me.personId && j.status !== 'done').length
+  const mine = data.jobs.filter((j) => j.held_by_id === data.me.personId && !isClosed(j.status)).length
   const decisions = decisionsFor(data.jobs, data.me.teamId).length
   const tabs: NavEntry[] = [
     { to: '/management', label: 'My jobs', icon: 'jobs', end: true, count: mine || undefined },

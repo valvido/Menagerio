@@ -36,6 +36,7 @@ const JOB: Record<JobStatus, PillLook> = {
   in_progress: { tone: 'progress', label: 'In progress' },
   waiting: { tone: 'wait', label: 'Waiting' },
   done: { tone: 'done', label: 'Done' },
+  cancelled: { tone: 'done', label: 'Cancelled' },
 }
 
 const URGENCY: Record<Urgency, PillLook> = {
@@ -56,14 +57,14 @@ export function caseStatusLook(status: CaseStatus): PillLook {
 }
 
 /**
- * A job past its due time shows as overdue, unless it is already done.
+ * A job past its due time shows as overdue, unless it is already done or cancelled.
  * A waiting job says what it waits for, when known.
  */
 export function jobStatusLook(
   status: JobStatus,
   options: { overdue?: boolean; waitingFor?: JobWaitingFor | null } = {},
 ): PillLook {
-  if (status === 'done') return JOB.done
+  if (status === 'done' || status === 'cancelled') return JOB[status]
   if (options.overdue) return { tone: 'urgent', label: 'Overdue' }
   if (status === 'waiting' && options.waitingFor) {
     return { tone: 'wait', label: WAITING_FOR[options.waitingFor] }
