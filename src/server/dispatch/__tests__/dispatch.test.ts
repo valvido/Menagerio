@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { scriptedModel } from '../../agent/index.ts'
 import { createCasework } from '../../casework/index.ts'
-import { ANNA, SOPHIE, said } from '../../casework/__tests__/fixtures.ts'
+import { ANNA, DANIEL, SOPHIE, said } from '../../casework/__tests__/fixtures.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
@@ -38,7 +38,8 @@ describe('casework queues a text to the colleague on call for an urgent job', ()
 
   it('a job that is not urgent queues nothing', () =>
     rolledBack(root, async (pg) => {
-      const outcome = await createCasework({ pg, model: scriptedModel }).handle(said(ANNA, 'The heating is off.', '2026-11-28T10:20:00+01:00'))
+      // Daniel, not Anna: Anna already wrote on the booking channel that her son is two, which makes her heating urgent.
+      const outcome = await createCasework({ pg, model: scriptedModel }).handle(said(DANIEL, 'The heating is off.', '2026-11-28T10:20:00+01:00'))
       expect({ jobs: outcome.changed.jobs.length, alerts: await alertsFor(pg, outcome.changed.jobs) }).toEqual({ jobs: 1, alerts: [] })
     }))
 
