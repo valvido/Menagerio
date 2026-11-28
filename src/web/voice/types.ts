@@ -30,9 +30,20 @@ export type ListenHandlers = {
   onSpeech?(): void
   /** Listening ended without stop(), e.g. the connection dropped. */
   onLost?(reason: VoiceErrorReason): void
+  /** Manual turns: the guest said something and has gone quiet for a while (they may be done). */
+  onQuiet?(): void
 }
 
-export type Listening = { stop(): void }
+export type ListenOptions = {
+  /** The guest ends each turn themselves (finish()); silence only says onQuiet. Default: silence ends the turn. */
+  manual?: boolean
+}
+
+export type Listening = {
+  stop(): void
+  /** Ends the turn now: resolves with everything the guest said in it (possibly ''). onTurn is not called for it. */
+  finish(): Promise<string>
+}
 
 /** A reply being spoken. `done` settles when it has finished or was stopped; rejects with VoiceError when it can't be spoken. */
 export type Speaking = { done: Promise<void>; stop(): void }
@@ -41,7 +52,7 @@ export type Voice = {
   /** Wakes the speaker. Call it from the tap that opens the voice screen, so the browser lets replies play. */
   prepare(): void
   /** Opens the mic and transcribes, turn by turn, until stop(). Rejects with VoiceError. */
-  listen(handlers: ListenHandlers): Promise<Listening>
+  listen(handlers: ListenHandlers, options?: ListenOptions): Promise<Listening>
   /** Speaks `text`. stop() cuts it off (when the guest talks over it). */
   speak(text: string): Speaking
 }

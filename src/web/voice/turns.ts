@@ -8,6 +8,11 @@
 // ask Gradium to `flush` the audio it holds; its `flushed` answer closes the
 // turn with every word in it. Should `flushed` never come, the turn closes
 // anyway after a while, so the guest is never left hanging.
+//
+// Manual mode (the guest's voice screen): silence never ends the turn. A
+// longer silence after some words says `quiet` (the screen shows "tap when
+// you're done"), and the turn ends when the guest taps: finish() asks for the
+// flush, and the turn closes with what was said, even nothing.
 
 export type SttMessage =
   | { type: 'ready' }
@@ -29,6 +34,8 @@ export type TurnAction =
   | { kind: 'turn'; text: string }
   /** Gradium ended the session. */
   | { kind: 'error'; message: string }
+  /** Manual mode: the guest said something, then went quiet for a while. Once per silence. */
+  | { kind: 'quiet' }
 
 export type TurnSettings = {
   /** Silence chance above which a step counts as quiet. Default 0.5 (Gradium's starting point). */
@@ -37,23 +44,32 @@ export type TurnSettings = {
   quietSteps: number
   /** Steps to wait for `flushed` before closing the turn anyway. Default 12 (about 1 s). */
   flushWaitSteps: number
+  /** Manual mode: silence never ends the turn, finish() does. */
+  manual: boolean
+  /** Manual mode: quiet steps in a row, after some words, that say `quiet`. Default 10 (800 ms). */
+  hintSteps: number
 }
 
-export const DEFAULT_TURN_SETTINGS: TurnSettings = { threshold: 0.5, quietSteps: 3, flushWaitSteps: 12 }
+export const DEFAULT_TURN_SETTINGS: TurnSettings = { threshold: 0.5, quietSteps: 3, flushWaitSteps: 12, manual: false, hintSteps: 10 }
 
-export function createTurnDetector(settings: TurnSettings = DEFAULT_TURN_SETTINGS) {
+export function createTurnDetector(options: Partial<TurnSettings> = {}) {
+  const settings = { ...DEFAULT_TURN_SETTINGS, ...options }
   let words: string[] = []
   let quiet = 0
   let nextFlushId = 1
-  let flushing: { id: number; waited: number } | null = null
+  let flushing: { id: number; waited: number; asked: boolean } | null = null
+  let hinted = false
 
   const said = () => words.join(' ').replace(/\s+/g, ' ').trim()
   const close = (): TurnAction[] => {
     const text = said()
+    // A turn the guest ended by tapping closes even when nothing was heard: the screen is waiting for it.
+    const asked = flushing?.asked ?? false
     words = []
     quiet = 0
     flushing = null
-    return text ? [{ kind: 'turn', text }] : []
+    hinted = false
+    return text || asked ? [{ kind: 'turn', text }] : []
   }
 
   return {
@@ -65,6 +81,7 @@ export function createTurnDetector(settings: TurnSettings = DEFAULT_TURN_SETTING
           const first = words.length === 0
           words.push(text)
           quiet = 0
+          hinted = false
           return [...(first ? [{ kind: 'speech' } as const] : []), { kind: 'partial', text: said() }]
         }
         case 'step':
@@ -76,8 +93,13 @@ export function createTurnDetector(settings: TurnSettings = DEFAULT_TURN_SETTING
           const horizons = 'vad' in message && Array.isArray(message.vad) ? message.vad : []
           const longest = horizons[horizons.length - 1]
           quiet = longest && longest.inactivity_prob > settings.threshold ? quiet + 1 : 0
+          if (settings.manual) {
+            if (hinted || quiet < settings.hintSteps || words.length === 0) return []
+            hinted = true
+            return [{ kind: 'quiet' }]
+          }
           if (quiet < settings.quietSteps || words.length === 0) return []
-          flushing = { id: nextFlushId++, waited: 0 }
+          flushing = { id: nextFlushId++, waited: 0, asked: false }
           return [{ kind: 'flush', id: flushing.id }]
         }
         case 'flushed':
@@ -90,5 +112,16 @@ export function createTurnDetector(settings: TurnSettings = DEFAULT_TURN_SETTING
           return []
       }
     },
+    /** The guest says they are done: flush what Gradium holds, then the turn closes (see `flushed`). */
+    finish(): TurnAction[] {
+      if (flushing) {
+        flushing.asked = true
+        return []
+      }
+      flushing = { id: nextFlushId++, waited: 0, asked: true }
+      return [{ kind: 'flush', id: flushing.id }]
+    },
+    /** Closes the turn now with what was heard so far, e.g. when Gradium stopped answering. */
+    close,
   }
 }

@@ -76,3 +76,45 @@ describe('the end of the guest’s turn', () => {
     expect(run([{ type: 'ready' }, text('  '), { type: 'end_text' }, quiet, quiet, quiet])).toEqual([])
   })
 })
+
+describe('the guest ends the turn by tapping (manual turns)', () => {
+  const manual = () => createTurnDetector({ manual: true })
+  const longQuiet = Array.from({ length: 10 }, () => quiet)
+
+  it('silence after some words says quiet once, never flushes, and says it again after the next words', () => {
+    expect(run([text('The heating'), ...longQuiet, quiet, quiet, text('is off'), ...longQuiet], manual()).filter((a) => a.kind !== 'partial')).toEqual([
+      { kind: 'speech' },
+      { kind: 'quiet' },
+      { kind: 'quiet' },
+    ])
+  })
+
+  it('silence before anything was said is not quiet', () => {
+    expect(run(longQuiet, manual())).toEqual([])
+  })
+
+  it('finishing flushes, and flushed closes the turn with every word, the late ones too', () => {
+    const detector = manual()
+    run([text('The heating')], detector)
+    expect([detector.finish(), run([text('is off'), flushed(1)], detector)]).toEqual([
+      [{ kind: 'flush', id: 1 }],
+      [
+        { kind: 'partial', text: 'The heating is off' },
+        { kind: 'turn', text: 'The heating is off' },
+      ],
+    ])
+  })
+
+  it('finishing with nothing said still closes the turn, empty, so the screen is not left waiting', () => {
+    const detector = manual()
+    detector.finish()
+    expect(run([flushed(1)], detector)).toEqual([{ kind: 'turn', text: '' }])
+  })
+
+  it('when flushed never comes after finishing, the turn closes about a second later anyway', () => {
+    const detector = manual()
+    run([text('Hello?')], detector)
+    detector.finish()
+    expect(turns(run(Array.from({ length: 12 }, () => quiet), detector))).toEqual([{ kind: 'turn', text: 'Hello?' }])
+  })
+})

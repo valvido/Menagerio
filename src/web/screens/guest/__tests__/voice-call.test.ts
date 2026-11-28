@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MessageRow } from '../chat.ts'
-import { callReducer, GREETING_ID, initialCall, orbFor, wantsMic, type CallEvent, type CallState } from '../voice-call.ts'
+import { callReducer, GREETING_ID, initialCall, orbFor, tapFor, wantsMic, type CallEvent, type CallState } from '../voice-call.ts'
 
 const msg = (id: string, author_kind: MessageRow['author_kind'], body: string, extra: Partial<MessageRow> = {}): MessageRow => ({
   id,
@@ -76,10 +76,52 @@ describe('a voice turn', () => {
   })
 })
 
-describe('talking over the agent', () => {
-  it('stops the reply and drops the ones waiting, and listens again', () => {
-    const s = play([{ type: 'messages', rows: [EARLIER, REPLY, COLLEAGUE], loading: false }, { type: 'guestTalked' }], listening)
-    expect({ speaking: s.speaking, queue: s.queue, orb: orbFor(s, false) }).toEqual({ speaking: null, queue: [], orb: 'listen' })
+describe('taking turns', () => {
+  it('the mic is closed while Arbio speaks, so it never hears itself, and opens again once it is done', () => {
+    const speaking = play([{ type: 'messages', rows: [EARLIER, REPLY], loading: false }], listening)
+    const done = play([{ type: 'spoken' }], speaking)
+    expect([wantsMic(speaking), wantsMic(done)]).toEqual([false, true])
+  })
+
+  it('a silence after some words shows the hint; speaking again hides it; silence before any word does not', () => {
+    const hinted = play([{ type: 'partial', text: 'The heating' }, { type: 'quiet' }], listening)
+    const onAgain = play([{ type: 'partial', text: 'The heating is off' }], hinted)
+    expect([hinted.quiet, onAgain.quiet, play([{ type: 'quiet' }], listening).quiet]).toEqual([true, false, false])
+  })
+
+  it.each([
+    ['while Arbio speaks, interrupts it', play([{ type: 'greet', text: 'Hi' }]), false, 'interrupt'],
+    ['while the guest talks, sends their turn', play([{ type: 'partial', text: 'The heating' }], listening), false, 'send'],
+    ['while listening to silence, ends the turn too (the last words may still be on their way)', listening, false, 'send'],
+    ['while Arbio thinks, pauses', listening, true, 'pause'],
+    ['while the mic is still opening, pauses', initialCall, false, 'pause'],
+    ['while paused, talks again', play([{ type: 'paused', paused: true }], listening), false, 'resume'],
+    ['while the turn is closing, does nothing', play([{ type: 'ending' }], listening), false, 'none'],
+    ['without voice, does nothing', play([{ type: 'fellBack', reason: 'off' }]), false, 'none'],
+  ] as const)('a tap on the orb %s', (_, s, thinking, tap) => {
+    expect(tapFor(s, thinking)).toBe(tap)
+  })
+
+  it('interrupting stops the reply and the ones waiting, and opens the mic', () => {
+    const s = play([{ type: 'messages', rows: [EARLIER, REPLY, COLLEAGUE], loading: false }, { type: 'interrupted' }], listening)
+    expect({ speaking: s.speaking, queue: s.queue, mic: wantsMic(s), orb: orbFor(s, false) }).toEqual({ speaking: null, queue: [], mic: true, orb: 'listen' })
+  })
+
+  it('the orb thinks while the turn closes, and the turn sent clears what was heard', () => {
+    const ending = play([{ type: 'partial', text: 'The heating' }, { type: 'quiet' }, { type: 'ending' }], listening)
+    const sent = play([{ type: 'turn' }], ending)
+    expect({ orb: orbFor(ending, false), sent: { heard: sent.heard, quiet: sent.quiet, ending: sent.ending } }).toEqual({ orb: 'think', sent: { heard: '', quiet: false, ending: false } })
+  })
+
+  it('tapping done with nothing said closes the mic until the guest taps again', () => {
+    const s = play([{ type: 'ending' }, { type: 'nothingSaid' }], listening)
+    expect({ mic: wantsMic(s), orb: orbFor(s, false), tap: tapFor(s, false) }).toEqual({ mic: false, orb: 'idle', tap: 'resume' })
+  })
+
+  it('a colleague’s message while the guest is mid-sentence waits until their turn is sent, then is spoken', () => {
+    const talking = play([{ type: 'partial', text: 'The heating' }, { type: 'messages', rows: [EARLIER, COLLEAGUE], loading: false }], listening)
+    const sent = play([{ type: 'ending' }, { type: 'turn' }], talking)
+    expect({ waiting: talking.speaking, mic: wantsMic(talking), tap: tapFor(talking, false), after: sent.speaking?.id }).toEqual({ waiting: null, mic: true, tap: 'send', after: 'm3' })
   })
 })
 

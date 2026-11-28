@@ -2,12 +2,12 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { LiveRows, Row } from '../../live'
 import { Bubble, Button, ButtonLink, Icon, Mono, Orb, OrbButton, Pill, SysLine, Text } from '../../ui'
-import type { Voice } from '../../voice'
+import type { Listening, Voice } from '../../voice'
 import { agentThinking, AGENT_NAME, chatItems, newPending, type EventRow, type Pending } from './chat'
 import type { EscalationEvent } from './escalation'
 import type { Outbox } from './outbox'
 import { ASK_FOR_PERSON, usePersonOffer } from './usePersonOffer'
-import { callReducer, canTalkAgain, initialCall, orbFor, wantsMic, type FallbackReason, type OrbLook } from './voice-call'
+import { callReducer, canTalkAgain, initialCall, orbFor, tapFor, wantsMic, type FallbackReason, type OrbLook, type OrbTap } from './voice-call'
 
 type Props = {
   messages: LiveRows<Row<'messages'>>
@@ -20,6 +20,15 @@ type Props = {
 }
 
 const WORD: Record<OrbLook, string> = { idle: 'Paused', listen: 'Listening', think: 'Thinking', speak: 'Speaking' }
+
+/** What a tap on the orb does, as its label says it. */
+const TAP_LABEL: Record<OrbTap, string> = {
+  interrupt: 'tap to interrupt',
+  send: 'tap when you’re done',
+  pause: 'tap to pause',
+  resume: 'tap to talk',
+  none: 'one moment',
+}
 
 const ORB_LABEL: Record<OrbLook, string> = {
   idle: `${AGENT_NAME} is paused`,
@@ -41,10 +50,12 @@ const greetingFor = (name: string | null) => `Hi${name ? ` ${name}` : ''}, I’m
 const after = (at: string | undefined) => new Date(at ? Date.parse(at) + 1 : 0).toISOString()
 
 /**
- * Talking to the agent, full screen. Arbio speaks first and the mic opens with
- * it. Only Arbio's current line is on screen (the guest's own words are not),
- * with a small pill when it did something; the transcript shows on request.
- * Tapping the orb pauses. "Talk to a person" appears when it is not going well.
+ * Talking to the agent, full screen. Arbio speaks first, then the mic opens.
+ * The guest ends their turn by tapping the orb (a pause in their speech shows
+ * a hint that tapping sends it); the mic is closed while Arbio thinks and
+ * speaks, and a tap while it speaks interrupts it. Only Arbio's current line
+ * is on screen, with a small pill when it did something; the transcript shows
+ * on request. "Talk to a person" appears when it is not going well.
  */
 export function VoiceScreen({ messages, events, outbox, pending, voice, guestName }: Props) {
   const [call, dispatch] = useReducer(callReducer, initialCall)
@@ -84,23 +95,29 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // The mic is open while the call wants it, and closed on pause and on leaving.
-  const micOpen = wantsMic(call)
+  // The mic is open while it is the guest's turn: closed while Arbio thinks or speaks, on pause and on leaving.
+  const micOpen = wantsMic(call) && !thinking
+  const listeningRef = useRef<Listening | null>(null)
   useEffect(() => {
     if (!micOpen) return
     let stop: (() => void) | null = null
     let cancelled = false
     voice
-      .listen({
-        onPartial: (text) => dispatch({ type: 'partial', text }),
-        onTurn: (text) => sendTurnRef.current(text),
-        onSpeech: () => dispatch({ type: 'guestTalked' }),
-        onLost: (reason) => dispatch({ type: 'fellBack', reason }),
-      })
+      .listen(
+        {
+          onPartial: (text) => dispatch({ type: 'partial', text }),
+          onTurn: (text) => sendTurnRef.current(text),
+          onSpeech: () => dispatch({ type: 'guestTalked' }),
+          onQuiet: () => dispatch({ type: 'quiet' }),
+          onLost: (reason) => dispatch({ type: 'fellBack', reason }),
+        },
+        { manual: true },
+      )
       .then(
         (listening) => {
           if (cancelled) return listening.stop()
           stop = listening.stop
+          listeningRef.current = listening
           dispatch({ type: 'listening' })
         },
         (e: unknown) => {
@@ -111,9 +128,24 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
       )
     return () => {
       cancelled = true
+      listeningRef.current = null
       stop?.()
     }
   }, [micOpen, voice])
+
+  const tap = tapFor(call, thinking)
+  const onOrb = () => {
+    // A tap is a gesture: the browser lets Arbio be heard from here on.
+    voice.prepare()
+    if (tap === 'interrupt') return dispatch({ type: 'interrupted' })
+    if (tap === 'pause') return dispatch({ type: 'paused', paused: true })
+    if (tap === 'resume') return dispatch({ type: 'paused', paused: false })
+    if (tap !== 'send') return
+    const listening = listeningRef.current
+    if (!listening) return dispatch({ type: 'nothingSaid' })
+    dispatch({ type: 'ending' })
+    void listening.finish().then((text) => (text.trim() ? sendTurnRef.current(text) : dispatch({ type: 'nothingSaid' })))
+  }
 
   // New replies are spoken one after another; the guest talking stops them.
   useEffect(() => {
@@ -151,6 +183,8 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
     sendTurn(ASK_FOR_PERSON)
   }
   const paused = call.paused
+  // Below the orb: what it is doing, or once the guest went quiet, how to send what they said.
+  const hint = call.mode === 'typed' ? 'Voice off' : call.quiet ? 'Done? Tap the orb to send' : orb === 'listen' && call.heard ? 'Tap the orb when you’re done' : WORD[orb]
 
   return (
     <div className="guest-voice">
@@ -204,15 +238,15 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
             state={orb}
             size={showText ? 96 : orb === 'listen' ? 168 : 132}
             pressed={paused}
-            label={paused ? 'Paused · tap to talk again' : `${WORD[orb]} · tap to pause`}
-            onClick={() => dispatch({ type: 'paused', paused: !paused })}
+            label={`${WORD[orb]} · ${TAP_LABEL[tap]}`}
+            onClick={onOrb}
           />
         )}
-        <Mono size="sm" className="muted">
-          {call.mode === 'typed' ? 'Voice off' : WORD[orb]}
+        <Mono size="sm" className={call.quiet ? 'guest-voice-hint' : 'muted'}>
+          {hint}
         </Mono>
         <span className="ui-vh" role="status">
-          {call.mode === 'typed' ? '' : ORB_LABEL[orb]}
+          {call.mode === 'typed' ? '' : call.quiet ? 'Done? Tap the orb to send' : ORB_LABEL[orb]}
         </span>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
           {call.mode === 'typed' && canTalkAgain(call) && (

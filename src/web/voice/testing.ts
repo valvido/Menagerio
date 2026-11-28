@@ -3,8 +3,10 @@
 import { VoiceError, type ListenHandlers, type Voice, type VoiceErrorReason } from './types.ts'
 
 export type FakeVoice = Voice & {
-  /** The guest says `text`: a partial, then the finished turn. Does nothing while not listening. */
+  /** The guest says `text`: a partial, then (unless the guest ends turns themselves) the finished turn. Does nothing while not listening. */
   say(text: string): void
+  /** The guest goes quiet after speaking (manual turns). */
+  goQuiet(): void
   /** The guest starts talking, e.g. over the agent. */
   startTalking(): void
   /** Everything spoken so far, in order. */
@@ -18,18 +20,27 @@ export type FakeVoice = Voice & {
 /** `refuse`: listen() rejects with this reason, as without a mic or a key. */
 export function fakeVoice(options: { refuse?: VoiceErrorReason; refuseSpeech?: boolean } = {}): FakeVoice {
   let handlers: ListenHandlers | null = null
+  let manual = false
+  let heard: string[] = []
   const spoken: string[] = []
   let current: { finish(): void } | null = null
 
   return {
     spoken,
     prepare() {},
-    async listen(h) {
+    async listen(h, o) {
       if (options.refuse) throw new VoiceError(options.refuse)
       handlers = h
+      manual = o?.manual ?? false
+      heard = []
       return {
         stop: () => {
           if (handlers === h) handlers = null
+        },
+        finish: async () => {
+          const text = handlers === h ? heard.join(' ') : ''
+          heard = []
+          return text
         },
       }
     },
@@ -50,8 +61,15 @@ export function fakeVoice(options: { refuse?: VoiceErrorReason; refuseSpeech?: b
     say(text) {
       if (!handlers) return
       handlers.onSpeech?.()
-      handlers.onPartial(text)
-      handlers.onTurn(text)
+      if (!manual) {
+        handlers.onPartial(text)
+        return handlers.onTurn(text)
+      }
+      heard.push(text)
+      handlers.onPartial(heard.join(' '))
+    },
+    goQuiet() {
+      handlers?.onQuiet?.()
     },
     startTalking() {
       handlers?.onSpeech?.()
