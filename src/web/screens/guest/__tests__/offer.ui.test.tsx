@@ -51,7 +51,7 @@ function setup(refuse?: string) {
           <Routes>
             <Route
               path="/stay/requests/:caseId"
-              element={<RequestScreen tabs={[]} requests={[REQUEST]} events={[]} loading={false} failed={false} retry={() => {}} offers={offers} answer={answer} />}
+              element={<RequestScreen top={null} requests={[REQUEST]} events={[]} loading={false} failed={false} retry={() => {}} offers={offers} answer={answer} />}
             />
           </Routes>
         </MemoryRouter>

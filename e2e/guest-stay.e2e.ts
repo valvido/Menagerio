@@ -49,7 +49,8 @@ test.describe('1. Late arrival, and the door won’t open: Daniel in the guest a
     const text = `My flight is delayed, I’ll be there around 23:40. (${test.info().testId})`
 
     await test.step('he opens the chat from Your stay', async () => {
-      await page.getByRole('link', { name: /Something wrong\?/ }).click()
+      // The agent pill starts talking; the round button next to it opens the chat.
+      await page.getByRole('link', { name: 'Type instead' }).click()
       await expect(page).toHaveURL(/\/stay\/chat$/)
     })
 
@@ -71,7 +72,7 @@ test.describe('1. Late arrival, and the door won’t open: Daniel in the guest a
     })
 
     await test.step('Requests shows what he asked about', async () => {
-      await page.getByRole('link', { name: /Requests/ }).click()
+      await page.getByRole('navigation', { name: 'Guest sections' }).getByRole('link', { name: /Requests/ }).click()
       await expect(page.getByRole('heading', { name: 'Your requests' })).toBeVisible()
     })
   })

@@ -1,23 +1,24 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import type { LiveRows, Row } from '../../live'
-import { Bubble, Button, ButtonLink, Icon, Input, Orb, PhoneLayout, SysLine, Text, TypingBubble, type NavEntry } from '../../ui'
+import { Bubble, Button, ButtonLink, Icon, Input, Orb, PhoneLayout, SysLine, Text, TypingBubble } from '../../ui'
 import { voice } from '../../voice'
 import { agentThinking, AGENT_NAME, chatItems, newPending, type EventRow, type Pending } from './chat'
+import type { EscalationEvent } from './escalation'
 import type { Outbox } from './outbox'
+import { ASK_FOR_PERSON, usePersonOffer } from './usePersonOffer'
 import { timeLabel } from './stay'
 
 type Props = {
-  tabs: NavEntry[]
+  /** The guest app's top bar. */
+  top: ReactNode
   messages: LiveRows<Row<'messages'>>
   /** Messages on their way; held by StayScreen so they outlive this tab. */
   outbox: Outbox
   pending: readonly Pending[]
-  events: EventRow[]
-  guestName: string | null
+  events: (EventRow & Pick<EscalationEvent, 'kind'>)[]
 }
 
-/** What the quick requests on Your stay start the chat with. */
 /** After this long the header says the agent is still on it, so a slow answer does not look like a dead chat. */
 const SLOW_MS = 15_000
 
@@ -35,14 +36,18 @@ function useLongerThan(on: boolean, ms: number): boolean {
   return on && long
 }
 
+/** How far back "Talk to a person" looks: the latest messages of the chat. */
+const OFFER_WINDOW = 10
+
+/** What the quick requests on Your stay start the chat with. */
 const ASK: Record<string, string> = {
   extend: 'I’d like to extend my stay. Is that possible?',
   'late-checkout': 'Could I check out later on my last day?',
-  person: 'I’d like to talk to a person, please.',
+  person: ASK_FOR_PERSON,
 }
 
 /** Chat with the agent (or the colleague who took over), live. */
-export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
+export function ChatScreen({ top, messages, events, outbox, pending }: Props) {
   const [params] = useSearchParams()
   const [draft, setDraft] = useState(() => ASK[params.get('ask') ?? ''] ?? '')
   const endRef = useRef<HTMLDivElement>(null)
@@ -50,6 +55,8 @@ export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
   const items = chatItems(messages.rows, events, pending)
   const thinking = agentThinking(messages.rows, pending)
   const slow = useLongerThan(thinking, SLOW_MS)
+  const visible = messages.rows.filter((m) => m.visibility === 'guest')
+  const person = usePersonOffer(messages.rows, events, visible.at(-OFFER_WINDOW)?.created_at)
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' })
@@ -62,24 +69,30 @@ export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
     outbox.add(newPending(messages.rows, pending, crypto.randomUUID(), text))
     setDraft('')
   }
+  const askForPerson = () => {
+    person.markAsked()
+    outbox.add(newPending(messages.rows, pending, crypto.randomUUID(), ASK_FOR_PERSON))
+  }
 
   return (
     <PhoneLayout
-      tabs={tabs}
+      scroll="page"
       header={
-        <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--divider)' }}>
-          <ButtonLink to="/stay" icon={<Icon name="back" />} label="Back to your stay" style={{ borderRadius: '50%' }} />
-          <Orb state={thinking ? 'think' : 'listen'} size={36} label={thinking ? `${AGENT_NAME} is thinking` : undefined} />
-          <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontWeight: 500 }}>{AGENT_NAME}</span>
-            <Text size="xs" tone="muted">
-              {slow ? 'Still working on it…' : thinking ? 'Thinking…' : 'Replies in seconds · any language'}
-            </Text>
-          </span>
-          <ButtonLink to="/stay/chat?ask=person" size="sm" onClick={() => setDraft(ASK.person)}>
-            Talk to a person
-          </ButtonLink>
-        </div>
+        <>
+          {top}
+          <div style={{ padding: '8px 16px 12px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--divider)' }}>
+            <Orb state={thinking ? 'think' : 'listen'} size={36} label={thinking ? `${AGENT_NAME} is thinking` : undefined} />
+            <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontWeight: 500 }}>{AGENT_NAME}</span>
+              <Text size="xs" tone="muted">
+                {slow ? 'Still working on it…' : thinking ? 'Thinking…' : 'Replies in seconds · any language'}
+              </Text>
+            </span>
+            <ButtonLink to="/stay/voice" variant="primary" size="sm" onClick={() => voice.prepare()}>
+              Call
+            </ButtonLink>
+          </div>
+        </>
       }
       footer={
         <form onSubmit={submit} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', padding: '2px 4px' }}>
@@ -151,6 +164,11 @@ export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
           ),
         )}
         {thinking && <TypingBubble />}
+        {person.offer && !thinking && (
+          <Button size="sm" variant="brand" className="guest-person" onClick={askForPerson} style={{ alignSelf: 'flex-end' }}>
+            Talk to a person
+          </Button>
+        )}
         <span className="ui-vh" role="status">
           {slow ? `${AGENT_NAME} is still working on it` : thinking ? `${AGENT_NAME} is writing` : ''}
         </span>

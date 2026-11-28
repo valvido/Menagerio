@@ -1,49 +1,37 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router'
-import { signOut } from '../../session'
 import { voice } from '../../voice'
-import { Attn, Button, Card, Display, Icon, Inverse, Mono, Orb, PhoneLayout, TagBrand, Text, type NavEntry } from '../../ui'
+import { Attn, Button, Card, Display, Icon, Mono, Orb, PhoneLayout, Pill, Text } from '../../ui'
+import { AGENT_NAME } from './chat'
 import type { EventRow } from './chat'
 import type { StayState } from './data'
 import { apartmentPhoto } from './photos'
 import { eventsOf, latestLine, sortRequests, type RequestEvent, type RequestRow } from './requests'
 import { datesLabel, dayLabel, phaseLabel, sharedCode, timeLabel, whenLabel } from './stay'
 
-type Props = { tabs: NavEntry[]; stay: StayState; events: (EventRow & Pick<RequestEvent, 'case_id' | 'job_id'>)[]; requests: RequestRow[] }
+type Props = { top: ReactNode; stay: StayState; events: (EventRow & Pick<RequestEvent, 'case_id' | 'job_id'>)[]; requests: RequestRow[] }
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column' }
 
 /** Your stay: the apartment, how to get in, the codes and wifi, and the open request. */
-export function HomeScreen({ tabs, stay: { stay, error, reload }, events, requests }: Props) {
+export function HomeScreen({ top, stay: { stay, error, reload }, events, requests }: Props) {
   const open = sortRequests(requests).find((r) => r.status !== 'resolved')
   const code = stay && sharedCode(stay)
   const photo = stay && apartmentPhoto(stay.apartment.listingId)
-  // The apartment's photo behind the header, darkened at top and bottom so the logo and the tag stay readable.
-  const backdrop: CSSProperties = photo
-    ? {
-        minHeight: 240,
-        backgroundImage: `linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0) 65%, rgba(0,0,0,.35) 100%), url(${photo})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }
-    : {}
+  // The apartment's photo; without one, the inverse surface.
+  const hero: CSSProperties = photo
+    ? { backgroundImage: `url(${photo})`, backgroundSize: 'cover', backgroundPosition: '35% 40%' }
+    : { background: '#121212' }
 
   return (
-    <PhoneLayout tabs={tabs} footer={<TalkToArbio />}>
-      <Inverse
-        as="header"
-        style={{ margin: '8px 8px 0', borderRadius: 20, padding: 16, minHeight: 180, ...column, justifyContent: 'space-between', gap: 24, ...backdrop }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Display size={24} as="span">
-            Arbio
-          </Display>
-          <Button variant="white" size="sm" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
-        {stay && <TagBrand style={{ alignSelf: 'flex-start' }}>{phaseLabel(stay)}</TagBrand>}
-      </Inverse>
+    <PhoneLayout scroll="page" header={top} footer={<AgentBar />}>
+      <div role={photo ? 'img' : undefined} aria-label={photo ? 'Your apartment' : undefined} style={{ height: 220, flex: 'none', margin: '0 8px', borderRadius: 20, padding: 16, ...column, justifyContent: 'flex-end', ...hero }}>
+        {stay && (
+          <Pill tone="agent" className="guest-hero-pill">
+            {phaseLabel(stay)}
+          </Pill>
+        )}
+      </div>
 
       <div style={{ padding: '20px 16px 24px', ...column, gap: 20 }}>
         {!stay ? (
@@ -218,28 +206,25 @@ function Row({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** The bar at the bottom: something wrong, chat with the agent, or talk to it out loud. */
-function TalkToArbio() {
+/** The agent at the bottom: one slim pill. Tapping it starts talking to Arbio; the round button opens the chat. */
+function AgentBar() {
   return (
-    <Inverse style={{ padding: 8, borderRadius: 24, display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 18px 40px rgba(0,0,0,.25)' }}>
-      <Link to="/stay/chat" style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, color: 'inherit', textDecoration: 'none' }}>
-        <Orb state="listen" size={48} />
-        <span style={{ ...column, flex: 1 }}>
-          <span style={{ fontSize: 16, fontWeight: 500 }}>Something wrong?</span>
-          <Text size="sm" style={{ color: '#939393' }}>
-            Chat with Arbio — we’ll fix it
-          </Text>
-        </span>
-      </Link>
+    <div className="guest-agent-bar">
       <Link
         to="/stay/voice"
-        aria-label="Talk to Arbio"
-        // Wakes the speaker on this tap, so the browser lets the first reply play.
+        aria-label={`Talk to ${AGENT_NAME}`}
+        // Wakes the speaker on this tap, so the browser lets the greeting play.
         onClick={() => voice.prepare()}
-        style={{ width: 48, height: 48, borderRadius: 16, background: '#2F2F2F', color: 'inherit', display: 'grid', placeItems: 'center', flex: 'none' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}
       >
-        <Icon name="mic" />
+        <Orb state="listen" size={40} />
+        <span style={{ fontSize: 15, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          Something wrong? <span style={{ color: '#939393', fontWeight: 400 }}>Ask {AGENT_NAME}</span>
+        </span>
       </Link>
-    </Inverse>
+      <Link to="/stay/chat" aria-label="Type instead" className="guest-agent-chat">
+        <Icon name="chat" />
+      </Link>
+    </div>
   )
 }

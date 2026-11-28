@@ -102,3 +102,12 @@ export function NavItem({ to, children, icon, count, countTone = 'muted', end, e
     </NavLink>
   )
 }
+
+/** An avatar that is a button, e.g. the account menu in a top bar. `label` says what it opens. */
+export function AvatarButton({ name, label, className, style, ...rest }: Omit<ComponentProps<'button'>, 'children'> & { name: string; label: string }) {
+  return (
+    <button type="button" aria-label={label} className={cx('avatar', className)} style={{ border: 0, cursor: 'pointer', fontSize: 11, ...style }} {...rest}>
+      {initialsOf(name) || '·'}
+    </button>
+  )
+}

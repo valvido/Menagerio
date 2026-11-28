@@ -28,3 +28,12 @@ export function Orb({ state = 'idle', size = 48, label, className }: OrbProps) {
     </span>
   )
 }
+
+/** The orb as a button, e.g. tap to pause talking. `label` names what a tap does; `pressed` whether it is paused. */
+export function OrbButton({ label, pressed, onClick, state, size, className }: Omit<OrbProps, 'label'> & { label: string; pressed: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className={cx('ui-orb-button', className)} aria-pressed={pressed} aria-label={label} onClick={onClick}>
+      <Orb state={state} size={size} />
+    </button>
+  )
+}

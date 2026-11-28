@@ -56,3 +56,9 @@
   border-top: 1px solid var(--divider); background: var(--background); display: grid; align-items: center;
 }
 .ar .ui-phone-tab { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; padding: 8px 0; }
+
+/* The page scrolls, not a box inside it: Safari and Chrome then shrink their address bar while the guest scrolls. */
+.ar .ui-phone.ui-phone-page { height: auto; min-height: 100dvh; overflow: visible; }
+.ar .ui-phone-page > .ui-phone-header { position: sticky; top: 0; z-index: 3; background: var(--background); padding-top: env(safe-area-inset-top); }
+.ar .ui-phone-page > .ui-phone-main { overflow: visible; }
+.ar .ui-phone-page > .ui-phone-footer { position: sticky; bottom: 0; z-index: 3; }

@@ -1,0 +1,11 @@
+{
+  "name": "Arbio",
+  "short_name": "Arbio",
+  "description": "Your stay: door codes, Wi-Fi, and Arbio when something is wrong.",
+  "start_url": "/stay",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -2,11 +2,11 @@
 // the agent says is recorded, not played) and a stand-in casework behind the
 // real outbox: each turn sent comes back as the guest's message and the
 // agent's reply, the way Realtime brings them. Can the guest talk, be heard
-// back, mute, and type instead, by keyboard and screen reader too.
-import { act, render, screen } from '@testing-library/react'
+// back, pause, ask for a person, and read the transcript, by keyboard and screen reader too.
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState, useSyncExternalStore } from 'react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import type { LiveRows, Row } from '../../../live'
 import { ThemeProvider } from '../../../ui'
@@ -28,13 +28,17 @@ function setup(voice: FakeVoice) {
   const held: (() => void)[] = []
   let setRows: (update: (rows: MessageRow[]) => MessageRow[]) => void = () => {}
   let n = 0
+  let replies = 0
 
   const outbox = createOutbox({
     send: (m) =>
       new Promise<void>((resolve) => {
         sent.push({ text: m.text, channel: m.channel ?? 'chat' })
         held.push(() => {
-          setRows((rows) => [...rows, row(`m${++n}`, 'guest', m.text), row(`m${++n}`, 'agent', REPLY)])
+          replies += 1
+          // Each reply says something new: an agent repeating itself is a reason to offer a person.
+          const reply = replies === 1 ? REPLY : `${REPLY} Update ${replies}.`
+          setRows((rows) => [...rows, row(`m${++n}`, 'guest', m.text), row(`m${++n}`, 'agent', reply)])
           resolve()
         })
       }),
@@ -45,13 +49,16 @@ function setup(voice: FakeVoice) {
     setRows = set
     const pending = useSyncExternalStore(outbox.subscribe, outbox.pending)
     const messages: LiveRows<MessageRow> = { rows, loading: false, connection: 'live' as LiveRows<MessageRow>['connection'], error: null, reload: () => {} }
-    return <VoiceScreen messages={messages} events={[]} outbox={outbox} pending={pending} voice={voice} />
+    return <VoiceScreen messages={messages} events={[]} outbox={outbox} pending={pending} voice={voice} guestName="Carlos" />
   }
 
   render(
     <ThemeProvider storage={null}>
       <MemoryRouter initialEntries={['/stay/voice']}>
-        <Harness />
+        <Routes>
+          <Route path="/stay/voice" element={<Harness />} />
+          <Route path="/stay/chat" element={<p>The chat</p>} />
+        </Routes>
       </MemoryRouter>
     </ThemeProvider>,
   )
@@ -59,108 +66,131 @@ function setup(voice: FakeVoice) {
   return { sent, answer }
 }
 
+const GREETING = 'Hi Carlos, I’m Arbio. What can I help you with?'
+
+/** What the screen tells a screen reader the orb is doing. */
+const orbIs = (doing: 'listening' | 'thinking' | 'speaking' | 'paused') =>
+  waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(`Arbio is ${doing}`))
+
+/** Arbio has greeted the guest and listens. */
+async function greeted(voice: FakeVoice) {
+  await orbIs('speaking')
+  act(() => voice.finishSpeaking())
+  await orbIs('listening')
+}
+
 describe('talking to the agent', () => {
-  it('a spoken turn goes to casework as voice, the orb thinks, then the reply is spoken and shown', async () => {
+  it('Arbio speaks first with the mic already open, then a spoken turn goes to casework as voice and the reply is spoken', async () => {
     const voice = fakeVoice()
     const { sent, answer } = setup(voice)
-    expect(await screen.findByRole('img', { name: 'Arbio is listening' })).toBeVisible()
+    await orbIs('speaking')
+    expect({ spoken: voice.spoken, listening: voice.listening(), line: screen.getByText(GREETING).tagName }).toEqual({ spoken: [GREETING], listening: true, line: 'P' })
+    act(() => voice.finishSpeaking())
+    await orbIs('listening')
 
     act(() => voice.say('The heating is off'))
     expect(sent).toEqual([{ text: 'The heating is off', channel: 'voice' }])
-    expect(screen.getByRole('img', { name: 'Arbio is thinking' })).toBeVisible()
+    await orbIs('thinking')
 
     await answer()
-    expect(await screen.findByRole('img', { name: 'Arbio is speaking' })).toBeVisible()
-    expect(voice.spoken).toEqual([REPLY])
-    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent(REPLY)
+    await orbIs('speaking')
+    expect({ spoken: voice.spoken.at(-1), line: screen.getByText(REPLY).tagName, ownWords: screen.queryByText('The heating is off') }).toEqual({ spoken: REPLY, line: 'P', ownWords: null })
 
     act(() => voice.finishSpeaking())
-    expect(await screen.findByRole('img', { name: 'Arbio is listening' })).toBeVisible()
+    await orbIs('listening')
   })
 
   it('talking over the agent stops it and listens again', async () => {
     const voice = fakeVoice()
     const { answer } = setup(voice)
-    await screen.findByRole('img', { name: 'Arbio is listening' })
+    await greeted(voice)
     act(() => voice.say('Hello?'))
     await answer()
-    await screen.findByRole('img', { name: 'Arbio is speaking' })
+    await orbIs('speaking')
 
     act(() => voice.startTalking())
-    expect(await screen.findByRole('img', { name: 'Arbio is listening' })).toBeVisible()
+    await orbIs('listening')
   })
 
-  it('the mic can be muted and unmuted from the keyboard, and says whether it is muted', async () => {
+  it('tapping the orb by keyboard pauses, closing the mic and stopping Arbio, and tapping again listens', async () => {
     const user = userEvent.setup()
     const voice = fakeVoice()
     setup(voice)
-    await screen.findByRole('img', { name: 'Arbio is listening' })
+    await orbIs('speaking')
 
-    const mute = screen.getByRole('button', { name: 'Mute' })
-    mute.focus()
+    screen.getByRole('button', { name: 'Speaking · tap to pause' }).focus()
     await user.keyboard(' ')
-    expect({ pressed: mute.getAttribute('aria-pressed'), listening: voice.listening() }).toEqual({ pressed: 'true', listening: false })
+    await orbIs('paused')
+    const orb = screen.getByRole('button', { name: 'Paused · tap to talk again' })
+    expect({ pressed: orb.getAttribute('aria-pressed'), listening: voice.listening() }).toEqual({ pressed: 'true', listening: false })
 
     await user.keyboard('{Enter}')
-    expect(await screen.findByRole('img', { name: 'Arbio is listening' })).toBeVisible()
-    expect(mute).toHaveAttribute('aria-pressed', 'false')
+    await orbIs('listening')
+    expect(voice.listening()).toBe(true)
+  })
+
+  it('the transcript shows only when the guest asks for it', async () => {
+    const user = userEvent.setup()
+    const voice = fakeVoice()
+    const { answer } = setup(voice)
+    await greeted(voice)
+    act(() => voice.say('The heating is off'))
+    await answer()
+    expect(screen.queryByRole('log', { name: 'Conversation' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Show text' }))
+    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent(/The heating is off.*sent a technician/)
+    expect(screen.getByRole('button', { name: 'Hide text' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('talk to a person', () => {
+  it('appears only once the conversation is not going well, and asks for a person when tapped', async () => {
+    const user = userEvent.setup()
+    const voice = fakeVoice()
+    const { sent, answer } = setup(voice)
+    await greeted(voice)
+
+    for (const turn of ['The heating is off', 'It is still cold']) {
+      act(() => voice.say(turn))
+      await answer()
+      act(() => voice.finishSpeaking())
+    }
+    expect(screen.queryByRole('button', { name: 'Talk to a person' })).toBeNull()
+
+    act(() => voice.say('Nothing works here'))
+    await answer()
+    await user.click(await screen.findByRole('button', { name: 'Talk to a person' }))
+    expect(sent.at(-1)).toEqual({ text: 'I’d like to talk to a person, please.', channel: 'voice' })
+    expect(screen.queryByRole('button', { name: 'Talk to a person' })).toBeNull()
   })
 })
 
 describe('typing instead', () => {
-  it('without the microphone the guest types on the same screen, and still hears the answer', async () => {
-    const user = userEvent.setup()
-    const voice = fakeVoice({ refuse: 'no_mic' })
-    const { sent, answer } = setup(voice)
-
-    const input = await screen.findByRole('textbox', { name: 'Message' })
-    expect(screen.getByRole('note')).toHaveTextContent(/microphone/i)
-    await user.type(input, 'The heating is off{Enter}')
-    expect(sent).toEqual([{ text: 'The heating is off', channel: 'chat' }])
-
-    await answer()
-    expect(await screen.findByRole('img', { name: 'Arbio is speaking' })).toBeVisible()
-    expect(voice.spoken).toEqual([REPLY])
-  })
-
-  it('without voice on the server the guest types and reads the answer, nothing is spoken', async () => {
-    const user = userEvent.setup()
-    const voice = fakeVoice({ refuse: 'off' })
-    const { answer } = setup(voice)
-
-    await user.type(await screen.findByRole('textbox', { name: 'Message' }), 'Hi')
-    await user.click(screen.getByRole('button', { name: 'Send' }))
-    await answer()
-
-    expect((await screen.findAllByRole('article', { name: 'Arbio' })).at(-1)).toHaveTextContent(REPLY)
-    expect(voice.spoken).toEqual([])
-  })
-
-  it('the guest can switch to typing by keyboard, and back to talking', async () => {
+  it('Type instead goes to the chat', async () => {
     const user = userEvent.setup()
     const voice = fakeVoice()
     setup(voice)
-    await screen.findByRole('img', { name: 'Arbio is listening' })
-
-    screen.getByRole('button', { name: 'Type instead' }).focus()
-    await user.keyboard('{Enter}')
-    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus()
-    expect(voice.listening()).toBe(false)
-
-    await user.click(screen.getByRole('button', { name: 'Talk instead' }))
-    expect(await screen.findByRole('img', { name: 'Arbio is listening' })).toBeVisible()
+    await orbIs('speaking')
+    await user.click(screen.getByRole('link', { name: 'Type instead' }))
+    expect(screen.getByText('The chat')).toBeVisible()
   })
 
-  it('when the voice connection dropped the guest types, and can try talking again; without voice on the server, not', async () => {
-    const dropped = fakeVoice({ refuse: 'unavailable' })
-    setup(dropped)
-    await screen.findByRole('textbox', { name: 'Message' })
-    expect(screen.getByRole('button', { name: 'Talk instead' })).toBeVisible()
+  it('without the microphone Arbio says so and offers typing, and does not listen', async () => {
+    const voice = fakeVoice({ refuse: 'no_mic' })
+    setup(voice)
+    expect(await screen.findByText(/microphone is off/)).toBeVisible()
+    expect({ typing: screen.getByRole('link', { name: 'Type instead' }).getAttribute('href'), listening: voice.listening() }).toEqual({ typing: '/stay/chat', listening: false })
   })
 
-  it('without voice on the server there is no going back to talking', async () => {
+  it('when the voice connection dropped the guest can try again; without voice on the server, not', async () => {
+    setup(fakeVoice({ refuse: 'unavailable' }))
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible()
+  })
+
+  it('without voice on the server there is no trying again', async () => {
     setup(fakeVoice({ refuse: 'off' }))
-    await screen.findByRole('textbox', { name: 'Message' })
-    expect(screen.queryByRole('button', { name: 'Talk instead' })).toBeNull()
+    await screen.findByText(/isn’t available/)
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 })

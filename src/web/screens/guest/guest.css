@@ -1,0 +1,42 @@
+/* The guest app on a phone (design README, "Guest app on a phone" and "Guest voice"). */
+
+/* Stay · Chat · Requests: a small pill switch in the top bar. */
+.ar .guest-sections { margin-left: auto; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--background-secondary); }
+.ar .guest-sections > a {
+  text-decoration: none; display: flex; align-items: center; gap: 4px; padding: 0 12px; height: 28px; border-radius: 999px;
+  font-size: 13px; color: var(--text-secondary);
+}
+.ar .guest-sections > a.on { background: var(--background); color: var(--text-default); font-weight: 500; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.ar.dark .guest-sections > a.on { background: var(--color-dark-20); }
+.ar .guest-section-count {
+  min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #DDF299; color: #121212;
+  font-size: 10px; font-weight: 600; display: grid; place-items: center;
+}
+
+/* The agent at the bottom: one slim pill. Tap: voice. The round button: chat. */
+.ar .guest-agent-bar {
+  margin: 0 4px; padding: 6px 6px 6px 8px; border-radius: 999px; background: #121212; color: #fff;
+  display: flex; align-items: center; gap: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.22);
+}
+.ar .guest-agent-bar > a { color: inherit; text-decoration: none; }
+.ar .guest-agent-chat { width: 40px; height: 40px; flex: none; border-radius: 50%; background: #2F2F2F; display: grid; place-items: center; }
+
+/* Voice: Arbio's line large in the middle, the orb at the bottom. */
+.ar .guest-voice { min-height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+.ar .guest-voice-line { margin: 0; font-size: 32px; line-height: 1.2; letter-spacing: -0.02em; }
+.ar .guest-voice-line.past { color: var(--text-muted); }
+.ar .guest-voice-chip {
+  text-decoration: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--divider); color: var(--text-secondary); font-size: 14px; background: none; border: 0; cursor: pointer;
+}
+.ar .guest-person { border-radius: 999px; height: 36px; gap: 6px; box-shadow: 0 0 18px rgba(221,242,153,.45); }
+.ar .guest-transcript {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 64px); mask-image: linear-gradient(to bottom, transparent 0, #000 64px);
+}
+
+/* The message box at the bottom of the chat, on the page colour while the page scrolls under it. */
+.ar .ui-phone-page > .ui-phone-footer:has(form) { background: var(--background); border-top: 1px solid var(--divider); }
+
+/* The stay's phase on the apartment photo. */
+.ar .guest-hero-pill { align-self: flex-start; background: rgba(18,18,18,.65); color: #fff; backdrop-filter: blur(12px); height: 28px; }
+.ar .guest-hero-pill > i { background: #DDF299; }

@@ -2,22 +2,24 @@
 // replies get spoken, and when the guest falls back to typing. Pure: no React,
 // no audio. VoiceScreen feeds it what happens and acts on what it says.
 //
-//   listen ──turn──▶ think (the outbox sends guest.said, channel voice)
+//   greet (Arbio speaks first) ──▶ listen ──turn──▶ think (the outbox sends guest.said, channel voice)
 //     ▲                 │ the reply arrives through live
 //     └──spoken─── speak ◀┘      the guest talks over it: back to listen
 import type { MessageRow } from './chat.ts'
 
-/** Why the call fell back to typing. no_mic: the mic was refused. off: no voice on this server. unavailable: Gradium broke. chosen: the guest chose to type. */
-export type FallbackReason = 'no_mic' | 'off' | 'unavailable' | 'signed_out' | 'chosen'
+/** Why voice stopped and the screen offers typing. no_mic: the mic was refused. off: no voice on this server. unavailable: Gradium broke. */
+export type FallbackReason = 'no_mic' | 'off' | 'unavailable' | 'signed_out'
 
 export type Reply = { id: string; text: string }
 
 export type CallState = {
-  /** starting: opening the mic. voice: listening. typed: the guest types instead. */
+  /** starting: opening the mic. voice: listening. typed: voice is not available, the guest types (in the chat). */
   mode: 'starting' | 'voice' | 'typed'
   fallback: FallbackReason | null
-  /** The guest muted the mic; the call goes on. */
-  muted: boolean
+  /** The guest tapped the orb: the mic is closed and Arbio stops talking until they tap again. */
+  paused: boolean
+  /** Arbio greeted the guest (it speaks first, once). */
+  greeted: boolean
   /** Replies are spoken out loud. False once speaking failed or voice is off. */
   canSpeak: boolean
   /** What the guest is saying in the current turn, as heard so far. */
@@ -32,10 +34,12 @@ export type CallState = {
 
 export type CallEvent =
   | { type: 'listening' }
-  | { type: 'fellBack'; reason: Exclude<FallbackReason, 'chosen'> }
-  | { type: 'typeInstead' }
+  | { type: 'fellBack'; reason: FallbackReason }
+  /** Try voice again after the connection dropped. */
   | { type: 'talkInstead' }
-  | { type: 'muted'; muted: boolean }
+  | { type: 'paused'; paused: boolean }
+  /** The call opened: Arbio says hello first. */
+  | { type: 'greet'; text: string }
   | { type: 'partial'; text: string }
   /** The guest finished a turn (by voice or typed); it is on its way. */
   | { type: 'turn' }
@@ -47,10 +51,14 @@ export type CallEvent =
   | { type: 'spoken' }
   | { type: 'speechFailed' }
 
+/** The greeting's id while it is spoken; it is not a message. */
+export const GREETING_ID = 'greeting'
+
 export const initialCall: CallState = {
   mode: 'starting',
   fallback: null,
-  muted: false,
+  paused: false,
+  greeted: false,
   canSpeak: true,
   heard: '',
   known: null,
@@ -76,13 +84,14 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       // Without a mic the agent can still be heard; without Gradium it can't.
       return e.reason === 'no_mic' ? typed : silenced(typed)
     }
-    case 'typeInstead':
-      return { ...s, mode: 'typed', fallback: 'chosen', heard: '' }
     case 'talkInstead':
-      // When the guest chose to type, or the connection dropped: worth another try. Without a mic or a key, not.
-      return s.mode === 'typed' && canTalkAgain(s) ? { ...s, mode: 'starting', fallback: null, muted: false, canSpeak: true } : s
-    case 'muted':
-      return { ...s, muted: e.muted, heard: e.muted ? '' : s.heard }
+      // When the connection dropped: worth another try. Without a mic or a key, not.
+      return s.mode === 'typed' && canTalkAgain(s) ? { ...s, mode: 'starting', fallback: null, paused: false, canSpeak: true } : s
+    case 'paused':
+      // Pausing stops Arbio mid-sentence too: what it was going to say stays on screen.
+      return e.paused ? { ...s, paused: true, heard: '', speaking: null, queue: [] } : { ...s, paused: false }
+    case 'greet':
+      return s.greeted ? s : s.canSpeak && !s.paused ? next({ ...s, greeted: true, queue: [{ id: GREETING_ID, text: e.text }, ...s.queue] }) : { ...s, greeted: true }
     case 'partial':
       return s.mode === 'typed' ? s : { ...s, heard: e.text }
     case 'turn':
@@ -112,12 +121,12 @@ export type OrbLook = 'idle' | 'listen' | 'think' | 'speak'
 export function orbFor(s: CallState, thinking: boolean): OrbLook {
   if (s.speaking) return 'speak'
   if (thinking) return 'think'
-  if (s.mode === 'voice' && !s.muted) return 'listen'
+  if (s.mode === 'voice' && !s.paused) return 'listen'
   return 'idle'
 }
 
-/** The guest may go back to talking: they chose to type, or the voice connection dropped (it may work again). */
-export const canTalkAgain = (s: CallState) => s.fallback === 'chosen' || s.fallback === 'unavailable'
+/** The guest may try talking again: the voice connection dropped (it may work again). */
+export const canTalkAgain = (s: CallState) => s.fallback === 'unavailable'
 
-/** The mic is wanted open: voice mode (or starting it) and not muted. */
-export const wantsMic = (s: CallState) => s.mode !== 'typed' && !s.muted
+/** The mic is wanted open: voice mode (or starting it) and not paused. */
+export const wantsMic = (s: CallState) => s.mode !== 'typed' && !s.paused
