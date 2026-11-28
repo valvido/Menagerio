@@ -14,7 +14,14 @@ const ACTORS: Record<string, Actor> = {
   staff: { kind: 'colleague', personId: 'p-1', teamId: 't-1', role: 'admin' },
   management: { kind: 'colleague', personId: 'p-2', teamId: 't-2', role: 'management' },
 }
-const sessions = { actorFor: async (token: string) => ACTORS[token] ?? null }
+const ANON: Record<string, string> = {
+  anon: 'anon-1',
+  otherAnon: 'anon-2',
+}
+const sessions = {
+  actorFor: async (token: string) => ACTORS[token] ?? null,
+  anonymousUserId: async (token: string) => ANON[token] ?? null,
+}
 
 const PASS = { token: 'tok', expiresAt: '2026-11-28T15:42:17Z', sttUrl: 'wss://g/asr', ttsUrl: 'wss://g/tts', voiceId: 'v' }
 const unavailable: Voice = { name: 'down', pass: async () => ({ ok: false, reason: 'unavailable' }) }
@@ -44,6 +51,15 @@ describe('GET /voice-token', () => {
 
   it('an admin gets a pass, to talk to a guest on a call', async () => {
     expect(await get('staff')).toEqual({ status: 200, body: PASS, cache: 'no-store', retryAfter: null })
+  })
+
+  it('an unregistered guest with an anonymous session gets a rate-limited pass for Can’t get in', async () => {
+    const clock = fixedClock()
+    const app = appWith(fixedVoice(PASS), clock)
+    const statuses = [await ask(app, 'anon'), await ask(app, 'anon'), await ask(app, 'anon')].map((r) => r.status)
+    const refused = await ask(app, 'anon')
+    const other = await ask(app, 'otherAnon')
+    expect({ statuses, refused: refused.status, other: other.status }).toEqual({ statuses: [200, 200, 200], refused: 429, other: 200 })
   })
 
   it('without a key the guest is told voice is off, so the app offers typing', async () => {

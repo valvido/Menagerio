@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, signOut, useSession, type CodeSent, type GuestSignInError, type StaffSignInError } from '../../session'
 import { Button, Display, Glass, Icon, Input, Orb, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
+import { voice } from '../../voice'
 import loginPhoto from './login-photo.webp'
 import './login.css'
 import { DemoLauncher } from '../../demo'
@@ -106,8 +107,8 @@ export function LoginScreen() {
 
           {mode === 'guest' && (
             // The same pill as the agent in the guest app: Arbio, one line, and the round chat button.
-            <Link to="/help" className="login-help" aria-label="Can’t get in? Talk to us now, no booking code needed, 24/7">
-              <Orb state="listen" size={40} />
+            <Link to="/help" className="login-help" aria-label="Can’t get in? Talk to us now, no booking code needed, 24/7" onClick={() => voice.prepare()}>
+              <Orb state="listen" size={40} theme="dark" />
               <span className="login-help-text">
                 Can’t get in? <span className="login-help-more">Talk to us now</span>
               </span>

@@ -28,6 +28,7 @@ export function fakeVoice(options: { refuse?: VoiceErrorReason; refuseSpeech?: b
   return {
     spoken,
     prepare() {},
+    level: () => 0,
     async listen(h, o) {
       if (options.refuse) throw new VoiceError(options.refuse)
       handlers = h

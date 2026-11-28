@@ -223,7 +223,7 @@ function AgentBar() {
         onClick={() => voice.prepare()}
         style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}
       >
-        <Orb state="listen" size={40} />
+        <Orb state="listen" size={40} theme="dark" />
         <span style={{ fontSize: 15, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           Something wrong? <span style={{ color: '#939393', fontWeight: 400 }}>Ask {AGENT_NAME}</span>
         </span>

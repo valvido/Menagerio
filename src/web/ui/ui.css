@@ -89,5 +89,35 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 .ar .ui-fieldgroup { border: 0; margin: 0; padding: 0; min-width: 0; }
 .ar .ui-fieldgroup > legend { padding: 0; margin-bottom: 6px; }
 
+/* Arbio Helios WebGL2 canvas inside <Orb /> (extends cleanly past the sphere for the corona). */
+.ar .orb > .ui-orb-canvas {
+  position: absolute;
+  inset: -42%;
+  width: 184%;
+  height: 184%;
+  pointer-events: none;
+  display: block;
+}
+.ar .orb.ui-orb-gl::before,
+.ar .orb.ui-orb-gl > .petals,
+.ar .orb.ui-orb-gl > .rim {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* The orb as a button (OrbButton). */
-.ar .ui-orb-button { border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; border-radius: 50%; }
+.ar .ui-orb-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: transform .18s cubic-bezier(.2, .8, .2, 1);
+}
+.ar .ui-orb-button:active:not(:disabled) { transform: scale(.96); }
+.ar .ui-orb-button:disabled { opacity: .6; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .ar .ui-orb-button { transition: none; }
+}
