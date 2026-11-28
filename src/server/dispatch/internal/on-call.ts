@@ -17,23 +17,27 @@ const NOT_REACHABLE = /\bnot reachable\b/i
 /** "On call this weekend: Sophie" names someone else. */
 const NAMES_SOMEONE = /\bon call\b[^:]*:\s*(\p{L}+)/iu
 
+/** The colleague a member's availability names ("On call this weekend: Sophie"), when that name is in the team. */
+function namedBy(member: Member, members: Member[]): Member | null {
+  const named = member.availability.match(NAMES_SOMEONE)?.[1]
+  if (!named) return null
+  return members.find((other) => other.name.split(/\s+/)[0].toLowerCase() === named.toLowerCase()) ?? null
+}
+
 /**
  * The colleague on call among a team's members: the one another member names
  * ("On call this weekend: Sophie"), else the first whose availability or
- * description says they are on call and who is not marked not reachable.
+ * description says they are on call and who is not marked not reachable. A
+ * member who names a colleague is not on call themselves; "On call: weekends"
+ * names nobody, so it counts as their own.
  * Null when the directory names nobody.
  */
 export function onCallOf(members: Member[]): Member | null {
   for (const m of members) {
-    const named = m.availability.match(NAMES_SOMEONE)?.[1]
-    if (!named) continue
-    const found = members.find((other) => other.name.split(/\s+/)[0].toLowerCase() === named.toLowerCase())
-    if (found) return found
+    const named = namedBy(m, members)
+    if (named) return named
   }
-  return (
-    members.find((m) => !NAMES_SOMEONE.test(m.availability) && !NOT_REACHABLE.test(m.availability) && ON_CALL.test(`${m.availability} ${m.description}`)) ??
-    null
-  )
+  return members.find((m) => !NOT_REACHABLE.test(m.availability) && ON_CALL.test(`${m.availability} ${m.description}`)) ?? null
 }
 
 /** A phone number in E.164 ("+49 171 39200 55" → "+491713920055"), or null when it is not one. */

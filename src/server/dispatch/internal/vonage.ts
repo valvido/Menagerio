@@ -3,7 +3,7 @@ import type { SmsSender } from '../index.ts'
 
 /** SMS through Vonage. Throws when Vonage refuses the message (bad number, no credit…). */
 export function vonageSms(input: { apiKey: string; apiSecret: string; from: string }): SmsSender {
-  const vonage = new Vonage({ apiKey: input.apiKey, apiSecret: input.apiSecret })
+  const vonage = new Vonage({ apiKey: input.apiKey, apiSecret: input.apiSecret }, { timeout: 10_000 })
   return {
     name: 'vonage',
     async send({ to, text }) {

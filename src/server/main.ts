@@ -7,7 +7,7 @@ import { doorTools } from './doors/index.ts'
 import { databaseLockStore, simulatedLocks } from './locks/index.ts'
 import { createDispatcher, dispatchFromEnv } from './dispatch/index.ts'
 import { createInsights, eventLogFromEnv } from './insights/index.ts'
-import { createLookup, webLookupTool } from './lookup/index.ts'
+import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPg } from './postgres/index.ts'
 import { eventRoutes } from './routes/events.ts'
 import { createPlaybook } from './playbook/index.ts'
@@ -46,7 +46,7 @@ const dispatcher = createDispatcher({ pg, ...dispatch, clock: systemClock, onErr
 const smsNote = dispatch.demoSmsTo ? ' (every SMS to DEMO_SMS_TO)' : dispatch.sms.name === 'fake-sms' && process.env.VONAGE_API_KEY ? ' (Vonage keys set: set DEMO_SMS_TO to send real SMS)' : ''
 console.log(`partners: lookup ${lookup.name}, insights ${eventLog.name}, sms ${dispatch.sms.name}${smsNote}`)
 const shipInsights = () => void insights.sync().catch((e) => console.error('insights:', e))
-const partnerTools = [webLookupTool(lookup)]
+const partnerTools = [webLookupTool(lookup, { secrets: stayCodes(pg) })]
 // Locks: simulated over smart_locks until a real vendor's adapter replaces it.
 const locks = simulatedLocks({ store: databaseLockStore(pg), clock })
 const handled = createCasework({ pg, model, tools: [...doorTools({ locks }), ...partnerTools] })

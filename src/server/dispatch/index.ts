@@ -11,8 +11,8 @@ import { vonageSms } from './internal/vonage.ts'
 import { runOnce, type DispatchRun } from './internal/worker.ts'
 
 export { fakeOutbox, type FakeOutbox, type OutboxItem } from './internal/outbox.ts'
-export { queueUrgentJobAlert, alertText, type QueuedAlert } from './internal/queue.ts'
-export { MAX_ATTEMPTS, retryDelayMs, type DispatchRun } from './internal/worker.ts'
+export { queueUrgentJobAlert, alertText, smsSafe, ALERT_MAX, type QueuedAlert } from './internal/queue.ts'
+export { MAX_ATTEMPTS, retryDelayMs, SEND_TIMEOUT_MS, type DispatchRun } from './internal/worker.ts'
 export { onCallOf, addressOf, officeClosed, toE164, type Member } from './internal/on-call.ts'
 
 export type SmsSender = {
@@ -40,6 +40,8 @@ export function createDispatcher(deps: {
   email: EmailSender
   clock: Clock
   demoSmsTo?: string | null
+  /** How long one send may take (default 10 s). */
+  sendTimeoutMs?: number
   onError?: (error: unknown) => void
 }): Dispatcher {
   const once = () => runOnce(deps)

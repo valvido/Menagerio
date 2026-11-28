@@ -14,6 +14,8 @@ export { overviewOf, startOfBerlinDay } from './internal/overview.ts'
 
 /** One row of the log: a timeline event (id = events.id) or a message (id = messages.id, kind 'message'). */
 export type LogRow = {
+  /** Which database build the row comes from (see databaseIdentity): ids restart after a db:reset. */
+  db: string
   source: 'event' | 'message'
   id: string
   caseId: string | null
@@ -29,13 +31,14 @@ export type LogRow = {
 /** The seam: where the log lives. */
 export type EventLog = {
   name: 'clickhouse' | 'memory'
-  /** Adds rows; a row with the same source and id replaces the earlier one. */
+  /** Adds rows; a row with the same db, source and id replaces the earlier one. */
   append(rows: LogRow[]): Promise<void>
-  /** The highest timeline event id held, 0 when none. */
-  lastEventId(): Promise<number>
-  /** The ids of the messages held. */
-  messageIds(): Promise<Set<string>>
-  overview(now: Date): Promise<Omit<InsightsOverview, 'source'>>
+  /** The highest timeline event id held for this database, 0 when none. */
+  lastEventId(db: string): Promise<number>
+  /** The ids of the messages held for this database. */
+  messageIds(db: string): Promise<Set<string>>
+  /** The Overview from this database's rows only. */
+  overview(now: Date, db: string): Promise<Omit<InsightsOverview, 'source'>>
 }
 
 export type Insights = {
@@ -56,7 +59,7 @@ export function createInsights(deps: { pg: Pg; log: EventLog }): Insights {
     sync: shipper.sync,
     async overview(now) {
       await shipper.sync()
-      return { ...(await deps.log.overview(now)), source: deps.log.name }
+      return { ...(await deps.log.overview(now, shipper.database()!)), source: deps.log.name }
     },
   }
 }

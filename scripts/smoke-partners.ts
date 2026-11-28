@@ -39,8 +39,8 @@ async function clickhouse() {
   const log = clickhouseLog({ url: env.CLICKHOUSE_URL, username: env.CLICKHOUSE_USER, password: env.CLICKHOUSE_PASSWORD, table })
   const at = (hhmm: string, sec = 0) => new Date(new Date(`2026-11-28T${hhmm}:00+01:00`).getTime() + sec * 1000).toISOString()
   let n = 0
-  const ev = (caseId: string, kind: string, when: string, actorKind = 'agent'): LogRow => ({ source: 'event', id: String(++n), caseId, jobId: null, kind, actorKind, visibility: 'internal', at: when })
-  const msg = (caseId: string, actorKind: string, when: string): LogRow => ({ source: 'message', id: `m-${++n}`, caseId, jobId: null, kind: 'message', actorKind, visibility: 'guest', at: when })
+  const ev = (caseId: string, kind: string, when: string, actorKind = 'agent', db = 'smoke'): LogRow => ({ db, source: 'event', id: String(++n), caseId, jobId: null, kind, actorKind, visibility: 'internal', at: when })
+  const msg = (caseId: string, actorKind: string, when: string): LogRow => ({ db: 'smoke', source: 'message', id: `m-${++n}`, caseId, jobId: null, kind: 'message', actorKind, visibility: 'guest', at: when })
   const rows: LogRow[] = [
     ev('C-1', 'case_opened', at('09:00')), msg('C-1', 'guest', at('09:00')), msg('C-1', 'agent', at('09:00', 4)), ev('C-1', 'case_resolved', at('10:30')),
     ev('C-2', 'case_opened', at('10:00')), msg('C-2', 'guest', at('10:00')), msg('C-2', 'agent', at('10:00', 9)), ev('C-2', 'needs_you', at('10:05')),
@@ -51,7 +51,9 @@ async function clickhouse() {
   try {
     await log.append(rows)
     await log.append(rows.slice(0, 2)) // a re-shipped row must not count twice
-    const [fromClickhouse, lastId, ids] = [await log.overview(now), await log.lastEventId(), await log.messageIds()]
+    // An older database's rows, with ids the new one reuses: kept apart by db.
+    await log.append([ev('C-1', 'case_opened', at('08:00'), 'agent', 'smoke-old'), ev('C-9', 'needs_you', at('08:00'), 'agent', 'smoke-old')])
+    const [fromClickhouse, lastId, ids] = [await log.overview(now, 'smoke'), await log.lastEventId('smoke'), await log.messageIds('smoke')]
     const expected = overviewOf(rows, now)
     const same = JSON.stringify(fromClickhouse) === JSON.stringify(expected)
     report('clickhouse', same && lastId === Number(rows.filter((r) => r.source === 'event').at(-1)!.id) && ids.size === 6,

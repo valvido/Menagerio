@@ -4,10 +4,10 @@ import { overviewOf, startOfBerlinDay, type LogRow } from '../index.ts'
 const NOW = new Date('2026-11-28T18:00:00+01:00')
 let seq = 0
 const ev = (caseId: string, kind: string, at: string, actorKind = 'agent'): LogRow => ({
-  source: 'event', id: String(++seq), caseId, jobId: null, kind, actorKind, visibility: 'internal', at: new Date(at).toISOString(),
+  db: 'test', source: 'event', id: String(++seq), caseId, jobId: null, kind, actorKind, visibility: 'internal', at: new Date(at).toISOString(),
 })
 const msg = (caseId: string, actorKind: string, at: string, visibility: 'guest' | 'internal' = 'guest'): LogRow => ({
-  source: 'message', id: `m${++seq}`, caseId, jobId: null, kind: 'message', actorKind, visibility, at: new Date(at).toISOString(),
+  db: 'test', source: 'message', id: `m${++seq}`, caseId, jobId: null, kind: 'message', actorKind, visibility, at: new Date(at).toISOString(),
 })
 const t = (hhmm: string, day = '2026-11-28') => `${day}T${hhmm}:00+01:00`
 

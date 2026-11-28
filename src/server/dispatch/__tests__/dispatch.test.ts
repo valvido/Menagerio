@@ -88,7 +88,7 @@ describe('the dispatch worker', () => {
       await queue(pg, [{ channel: 'sms', to: '+491701111111', key: 'a' }])
       const outbox = fakeOutbox()
       await createDispatcher({ pg, sms: outbox.sms, email: outbox.email, clock: fixedClock(new Date()), demoSmsTo: '+491709999999' }).runOnce()
-      expect(outbox.sent).toEqual([{ channel: 'sms', to: '+491709999999', text: expect.stringMatching(/^\[for \+491701111111\] body for a$/) }])
+      expect(outbox.sent).toEqual([{ channel: 'sms', to: '+491709999999', text: expect.stringMatching(/^\(for \+491701111111\) body for a$/) }])
     }))
 
   it('a failed send is retried after a wait, keeps its error, and fails for good after the last attempt', () =>
@@ -130,5 +130,39 @@ describe('the dispatch worker', () => {
       clock.advance(31_000)
       await dispatcher.runOnce()
       expect(await states(pg)).toEqual([{ to_address: '+491701111111', status: 'sent', attempts: 2, last_error: null, sent: true }])
+    }))
+
+  it('a send whose result cannot be recorded is not sent again at once, only after its retry wait', () =>
+    rolledBack(root, async (pg) => {
+      await queue(pg, [{ channel: 'sms', to: '+491701111111', key: 'a' }])
+      // Transactions of one run: 1 read the queue, 2 claim, 3 record the result. The third fails.
+      let n = 0
+      const flaky: Pg = { transaction: (fn) => (++n === 3 ? Promise.reject(new Error('connection lost')) : pg.transaction(fn)), end: async () => {} }
+      const outbox = fakeOutbox()
+      const errors: unknown[] = []
+      const clock = fixedClock(new Date(Date.now() + 1000))
+      const dispatcher = createDispatcher({ pg: flaky, sms: outbox.sms, email: outbox.email, clock, onError: (e) => errors.push(e) })
+      await dispatcher.runOnce()
+      await dispatcher.runOnce()
+      const early = outbox.sent.length
+      clock.advance(31_000)
+      await dispatcher.runOnce()
+      expect({ early, late: outbox.sent.length, errors: errors.length, rows: await states(pg) }).toEqual({
+        early: 1,
+        late: 2,
+        errors: 1,
+        rows: [{ to_address: '+491701111111', status: 'sent', attempts: 2, last_error: null, sent: true }],
+      })
+    }))
+
+  it('a send that hangs times out and is retried later, and the run goes on', () =>
+    rolledBack(root, async (pg) => {
+      await queue(pg, [{ channel: 'sms', to: '+491701111111', key: 'a' }])
+      const hanging = { name: 'hanging', send: () => new Promise<void>(() => {}) }
+      const run = await createDispatcher({ pg, sms: hanging, email: fakeOutbox().email, clock: fixedClock(new Date(Date.now() + 1000)), sendTimeoutMs: 20 }).runOnce()
+      expect({ run, rows: await states(pg) }).toEqual({
+        run: { sent: 0, retrying: 1, failed: 0 },
+        rows: [{ to_address: '+491701111111', status: 'pending', attempts: 1, last_error: 'send timed out after 0.02 seconds', sent: false }],
+      })
     }))
 })

@@ -4,7 +4,7 @@ import { createCasework } from '../../casework/index.ts'
 import { ANNA, said } from '../../casework/__tests__/fixtures.ts'
 import { createPg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
-import { createInsights, memoryLog } from '../index.ts'
+import { createInsights, memoryLog, overviewOf } from '../index.ts'
 
 // Shipping committed rows from Postgres to the event log, against the local database, rolled back.
 
@@ -46,5 +46,22 @@ describe('the event log', () => {
       const log = memoryLog()
       await createInsights({ pg, log }).sync()
       expect(log.rows().some((r) => r.caseId === outcome.changed.cases[0] && r.kind === 'case_opened')).toBe(true)
+    }))
+
+  it("after a reset (ids start again at 1) the log still takes this database's rows, and the numbers ignore the old ones", () =>
+    rolledBack(root, async (pg) => {
+      const log = memoryLog()
+      // History of an earlier database build, with ids far ahead of this one.
+      await log.append([{ db: 'before-reset', source: 'event', id: '999999999', caseId: 'C-1', jobId: null, kind: 'needs_you', actorKind: 'agent', visibility: 'internal', at: new Date().toISOString() }])
+      const insights = createInsights({ pg, log })
+      const outcome = await createCasework({ pg, model: scriptedModel }).handle(said(ANNA, 'The heating is off.', '2026-11-28T10:20:00+01:00'))
+      await insights.sync()
+      const now = new Date()
+      const thisDatabase = log.rows().filter((r) => r.db !== 'before-reset')
+      const { at: _at, ...numbers } = await insights.overview(now)
+      void _at
+      const { at: _at2, ...expected } = { ...overviewOf(thisDatabase, now), source: 'memory' as const }
+      void _at2
+      expect({ shipped: thisDatabase.some((r) => r.caseId === outcome.changed.cases[0]), numbers }).toEqual({ shipped: true, numbers: expected })
     }))
 })

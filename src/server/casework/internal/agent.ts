@@ -12,7 +12,7 @@ import type { Ctx } from './context.ts'
 import { refreshCase } from './jobs.ts'
 import { loadStay, partnersIn } from './stay.ts'
 import { insertEvent, lockCase, lockOpenCase, lockReservation, type CaseRow } from './store.ts'
-import { note, type AgentSession, type ToolCtx } from './tools.ts'
+import { note, type AgentSession, type Fetched, type Tool, type ToolCtx } from './tools.ts'
 
 /**
  * What woke the agent, stored with the event until the agent has acted.
@@ -33,8 +33,33 @@ export function wakeAgent(ctx: Ctx, wake: AgentWake) {
   ctx.wakes.push(wake)
 }
 
-/** A decision the model made, ready to apply. */
-export type AgentDecision = { wake: AgentWake; calls: ToolCall[]; partnerIds: string[] }
+/** A decision the model made, ready to apply; `fetched[i]` is what call i's tool fetched before apply. */
+export type AgentDecision = { wake: AgentWake; calls: ToolCall[]; partnerIds: string[]; fetched?: (Fetched | undefined)[] }
+
+/**
+ * Runs the tools' fetch for a decision's calls, with no transaction open: once
+ * per tool (its first call with valid arguments). Never throws: an error
+ * becomes the call's `{ ok: false }`.
+ */
+export async function fetchFor(tools: Tool[], calls: ToolCall[], context: AgentContext): Promise<(Fetched | undefined)[]> {
+  const done = new Set<string>()
+  const out: (Fetched | undefined)[] = []
+  for (const call of calls) {
+    const tool = tools.find((t) => t.name === call.name)
+    const args = tool?.fetch && !done.has(tool.name) ? tool.parameters.safeParse(call.args) : null
+    if (!tool?.fetch || !args?.success) {
+      out.push(undefined)
+      continue
+    }
+    done.add(tool.name)
+    try {
+      out.push({ ok: true, value: await tool.fetch(args.data as never, context) })
+    } catch (error) {
+      out.push({ ok: false, error: (error instanceof Error ? error.message : String(error)).slice(0, 300) })
+    }
+  }
+  return out
+}
 
 async function jobsOf(tx: Tx, caseIds: string[]): Promise<(AgentJob & { caseId: string })[]> {
   if (!caseIds.length) return []
@@ -181,7 +206,7 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
   const tools = ctx.agent.tools
   const toolCtx: ToolCtx = { ...ctx, session }
 
-  for (const call of calls) {
+  for (const [i, call] of calls.entries()) {
     const tool = tools.find((t) => t.name === call.name)
     if (!tool) {
       await note(toolCtx, 'agent_tool_refused', `Unknown tool ${call.name}`, { call: call.name })
@@ -196,7 +221,7 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
       await note(toolCtx, 'agent_suggested', `Agent suggests: ${call.name}`, { call: call.name, args: args.data as Record<string, unknown> })
       continue
     }
-    await tool.run(toolCtx, args.data as never)
+    await tool.run(toolCtx, args.data as never, decision.fetched?.[i])
   }
   if (session.kase) await refreshCase(ctx, session.kase.id)
 }

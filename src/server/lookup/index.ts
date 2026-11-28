@@ -3,6 +3,7 @@
 // when TAVILY_API_KEY is set. Fake: fixed findings, for tests and keyless demos.
 import { fixedLookup } from './internal/fixed.ts'
 import { tavilyLookup } from './internal/tavily.ts'
+import type { Pg } from '../postgres/index.ts'
 
 export { fixedLookup } from './internal/fixed.ts'
 export { scrubQuery } from './internal/scrub.ts'
@@ -17,7 +18,7 @@ export type Lookup = {
   name: string
   /**
    * Searches the web. The query must hold no personal data (see scrubQuery).
-   * Throws when the service fails or times out (about 8 seconds).
+   * Throws when the service fails or times out (about 6 seconds).
    */
   search(query: string): Promise<LookupResult>
 }
@@ -27,4 +28,14 @@ export function createLookup(env: NodeJS.ProcessEnv = process.env): Lookup {
   return env.TAVILY_API_KEY ? tavilyLookup(env.TAVILY_API_KEY) : fixedLookup
 }
 
-export { webLookupTool, guestAnswer } from './internal/tool.ts'
+export { webLookupTool, guestAnswer, safeQuery, LOOKUP_TIMEOUT_MS } from './internal/tool.ts'
+
+/** The stay's door codes (its access codes), which a web query must never carry. A short read. */
+export function stayCodes(pg: Pg) {
+  return (reservationId: string) =>
+    pg.transaction(async (tx) =>
+      (await tx<{ code: string | null }[]>`select doc ->> 'code' as code from access_codes where reservation_resource_id = ${reservationId}`)
+        .map((r) => r.code)
+        .filter((c): c is string => Boolean(c)),
+    )
+}

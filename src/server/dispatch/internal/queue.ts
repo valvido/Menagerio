@@ -9,12 +9,35 @@ export type QueuedAlert =
   | { queued: false; reason: 'no_job' | 'not_urgent' | 'office_open' | 'nobody_on_call' | 'no_address' | 'already_queued' }
 
 const berlinTime = (d: Date) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }).format(d)
-const shorten = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 1).trimEnd()}…`)
 
-/** The text for an urgent job. Names the job and the place, never the guest. */
-export function alertText(job: { id: string; title: string; place: string | null; dueAt: Date }): string {
-  return `Menagerio: URGENT ${job.id} ${shorten(job.title, 70)}${job.place ? ` · ${shorten(job.place, 40)}` : ''} · due ${berlinTime(job.dueAt)}. Open the management app.`
+/** Plain ASCII (accents dropped, anything else removed), so the SMS stays in GSM-7 and one 160-character part. */
+export function smsSafe(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .replace(/[^ -~]/g, '')
+    .replace(/[[\]{}\\^~|`]/g, '') // GSM-7 extension characters count twice
+    .replace(/\s+/g, ' ')
+    .trim()
 }
+
+const shorten = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0, max - 3).trimEnd()}...`)
+
+/**
+ * The text for an urgent job, at most ALERT_MAX characters of plain ASCII so
+ * that it is one SMS part even with the DEMO_SMS_TO prefix. Names the job, the
+ * place and the due time, never the guest.
+ */
+export function alertText(job: { id: string; title: string; place: string | null; dueAt: Date }): string {
+  const place = job.place ? ` - ${shorten(smsSafe(job.place), 30)}` : ''
+  const fixed = `Menagerio: URGENT ${job.id} ${place} - due ${berlinTime(job.dueAt)}. Open the management app.`
+  const title = shorten(smsSafe(job.title), ALERT_MAX - fixed.length)
+  return `Menagerio: URGENT ${job.id} ${title}${place} - due ${berlinTime(job.dueAt)}. Open the management app.`
+}
+
+/** Leaves room for the "(for +4917012345678) " prefix within one 160-character SMS. */
+export const ALERT_MAX = 135
 
 /**
  * Queues the on-call alert for an urgent job, while Property Management's

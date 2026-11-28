@@ -16,6 +16,14 @@ describe('scrubQuery keeps guests personal data off the web', () => {
     expect(scrubQuery(query, names)).toBe(expected)
   })
 
+  it.each([
+    ['a code named as such', 'key box code 2580 is wrong', [], 'key box is wrong'],
+    ['a pin', 'keypad pin: 4821 blinks red', [], 'keypad blinks red'],
+    ["one of the stay's door codes on its own", 'nuki 948688 battery', ['948688'], 'nuki battery'],
+  ])('door codes never leave: %s', (_, query, secrets, expected) => {
+    expect(scrubQuery(query, [], secrets)).toBe(expected)
+  })
+
   it('answers null when nothing worth searching is left', () => {
     expect(scrubQuery('Anna Zielińska +49 171 39200 55', ['Anna Zielińska'])).toBeNull()
   })

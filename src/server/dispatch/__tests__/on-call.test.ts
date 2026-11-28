@@ -25,7 +25,8 @@ describe('who is on call', () => {
     ['someone who says they are on call', [stefan, katharina], katharina],
     ['the night phone', [aylin, marek], marek],
     ['nobody when the directory names no one', [aylin, stefan], null],
-    ['nobody when the named colleague is not in the team', [jonas], null],
+    ['a member who names a colleague not in the team counts as on call (Jonas, alone)', [jonas], jonas],
+    ['"On call: weekends" names nobody, so it is that member', [aylin, member('Lea Vogel', 'On call: weekends')], member('Lea Vogel', 'On call: weekends')],
   ])('%s', (_, members, expected) => {
     expect(onCallOf(members)).toEqual(expected)
   })
@@ -67,10 +68,21 @@ describe('when the office is closed', () => {
 })
 
 describe('the alert text', () => {
-  it('names the job, the place and the due time in Berlin', () => {
+  it('names the job, the place and the due time in Berlin, in plain ASCII', () => {
     expect(alertText({ id: 'J-5120', title: 'Heating technician for Lindenhof Loft 31', place: 'Lindenhof Loft 31', dueAt: new Date('2026-11-28T09:00:00Z') })).toBe(
-      'Menagerio: URGENT J-5120 Heating technician for Lindenhof Loft 31 · Lindenhof Loft 31 · due 10:00. Open the management app.',
+      'Menagerio: URGENT J-5120 Heating technician for Lindenhof Loft 31 - Lindenhof Loft 31 - due 10:00. Open the management app.',
     )
+  })
+
+  it('fits one GSM-7 SMS part with the demo prefix, however long or accented the title', () => {
+    const text = alertText({
+      id: 'J-51234',
+      title: 'Prüfung der Heizungsanlage · Zielińska wartet [dringend] '.repeat(5),
+      place: 'Hofgarten Penthouse Straße 12 – Wien',
+      dueAt: new Date('2026-11-28T09:00:00Z'),
+    })
+    const sms = `(for +4917012345678) ${text}`
+    expect({ ascii: /^[ -~]*$/.test(sms) && !/[[\]{}\\^~|`]/.test(sms), fits: sms.length <= 160, ends: text.endsWith('- due 10:00. Open the management app.') }).toEqual({ ascii: true, fits: true, ends: true })
   })
 })
 

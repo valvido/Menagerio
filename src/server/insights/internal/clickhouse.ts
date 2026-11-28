@@ -1,11 +1,13 @@
 // The event log in ClickHouse. One row per timeline event and per message,
-// deduplicated by (source, id), so shipping a row twice is harmless.
+// deduplicated by (db, source, id), so shipping a row twice is harmless; db
+// keeps the history of a database that was reset apart from the new one.
 import { createClient } from '@clickhouse/client'
 import type { EventLog, LogRow } from '../index.ts'
 import { PERSON_KINDS, STATE_KINDS, startOfBerlinDay } from './overview.ts'
 
 const create = (TABLE: string) => `
   CREATE TABLE IF NOT EXISTS ${TABLE} (
+    db          LowCardinality(String),
     source      LowCardinality(String),
     id          String,
     event_id    UInt64,
@@ -15,7 +17,7 @@ const create = (TABLE: string) => `
     actor_kind  LowCardinality(String),
     visibility  LowCardinality(String),
     at          DateTime64(3, 'UTC')
-  ) ENGINE = ReplacingMergeTree ORDER BY (source, id)`
+  ) ENGINE = ReplacingMergeTree ORDER BY (db, source, id)`
 
 // Same rules as overviewOf (overview.ts): per case, the latest state event
 // wins; a person stepped in when a needs_you or taken_over event or anything
@@ -34,7 +36,7 @@ const overviewSql = (TABLE: string) => `
       countIf(source = 'message' AND actor_kind = 'guest') > 0 AS has_guest,
       groupArrayIf(at, source = 'message' AND actor_kind IN ('agent', 'colleague') AND visibility = 'guest') AS replies
     FROM ${TABLE} FINAL
-    WHERE case_id != '' AND at <= fromUnixTimestamp64Milli({now: Int64})
+    WHERE db = {db: String} AND case_id != '' AND at <= fromUnixTimestamp64Milli({now: Int64})
     GROUP BY case_id
   ),
   facts AS (
@@ -70,6 +72,7 @@ type OverviewRow = {
 }
 
 const toRow = (r: LogRow) => ({
+  db: r.db,
   source: r.source,
   id: r.id,
   event_id: r.source === 'event' ? Number(r.id) : 0,
@@ -100,23 +103,32 @@ export function clickhouseLog(input: { url: string; username?: string; password?
       await table()
       await client.insert({ table: TABLE, values: rows.map(toRow), format: 'JSONEachRow' })
     },
-    async lastEventId() {
+    async lastEventId(db) {
       await table()
-      const res = await client.query({ query: `SELECT max(event_id) AS id FROM ${TABLE} WHERE source = 'event'`, format: 'JSONEachRow' })
+      const res = await client.query({
+        query: `SELECT max(event_id) AS id FROM ${TABLE} WHERE db = {db: String} AND source = 'event'`,
+        query_params: { db },
+        format: 'JSONEachRow',
+      })
       const [row] = await res.json<{ id: string }>()
       return Number(row?.id ?? 0)
     },
-    async messageIds() {
+    async messageIds(db) {
       await table()
-      const res = await client.query({ query: `SELECT DISTINCT id FROM ${TABLE} WHERE source = 'message'`, format: 'JSONEachRow' })
+      const res = await client.query({
+        query: `SELECT DISTINCT id FROM ${TABLE} WHERE db = {db: String} AND source = 'message'`,
+        query_params: { db },
+        format: 'JSONEachRow',
+      })
       return new Set((await res.json<{ id: string }>()).map((r) => r.id))
     },
-    async overview(now) {
+    async overview(now, db) {
       await table()
       const t = now.getTime()
       const res = await client.query({
         query: overviewSql(TABLE),
         query_params: {
+          db,
           now: t,
           day: startOfBerlinDay(now).getTime(),
           day24: t - 24 * 3_600_000,
