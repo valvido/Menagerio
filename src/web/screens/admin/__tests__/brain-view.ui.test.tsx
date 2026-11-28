@@ -77,4 +77,23 @@ describe('the Playbook brain', () => {
     await user.click(within(brief).getByRole('button', { name: 'Back to everything' }))
     expect(screen.getByRole('heading', { name: /Needs checking/ })).toBeInTheDocument()
   })
+
+  it('opens directly on a deep-linked place and displays double-booking findings', () => {
+    const withClash = buildBrain(
+      world({
+        today: '2026-11-28',
+        reservations: [
+          { resource_id: 'rsv-mei', unit_resource_id: IDS.workAndStay, guest_full_name: 'Mei Tanaka', channel_name: 'airbnbOfficial', arrival_date: '2026-12-04', departure_date: '2026-12-07', lifecycle_state: 'confirmed', payment_state: 'paid' },
+          { resource_id: 'rsv-robert', unit_resource_id: IDS.workAndStay, guest_full_name: 'Robert Kline', channel_name: 'expedia', arrival_date: '2026-12-03', departure_date: '2026-12-06', lifecycle_state: 'confirmed', payment_state: 'paid', doc: { reservationCreatedAt: '2026-11-26T22:14:00+01:00' } },
+        ],
+      }),
+    )
+    render(
+      <ThemeProvider storage={null}>
+        <BrainView brain={withClash} initialSelect={IDS.workAndStay} />
+      </ThemeProvider>,
+    )
+    const brief = screen.getByRole('complementary', { name: 'About Kanalblick Work and Stay' })
+    expect(within(brief).getByRole('article', { name: /Double booking in Kanalblick Work and Stay/ })).toBeInTheDocument()
+  })
 })

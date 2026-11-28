@@ -102,6 +102,20 @@ describe('the brief for a place', () => {
     expect({ staff: (kinds('staff') ?? 0) > 0, agent: kinds('agent') }).toEqual({ staff: true, agent: 0 })
   })
 
+  it('a double-booking finding reaches staff in the brief, never the agent (other guests stay private)', () => {
+    const b = buildBrain(
+      world({
+        today: '2026-11-28',
+        reservations: [
+          { resource_id: 'rsv-mei', unit_resource_id: IDS.workAndStay, guest_full_name: 'Mei Tanaka', channel_name: 'airbnbOfficial', arrival_date: '2026-12-04', departure_date: '2026-12-07', lifecycle_state: 'confirmed', payment_state: 'paid' },
+          { resource_id: 'rsv-robert', unit_resource_id: IDS.workAndStay, guest_full_name: 'Robert Kline', channel_name: 'expedia', arrival_date: '2026-12-03', departure_date: '2026-12-06', lifecycle_state: 'confirmed', payment_state: 'paid', doc: { reservationCreatedAt: '2026-11-26T22:14:00+01:00' } },
+        ],
+      }),
+    )
+    const kinds = (reader: 'staff' | 'agent') => briefFor(b, { placeId: IDS.workAndStay, reader })?.watchOut.map((f) => f.kind)
+    expect({ staff: kinds('staff'), agent: kinds('agent') }).toEqual({ staff: ['double_booking'], agent: [] })
+  })
+
   it('answers nothing for an id that is not a place', () => {
     expect([briefFor(brain(), { placeId: 'unt-gone' }), briefFor(brain(), { placeId: IDS.sophie })]).toEqual([null, null])
   })

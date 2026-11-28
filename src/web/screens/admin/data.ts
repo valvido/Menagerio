@@ -8,6 +8,7 @@ import type { AdminDesk } from '../../../domain/teams'
 import { useLive, type Connection } from '../../live'
 import type { CallRow } from './logic/calls'
 import type { CaseJobRow, CaseRow, JobRow } from './logic/cases'
+import type { DoubleBookingAlert } from './logic/doubleBookings'
 import type { EventRow, MessageRow } from './logic/timeline'
 
 export type Person = { id: string; name: string; type: string; parentId: string | null }
@@ -37,6 +38,8 @@ export type AdminData = {
   places: PlaceBook
   /** Calls not over yet, and the ones that ended (Live assist). */
   calls: CallRow[]
+  /** Paid overlapping bookings starting within the next week (HOW_WE_WORK §10 step 1). */
+  doubleBookings: DoubleBookingAlert[]
   now: Date
   connection: Connection
   loading: boolean

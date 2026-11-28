@@ -1,6 +1,7 @@
 import { teamLabel } from '../../../domain/teams'
 import { ButtonLink, Card, CaseStatusPill, Display, Inverse, Mono, Panel, Pill, Row, Tag, Text, TextLink, UrgencyPill } from '../../ui'
 import { useAdmin, type AdminData } from './data'
+import { DoubleBookingBanner } from './DoubleBookingBanner'
 import { InsightStats } from './InsightStats'
 import { caseDueAt, casesForDesk, casesInProgress, needsYouQueue, overviewCounts, type CaseRow } from './logic/cases'
 import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
@@ -83,6 +84,8 @@ export function OverviewScreen() {
       </section>
 
       <InsightStats />
+
+      <DoubleBookingBanner alerts={data.doubleBookings} />
 
       <div className="adm-split">
         <div className="adm-wide">

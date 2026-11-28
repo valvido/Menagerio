@@ -3,15 +3,17 @@
 // go out of date, a repair changes what a note says. Four checks, each a rule
 // over the graph, none of them specific to one unit:
 //
+//   double_booking     two paid current bookings hold the same unit on overlapping nights (HOW_WE_WORK §10)
 //   disagrees          two sources state different values for the same thing at one place
 //   out_of_date        a knowledge entry is older than a job, an email or a replaced device
 //                      at the same place, on the same topic
 //   not_working        equipment that is not operational, and who still promises it
 //   keeps_coming_back  a problem the sources say has returned, or that was repaired in
 //                      more than one episode
-import type { BrainEdge, BrainNode, Finding } from './model.ts'
+import { addDays, channelName, doubleBookings, findClashes, type CalendarBooking } from '../../calendar/index.ts'
+import type { BrainEdge, BrainNode, BrainSources, Finding } from './model.ts'
 import { TOPICS, isA, type TopicId } from './ontology.ts'
-import { day, isAfter } from './text.ts'
+import { day, isAfter, obj, str } from './text.ts'
 import { walk } from './walk.ts'
 
 /** A value a source states about a place. Compared across sources; a code is never shown. */
@@ -22,16 +24,66 @@ const STATUS_WORDS: Record<string, string> = { out_of_order: 'out of order', mai
 /** How Arbio's notes and the building managements' emails say that something happened before. */
 const RETURNED = /came back|several times|complained twice|third complaint|dritte beschwerde|\berneut\b/i
 const EPISODE_GAP_DAYS = 14
+const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' })
+const shortDate = (date: string) => SHORT_DATE.format(new Date(`${date}T12:00:00Z`))
 
 const quoted = (node: BrainNode) => (node.class === 'fact' ? `the unit's ${node.label.toLowerCase()}` : `"${node.label}"`)
 const dated = (node: BrainNode) => (node.at ? `${quoted(node)} (${day(node.at)})` : quoted(node))
 const daysBetween = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
 
-export function findingsOf(graph: { nodes: Iterable<BrainNode>; edges: BrainEdge[] }, claims: Claim[]): { findings: Finding[]; inferred: BrainEdge[] } {
+const toCalendarBooking = (row: NonNullable<BrainSources['reservations']>[number]): CalendarBooking => {
+  const doc = obj(row.doc)
+  return {
+    reservationId: row.resource_id,
+    unitId: row.unit_resource_id,
+    guestName: row.guest_full_name,
+    channel: row.channel_name,
+    arrival: row.arrival_date,
+    departure: row.departure_date,
+    lifecycleState: row.lifecycle_state,
+    paymentState: row.payment_state,
+    createdAt: str(doc.reservationCreatedAt) || null,
+    guests: 1,
+    nightlyRate: 0,
+    totalPaid: 0,
+  }
+}
+
+export function findingsOf(
+  graph: { nodes: Iterable<BrainNode>; edges: BrainEdge[] },
+  claims: Claim[],
+  bookings?: { reservations?: BrainSources['reservations']; today?: string },
+): { findings: Finding[]; inferred: BrainEdge[] } {
   const nodes = [...graph.nodes]
   const at = walk({ nodes, edges: graph.edges })
   const findings: Finding[] = []
   const inferred: BrainEdge[] = []
+
+  // --- double_booking --------------------------------------------------------
+  if (bookings?.reservations?.length) {
+    const list = bookings.reservations.map(toCalendarBooking)
+    const today = bookings.today ?? '0000-01-01'
+    const clashes = findClashes(list, today)
+    const paid = bookings.today ? doubleBookings(clashes, bookings.today) : clashes.filter((c) => c.bothPaid)
+    for (const clash of paid) {
+      const place = at.node(clash.unitId)
+      if (!place) continue
+      const [first, second] = clash.bookings
+      const earlierArrival = first.arrival < second.arrival ? first.arrival : second.arrival
+      // Check-in guide is sent automatically two days before arrival (GLOSSARY.md).
+      const guideDay = addDays(earlierArrival, -2)
+      findings.push({
+        id: `double_booking:${clash.unitId}:${first.reservationId}:${second.reservationId}`,
+        kind: 'double_booking',
+        title: `Double booking in ${place.label} (${shortDate(clash.nights.from)} to ${shortDate(clash.nights.to)})`,
+        why: `${first.guestName} (${channelName(first.channel)}, ${shortDate(first.arrival)}–${shortDate(first.departure)}) and ${second.guestName} (${channelName(second.channel)}, ${shortDate(second.arrival)}–${shortDate(second.departure)}) both paid. ${clash.moves.guestName} moves (booked last). Automatic check-in guide goes out ${shortDate(guideDay)} — hold a replacement in Central Ops first.`,
+        placeId: clash.unitId,
+        topic: 'stay',
+        nodeIds: [clash.unitId],
+        staffOnly: true,
+      })
+    }
+  }
 
   // --- disagrees -------------------------------------------------------------
   const claimed = new Map<string, Claim[]>()
@@ -145,7 +197,7 @@ export function findingsOf(graph: { nodes: Iterable<BrainNode>; edges: BrainEdge
     })
   }
 
-  const ORDER = { disagrees: 0, out_of_date: 1, not_working: 2, keeps_coming_back: 3 } as const
+  const ORDER = { double_booking: 0, disagrees: 1, out_of_date: 2, not_working: 3, keeps_coming_back: 4 } as const
   findings.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.title.localeCompare(b.title))
   return { findings, inferred }
 }

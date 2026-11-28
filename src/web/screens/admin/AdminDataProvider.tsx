@@ -2,11 +2,22 @@ import { useMemo, type ReactNode } from 'react'
 import { useServerNow } from '../../api'
 import { emptyPlaceBook } from '../../../domain/places'
 import { adminDeskOf } from '../../../domain/teams'
+import { berlinDate } from '../../../domain/time'
 import { useLive, useLiveQuery, type Connection } from '../../live'
 import { loadPlaces } from '../../places'
 import { supabase, useSession } from '../../session'
 import { AdminContext, type AdminData, type Person, type Stay } from './data'
 import type { CallRow } from './logic/calls'
+import { upcomingDoubleBookings, type UpcomingReservationRow } from './logic/doubleBookings'
+
+async function loadUpcomingBookings(since: string): Promise<UpcomingReservationRow[]> {
+  const { data, error } = await supabase
+    .from('reservations')
+    .select('resource_id, unit_resource_id, guest_full_name, channel_name, arrival_date, departure_date, lifecycle_state, payment_state, doc')
+    .gte('departure_date', since)
+  if (error) throw new Error(error.message)
+  return data
+}
 
 async function loadPeople(): Promise<Person[]> {
   const { data, error } = await supabase.from('people').select('id, name, type, parent_id').in('type', ['Team', 'Employee'])
@@ -68,11 +79,19 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   const places = useLiveQuery('places', loadPlaces, [], enabled)
   // The server's time: in a demo the world player moves it, and due times follow.
   const now = useServerNow()
+  const today = berlinDate(now)
+  const upcoming = useLiveQuery(
+    `upcoming-bookings:${today}`,
+    () => loadUpcomingBookings(today),
+    [{ table: 'reservations' }, { table: 'events' }],
+    enabled,
+  )
 
   const value = useMemo<AdminData | null>(() => {
     if (!staff) return null
     const byId = new Map((people.value ?? []).map((p) => [p.id, p]))
     const team = byId.get(staff.teamId)
+    const unitNames = new Map((places.value?.units ?? []).map((u) => [u.resource_id, u.name]))
     return {
       me: { personId: staff.personId, teamId: staff.teamId, name: byId.get(staff.personId)?.name ?? staff.email ?? '', desk: adminDeskOf(team?.name) },
       cases: cases.rows,
@@ -86,11 +105,12 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
         ? { ...places.value, reservationUnits: new Map((stays.value ?? []).map((s) => [s.id, s.unitId])) }
         : emptyPlaceBook,
       calls: calls.rows as CallRow[],
+      doubleBookings: upcomingDoubleBookings(upcoming.value ?? [], unitNames, now),
       now,
       connection: worst([cases.connection, jobs.connection, caseJobs.connection, messages.connection]),
       loading: cases.loading || jobs.loading || people.loading,
     }
-  }, [staff, cases.rows, jobs.rows, caseJobs.rows, messages.rows, messages.connection, people.value, people.loading, stays.value, places.value, calls.rows, now, cases.connection, jobs.connection, caseJobs.connection, cases.loading, jobs.loading])
+  }, [staff, cases.rows, jobs.rows, caseJobs.rows, messages.rows, messages.connection, people.value, people.loading, stays.value, places.value, calls.rows, upcoming.value, now, cases.connection, jobs.connection, caseJobs.connection, cases.loading, jobs.loading])
 
   if (!value) return null
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>

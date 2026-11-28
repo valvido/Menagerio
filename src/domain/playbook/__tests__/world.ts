@@ -99,6 +99,8 @@ export function world(extra: Partial<BrainSources> = {}): BrainSources {
     emails: extra.emails ?? [],
     rules: extra.rules ?? [],
     workflows: extra.workflows ?? [],
+    ...(extra.reservations ? { reservations: extra.reservations } : {}),
+    ...(extra.today ? { today: extra.today } : {}),
   }
 }
 

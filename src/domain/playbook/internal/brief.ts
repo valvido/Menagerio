@@ -124,8 +124,8 @@ export function briefFor(brain: Brain, query: { placeId: string; topic?: TopicId
     place: { id: place.id, label: place.label },
     layers: layers.map(({ id, class: cls, label }) => ({ id, class: cls, label })),
     topic,
-    // A finding that rests on an entry the agent may not rely on is not for the agent either: it would quote that entry.
-    watchOut: brain.findings.filter((f) => layerIds.has(f.placeId) && (!topic || f.topic === topic) && !(query.reader === 'agent' && f.nodeIds.some((id) => at.node(id)?.staffOnly))),
+    // A finding marked staff-only (e.g. a double booking naming other guests) or resting on a staff-only entry never reaches the agent.
+    watchOut: brain.findings.filter((f) => layerIds.has(f.placeId) && (!topic || f.topic === topic) && !(query.reader === 'agent' && (f.staffOnly || f.nodeIds.some((id) => at.node(id)?.staffOnly)))),
     notices: relevant
       .filter((s) => s.node.class === 'notice')
       .sort((a, b) => (b.node.at ?? '').localeCompare(a.node.at ?? ''))
