@@ -196,27 +196,32 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
         <ButtonLink to="/stay" icon={<Icon name="close" />} label="Close" style={{ borderRadius: '50%' }} />
       </div>
 
-      {/* Arbio's words are heard, not read: they are in the messages. Text shows only when voice is off,
-          and "Thinking…" from the moment the guest presses stop, so the wait never looks like nothing happens. */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 18, padding: '0 28px' }}>
-        {orb === 'think' && call.mode !== 'typed' && (
-          <p className="disp guest-voice-line guest-voice-thinking" aria-hidden="true">
-            Thinking…
-          </p>
-        )}
-        {fallback && (
+      {/* At the top: the greeting, "Thinking…" while Arbio works on an answer, or why voice is off.
+          Arbio's replies are heard, not read: they are in the messages. */}
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 18, padding: '28px 28px 0' }}>
+        <Mono size="sm" className="muted">
+          {AGENT_NAME}
+        </Mono>
+        {fallback ? (
           <p className="disp guest-voice-line" aria-live="polite">
             {fallback}
           </p>
+        ) : orb === 'think' ? (
+          <p className="disp guest-voice-line guest-voice-thinking" aria-hidden="true">
+            Thinking…
+          </p>
+        ) : (
+          <p className="disp guest-voice-line">{greeting}</p>
         )}
         {did && call.mode !== 'typed' && (
-          <Pill tone="agent" style={{ alignSelf: 'center', height: 32, padding: '0 12px' }}>
+          <Pill tone="agent" style={{ alignSelf: 'flex-start', height: 32, padding: '0 12px' }}>
             {did}
           </Pill>
         )}
       </div>
 
-      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '0 16px 36px' }}>
+      {/* The orb in the middle of the space under the top line. */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '24px 16px' }}>
         {call.mode === 'typed' ? (
           <Orb state={orb} size={132} level={voice.level} />
         ) : (
@@ -243,22 +248,24 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
         <span className="ui-vh" role="status">
           {call.mode === 'typed' ? '' : call.quiet ? 'Done? Press to stop speaking' : ORB_LABEL[orb]}
         </span>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-          {call.mode === 'typed' && canTalkAgain(call) && (
-            <Button size="sm" variant="ghost" icon={<Icon name="mic" size={16} />} onClick={() => dispatch({ type: 'talkInstead' })} style={{ borderRadius: 999 }}>
-              Try again
-            </Button>
-          )}
-          <Link to="/stay/chat" className="guest-voice-chip">
-            <Icon name="chat" size={16} />
-            Type instead
-          </Link>
-          {person.offer && (
-            <Button size="sm" variant="brand" className="guest-person" onClick={askForPerson}>
-              Talk to a person
-            </Button>
-          )}
-        </div>
+      </div>
+
+      {/* The ways out at the bottom. */}
+      <div style={{ flex: 'none', display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', padding: '0 16px 36px' }}>
+        {call.mode === 'typed' && canTalkAgain(call) && (
+          <Button size="sm" variant="ghost" icon={<Icon name="mic" size={16} />} onClick={() => dispatch({ type: 'talkInstead' })} style={{ borderRadius: 999 }}>
+            Try again
+          </Button>
+        )}
+        <Link to="/stay/chat" className="guest-voice-chip">
+          <Icon name="chat" size={16} />
+          Type instead
+        </Link>
+        {person.offer && (
+          <Button size="sm" variant="brand" className="guest-person" onClick={askForPerson}>
+            Talk to a person
+          </Button>
+        )}
       </div>
     </div>
   )
