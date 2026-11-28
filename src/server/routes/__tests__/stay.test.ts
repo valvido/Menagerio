@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { fixedClock } from '../../clock/index.ts'
 import { createSessions } from '../../sessions/index.ts'
-import { createStay } from '../../stay/index.ts'
+import { createStay, type GuestStay } from '../../stay/index.ts'
 import { createServiceClient } from '../../supabase/index.ts'
 import { stayRoutes } from '../stay.ts'
 
@@ -51,12 +51,12 @@ beforeAll(async () => {
 describe('GET /stay', () => {
   it('a signed-in guest gets their own stay, with codes, and nothing internal', async () => {
     const res = await get(guestToken)
-    const body = await res.json()
+    const body = (await res.json()) as GuestStay
     expect({
       status: res.status,
       reservation: body.reservationId,
       apartment: body.apartment.name,
-      codes: body.checkInSteps.map((s: { code: string | null }) => s.code),
+      codes: body.checkInSteps.map((s) => s.code),
     }).toEqual({ status: 200, reservation: 'rsv-198d6c3f0eda', apartment: 'Lindenhof Studio 11', codes: ['833445', '833445', '833445'] })
     const json = JSON.stringify(body)
     for (const secret of ['2580', 'Backup', 'HV Brandl', 'Grundbesitz', 'operationalInfo', 'dokafor']) expect(json).not.toContain(secret)
