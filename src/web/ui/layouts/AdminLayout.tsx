@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Avatar, Kbd, NavItem } from '../misc'
+import { Avatar, NavItem } from '../misc'
 import { Text } from '../type'
 import { ThemeToggle } from '../ThemeProvider'
 import { SkipLink } from './SkipLink'
@@ -33,7 +33,6 @@ export function AdminLayout({ nav, sections = [], sidebarTop, sidebarFooter, use
       <aside className="ui-admin-sidebar">
         <div className="ui-admin-brand">
           <span className="disp ui-wordmark">Arbio</span>
-          <Kbd>⌘K</Kbd>
         </div>
         {sidebarTop}
         <nav aria-label="Main" className="ui-nav-list">
