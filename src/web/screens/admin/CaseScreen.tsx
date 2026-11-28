@@ -227,6 +227,7 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
           onReply={(text) => void run({ type: 'staff.said', caseId: c.id, text })}
           onCallGuest={() => void callGuest()}
           onChangeDraft={changeDraft}
+          onResolve={(reason) => run({ type: 'staff.resolved', caseId: c.id, reason })}
         />
       )}
       <aside aria-label="Case details" className="adm-case-side">

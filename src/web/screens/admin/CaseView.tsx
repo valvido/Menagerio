@@ -2,7 +2,7 @@
 // the guest, the conversation and timeline, the handover note, and the
 // composer. Takes props and reaches no module, so it can be rendered alone.
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Avatar, Bubble, Button, Card, CaseStatusPill, Display, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
+import { Avatar, Bubble, Button, Card, CaseStatusPill, Display, Input, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
 import type { Stay } from './data'
 import { languageLine, languageName } from './logic/calls'
 import type { CaseActions } from './logic/caseActions'
@@ -42,11 +42,27 @@ export type CaseViewProps = {
   onCallGuest(): void
   /** The draft's text changed by the agent; null when it could not. */
   onChangeDraft(text: string, how: DraftChange): Promise<string | null>
+  /** Close the case without waiting for guest confirmation, recording why (decision D3). */
+  onResolve(reason: string): Promise<boolean> | void
 }
 
 export function CaseView(props: CaseViewProps) {
   const { c, stay, actions, holderName } = props
   const guest = stay?.guestName ?? 'Guest'
+  const [resolving, setResolving] = useState(false)
+  const [reason, setReason] = useState('')
+
+  const submitResolve = async (e: FormEvent) => {
+    e.preventDefault()
+    const trimmed = reason.trim()
+    if (!trimmed) return
+    const ok = await props.onResolve(trimmed)
+    if (ok !== false) {
+      setReason('')
+      setResolving(false)
+    }
+  }
+
   return (
     <section aria-label="Conversation" className="adm-conversation">
       {props.tabs}
@@ -79,7 +95,43 @@ export function CaseView(props: CaseViewProps) {
             Hand back to the agent
           </Button>
         )}
+        {actions.resolve && (
+          <Button size="sm" variant="ghost" disabled={props.busy} onClick={() => setResolving((open) => !open)}>
+            Resolve case
+          </Button>
+        )}
       </header>
+
+      {resolving && actions.resolve && (
+        <Card style={{ padding: 14 }}>
+          <form className="adm-stack-8" onSubmit={(e) => void submitResolve(e)} aria-label="Resolve case">
+            <Input
+              label="Reason for closing"
+              hint="Recorded on the case timeline. The guest sees that their request is closed."
+              placeholder="e.g. Spoke by phone, guest is inside"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              disabled={props.busy}
+            />
+            <div className="adm-row-8" style={{ justifyContent: 'flex-end' }}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={props.busy}
+                onClick={() => {
+                  setResolving(false)
+                  setReason('')
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" variant="primary" disabled={props.busy || !reason.trim()}>
+                Confirm resolve
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
 
       <Text size="sm" tone="sec" role="status" className="adm-holder">
         {actions.heldBy === 'agent' && 'The agent is talking to the guest.'}

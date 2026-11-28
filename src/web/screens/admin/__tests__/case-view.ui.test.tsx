@@ -57,6 +57,11 @@ function Harness({ initial, sent, language = null, translations = new Map() }: {
       sent.push({ type: `draft.${how}`, text })
       return CHANGED[how]
     },
+    onResolve: async (reason) => {
+      sent.push({ type: 'staff.resolved', text: reason })
+      setC({ ...c, status: 'resolved', needs_you_reason: null })
+      return true
+    },
   }
   return <CaseView {...props} />
 }
@@ -157,5 +162,22 @@ describe('a case', () => {
     expect(within(thread).getByText(/^Guest · translated · /)).toBeInTheDocument()
     expect(within(thread).getByText('In English: can a real person help?')).toBeInTheDocument()
     expect(within(thread).getByText(GUEST.body)).toHaveAttribute('lang', 'it')
+  })
+
+  it('Aylin resolves an open case (including an unverified contact) only after entering a reason', async () => {
+    const user = userEvent.setup()
+    const sent: Sent[] = []
+    renderCase({ ...NEEDS_YOU, reservation_resource_id: null }, sent)
+
+    await user.click(screen.getByRole('button', { name: 'Resolve case' }))
+    const confirm = screen.getByRole('button', { name: 'Confirm resolve' })
+    expect(confirm).toBeDisabled()
+
+    await user.type(screen.getByLabelText('Reason for closing'), 'Spoke by phone, guest is inside')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+
+    expect(sent).toEqual([{ type: 'staff.resolved', text: 'Spoke by phone, guest is inside' }])
+    expect(screen.queryByRole('button', { name: 'Resolve case' })).not.toBeInTheDocument()
   })
 })
