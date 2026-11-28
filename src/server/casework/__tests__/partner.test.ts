@@ -85,4 +85,15 @@ describe('an outside company offers times for a job', () => {
       )
       expect(await jobRow(pg, annasJob)).toMatchObject({ status: 'to_do', options: null })
     }))
+
+  it("the agent cannot pass the technician's words to the guest: a reply on a partner's report is only a suggestion", () =>
+    rolledBack(root, async (pg) => {
+      const first = await createCasework({ pg, model: opensRepairWithoutOptions }).handle(said(ANNA, 'The heating is off again.', at('10:20')))
+      const [caseId, jobId] = [first.changed.cases[0], first.changed.jobs[0]]
+      const outcome = await createCasework({ pg, model: proposing(call('reply', { text: 'He can come today for 180 EUR plus hours.' })) }).handle(
+        technicianCalls(jobId, caseId),
+      )
+      const guestMessages = await query(pg, `select body from messages where case_id = $1 and visibility = 'guest' and body like '%180 EUR%'`, [caseId])
+      expect({ replies: outcome.replies, guestMessages }).toEqual({ replies: [], guestMessages: [] })
+    }))
 })

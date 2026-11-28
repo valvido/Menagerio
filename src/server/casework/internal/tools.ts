@@ -125,7 +125,11 @@ const reply = tool({
   whileColleagueHolds: 'run',
   async run(ctx, { text: body }) {
     const { session } = ctx
-    if (!session.stay || session.trigger.kind === 'device') return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
+    // A lock's or an outside company's report never reaches the guest straight away: prices and internal
+    // details stay with colleagues, who can pass on what the guest needs.
+    if (!session.stay || session.trigger.kind === 'device' || session.trigger.kind === 'partner_report') {
+      return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
+    }
     if (session.mode === 'draft' && session.kase) return writeDraft(ctx, session.kase, body)
     const channel = session.trigger.kind === 'guest_message' ? session.trigger.channel : 'chat'
     await insertMessage(
