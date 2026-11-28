@@ -1,7 +1,7 @@
 import { berlinDate, type Clock } from '../clock/index.ts'
 import type { Db } from '../supabase/index.ts'
 import { createAttemptLimiter, type AttemptLimits } from './internal/attempts.ts'
-import { findGuestReservation, NOT_CURRENT_STATES } from './internal/match.ts'
+import { bookingCodePattern, findGuestReservation, NOT_CURRENT_STATES } from './internal/match.ts'
 
 export { findGuestReservation, type ReservationForSignIn } from './internal/match.ts'
 export type { AttemptLimits } from './internal/attempts.ts'
@@ -49,10 +49,16 @@ export function createSessions(deps: { db: Db; clock: Clock; limits?: AttemptLim
       const retryAfterMs = attempts.begin(user.id)
       if (retryAfterMs > 0) return { ok: false, reason: 'too_many_attempts', retryAfterMs }
 
+      const codePattern = bookingCodePattern(bookingCode)
+      if (!codePattern) return { ok: false, reason: 'not_found' }
+
+      // Only the rows with this booking code: a read returns at most max_rows,
+      // so reading every current reservation would miss some once there are more.
       const now = clock.now()
       const { data: reservations, error } = await db
         .from('reservations')
         .select('resource_id, channel_reservation_id, lifecycle_state, departure_date, guest_last_name')
+        .filter('channel_reservation_id', 'imatch', codePattern)
         .not('lifecycle_state', 'in', `(${NOT_CURRENT_STATES.join(',')})`)
         .gte('departure_date', berlinDate(now))
       if (error) throw new Error(`reading reservations failed: ${error.message}`)
