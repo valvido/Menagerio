@@ -1,7 +1,7 @@
 // Job rules: when a job is due, who may change it how, and what each change
 // does. Pure: the web uses allowedChanges to show the right buttons, casework
 // uses applyChange to enforce the same rules. Words follow GLOSSARY.md.
-import type { Actor, DecisionOption, JobChange, JobUpdate, Refusal } from '../events/index.ts'
+import type { Actor, DecisionOption, JobChange, JobUpdate, OwnerAnswer, Refusal } from '../events/index.ts'
 import { atBerlin, berlinDate, whenForGuest } from '../time/index.ts'
 
 export type Urgency = 'urgent' | 'high' | 'medium' | 'low'
@@ -26,6 +26,8 @@ export type JobState = {
   decisionOptions: DecisionOption[] | null
   decision: string | null
   ownerConsent: OwnerConsent | null
+  /** The option the flat's owner chose in writing; choosing it needs no further consent. */
+  ownerChoice: string | null
   reportedAt: string | null
   checkedAt: string | null
 }
@@ -45,6 +47,9 @@ export type JobPatch = Partial<{
   decidedAt: string | null
   ownerConsent: OwnerConsent
   ownerConsentAt: string
+  ownerChoice: string | null
+  ownerSignedAs: string | null
+  ownerCallAskedAt: string | null
   outcome: JobOutcome
   report: string | null
   reportedAt: string
@@ -163,6 +168,9 @@ function mayChange(job: JobState, kind: JobChange['kind'], actor: Actor): Refusa
     case 'ownerConsent':
       if (job.waitingFor !== 'owner_consent') return { code: 'conflict', reason: "the job is not waiting for the owner's consent" }
       return inTeam || holder ? null : { code: 'not_allowed', reason: "only the team the job is handed to records the owner's consent" }
+    case 'askOwner':
+      if (job.waitingFor !== 'decision') return { code: 'conflict', reason: 'the job is not waiting for a decision' }
+      return inTeam || holder ? null : { code: 'not_allowed', reason: 'only the team the job is handed to asks the owner' }
     case 'dispatch':
       if (job.waitingFor === 'decision' || job.waitingFor === 'owner_consent') return { code: 'conflict', reason: 'decide first' }
       return holder || (inTeam && !job.heldById) ? null : notHolder
@@ -178,7 +186,7 @@ function mayChange(job: JobState, kind: JobChange['kind'], actor: Actor): Refusa
   }
 }
 
-const KINDS: JobChange['kind'][] = ['take', 'handOver', 'handTo', 'askToJoin', 'choose', 'ownerConsent', 'dispatch', 'plan', 'stage', 'wait', 'report', 'check']
+const KINDS: JobChange['kind'][] = ['take', 'handOver', 'handTo', 'askToJoin', 'choose', 'ownerConsent', 'askOwner', 'dispatch', 'plan', 'stage', 'wait', 'report', 'check']
 
 /** The kinds of change `actor` may make to the job now: the buttons to show. */
 export function allowedChanges(job: JobState, actor: Actor): JobChange['kind'][] {
@@ -190,6 +198,34 @@ const DONE_LINE: Record<JobKind, string> = {
   check: 'The check is done.',
   cleaning: 'The cleaning is done.',
   bring_item: 'It has been brought to you.',
+}
+
+/** A fresh question to the owner: their earlier answer no longer counts. */
+const askingOwner = (at: string): JobPatch => ({
+  status: 'waiting',
+  waitingFor: 'owner_consent',
+  ownerConsent: 'asked',
+  ownerConsentAt: at,
+  ownerChoice: null,
+  ownerSignedAs: null,
+  ownerCallAskedAt: null,
+})
+
+/** Whether the owner already agreed in writing to this option (to this one, or to whatever Property Management chooses). */
+const ownerAgreedTo = (job: JobState, optionId: string) =>
+  job.ownerConsent === 'given' && (job.ownerChoice === null || job.ownerChoice === optionId)
+
+/** Deciding an option that needs no (more) consent: the job goes ahead, booked when an outside company and a time are set. */
+function goAhead(job: JobState, option: DecisionOption, at: string, summary: string): { patch: JobPatch; line: JobLine } {
+  const booked = job.dispatchedToId && option.when ? option.when : null
+  return {
+    patch: { status: 'in_progress', waitingFor: null, ...(booked ? { bookedFor: booked } : {}) },
+    line: {
+      kind: 'job_decided',
+      summary,
+      ...(booked ? { guestLine: `A technician comes ${whenForGuest(new Date(booked), new Date(at))}.` } : {}),
+    },
+  }
 }
 
 /**
@@ -220,34 +256,32 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
       const option = job.decisionOptions?.find((o) => o.id === change.optionId)
       if (!option) return refused('not_found', `no option ${change.optionId}`)
       const decided: JobPatch = { decision: option.id, decidedById: me, decidedAt: at, ...holdIfFree }
-      if (option.needsOwnerConsent) {
+      if (option.needsOwnerConsent && !ownerAgreedTo(job, option.id)) {
         return {
           ok: true,
-          patch: { ...decided, status: 'waiting', waitingFor: 'owner_consent', ownerConsent: 'asked', ownerConsentAt: at },
+          patch: { ...decided, ...askingOwner(at) },
           line: { kind: 'job_decided', summary: `Chose: ${option.label}, waiting for the owner's consent` },
         }
       }
-      const booked = job.dispatchedToId && option.when ? option.when : null
-      return {
-        ok: true,
-        patch: { ...decided, status: 'in_progress', waitingFor: null, ...(booked ? { bookedFor: booked } : {}) },
-        line: {
-          kind: 'job_decided',
-          summary: `Chose: ${option.label}`,
-          ...(booked ? { guestLine: `A technician comes ${whenForGuest(new Date(booked), new Date(at))}.` } : {}),
-        },
-      }
+      const ahead = goAhead(job, option, at, `Chose: ${option.label}${job.ownerChoice === option.id ? ", as the owner chose in writing" : ''}`)
+      return { ok: true, patch: { ...decided, ...ahead.patch }, line: ahead.line }
     }
     case 'ownerConsent':
       if (change.consent === 'asked') return refused('conflict', "the owner's consent is already asked")
       if (change.consent === 'given') {
+        // Asked before anything was chosen: the decision is Property Management's again, with the owner's OK.
+        if (job.decision === null) {
+          return { ok: true, patch: { ownerConsent: 'given', ownerConsentAt: at, waitingFor: 'decision' }, line: { kind: 'owner_consent_given', summary: 'The owner agreed; decide now' } }
+        }
         return { ok: true, patch: { ownerConsent: 'given', ownerConsentAt: at, status: 'in_progress', waitingFor: null }, line: { kind: 'owner_consent_given', summary: 'The owner agreed in writing' } }
       }
       return {
         ok: true,
-        patch: { ownerConsent: 'refused', ownerConsentAt: at, waitingFor: 'decision', decision: null, decidedById: null, decidedAt: null },
+        patch: { ownerConsent: 'refused', ownerConsentAt: at, ownerChoice: null, waitingFor: 'decision', decision: null, decidedById: null, decidedAt: null },
         line: { kind: 'owner_consent_refused', summary: 'The owner refused; decide again' },
       }
+    case 'askOwner':
+      return { ok: true, patch: askingOwner(at), line: { kind: 'owner_consent_asked', summary: "Asked the owner to choose, in writing" } }
     case 'dispatch':
       return {
         ok: true,
@@ -274,7 +308,7 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
       if (change.for === 'decision') return refused('conflict', 'only the agent prepares a decision, with options')
       return {
         ok: true,
-        patch: { status: 'waiting', waitingFor: change.for, ...(change.for === 'owner_consent' ? { ownerConsent: 'asked', ownerConsentAt: at } : {}) },
+        patch: { status: 'waiting', waitingFor: change.for, ...(change.for === 'owner_consent' ? askingOwner(at) : {}) },
         line: { kind: 'job_waiting', summary: `Waiting for ${change.for.replace('_', ' ')}` },
       }
     case 'report': {
@@ -286,7 +320,7 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
         return { ok: true, patch: { ...reported, status: 'done', waitingFor: null, stage: 'done' }, line: { kind: 'job_done', summary: 'Fixed on site', guestLine: DONE_LINE[job.kind] } }
       }
       if (change.outcome === 'needs_owner_ok') {
-        return { ok: true, patch: { ...reported, status: 'waiting', waitingFor: 'owner_consent', ownerConsent: 'asked', ownerConsentAt: at }, line: { kind: 'job_reported', summary: "Reported: needs the owner's consent" } }
+        return { ok: true, patch: { ...reported, ...askingOwner(at) }, line: { kind: 'job_reported', summary: "Reported: needs the owner's consent" } }
       }
       return { ok: true, patch: reported, line: { kind: 'job_reported', summary: `Reported: ${change.outcome.replaceAll('_', ' ')}` } }
     }
@@ -362,5 +396,40 @@ export function updateByAgent(job: AgentJobState, update: JobUpdate, at: string)
       }
     case 'link':
       return { ok: true, patch: {}, line: { kind: 'job_linked', summary: `Linked to ${update.caseId}` } }
+  }
+}
+
+/**
+ * The flat's owner answers a consent request, signed `signedAs`, at `at`
+ * (ISO). Casework checks the job is on one of the owner's flats.
+ *
+ * - choose: the owner agrees in writing to one option. If Property Management
+ *   already chose that one, the job goes ahead. Otherwise the decision is
+ *   theirs again (Decisions), and choosing the owner's option needs no
+ *   further consent.
+ * - call: the owner wants Property Management to call first; the job keeps
+ *   waiting for the owner.
+ */
+export function answerByOwner(job: JobState, answer: OwnerAnswer, signedAs: string, at: string): ChangeResult {
+  if (isClosed(job.status)) return { ok: false, refusal: closedRefusal(job.status) }
+  if (job.waitingFor !== 'owner_consent') return refused('conflict', 'nothing on this job waits for your answer')
+  if (answer.kind === 'call') {
+    return {
+      ok: true,
+      patch: { ownerCallAskedAt: at, ownerSignedAs: signedAs },
+      line: { kind: 'owner_asked_call', summary: `${signedAs} asks Property Management to call before deciding` },
+    }
+  }
+  const option = job.decisionOptions?.find((o) => o.id === answer.optionId)
+  if (!option) return refused('not_found', `no option ${answer.optionId}`)
+  const signed: JobPatch = { ownerConsent: 'given', ownerConsentAt: at, ownerChoice: option.id, ownerSignedAs: signedAs }
+  if (job.decision === option.id) {
+    const ahead = goAhead(job, option, at, `${signedAs} agreed in writing to ${option.label}`)
+    return { ok: true, patch: { ...signed, ...ahead.patch }, line: { ...ahead.line, kind: 'owner_consent_given' } }
+  }
+  return {
+    ok: true,
+    patch: { ...signed, waitingFor: 'decision', decision: null, decidedById: null, decidedAt: null },
+    line: { kind: 'owner_consent_given', summary: `${signedAs} chose in writing: ${option.label}. Decide now` },
   }
 }

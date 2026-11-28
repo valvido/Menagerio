@@ -12,9 +12,9 @@ const RESERVATION_ID = /^rsv-[0-9a-f]+$/
 /**
  * Who sends an event, from the access token hook's claims: a guest speaks for
  * the reservation our server checked (anonymous sessions only); a colleague is
- * the person and team the hook found (admin, management, central_ops, finops).
- * Anything else, including a session without a role yet and, for now, a
- * flat's owner, is nobody (null).
+ * the person and team the hook found (admin, management, central_ops, finops);
+ * a flat's owner is the owner record the hook found (no team). Anything else,
+ * including a session without a role yet, is nobody (null).
  */
 export function actorFromClaims(claims: TokenClaims): Actor | null {
   const meta = claims.app_metadata ?? {}
@@ -29,6 +29,11 @@ export function actorFromClaims(claims: TokenClaims): Actor | null {
     if (typeof personId !== 'string' || !PERSON_ID.test(personId)) return null
     if (typeof teamId !== 'string' || !PERSON_ID.test(teamId)) return null
     return { kind: 'colleague', personId, teamId, role }
+  }
+  if (role === 'owner') {
+    const personId = meta.person_id
+    if (claims.is_anonymous === true || typeof personId !== 'string' || !PERSON_ID.test(personId)) return null
+    return { kind: 'owner', personId }
   }
   return null
 }

@@ -63,6 +63,7 @@ function Decision({ job, data }: { job: JobRow; data: ManagementData }) {
   const allowed = allowedFor(job, data.me)
   const options = decisionOptionsOf(job) ?? []
   const chosen = options.find((o) => o.id === job.decision)
+  const ownerChose = job.owner_consent === 'given' ? options.find((o) => o.id === job.owner_choice) : undefined
   const place = placeOf(job, data.places)
   const cases = (data.casesOfJob.get(job.id) ?? []).map((id) => data.cases.get(id)).filter((c): c is CaseRow => c !== undefined)
   const act = (change: JobChange) => void changer.change(job.id, change)
@@ -92,6 +93,15 @@ function Decision({ job, data }: { job: JobRow; data: ManagementData }) {
       {job.waiting_for === 'decision' && (
         <section className="mg-stack-12" aria-label="Options">
           {job.owner_consent === 'refused' && <Text style={{ fontWeight: 600 }}>The owner refused the last choice. Choose again.</Text>}
+          {ownerChose && (
+            <Attn as="section" className="mg-card" aria-label="The owner’s answer">
+              <Text className="mg-strong">The owner chose “{ownerChose.label}” in writing</Text>
+              <Text size="xs" tone="muted">
+                Signed {job.owner_signed_as}
+                {job.owner_consent_at && `, ${dayTime(job.owner_consent_at)}`}. Choosing it needs no further consent.
+              </Text>
+            </Attn>
+          )}
           {options.length === 0 ? (
             <Text tone="sec">The agent prepared no options for this job.</Text>
           ) : (
@@ -102,7 +112,7 @@ function Decision({ job, data }: { job: JobRow; data: ManagementData }) {
                   {o.when && <Text size="sm">{dayTime(o.when)}</Text>}
                   {o.costEur !== undefined && <Text size="sm">{o.costEur} €</Text>}
                   <Text size="xs" tone="muted">
-                    {o.needsOwnerConsent ? 'The owner must agree in writing' : 'No owner consent needed'}
+                    {o.id === ownerChose?.id ? 'The owner chose this' : o.needsOwnerConsent ? 'The owner must agree in writing' : 'No owner consent needed'}
                   </Text>
                   {allowed.has('choose') && (
                     <Button variant="primary" size="sm" disabled={changer.busy} onClick={() => act({ kind: 'choose', optionId: o.id })} style={{ marginTop: 8 }}>
@@ -111,6 +121,16 @@ function Decision({ job, data }: { job: JobRow; data: ManagementData }) {
                   )}
                 </Panel>
               ))}
+            </div>
+          )}
+          {allowed.has('askOwner') && !ownerChose && (
+            <div className="mg-row-8 mg-wrap">
+              <Button size="sm" disabled={changer.busy} onClick={() => act({ kind: 'askOwner' })}>
+                Ask the owner
+              </Button>
+              <Text size="xs" tone="muted">
+                The owner chooses among these options in writing, in the owner app.
+              </Text>
             </div>
           )}
         </section>
@@ -123,6 +143,11 @@ function Decision({ job, data }: { job: JobRow; data: ManagementData }) {
           {job.owner_consent_at && (
             <Text size="xs" tone="muted">
               Asked {dayTime(job.owner_consent_at)}
+            </Text>
+          )}
+          {job.owner_call_asked_at && (
+            <Text size="sm" style={{ fontWeight: 600 }}>
+              {job.owner_signed_as} asks you to call before deciding ({dayTime(job.owner_call_asked_at)}).
             </Text>
           )}
           {allowed.has('ownerConsent') && (

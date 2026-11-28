@@ -24,6 +24,7 @@ const job = (over: Partial<AgentJobState> = {}): AgentJobState => ({
   decisionOptions: null,
   decision: null,
   ownerConsent: null,
+  ownerChoice: null,
   reportedAt: null,
   checkedAt: null,
   urgency: 'medium',

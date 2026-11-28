@@ -12,7 +12,7 @@ import './ui.css'
 import './layouts/layouts.css'
 
 export { Button, ButtonLink, type ButtonProps, type ButtonLinkProps, type ButtonVariant, type ButtonSize } from './Button'
-export { Input, TextArea, Select, type InputProps, type TextAreaProps, type SelectProps, type SelectOption } from './fields'
+export { Input, TextArea, Select, Checkbox, ChoiceCard, type InputProps, type TextAreaProps, type SelectProps, type SelectOption, type CheckboxProps, type ChoiceCardProps } from './fields'
 export { SegmentedToggle, type SegmentedToggleProps, type SegmentOption } from './SegmentedToggle'
 export { Chip, type ChipProps } from './Chip'
 export { Pill, CaseStatusPill, JobStatusPill, UrgencyPill, type PillProps } from './Pill'

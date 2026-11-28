@@ -71,3 +71,42 @@ export async function seedFieldJob(input: {
   if (eventError) throw new Error(`seeding the job's timeline failed: ${eventError.message}`)
   return { jobId: job.id, title: input.title }
 }
+
+export const KOWALCZYK = 'b70fe5232d0d2703da973a5d'
+
+/**
+ * A repair job on a unit, dispatched to the heating technician and waiting
+ * for Property Management Berlin to choose one of `options` (Decisions), as
+ * the agent leaves it after the technician's call. Opened at `openedAt`.
+ */
+export async function seedDecisionJob(input: {
+  title: string
+  details?: string
+  unitId: string
+  options: { id: string; label: string; costEur?: number; when?: string; needsOwnerConsent: boolean }[]
+  openedAt: string
+}): Promise<FieldJob> {
+  const db = serviceDb()
+  const { data: job, error } = await db
+    .from('jobs')
+    .insert({
+      kind: 'repair',
+      title: input.title,
+      details: input.details ?? null,
+      scope: 'unit',
+      unit_resource_id: input.unitId,
+      handed_to_id: PROPERTY_MANAGEMENT_BERLIN,
+      dispatched_to_id: KOWALCZYK,
+      urgency: 'high',
+      due_at: input.openedAt,
+      status: 'waiting',
+      waiting_for: 'decision',
+      decision_options: input.options,
+      created_at: input.openedAt,
+      updated_at: input.openedAt,
+    })
+    .select('id')
+    .single()
+  if (error) throw new Error(`seeding the job failed: ${error.message}`)
+  return { jobId: job.id, title: input.title }
+}

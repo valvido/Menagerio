@@ -1,43 +1,59 @@
 import { Route, Routes } from 'react-router'
+import { useServerNow } from '../../api'
 import { signOut } from '../../session'
-import { Button, Display, Mono, PhoneLayout, Text } from '../../ui'
+import { Button, Mono, PhoneLayout, Tag } from '../../ui'
+import { useOwnerData } from './data'
+import { monthOf } from './logic'
+import { OwnerConsent } from './OwnerConsent'
+import { OwnerHome } from './OwnerHome'
+import './owner.css'
 
 /**
- * The owner app under /owner (Owner-Home, Owner-Consent), on the phone. A
- * placeholder until package 21 builds the home and the written consent.
+ * The owner app under /owner, on the phone (Owner-Home, Owner-Consent): what
+ * needs the owner's written OK, what is for their information, their month,
+ * and their contact in Property Management. `/owner/consent/:jobId` is one
+ * consent request.
  */
 export function OwnerScreen() {
+  const now = useServerNow()
+  const month = monthOf(now)
+  const owner = useOwnerData(month.day)
+
   return (
-    <PhoneLayout
-      header={
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span className="disp" style={{ fontSize: 20 }}>
-              Arbio
-            </span>
-            <Mono size="sm" className="muted">
-              Owner
+    <Routes>
+      <Route
+        index
+        element={
+          <PhoneLayout
+            header={
+              <div className="ow-between" style={{ width: '100%' }}>
+                <span className="disp" style={{ fontSize: 24, letterSpacing: '-0.04em' }}>
+                  Arbio
+                </span>
+                <span className="ow-row-8">
+                  <Tag>Owner</Tag>
+                  <Button size="sm" variant="ghost" onClick={() => void signOut()}>
+                    Sign out
+                  </Button>
+                </span>
+              </div>
+            }
+          >
+            <OwnerHome owner={owner} now={now} monthName={month.name} />
+          </PhoneLayout>
+        }
+      />
+      <Route path="consent/:jobId" element={<OwnerConsent owner={owner} />} />
+      <Route
+        path="*"
+        element={
+          <PhoneLayout>
+            <Mono size="sm" className="muted" style={{ padding: 16 }}>
+              Nothing here.
             </Mono>
-          </span>
-          <Button size="sm" variant="ghost" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
-      }
-    >
-      <Routes>
-        <Route
-          index
-          element={
-            <section style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Display size={24} as="h1">
-                Your flats
-              </Display>
-              <Text tone="sec">What needs your written OK, and what is for your information, comes here.</Text>
-            </section>
-          }
-        />
-      </Routes>
-    </PhoneLayout>
+          </PhoneLayout>
+        }
+      />
+    </Routes>
   )
 }
