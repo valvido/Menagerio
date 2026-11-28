@@ -35,6 +35,8 @@ export default defineConfig({
       // E2E runs on the fakes: the scripted agent instead of Gemini, and no real
       // web lookups, SMS, voice or ClickHouse writes. Empty values win over .env.
       ...NO_PARTNERS,
+      // Colleagues sign in with the password alone, whatever an earlier dev server set.
+      STAFF_2FA: 'off',
     },
     reuseExistingServer: false,
   },

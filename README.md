@@ -433,6 +433,7 @@ The unit tests use the local database and roll back what they write. They expect
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_TABLE` | The event log. Without a URL it is kept in memory, refilled from Postgres at start |
 | `VONAGE_API_KEY`, `VONAGE_API_SECRET`, `VONAGE_SMS_FROM` | SMS. Without keys, texts go to a fake outbox in the server log |
 | `DEMO_SMS_TO`, `VONAGE_REAL_RECIPIENTS` | Who really gets a text: every SMS to one demo number, or `true` for the people directory's numbers. Never with the data pack's numbers, which are invented |
+| `STAFF_2FA`, `VONAGE_VERIFY_BRAND` | `on`: colleagues (admin, management, central_ops, finops) type an SMS code after their password, through Vonage Verify when real SMS are allowed (above), else a fake with code `123456`. `off`: password only. Unset leaves the database's setting alone (a fresh database starts off) |
 | `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler. Locally the server ticks the timers itself |
 | `CLOCK_FIXED_AT` | Optional. Freezes the server's clock, for example at the snapshot `2026-11-28T10:00:00+01:00` |
 

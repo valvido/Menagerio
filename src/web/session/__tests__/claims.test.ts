@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterSignIn, guard, guestSignInError, homeFor, sessionFromAccessToken, signsInWithEmail, type Role, type Session } from '../claims.ts'
+import { afterSignIn, guard, guestSignInError, homeFor, secondFactorPending, sessionFromAccessToken, signsInWithEmail, staffCodeError, type Role, type Session } from '../claims.ts'
 
 // A token as Supabase issues it; only the payload matters here, the server checks signatures.
 const base64url = (json: string) =>
@@ -122,5 +122,35 @@ describe('what a guest is told when the booking check fails', () => {
     [500, 'failed'],
   ])('%i', (status, expected) => {
     expect(guestSignInError(status)).toBe(expected)
+  })
+})
+
+describe('a colleague waiting for their SMS code', () => {
+  const pending = token({ sub: 'u2', email: 'aylin.demir@arbio.example', app_metadata: { second_factor: 'pending', provider: 'email' } })
+
+  it('has no role yet, so no page of the app opens', () => {
+    expect({ session: sessionFromAccessToken(pending), pending: secondFactorPending(pending) }).toEqual({ session: { role: null, userId: 'u2' }, pending: true })
+  })
+
+  it.each([
+    ['a colleague with their role', { sub: 'u2', app_metadata: { role: 'admin', person_id: 'p1', team_id: 't1' } }],
+    ['an account without a role', { sub: 'u5', app_metadata: {} }],
+  ])('%s is not waiting for a code', (_, payload) => {
+    expect(secondFactorPending(token(payload))).toBe(false)
+  })
+})
+
+describe('what a colleague is told when the code step fails', () => {
+  it.each([
+    [422, 'wrong_code', 'wrong_code'],
+    [422, 'no_phone', 'no_phone'],
+    [410, 'expired', 'expired'],
+    [404, 'no_code', 'expired'],
+    [429, 'too_many_attempts', 'too_many_attempts'],
+    [429, 'too_many_sends', 'too_many_sends'],
+    [401, 'invalid_session', 'failed'],
+    [502, 'send_failed', 'failed'],
+  ])('%i %s', (status, error, expected) => {
+    expect(staffCodeError(status, error)).toBe(expected)
   })
 })
