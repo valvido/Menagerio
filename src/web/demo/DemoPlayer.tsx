@@ -88,7 +88,11 @@ function Screen({ title, active, children }: { title: string; active: boolean; c
 
 function GuestChat({ state }: { state: DemoState }) {
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' }), [state.messages.length, state.typing])
+  // A block body on purpose: Chrome's smooth scrollIntoView returns a Promise, and an
+  // effect that returns it hands React a "clean-up" that crashes the player.
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' })
+  }, [state.messages.length, state.typing])
   return (
     <div className="demo-chat" role="log" aria-label="Guest chat">
       {state.messages.length === 0 && <SysLine>No messages yet</SysLine>}
