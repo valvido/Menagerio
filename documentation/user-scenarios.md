@@ -28,6 +28,8 @@ Daniel arrives tonight at around 23:30 for self check-in. One personal code open
 2. **If the guest is stuck anyway: open remotely.** The agent checks the lock (reachable, battery, which doors belong to this stay) and **unlocks it remotely**, without a person. This is step 1 of Arbio's own process for a guest who can't get in, done instantly.
 3. **If the lock is unreachable: backup key.** The agent gives Daniel the key box code (the box is in the bike room). It opens a job "backup key must go back", as Arbio requires, and tells the night phone (Marek).
 4. **Only if that fails too:** the agent hands Daniel to a person. Everything it already tried is in the handover note, so Marek doesn't have to ask again.
+5. **If Daniel calls at night (23:52) and asks for a person:** the call rings on the **night phone** (Marek gets an SMS). Marek's call screen shows what the locks did (gate 23:41, house door 23:44, apartment lock not reachable 23:46), the agent's warnings (battery critical since 18:30, nobody changed it), and the steps to do now: send the key box code by SMS and chat, call Sophie, what to tell Daniel.
+6. **06:50, morning handover:** the agent drafts one line per case of the night, marked solved, contained or open, plus the night log. Marek edits it and hands it to Lena (day shift, 07:00); Lena confirms she owns each case.
 
 ### What each person sees
 
@@ -36,6 +38,7 @@ Daniel arrives tonight at around 23:30 for self check-in. One personal code open
 | Daniel | guest app | His check-in steps and code. If stuck: the agent opening the door, or the key box code and where the box is. |
 | Sophie | management app, field route | "Change lock batteries (5%) · Lindenhof Studio 11 · guest arrives 23:30, must be done before." She marks *I'm here* and reports when done. |
 | Marek | admin dashboard | The case and its timeline: battery critical, job opened, door opened remotely or not, backup key given. In *Needs you* only if nothing worked. |
+| Marek | night phone (admin, on his phone) | Daniel's call: what happened, warnings, *Agent · do this now*, the other cases open tonight. At 06:50 the handover to draft and hand to Lena. |
 
 ### Rules for opening doors remotely
 
@@ -56,6 +59,7 @@ The data has two kinds of locks: pin pads (`vendor_a`) at gates and house doors,
 - Daniel is inside and has confirmed it.
 - The lock batteries are changed, and Property Management has checked the job.
 - If the backup key was used: it is back in the key box. Until then that job stays open.
+- If Daniel called at night: Marek sent the key box code from the night phone, and the 06:50 handover lists Daniel's case as open with the battery job for Sophie.
 
 ### What can follow
 
