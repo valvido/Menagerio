@@ -40,7 +40,7 @@ const uiKitOnly = {
 }
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', 'src/domain/db.types.ts']),
+  globalIgnores(['dist', 'coverage', 'src/domain/db.types.ts', '.claude']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
