@@ -64,6 +64,66 @@ afterAll(async () => {
   await db.from('rules').delete().like('title', 'Test: %')
 })
 
+describe('PUT /playbook/voice', () => {
+  const newest = async () => (await db.from('agent_voices').select('id, body, written_by_id').order('created_at', { ascending: false }).limit(1).single()).data!
+  const put = (token: string | null, body: unknown) =>
+    app.request('/playbook/voice', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    })
+
+  // agent_voices is append-only, even for the server: tests compare only against the newest version,
+  // and afterwards save the voice they found back as the newest, so the local agent sounds as before.
+  let original: { id: string; body: string; written_by_id: string | null }
+  beforeAll(async () => {
+    original = await newest()
+  })
+  afterAll(async () => {
+    const latest = await newest()
+    if (latest.id !== original.id) {
+      await db.from('agent_voices').insert({ body: original.body, written_by_id: original.written_by_id, replaces_id: latest.id })
+    }
+  })
+
+  it('Guest Communication saves a new version, and the agent follows it from its next decision', async () => {
+    const before = await newest()
+    const res = await put(tokens.aylin, { body: '  Test: be direct. Never apologise. No em dashes.  ', basedOn: before.id })
+    const after = await newest()
+    expect({ status: res.status, id: ((await res.json()) as { id: string }).id, body: after.body, newVersion: after.id !== before.id }).toEqual({
+      status: 201,
+      id: after.id,
+      body: 'Test: be direct. Never apologise. No em dashes.',
+      newVersion: true,
+    })
+  })
+
+  it('a save over a version someone already replaced is refused, so their words are not lost', async () => {
+    const base = (await newest()).id
+    const first = await put(tokens.aylin, { body: 'Test: first colleague', basedOn: base })
+    const second = await put(tokens.aylin, { body: 'Test: second colleague', basedOn: base })
+    expect({ first: first.status, second: second.status, error: await second.json(), stored: (await newest()).body }).toEqual({
+      first: 201,
+      second: 409,
+      error: { error: 'stale' },
+      stored: 'Test: first colleague',
+    })
+  })
+
+  it.each([
+    ['Guest Experience', 'priya', { body: 'Test: no' }, 403, 'forbidden'],
+    ['Property Management', 'jonas', { body: 'Test: no' }, 403, 'forbidden'],
+    ['someone without a token', null, { body: 'Test: no' }, 401, 'invalid_session'],
+    ['an empty voice', 'aylin', { body: '   ' }, 400, 'invalid'],
+    ['a voice longer than the limit', 'aylin', { body: 'x'.repeat(4001) }, 400, 'invalid'],
+    ['a request without a body text', 'aylin', {}, 400, 'invalid'],
+  ])('%s cannot change the voice', async (_, who, input, status, error) => {
+    const before = await newest()
+    const res = await put(who ? tokens[who] : null, { ...input, basedOn: before.id })
+    expect({ status: res.status, body: await res.json(), unchanged: (await newest()).id === before.id }).toEqual({ status, body: { error }, unchanged: true })
+  })
+})
+
 describe('POST /rules/:id/approve and /reject', () => {
   it('Guest Communication approves a learned rule, and the agent follows it from now on', async () => {
     const res = await post(`/rules/${ruleId}/approve`, tokens.aylin)

@@ -7,6 +7,7 @@ import { geminiModel } from './internal/gemini.ts'
 import { scriptedModel } from './internal/scripted.ts'
 
 export { scriptedModel } from './internal/scripted.ts'
+export { instructionsFor } from './internal/gemini.ts'
 
 /** A tool the agent may call: its name, what it does, and its arguments. */
 export type ToolSpec = { name: string; description: string; parameters: z.ZodType }
@@ -77,6 +78,13 @@ export type AgentContext = {
    * "Heating") and the kind of work open, never the other guest's words.
    */
   nearby: { caseId: string; guestTitle: string; unitName: string; jobs: Pick<AgentJob, 'id' | 'kind' | 'scope' | 'status'>[] }[]
+  /**
+   * The agent's voice from the Playbook, in Guest Communication's words: how
+   * it sounds to guests (tone, length, what to leave out, punctuation). Null:
+   * none written. It shapes the words of replies and drafts, never what the
+   * agent does, and never the safety and visibility rules.
+   */
+  voice?: string | null
   /** The Playbook's active rules. */
   rules: { id: string; category: string; title: string; appliesWhen: string; agentDoes: string; tellGuest: string | null; handToPerson: string | null }[]
   /** Outside companies in the stay's city the agent may dispatch a job to. */

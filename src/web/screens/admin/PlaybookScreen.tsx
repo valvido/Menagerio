@@ -10,6 +10,7 @@ import { RULE_CATEGORY } from './logic/labels'
 import { OntologyView } from './OntologyView'
 import { decideRule, type RuleDecisionError } from './playbookApi'
 import { useBrain } from './useBrain'
+import { VoiceView } from './VoiceView'
 
 type Rule = Tables<'rules'>
 type Category = Rule['category'] | 'all'
@@ -26,6 +27,7 @@ const STATUS_LABEL: Record<Rule['status'], string> = { active: 'Active', draft: 
 
 const VIEWS = [
   { value: 'rules', label: 'Rules' },
+  { value: 'voice', label: 'Voice' },
   { value: 'brain', label: 'Brain' },
   { value: 'ontology', label: 'Ontology' },
 ] as const
@@ -33,7 +35,8 @@ type View = (typeof VIEWS)[number]['value']
 
 /**
  * Playbook (design/screens/Admin-Playbook): the rules the agent works by and
- * the learned ones waiting for approval; the brain, everything Arbio knows
+ * the learned ones waiting for approval; the agent's voice, how it sounds to
+ * guests (/admin/playbook?view=voice); the brain, everything Arbio knows
  * about its places as a graph (/admin/playbook?view=brain); and the ontology
  * the brain is built on (/admin/playbook?view=ontology).
  */
@@ -80,7 +83,9 @@ export function PlaybookScreen() {
         <SegmentedToggle label="Playbook view" options={VIEWS} value={view} onChange={(next) => setParams(next === 'rules' ? {} : { view: next })} />
       </header>
 
-      {view !== 'rules' ? (
+      {view === 'voice' ? (
+        <VoiceView />
+      ) : view !== 'rules' ? (
         brain ? (
           view === 'brain' ? (
             <BrainView brain={brain} />

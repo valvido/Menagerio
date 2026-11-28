@@ -4,6 +4,7 @@ import type { Colleague, Playbook } from '../playbook/index.ts'
 import type { Db } from '../supabase/index.ts'
 
 const RuleId = z.uuid()
+const VoiceBody = z.object({ body: z.string(), basedOn: z.uuid().nullable() })
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null)
 
 /** The colleague a verified access token stands for, from the claims the access token hook set. Null when it does not verify. */
@@ -43,6 +44,33 @@ export function playbookRoutes(deps: { db: Db; playbook: Playbook }) {
         return c.json({ error: 'not_found' }, 404)
       case 'not_waiting':
         return c.json({ error: 'not_waiting' }, 409)
+    }
+  })
+
+  /**
+   * PUT /playbook/voice  { body, basedOn }   Authorization: Bearer <access token>
+   * Saves a new version of the agent's voice; basedOn is the version that was
+   * edited (null: none yet). 201 { id, createdAt } · 400 invalid (empty or too
+   * long) · 401 invalid_session · 403 forbidden (only Guest Communication) ·
+   * 409 stale (someone saved a newer version meanwhile).
+   */
+  app.put('/playbook/voice', async (c) => {
+    const token = c.req.header('authorization')?.match(/^Bearer (.+)$/i)?.[1]
+    const colleague = token ? await colleagueFrom(deps.db, token) : null
+    if (!colleague) return c.json({ error: 'invalid_session' }, 401)
+
+    const input = VoiceBody.safeParse(await c.req.json().catch(() => null))
+    if (!input.success) return c.json({ error: 'invalid' }, 400)
+
+    const result = await deps.playbook.writeVoice(colleague, input.data.body, input.data.basedOn)
+    if (result.ok) return c.json(result.voice, 201)
+    switch (result.reason) {
+      case 'forbidden':
+        return c.json({ error: 'forbidden' }, 403)
+      case 'invalid':
+        return c.json({ error: 'invalid' }, 400)
+      case 'stale':
+        return c.json({ error: 'stale' }, 409)
     }
   })
 

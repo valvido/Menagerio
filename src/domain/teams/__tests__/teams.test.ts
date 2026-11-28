@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adminDeskOf, mayDecideLearnedRules, mayTalkToGuests, teamLabel, TEAMS } from '../index.ts'
+import { adminDeskOf, mayDecideLearnedRules, mayEditAgentVoice, mayTalkToGuests, teamLabel, TEAMS } from '../index.ts'
 
 describe('admin desks', () => {
   it.each([
@@ -17,8 +17,12 @@ describe('admin desks', () => {
     ['Guest Communication', 'guest_communication', true],
     ['Guest Experience', 'guest_experience', false],
     ['no desk', null, false],
-  ] as const)('%s may decide learned rules and talk to guests: %s', (_, desk, may) => {
-    expect({ rules: mayDecideLearnedRules(desk), talk: mayTalkToGuests(desk) }).toEqual({ rules: may, talk: may })
+  ] as const)('%s may decide learned rules, write the agent voice and talk to guests: %s', (_, desk, may) => {
+    expect({ rules: mayDecideLearnedRules(desk), voice: mayEditAgentVoice(desk), talk: mayTalkToGuests(desk) }).toEqual({
+      rules: may,
+      voice: may,
+      talk: may,
+    })
   })
 
   it('names teams the way people say them, and keeps outside companies as they are', () => {
