@@ -8,9 +8,11 @@
 ![Server](https://img.shields.io/badge/server-Hono%20on%20Node-e36002)
 ![Data](https://img.shields.io/badge/data-Supabase%20Postgres%20%2B%20Realtime-3ecf8e)
 ![Agent](https://img.shields.io/badge/agent-Google%20Gemini-8e75ff)
-![Tests](https://img.shields.io/badge/tests-792%20unit%20%C2%B7%2034%20UI%20%C2%B7%2013%20e2e%20%C2%B7%20102%20SQL-2ea44f)
+![Tests](https://img.shields.io/badge/tests-1035%20unit%20%C2%B7%2071%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20277%20SQL-2ea44f)
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
+
+**[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign-ins in the [demo guide](documentation/demo-guide.md) · or press **▶ Demo** and watch a case play out
 
 [What it does](#what-it-does) · [One request, start to finish](#one-request-start-to-finish) · [Three apps](#three-apps) · [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) · [For the judges](#for-the-judges) · [Run it](#run-it)
 
@@ -165,6 +167,21 @@ One sign-in page sends each role to its own app. Everything updates live.
   </tr>
 </table>
 
+### More desks, same case
+
+Since the first version, the same events reach more people. Each of these is on `main`, with the pull request that brought it:
+
+| Who | What they get | PR |
+|---|---|---|
+| Guest Communication on a call | **Live assist**: the call rings, the transcript is translated, the agent suggests what to say next and opens jobs in one click | #52, #57 |
+| Guest Communication at night | **Night phone**: night calls go to the night colleague with do-this-now steps, and a handover to the day shift in the morning | #68 |
+| Guest Communication | **Conversations** (every guest conversation, filtered, live), the **cases tracker** (every case by stage, grouped by building), and **Agents**: every step the agent takes, live, with pause, limits and undo | #49, #53, #76 |
+| Whoever writes the rules | **Workflows**: a canvas, a builder chat, versions, and *Try it* against S01 or S02 in a sandbox that is rolled back. The **Playbook brain**: an ontology and knowledge graph of what Arbio knows about each place, which the agent reads | #51, #54, #58, #59, #65, #66 |
+| Central Ops | A hotel for tonight, then a move or money back: one option offered, the guest says yes or no. Double bookings flagged before the guest arrives | #50, #83, #93 |
+| FinOps and Guest Experience | Payments, refunds, deposit claims and invoices, marked done in one click; compensation decided within written limits | #96, #105 |
+| Owners | Written consent for a costly repair, asked from Decisions | #60 |
+| Building management | The agent drafts the German emergency email, Property Management sends it, and the answer comes back through a form without a login | #67 |
+
 ## How it works
 
 Every change to a case, from any source, is one event into one module.
@@ -234,7 +251,7 @@ An agent that opens doors and changes bookings has to be safe by construction, n
 - **Consent before money.** A late check-out or extra nights are booked only when an earlier message offered exactly that time and price. An offer and an accept in the same decision book nothing.
 - **Nothing is locked while the model thinks.** The model runs between two transactions. The second one reads the case again, so a colleague who took over meanwhile gets a draft instead of the guest getting a reply.
 - **Every event is handled once.** Events are recorded by sender and id. A retry gets the stored outcome and changes nothing; a retry that arrives while the agent still thinks waits for that answer, so the model is asked once. See [handle.ts](src/server/casework/internal/handle.ts).
-- **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 19 tables, and the access rules are checked by SQL tests.
+- **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 36 tables, and the access rules are checked by SQL tests.
 - **It never goes silent.** If Gemini fails or takes longer than 30 seconds, a scripted agent answers. While a case waits for a person, the agent keeps answering the guest.
 - **Guest sign-in is limited.** Five failed attempts in 15 minutes lock it, and a wrong code never says which field was wrong.
 - **Can't sign in is not a back door.** The *Can't get in?* chat checks booking code and last name exactly like the form, under the same limit. Someone who does not check out goes to a person as an unverified contact and never gets door codes; why their sign-in failed is shown only to Guest Communication, so the chat never tells whether a booking code exists.
@@ -247,21 +264,21 @@ Arbio's data pack comes with timed situations. Erio replays them as tests, and t
 
 | Situation | What Erio does | Proven by |
 |---|---|---|
-| **S01** The heating stops on a cold Saturday | Opens the repair with decision options (today with surcharge, or Monday), links a second guest in the building to one building job, hands over when asked, resolves when the repair is checked and the guest confirms | [s01.test.ts](src/server/casework/__tests__/s01.test.ts), [s01-heating.e2e.ts](e2e/s01-heating.e2e.ts), [s01.test.sql](supabase/tests/s01.test.sql) |
-| **S02** A late arrival at the studio | Battery job before arrival, remote unlock, backup key, night phone | [s02.test.ts](src/server/doors/__tests__/s02.test.ts), [s02-late-arrival.e2e.ts](e2e/s02-late-arrival.e2e.ts) |
+| **S01** The heating stops on a cold Saturday | Opens the repair with decision options (today with surcharge, or Monday), links a second guest in the building to one building job, hands over when asked, resolves when the repair is checked and the guest confirms | [s01.test.ts](src/server/casework/__tests__/s01.test.ts), [s01.test.sql](supabase/tests/s01.test.sql) |
+| **S02** A late arrival at the studio | Battery job before arrival, remote unlock, backup key, night phone | [s02.test.ts](src/server/doors/__tests__/s02.test.ts) |
 | **Late check-out and longer stays** (processes 1 and 3 in Arbio's *How we work*) | Settled by the agent against the calendar and the cleaning plan | [stay-changes.test.ts](src/server/stay-changes/__tests__/stay-changes.test.ts), [rules.test.ts](src/server/stay-changes/__tests__/rules.test.ts) |
 | **Takeover** | A colleague takes a case from *Needs you*, edits the agent's draft and sends it | [admin-takeover.e2e.ts](e2e/admin-takeover.e2e.ts) |
 
 ## For the judges
 
-The Arbio track is judged on four things, and says that "how your solution looks and feels counts as much as what it does". The pre-selection adds creativity and technical complexity, with a bonus for partner technology: Erio runs five of the six in its live path ([Built with](#built-with)).
+The Arbio track is judged on four things, and says that "how your solution looks and feels counts as much as what it does". The pre-selection adds creativity and technical complexity, with a bonus for partner technology: Erio runs five of the six in its live path, each with a proof you can check yourself ([Built with](#built-with)).
 
 | Criterion | Where to see it |
 |---|---|
-| **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 19 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
+| **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 36 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
 | **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [Three apps](#three-apps) |
 | **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. The agent proposes new Playbook rules from cases no rule fits. A Demo button plays Arbio's situations out on screen, step by step. |
-| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 792 unit, 34 UI, 13 browser and 102 SQL checks. And it says what is not built: [Status](#status) |
+| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 1035 unit, 71 UI, 14 browser and 277 SQL checks. And it says what is not built: [Status](#status) |
 
 And the three layers of the brief:
 
@@ -283,16 +300,16 @@ And the three layers of the brief:
 
 ### Partner technologies
 
-| Partner | What it does in Erio | Where | State |
+| Partner | What it does in Erio | Where | Proof |
 |---|---|---|---|
-| [Google DeepMind · Gemini](https://ai.google.dev/) | The agent, in the live core path: every guest message, job update, partner call and lock report is one Gemini decision | [src/server/agent/](src/server/agent/) | **In use** |
-| [Gradium](https://gradium.ai/) | Voice: the guest talks to the agent and hears it answer. The browser opens Gradium's speech-to-text and text-to-speech sockets itself, each with a single-use pass from the server | [src/server/voice/](src/server/voice/), [src/web/voice/](src/web/voice/) | **In use** |
-| [Tavily](https://www.tavily.com/) | Web lookups as the agent's `webLookup` tool, for what Arbio's data does not say. The finding reaches the guest with its source | [src/server/lookup/](src/server/lookup/) | **In use** |
-| [Vonage](https://www.vonage.com/) | SMS: an urgent job texts the colleague on call, the night phone hears about a backup key. Queued inside casework's transaction, sent after the commit, with retries | [src/server/dispatch/](src/server/dispatch/) | **In use** for SMS. 2FA for staff sign-in is next |
-| [ClickHouse](https://clickhouse.com/) | The event log: every timeline event and message, behind the Overview's numbers (handled by the agent, first reply, time to fix) | [src/server/insights/](src/server/insights/) | **In use** |
-| [Aikido](https://www.aikido.dev/) | Security scan of this repository | on GitHub, nothing in the code | Set up once |
+| [Google DeepMind · Gemini](https://ai.google.dev/) | The agent, in the live core path: every guest message, job update, partner call and lock report is one Gemini decision | [src/server/agent/](src/server/agent/) | **In use.** [`/api/health`](https://menagerio.vercel.app/api/health) on the live app answers `agent: gemini:gemini-4-neon`. Without Gemini the scripted agent answers, and only with fixed sentences |
+| [Gradium](https://gradium.ai/) | Voice: the guest talks to the agent and hears it answer. The browser opens Gradium's speech-to-text and text-to-speech sockets itself, each with a single-use pass from the server | [src/server/voice/](src/server/voice/), [src/web/voice/](src/web/voice/) | **In use.** `voice: gradium` in `/api/health`. Checked 28 Nov through `GET /api/voice-token`: text to speech gave the first audio after 360 ms, and speech to text returned the same sentence. Without it the guest app offers typing only |
+| [Tavily](https://www.tavily.com/) | Web lookups as the agent's `webLookup` tool, for what Arbio's data does not say. The finding reaches the guest with its source | [src/server/lookup/](src/server/lookup/) | **In use.** `lookup: tavily` in `/api/health`. Ask the agent which pharmacy is on emergency duty: the reply ends with *Source:* and the page it came from, and the case's timeline keeps the query and three sources |
+| [Vonage](https://www.vonage.com/) | SMS: an urgent job texts the colleague on call, the night phone hears about a backup key. Queued inside casework's transaction, sent after the commit, with retries | [src/server/dispatch/](src/server/dispatch/), [src/server/second-factor/](src/server/second-factor/) | **In use.** `sms: vonage` and `secondFactor: vonage-verify` in `/api/health`. Checked 29 Nov: a guest reported no heating with an unwell person, the urgent job's text reached our phone. With `STAFF_2FA=on` colleagues type an SMS code after the password (Vonage Verify), enforced in the access token hook |
+| [ClickHouse](https://clickhouse.com/) | The event log: every timeline event and message, behind the Overview's numbers (handled by the agent, first reply, time to fix) | [src/server/insights/](src/server/insights/) | **In use.** `insights: clickhouse` in `/api/health`, and `GET /api/insights/overview` answers `source: clickhouse`. Every row of a case is in the `menagerio_log` table (ReplacingMergeTree) seconds after it commits; the Overview's numbers are one query over it |
+| [Aikido](https://www.aikido.dev/) | Security scan of this repository | on GitHub, nothing in the code | Not counted as in use: no scan report is in this repository yet. What a scan looks for, checked by hand on 29 Nov: no key in any commit of any branch, `npm audit --omit=dev` finds 0 vulnerabilities |
 
-Every partner sits behind its own seam with a fake adapter. Without a key the server runs the fake, and the tests always do, so nothing in this repo needs a key to run. `scripts/smoke-partners.ts`, run by hand, tries the real Tavily, Vonage and ClickHouse. More per partner, with the side challenge each one belongs to: [documentation/partner-technologies.md](documentation/partner-technologies.md).
+Every partner sits behind its own seam with a fake adapter. Without a key the server runs the fake, and the tests always do, so nothing in this repo needs a key to run. A fake starts without an error, so "the app works" proves nothing: `GET /api/health` names the adapter behind every seam (names only, never a key), and `npx tsx scripts/smoke-partners.ts` tries the real Tavily, ClickHouse and Vonage with the keys in `.env` and sends one SMS to `DEMO_SMS_TO`. More per partner, with the side challenge each one belongs to: [documentation/partner-technologies.md](documentation/partner-technologies.md).
 
 **The model.** One request per decision with `@google/genai`: the context as JSON (the stay, the case, its jobs, the last 20 messages, the Playbook rules, the neighbours' open cases without their words), the tools as function declarations generated from their zod schemas, function calling forced, low thinking, temperature 0.3, a 30 second timeout. The model is `gemini-4-neon` (Gemini 4), the default in [agent/index.ts](src/server/agent/index.ts); `GEMINI_MODEL` picks another. The screenshots and timings on this page were made with it. If the call fails or times out, the scripted agent answers instead. The instructions and the call are in [gemini.ts](src/server/agent/internal/gemini.ts). No key is in the repository: every key is read from `.env` on the server, which git ignores.
 
@@ -412,10 +429,10 @@ Press **▶ Demo** next to the light and dark switch (on the sign-in page and ev
 
 ```bash
 npm run typecheck && npm run lint
-npm test                # 792 unit tests, on a freshly reset database
-npm run test:ui         # 34 render tests
-npm run test:db         # 102 SQL assertions: row-level security and scenario S01
-npm run test:e2e        # 13 browser tests, on their own ports, never on real partner services
+npm test                # 1035 unit tests, on a freshly reset database
+npm run test:ui         # 71 render tests
+npm run test:db         # 277 SQL assertions: row-level security and scenario S01
+npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
 ```
 
 The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first.
@@ -562,15 +579,17 @@ Check it: `select * from cron.job_run_details order by start_time desc limit 5;`
 
 ## Status
 
-Honest, as of 28 November 2026.
+Honest, as of 29 November 2026.
 
 | Built and tested | Not built yet |
 |---|---|
-| Sign-in for guests and staff, roles from Arbio's teams | 2FA for staff sign-in (Vonage Verify) |
+| Sign-in for guests and staff, roles from Arbio's teams, and an SMS code after the password for colleagues (Vonage Verify, `STAFF_2FA=on`) | An Aikido scan report |
 | *Can't get in?*: help without signing in, verified or handed to a person, flagged for Guest Communication | A voice call from the sign-in page, and linking an unverified contact to a booking once verified |
 | Guest app: Your stay, chat, voice, request status | A payment provider: extras are recorded as unpaid, no link is sent |
 | The agent, with the 14 tools above and the scripted fallback | Email: the cleaning partner's notice and the payment link go to a fake outbox |
-| Playbook rules, and learned rules with approval | Live call assist, and the workflow canvas |
+| Playbook rules, learned rules with approval, the Playbook brain, and workflows with a canvas, versions and *Try it* | |
+| Live assist on a call, the night phone, Conversations and the cases tracker | |
+| Desks for Central Ops, FinOps and Guest Experience, the owner app, and building management's emergency email | |
 | Admin dashboard: Overview with its numbers, Needs you, takeover, drafts, hand to team, work by team, demo control | Other apartments when a unit is taken: the agent says so and offers a colleague |
 | Management app: jobs, team board, decisions, tracker, report | |
 | Web lookups, urgent-job SMS, the event log, each behind a seam with a fake | |
@@ -583,8 +602,12 @@ Two things to know before relying on it: the price of a late check-out is a plac
 
 Team **The PowerCouple**, at Big Berlin Hack:
 
-- **Valentina Vidović** · [valvido](https://github.com/valvido)
-- **Jure Čerkez** · [jurecerkez-code](https://github.com/jurecerkez-code)
+| Who | What they built |
+|---|---|
+| **Valentina Vidović** · [valvido](https://github.com/valvido) | The architecture and most of the code: casework and its events, the agent's tools, doors and locks, timers, workflows and their runtime, live assist, the night phone, the desks for Central Ops, FinOps and Guest Experience, the owner app, building management, staff 2FA, the design system and screens, the Demo button, the Vercel and Supabase setup, and the review of every pull request |
+| **Jure Čerkez** · [jurecerkez-code](https://github.com/jurecerkez-code) | Late check-out and longer stays without a person, the agent that keeps answering while a case waits for a colleague, the Playbook brain (ontology, knowledge graph, the brief the agent reads) and its views, double-booking alerts, the voice orb and press-to-speak, the check that every partner runs for real (`/api/health`, the smoke script, the live runs in [Built with](#built-with)), this README and the submission |
+
+Both worked with Claude Code throughout: the plan, the code and the tests were written with it, each change as its own pull request. `git shortlog -sn --no-merges` and the [pull requests](https://github.com/valvido/Menagerio/pulls?q=is%3Apr+is%3Amerged) show who did what, commit by commit.
 
 ## License and credits
 
