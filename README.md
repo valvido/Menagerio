@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/hero.jpg" alt="Erio. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, three screens in glass frames: the guest's chat where the agent books a late check-out, Guest Communication's view of a case that needs a colleague, and the job tracker of an urgent heating repair. Layer 1: solved without a person. Layer 2: help for whoever takes over. Layer 3: jobs that keep themselves current. Powered by Google Gemini 4 Neon, Gradium, Tavily, Vonage and ClickHouse, on Supabase, React, Vite, Hono, TypeScript and Vercel, built with Claude Code" width="100%">
+<img src="docs/images/hero.jpg" alt="Erio. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, one screen per layer of the brief. Layer 1, the guest: a late check-out booked in the chat in two messages. Layer 2, Guest Communication: the case No heating in Lindenhof Loft 31, needs you, with the conversation, the workflow steps already run and Take over. Layer 3, the field team: the job Heating technician for Lindenhof Loft 31, urgent, with the case it serves. Powered by Google Gemini 4 Neon, Gradium, Tavily, Vonage and ClickHouse, on Supabase, React, Vite, Hono, TypeScript and Vercel, built with Claude Code" width="100%">
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-ddf299)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
@@ -512,4 +512,5 @@ The code is [MIT licensed](LICENSE).
 - **Arbio** set the challenge and wrote the data pack. The pack is not part of this repository, and everything in it is invented: the apartments, guests, colleagues, codes and messages do not exist. Arbio's name and brand belong to Arbio, and are used here only for the hackathon.
 - **Big Berlin Hack** and its partners: Google Gemini, Gradium, Vonage, Tavily, ClickHouse and Aikido.
 - **Design**: the *Arbio Ops* design system in [design/](design/), with Inter, Inter Tight and Geist Mono.
+- **Logos** in the header image: from [Simple Icons](https://simpleicons.org/) and [LobeHub Icons](https://lobehub.com/icons), and Gradium's monogram from [gradium.ai](https://gradium.ai/). Google Gemini, Gradium, Tavily, Vonage, ClickHouse, Supabase, React, Vite, Hono, TypeScript, Vercel and Claude are trademarks of their owners, shown here only to say what Erio runs on.
 - Every screenshot on this page is the running app, on the data pack. Nothing is mocked up.
