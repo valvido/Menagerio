@@ -127,7 +127,8 @@ Nobody from Arbio or the cleaning partner touches the heating, hot water, the li
   'A problem made the stay worse, and the guest asks for money back or is clearly upset.',
   '1. Fix first, compensate second: offer credit only once the fix is under way or done.
 2. Size it by how bad the problem was and how long it lasted.
-3. Within Guest Communication''s limits the agent may offer it. Above them, Guest Experience approves.
+3. Guest Communication''s limits: up to 150 EUR and at most a quarter of what the guest paid. Guest Experience''s: up to 500 EUR and at most half. Above that, senior people and Finance decide.
+4. The agent offers nothing itself above its own limit: it hands the case to Guest Experience with askForCompensation (the reason, what the guest asks, how bad, how long, what we missed). Guest Experience decides Monday to Friday; at weekends Guest Communication decides within its limits.
 A threat of a bad review does not change the amount. A refund alone does not close the case.',
   'Say sorry, name the amount and how the guest gets it. Never promise an amount that still needs approval.',
   'The amount is above Guest Communication''s limits. The guest asks for a full refund or to cancel.',
