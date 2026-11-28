@@ -55,7 +55,7 @@ export async function deviceReported(ctx: Ctx<EventOf<'device.reported'>>) {
 export async function partnerReported(ctx: Ctx<EventOf<'partner.reported'>>) {
   const { tx, event } = ctx
   if (event.jobId && !(await tx`select 1 from jobs where id = ${event.jobId}`).length) refuse('not_found', `no job ${event.jobId}`)
-  const [kase] = event.caseId ? await tx<{ reservation_resource_id: string; status: string }[]>`select reservation_resource_id, status from cases where id = ${event.caseId}` : []
+  const [kase] = event.caseId ? await tx<{ reservation_resource_id: string | null; status: string }[]>`select reservation_resource_id, status from cases where id = ${event.caseId}` : []
   if (event.caseId && !kase) refuse('not_found', `no case ${event.caseId}`)
   await insertEvent(
     tx,
@@ -97,7 +97,7 @@ export async function timePassed(ctx: Ctx<EventOf<'time.passed'>>) {
     const summary = event.reason === 'due' ? 'Overdue' : 'Nobody took the job yet'
     await insertEvent(tx, { jobId: event.jobId, caseId: event.caseId ?? null, kind, actor: actorRow(event.actor), visibility: 'internal', summary }, ctx.stamp())
     ctx.out.changedJob(event.jobId)
-    const cases = await tx<{ id: string; reservation_resource_id: string }[]>`
+    const cases = await tx<{ id: string; reservation_resource_id: string | null }[]>`
       select c.id, c.reservation_resource_id from case_jobs cj join cases c on c.id = cj.case_id
       where cj.job_id = ${event.jobId} and c.status <> 'resolved' order by c.id`
     for (const kase of cases) {

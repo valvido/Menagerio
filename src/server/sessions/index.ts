@@ -3,10 +3,10 @@ import type { Db } from '../supabase/index.ts'
 import type { Actor } from '../../domain/events/index.ts'
 import { actorFromClaims, type TokenClaims } from './internal/actor.ts'
 import { createAttemptLimiter, type AttemptLimits } from './internal/attempts.ts'
-import { bookingCodePattern, findGuestReservation, NOT_CURRENT_STATES } from './internal/match.ts'
+import { bookingCodePattern, diagnoseSignIn, findGuestReservation, NOT_CURRENT_STATES, type SignInDiagnosis } from './internal/match.ts'
 
 export { actorFromClaims, type TokenClaims } from './internal/actor.ts'
-export { findGuestReservation, NOT_CURRENT_STATES, type ReservationForSignIn } from './internal/match.ts'
+export { diagnoseSignIn, findGuestReservation, NOT_CURRENT_STATES, type ReservationForSignIn, type SignInDiagnosis } from './internal/match.ts'
 export { createAttemptLimiter, type AttemptLimits } from './internal/attempts.ts'
 
 export type GuestSignInInput = {
@@ -39,6 +39,14 @@ export type Sessions = {
    * expired or forged, or carries no role, or Supabase could not verify it.
    */
   actorFor(accessToken: string): Promise<Actor | null>
+  /** The id of the anonymous session this token belongs to; null for a missing, expired or forged token, or a staff account. */
+  anonymousUserId(accessToken: string): Promise<string | null>
+  /**
+   * Why this booking code and last name do (or do not) sign in: for Guest
+   * Communication, never for the person who typed them. Counts no attempt.
+   * Throws only when Supabase itself fails.
+   */
+  diagnoseSignIn(input: { bookingCode?: string; lastName?: string }): Promise<SignInDiagnosis>
 }
 
 /** Five tries per anonymous session per 15 minutes; a success starts afresh. */
@@ -81,6 +89,26 @@ export function createSessions(deps: { db: Db; clock: Clock; limits?: AttemptLim
       if (updateError) throw new Error(`upgrading the guest session failed: ${updateError.message}`)
       attempts.succeeded(user.id)
       return { ok: true, reservationId }
+    },
+
+    async anonymousUserId(accessToken) {
+      const { data, error } = await db.auth.getUser(accessToken)
+      const user = data?.user
+      return !error && user?.is_anonymous ? user.id : null
+    },
+
+    async diagnoseSignIn(input) {
+      const codePattern = input.bookingCode ? bookingCodePattern(input.bookingCode) : null
+      if (!input.bookingCode?.trim()) return diagnoseSignIn([], input, clock.now())
+      if (!codePattern) return { check: 'code_not_found' }
+      const { data: reservations, error } = await db
+        .from('reservations')
+        .select('resource_id, channel_reservation_id, lifecycle_state, departure_date, guest_last_name')
+        .filter('channel_reservation_id', 'imatch', codePattern)
+        .order('departure_date', { ascending: false })
+        .limit(20)
+      if (error) throw new Error(`reading reservations failed: ${error.message}`)
+      return diagnoseSignIn(reservations, input, clock.now())
     },
 
     async actorFor(accessToken) {

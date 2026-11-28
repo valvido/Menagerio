@@ -15,6 +15,8 @@ import {
   ownerConsent,
   personId,
   reservationId,
+  shortText,
+  signInCheck,
   text,
   time,
   unitId,
@@ -29,7 +31,7 @@ export const actorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('colleague'), personId, teamId: personId, role: z.enum(['admin', 'management', 'central_ops', 'finops']) }),
   z.strictObject({ kind: z.literal('partner'), personId }), // an outside company: technician, cleaning partner
   z.strictObject({ kind: z.literal('owner'), personId }), // a flat's owner (people.type 'Owner'), in the owner app
-  z.strictObject({ kind: z.literal('system'), source: z.enum(['timer', 'lock', 'world']) }),
+  z.strictObject({ kind: z.literal('system'), source: z.enum(['timer', 'lock', 'world', 'helpdesk']) }),
 ])
 
 /** One option Property Management can choose on a decision job. Stored as is in jobs.decision_options. */
@@ -151,6 +153,22 @@ const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
         text,
       })
       .refine(atLeastOne(['jobId', 'caseId']), 'a partner report is about a job or a case'),
+    /**
+     * Someone who could not sign in asked for help in the "Can't get in?" chat
+     * on the sign-in page. Raised by our server only: with `reservationId` once
+     * it checked booking code and last name (the agent then works the case as
+     * usual), without it for an unverified contact, who goes to a person.
+     */
+    z.strictObject({
+      ...meta,
+      type: z.literal('help.requested'),
+      problem: text,
+      reservationId: reservationId.optional(),
+      given: z.strictObject({ lastName: shortText.optional(), bookingCode: shortText.optional(), contact: shortText.optional() }),
+      signIn: signInCheck,
+      /** The reservation the booking code belongs to, when the last name did not match or the stay is not current. */
+      nearReservationId: reservationId.optional(),
+    }),
     /** A due time or a wait ran out. */
     z
       .strictObject({

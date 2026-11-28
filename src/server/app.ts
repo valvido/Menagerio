@@ -7,12 +7,14 @@ import { createDispatcher, dispatchFromEnv } from './dispatch/index.ts'
 import { doorTools } from './doors/index.ts'
 import { createInsights, eventLogFromEnv } from './insights/index.ts'
 import { databaseLockStore, simulatedLocks } from './locks/index.ts'
+import { createHelpdesk } from './helpdesk/index.ts'
 import { createLanguage } from './language/index.ts'
 import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
 import { callRoutes } from './routes/calls.ts'
 import { eventRoutes } from './routes/events.ts'
+import { helpRoutes } from './routes/help.ts'
 import { insightsRoutes } from './routes/insights.ts'
 import { playbookRoutes } from './routes/playbook.ts'
 import { sessionRoutes } from './routes/session.ts'
@@ -69,6 +71,8 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const timers = createTimers({ pg, casework, clock })
   // The world player plays Arbio's situations into the real database: only for a demo or e2e (WORLD=on, with CLOCK_FIXED_AT).
   const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg) }) : null
+  // "Can't get in?" on the sign-in page: help for someone who cannot sign in.
+  const helpdesk = createHelpdesk({ sessions, casework, clock })
   const stay = createStay({ db, clock })
   const playbook = createPlaybook({ db })
   // Workflows (package 12): versions edited through the canvas and the builder chat (Gemini with GEMINI_API_KEY, scripted otherwise).
@@ -99,6 +103,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // The server's time, so screens count due times from it (a demo's clock is fixed and moved by the world player).
   app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !env.CLOCK_FIXED_AT }))
   app.route('/', sessionRoutes(sessions))
+  app.route('/', helpRoutes(helpdesk))
   app.route('/', eventRoutes({ sessions, casework, clock }))
   app.route('/', stayRoutes({ db, stay }))
   app.route('/', voiceRoutes({ sessions, voice, clock }))
