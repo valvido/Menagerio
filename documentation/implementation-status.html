@@ -112,7 +112,7 @@
 <header class="top">
   <h1>Menagerio · implementation status</h1>
   <p class="lead">What is built, how it is built, and what is still undecided. This page goes with the <a href="implementation-plan.html">implementation plan</a>: the plan says what we will build, this page says where we are. Words follow <code>GLOSSARY.md</code>; architecture words follow <code>.claude/skills/codebase-design/</code>.</p>
-  <p class="stamp">Snapshot · Sat 28 Nov 2026, 14:55 · branch main at 7a2723d, plus uncommitted work in the working tree</p>
+  <p class="stamp">Snapshot · Sat 28 Nov 2026, 15:30 · main at c62b955, plus package 2 in review on <code>p2-core-data/1-db</code></p>
   <div class="legendline">
     <span><span class="tag done">done</span> built and checked</span>
     <span><span class="tag part">partial</span> some of it built</span>
@@ -135,7 +135,7 @@
 <div class="cards">
   <div class="card"><h4>Build packages</h4><div class="stat">0<small>of 10 done</small></div>
     <div class="pkgbar" aria-label="Packages 1 to 10"><span class="part" title="1 Sign-in"></span><span class="part" title="2 Core data"></span><span class="part" title="3 UI kit"></span><span title="4"></span><span title="5"></span><span title="6"></span><span title="7"></span><span title="8"></span><span title="9"></span><span title="10"></span></div>
-    <p>Sign-in, core data and the UI kit are started. Core data is nearly done; it needs one more check run.</p></div>
+    <p>Sign-in, core data and the UI kit are started. Core data is in review: all checks pass, with S01 and the access rules as database tests.</p></div>
   <div class="card"><h4>Database</h4><div class="stat">8<small>our tables</small></div>
     <p>Plus Arbio's 10 mirrored tables. 2 migrations, 7 staff demo accounts, 6 playbook rules.</p></div>
   <div class="card"><h4>Screens</h4><div class="stat">0<small>of the design built</small></div>
@@ -143,7 +143,6 @@
   <div class="card"><h4>Not committed</h4><div class="stat">1<small>big working tree</small></div>
     <p>The <code>app_foundation</code> migration, <code>seed_app.sql</code>, auth config, Playwright and the UI kit lint rule exist only locally.</p></div>
 </div>
-<div class="note warn"><b>Two things to do before building on the database.</b> The migration changed after it was last verified (see <a href="#verify">Verification</a>), and <code>src/domain/db.types.ts</code> was generated from the earlier version, so it lacks <code>notifications</code>, <code>job_members</code>, the new job columns and <code>guest_requests()</code>. Run <code>npm run db:reset</code> and <code>npm run db:types</code> first.</div>
 
 <!-- ============================== PACKAGES ============================== -->
 <h2 id="packages">2. Build packages</h2>
@@ -153,9 +152,9 @@
 <tr><td>1</td><td><b>Sign-in</b></td><td><span class="tag part">partial</span> <span class="tag wt">uncommitted</span></td>
   <td><ul><li>Anonymous sign-ins on, for guests</li><li>Sign-ups off: only accounts we create can sign in</li><li>Access token hook: staff role from <code>people</code> by email; guest role kept once our server sets it</li><li>7 staff demo accounts in <code>seed_app.sql</code></li></ul></td>
   <td><ul><li>Server <code>sessions</code> module and <code>POST /api/session/guest</code></li><li>Web <code>session</code> module, login screen, router guard</li><li>Check that anonymous sign-in still works with sign-ups off (<a href="#d-signup">D2</a>)</li><li><code>supabase config push</code> online</li></ul></td></tr>
-<tr><td>2</td><td><b>Core data</b></td><td><span class="tag check">verify</span> <span class="tag wt">uncommitted</span></td>
-  <td><ul><li>Migration <code>app_foundation</code>: 8 tables, enums, constraints, triggers</li><li>Row-level security for admin, management and guest; grants; Realtime on 5 tables</li><li><code>guest_requests()</code> for guests</li><li>Rule seeds</li></ul></td>
-  <td><ul><li>Re-run all checks on the current version</li><li>Regenerate <code>db.types.ts</code></li><li>Keep the S01 walk-through as repeatable tests (<code>supabase/tests</code>)</li><li>Idempotency for incoming events (<a href="#d-idem">D1</a>)</li></ul></td></tr>
+<tr><td>2</td><td><b>Core data</b></td><td><span class="tag done">in review</span></td>
+  <td><ul><li>Migration <code>app_foundation</code>: 8 tables, enums, constraints, triggers</li><li>Row-level security for admin, management and guest; grants; Realtime on 5 tables</li><li><code>guest_requests()</code> for guests</li><li>Rule seeds</li><li>Migration <code>handled_events</code>: idempotency (D1), default privileges (D5)</li><li>pgTAP: S01 steps 1 to 6, RLS per role, refused writes, the hook for all 7 accounts</li></ul></td>
+  <td><ul><li>Review and merge branch <code>p2-core-data/1-db</code></li></ul></td></tr>
 <tr><td>3</td><td><b>UI kit</b></td><td><span class="tag part">partial</span> <span class="tag wt">uncommitted</span></td>
   <td>An ESLint rule: outside <code>src/web/ui</code>, screens may not use raw <code>&lt;button&gt;</code>, <code>&lt;input&gt;</code>, <code>&lt;select&gt;</code>, <code>&lt;textarea&gt;</code> or design-system classes (<code>btn</code>, <code>pill</code>, <code>card</code>…). Explained in <code>README.md</code>.</td>
   <td>The components themselves: Button, Field, Pill, Card, Bubble, Orb, layouts…</td></tr>
@@ -176,6 +175,7 @@
 <p>Newest first. Add a row whenever something lands (see <a href="#update">Keep it current</a>).</p>
 <div class="wrap"><table>
 <tr><th>When</th><th>What</th><th>Where</th><th>Package</th><th>State</th></tr>
+<tr><td>28 Nov</td><td><code>handled_events</code> for idempotent event handling (D1); new tables give <code>anon</code> and <code>authenticated</code> nothing by default (D5); S01 and the access matrix as pgTAP tests; <code>db.types.ts</code> regenerated.</td><td><code>supabase/migrations/20261128141128_handled_events.sql</code>, <code>supabase/tests/</code>, <code>src/domain/db.types.ts</code></td><td>2</td><td><span class="tag done">in review</span> <code>p2-core-data/1-db</code></td></tr>
 <tr><td>28 Nov</td><td>Jobs follow the glossary: handed to a team, held by a colleague, dispatched to a company, with decision, owner's consent, report and check. <code>job_members</code>, <code>notifications</code>, management access, the access token hook, <code>guest_requests()</code>, 7 staff accounts with their role from the hook. The job link was removed.</td><td><code>supabase/migrations/20261128132705_app_foundation.sql</code>, <code>supabase/seed_app.sql</code>, <code>supabase/config.toml</code></td><td>1, 2</td><td><span class="tag check">verify</span> <span class="tag wt">uncommitted</span></td></tr>
 <tr><td>28 Nov</td><td>Playwright set up with a smoke test; test-writing and review skills.</td><td><code>playwright.config.ts</code>, <code>e2e/</code>, <code>.claude/skills/</code>, <code>package.json</code></td><td>testing</td><td><span class="tag wt">uncommitted</span></td></tr>
 <tr><td>28 Nov</td><td>Lint rule: screens use the UI kit for every primitive.</td><td><code>eslint.config.js</code>, <code>README.md</code></td><td>3</td><td><span class="tag wt">uncommitted</span></td></tr>
@@ -259,15 +259,15 @@
 <!-- ============================== S01 ============================== -->
 <h2 id="s01">5. S01 in the tables</h2>
 <p>How the six demo steps of S01 (heating stops on a cold Saturday) are stored with the current schema. Anna Zielińska is in Lindenhof Loft 31 (<code>rsv-3eeb36b503f1</code>); Camille Moreau is in Garden Flat 02 in the same building (<code>bld-650cdd7b0c00</code>).</p>
-<div class="note warn">This walk-through ran, inside a transaction that was rolled back, on the <b>first</b> version of the migration. There, the technician moved the job along through a job link. Since then jobs are held by a Property Management colleague and the job link is gone. Steps 2, 3 and 6 below describe the current schema and still need a new run.</div>
+<div class="note">All six steps are kept as database tests in <code>supabase/tests/s01.test.sql</code>: the server's writes as <code>service_role</code>, then what Anna, Camille, Sophie, Katharina and Aylin read. <code>npm run test:db</code> runs them after every migration.</div>
 <div class="wrap"><table>
 <tr><th>Step</th><th>Rows written</th><th>The guest sees</th><th>Last run</th></tr>
-<tr><td><b>1</b> Anna writes or talks to the agent; it follows the heating rule; the reset fails</td><td><code>messages</code> guest and agent lines · <code>cases</code> C-2040, urgent, <code>rule_id</code> = No heating, with <code>title</code> and <code>guest_title</code> · <code>events</code> <code>case_opened</code> (guest-visible), <code>rule_followed</code> and <code>rule_failed</code> (internal) · <code>rules.times_used</code> + 1</td><td>Her messages, and "You told us the heating is off."</td><td><span class="tag done">ran on v1</span></td></tr>
-<tr><td><b>2</b> The agent opens an urgent repair job</td><td><code>jobs</code> J-5120: repair, unit scope, handed to Property Management Berlin, dispatched to Haustechnik Kowalczyk, waiting for a decision with the prepared options (today 16:00 with surcharge, Monday 08:00) · <code>case_jobs</code> · <code>events</code> <code>job_opened</code> · <code>notifications</code> SMS to the colleague on call</td><td>"We are booking a heating technician."</td><td><span class="tag check">not run on v2</span></td></tr>
-<tr><td><b>3</b> Property Management decides; the technician comes</td><td><code>jobs</code>: <code>decision</code>, <code>decided_by_id</code>, <code>booked_for</code> 19:15, status in progress; the holder's own visit moves through <code>stage</code> · <code>events</code>: the technician's calls and notes come in as partner events</td><td>"Technician arrives 19:15"</td><td><span class="tag check">not run on v2</span></td></tr>
-<tr><td><b>4</b> Garden Flat 02 reports the same</td><td><code>cases</code> C-2041 · <code>jobs</code> J-5121: check, multi-unit, building <code>bld-650cdd7b0c00</code> · <code>case_jobs</code> for both cases · a job-only guest-visible event</td><td>Both guests: "We are checking the heating for the whole building." Neither sees the other's case.</td><td><span class="tag done">ran on v1</span></td></tr>
-<tr><td><b>5</b> Anna asks for a person</td><td><code>cases</code>: <code>needs_you</code>, <code>guest_asked</code>, <code>handover_note</code> (required) · <code>messages</code> agent draft (internal, <code>open</code>) · Aylin takes over (<code>taken_over_by_id</code>), sends the edited reply (guest-visible, <code>draft_id</code>), the draft becomes <code>sent</code>, hands back · <code>events</code> <code>taken_over</code>, <code>handed_back</code></td><td>Aylin's reply. Never the draft or the handover note: <code>guest_requests()</code> leaves them out.</td><td><span class="tag done">ran on v1</span> (note was an event then)</td></tr>
-<tr><td><b>6</b> The repair is done; Anna confirms</td><td><code>jobs</code>: <code>outcome</code>, <code>report</code>, then <code>checked_by_id</code>/<code>checked_at</code> by Property Management; only then status <code>done</code> · <code>messages</code> agent asks, Anna confirms · <code>cases</code> <code>waiting_on_guest</code>, then <code>guest_confirmed_at</code>, <code>resolved</code> · <code>events</code> <code>case_resolved</code></td><td>"The repair is done." … "All done. Glad it is warm again."</td><td><span class="tag check">not run on v2</span></td></tr>
+<tr><td><b>1</b> Anna writes or talks to the agent; it follows the heating rule; the reset fails</td><td><code>messages</code> guest and agent lines · <code>cases</code> C-2040, urgent, <code>rule_id</code> = No heating, with <code>title</code> and <code>guest_title</code> · <code>events</code> <code>case_opened</code> (guest-visible), <code>rule_followed</code> and <code>rule_failed</code> (internal) · <code>rules.times_used</code> + 1</td><td>Her messages, and "You told us the heating is off."</td><td><span class="tag done">passed on v2 (pgTAP)</span></td></tr>
+<tr><td><b>2</b> The agent opens an urgent repair job</td><td><code>jobs</code> J-5120: repair, unit scope, handed to Property Management Berlin, dispatched to Haustechnik Kowalczyk, waiting for a decision with the prepared options (today 16:00 with surcharge, Monday 08:00) · <code>case_jobs</code> · <code>events</code> <code>job_opened</code> · <code>notifications</code> SMS to the colleague on call</td><td>"We are booking a heating technician."</td><td><span class="tag done">passed on v2 (pgTAP)</span></td></tr>
+<tr><td><b>3</b> Property Management decides; the technician comes</td><td><code>jobs</code>: <code>decision</code>, <code>decided_by_id</code>, <code>booked_for</code> 19:15, status in progress; the holder's own visit moves through <code>stage</code> · <code>events</code>: the technician's calls and notes come in as partner events</td><td>"Technician arrives 19:15"</td><td><span class="tag done">passed on v2 (pgTAP)</span></td></tr>
+<tr><td><b>4</b> Garden Flat 02 reports the same</td><td><code>cases</code> C-2041 · <code>jobs</code> J-5121: check, multi-unit, building <code>bld-650cdd7b0c00</code> · <code>case_jobs</code> for both cases · a job-only guest-visible event</td><td>Both guests: "We are checking the heating for the whole building." Neither sees the other's case.</td><td><span class="tag done">passed on v2 (pgTAP)</span></td></tr>
+<tr><td><b>5</b> Anna asks for a person</td><td><code>cases</code>: <code>needs_you</code>, <code>guest_asked</code>, <code>handover_note</code> (required) · <code>messages</code> agent draft (internal, <code>open</code>) · Aylin takes over (<code>taken_over_by_id</code>), sends the edited reply (guest-visible, <code>draft_id</code>), the draft becomes <code>sent</code>, hands back · <code>events</code> <code>taken_over</code>, <code>handed_back</code></td><td>Aylin's reply. Never the draft or the handover note: <code>guest_requests()</code> leaves them out.</td><td><span class="tag done">passed on v2 (pgTAP)</span> (note was an event then)</td></tr>
+<tr><td><b>6</b> The repair is done; Anna confirms</td><td><code>jobs</code>: <code>outcome</code>, <code>report</code>, then <code>checked_by_id</code>/<code>checked_at</code> by Property Management; only then status <code>done</code> · <code>messages</code> agent asks, Anna confirms · <code>cases</code> <code>waiting_on_guest</code>, then <code>guest_confirmed_at</code>, <code>resolved</code> · <code>events</code> <code>case_resolved</code></td><td>"The repair is done." … "All done. Glad it is warm again."</td><td><span class="tag done">passed on v2 (pgTAP)</span></td></tr>
 </table></div>
 
 <!-- ============================== ACCESS ============================== -->
@@ -281,6 +281,7 @@
 <tr><td><code>events</code></td><td>guest-visible, on own cases or on jobs serving them</td><td>all</td><td>events of its jobs and their cases, internal included</td><td>nothing</td></tr>
 <tr><td><code>rules</code></td><td>nothing</td><td>all</td><td>all</td><td>nothing</td></tr>
 <tr><td><code>notifications</code></td><td>nothing</td><td>nothing</td><td>nothing</td><td>nothing (server only)</td></tr>
+<tr><td><code>handled_events</code></td><td>nothing</td><td>nothing</td><td>nothing</td><td>nothing (server only)</td></tr>
 <tr><td>Arbio tables</td><td>nothing (door codes, internal notes)</td><td>all</td><td>all except <code>conversations</code></td><td>nothing</td></tr>
 </table></div>
 <div class="cards">
@@ -314,7 +315,7 @@
 <tr><td>Job link for technicians</td><td>(from the core data task) SMS link, token hash and expiry</td><td>Built in the first version, then <b>removed</b></td><td>Outside companies have no account and no link; their calls and emails come in as events. See <a href="#d-link">D6</a>.</td></tr>
 <tr><td>Colleagues on a job</td><td>"hand over or ask someone to join"</td><td><code>job_members</code>; hand-offs are events</td><td>Management also sees jobs it was asked to join.</td></tr>
 <tr><td>Notifications</td><td>queue: to, channel, body, status, sent at</td><td>Same, plus <code>dedupe_key</code>, <code>attempts</code>, <code>last_error</code>; SMS numbers must be E.164</td><td>Ready for the dispatch worker (package 9).</td></tr>
-<tr><td>Idempotency</td><td><code>events.id</code> unique on the incoming event's id</td><td><b>Not built.</b> <code>events.id</code> is a sequence number; one incoming event writes several timeline rows.</td><td>Needs a place to store handled event ids: <a href="#d-idem">D1</a>.</td></tr>
+<tr><td>Idempotency</td><td><code>events.id</code> unique on the incoming event's id</td><td><code>handled_events</code> keyed on the incoming event's id, with the outcome for a retry. <code>events.id</code> stays a sequence number.</td><td>One incoming event writes several timeline rows, so <code>events</code> can't be the key. See <a href="#d-idem">D1</a>.</td></tr>
 <tr><td>Event names</td><td>Incoming events: <code>guest.said</code>, <code>job.changed</code></td><td><code>events.kind</code> is snake_case (<code>job_stage_changed</code>); a check refuses dots</td><td>Two different things: what came in vs what happened. Don't store one in the other's column.</td></tr>
 <tr><td>Management access</td><td>Arbio tables read</td><td>All except <code>conversations</code></td><td>Management never reads the guest's messages.</td></tr>
 <tr><td>Realtime</td><td>cases, jobs, messages, events</td><td>Same, plus <code>job_members</code></td><td></td></tr>
@@ -326,11 +327,9 @@
 <p>Open questions first, then the ones settled so far. When one is settled, move it down and say where it was built.</p>
 <div class="wrap"><table>
 <tr><th>#</th><th>Question</th><th>Options</th><th>Suggestion</th><th>Blocks</th><th>Status</th></tr>
-<tr id="d-idem"><td>D1</td><td>Where do we record that an incoming event was already handled, so a retry does nothing?</td><td>A <code>handled_events</code> table keyed on the event id, written in the same transaction · a column on <code>events</code> (not unique: several rows per event)</td><td>The table: small, and it says exactly what it is for.</td><td>4</td><td><span class="tag check">open</span></td></tr>
 <tr id="d-signup"><td>D2</td><td>Do anonymous sign-ins work with sign-ups off? As far as we know, Supabase refuses anonymous sign-ins when sign-ups are disabled.</td><td>Check locally first. If refused: turn sign-ups on with email confirmation required (the hook only trusts confirmed emails, so nobody can claim a colleague's address) · or create guest accounts from our server</td><td>Check first; then sign-ups on with confirmation.</td><td>1, 5</td><td><span class="tag risk">risk</span></td></tr>
 <tr><td>D3</td><td>Must a case have the guest's confirmation before it can be resolved, enforced by the database?</td><td>A database check · a casework rule, where a colleague can override with a recorded reason (guest left, no answer)</td><td>A casework rule with an override. "No answer is not a yes", but someone must be able to close it.</td><td>4</td><td><span class="tag check">open</span></td></tr>
 <tr><td>D4</td><td>How do compensation and other approvals for Guest Experience fit? The design shows "Compensation for a cold night" among the work handed to teams.</td><td>A job kind <code>approval</code> handed to Guest Experience, using the decision columns · a separate table</td><td>The job kind: it reuses decisions, waiting and the timeline.</td><td>6</td><td><span class="tag check">open</span></td></tr>
-<tr><td>D5</td><td>New tables still give <code>anon</code> and <code>authenticated</code> truncate, references and trigger rights by default.</td><td>Revoke in every migration (what we do now) · change the default privileges once</td><td>Change them once, in the next migration.</td><td></td><td><span class="tag check">open</span></td></tr>
 <tr id="d-link"><td>D6</td><td>Without a job link, who records the technician's progress in the demo?</td><td>The Property Management colleague who holds the job, in the management app · the world player replays the technician's calls (S01 11:40, 16:45)</td><td>Both: the world player for the demo, the holder for real use.</td><td>7, 8</td><td><span class="tag check">confirm</span></td></tr>
 <tr><td>D7</td><td>Do we need <i>contained</i> as a case status for the night shift?</td><td>Add the status · record it as an event at handover</td><td>An event: it describes the night shift, not where the case stands.</td><td></td><td><span class="tag check">open</span></td></tr>
 <tr><td>D8</td><td>How do staff accounts get into the online project? The seed's shared password must stay local.</td><td>Create them through the dashboard or the admin API with real passwords · invite by email</td><td>Admin API from a one-off script, passwords outside git.</td><td>10</td><td><span class="tag check">open</span></td></tr>
@@ -344,6 +343,8 @@
 <tr><td>S3</td><td>Who holds a job</td><td colspan="2">Handed to a team, held by a colleague, dispatched to an outside company. A dispatched job is done only once Property Management checked it.</td><td></td><td><span class="tag done">decided</span></td></tr>
 <tr><td>S4</td><td>Where staff roles come from</td><td colspan="2">The access token hook reads <code>people</code> by email at every sign-in; nothing is stored on the account. Sign-ups are off.</td><td></td><td><span class="tag done">decided</span></td></tr>
 <tr><td>S5</td><td>Agent drafts</td><td colspan="2">An internal agent message with <code>draft_status</code>. What the colleague sends is a new message pointing at it, so both stay on record.</td><td></td><td><span class="tag done">decided</span></td></tr>
+<tr id="d-idem"><td>D1</td><td>Idempotency for incoming events</td><td colspan="2"><code>handled_events (actor, id, type, outcome, handled_at)</code>, server only, keyed on sender and event id so one sender cannot block or read another's. <code>casework.handle</code> inserts the key first, in its transaction, with <code>on conflict do nothing</code>; no row back means handled before. Migration <code>handled_events</code>.</td><td></td><td><span class="tag done">decided</span></td></tr>
+<tr><td>D5</td><td>Default privileges</td><td colspan="2">Changed once in migration <code>handled_events</code>: new tables and sequences in <code>public</code> give <code>anon</code> and <code>authenticated</code> nothing. Every migration grants what it needs.</td><td></td><td><span class="tag done">decided</span></td></tr>
 <tr><td>S6</td><td>Rule usage counts</td><td colspan="2">Seeded rules start at <code>times_used</code> 0 rather than the design's invented numbers.</td><td></td><td><span class="tag done">decided</span></td></tr>
 </table></div>
 
@@ -357,15 +358,12 @@
     <li>26 bad writes refused (append-only events, scope, needs you, drafts, another reservation's case, guest writes…)</li>
     <li>Over HTTP: password sign-in, token claims, admin reads, anon refused, guest after upgrade sees only own rows</li>
     <li>The seed runs without <code>data/</code></li></ul></div>
-  <div class="card"><h4><span class="tag check">to run</span> Current version (v2)</h4><ul>
-    <li><code>supabase stop &amp;&amp; supabase start</code> (auth settings and the hook only load on start), then <code>npm run db:reset</code></li>
-    <li><code>npm run db:types</code>: the types are stale</li>
-    <li>Staff sign-in for each of the 7 accounts: the hook gives admin or management</li>
-    <li>Anonymous sign-in with sign-ups off (<a href="#d-signup">D2</a>)</li>
-    <li>S01 again with the new job model: decision, booking, report, check</li>
-    <li>RLS for management: Sophie sees Property Management Berlin's jobs, not Vienna's, and never <code>messages</code> or <code>conversations</code></li></ul></div>
-  <div class="card"><h4><span class="tag">to do</span> Make it repeatable</h4>
-    <p>The checks above were one-off SQL and curl runs. Turn the S01 walk-through, the RLS matrix and the refused writes into pgTAP tests in <code>supabase/tests</code>, so <code>supabase test db</code> runs them after every migration.</p></div>
+  <div class="card"><h4><span class="tag done">passed</span> Current version (v2), repeatable</h4><ul>
+    <li><code>npm run db:reset</code> applies all three migrations; <code>npm run db:types</code>, <code>typecheck</code>, <code>lint</code></li>
+    <li><code>npm run test:db</code>: <code>supabase/tests/access.test.sql</code> (59) and <code>s01.test.sql</code> (43) pass</li>
+    <li>S01 steps 1 to 6 with the new job model, written as <code>service_role</code> and read back as Anna, Camille, Sophie, Katharina and Aylin</li>
+    <li>The hook gives each of the 7 demo accounts admin or management (called directly, not over HTTP)</li>
+    <li>Not covered here: anonymous sign-in with sign-ups off (<a href="#d-signup">D2</a>, package 1)</li></ul></div>
 </div>
 
 <!-- ============================== NEXT ============================== -->
@@ -375,7 +373,6 @@
 <li>Check anonymous sign-in and the seven staff sign-ins (<a href="#d-signup">D2</a>).</li>
 <li>Re-run S01 on the new job model and keep it as database tests.</li>
 <li>Commit the migration, <code>seed_app.sql</code>, <code>config.toml</code> and <code>db.types.ts</code> together.</li>
-<li>Settle <a href="#d-idem">D1</a> (idempotency) before casework starts.</li>
 <li>Rewrite <code>CLAUDE.md</code> in the glossary's words (D10).</li>
 <li>Start packages 3 (UI kit) and 4 (casework and agent) in parallel; finish package 1 (sessions and login).</li>
 </ol>
@@ -561,12 +558,12 @@ const STEPS = {
     <li><code>case_jobs</code>: C-2040 ↔ J-5120</li>
     <li><code>events</code>: <code>job_opened</code>, guest line "We are booking a heating technician."</li>
     <li><code>notifications</code>: an SMS to the colleague on call</li></ul>
-    <p><span class="tag check">not run on v2</span></p>` },
+    <p><span class="tag done">passed on v2 (pgTAP)</span></p>` },
   s3: { title: '3 · The technician comes', nodes: ['jobs','events','people'], html: `
     <ul><li><code>jobs</code>: <code>decision</code> by Jonas or Sophie, <code>booked_for</code> 19:15, status in progress</li>
     <li><code>events</code>: the technician's calls and notes as partner events; guest line "Technician arrives 19:15"</li></ul>
     <p>The holder's own visit moves through <code>stage</code>. There is no job link any more (D6).</p>
-    <p><span class="tag check">not run on v2</span></p>` },
+    <p><span class="tag done">passed on v2 (pgTAP)</span></p>` },
   s4: { title: '4 · Building check for two units', nodes: ['messages','cases','jobs','case_jobs','events','properties'], html: `
     <ul><li><code>cases</code>: C-2041 for Camille</li>
     <li><code>jobs</code>: J-5121, check, multi-unit, building <code>bld-650cdd7b0c00</code></li>
@@ -584,7 +581,7 @@ const STEPS = {
     <li><code>messages</code>: the agent asks; Anna confirms</li>
     <li><code>cases</code>: <code>waiting_on_guest</code>, then <code>guest_confirmed_at</code> and <code>resolved</code></li>
     <li><code>events</code>: <code>case_resolved</code>, guest line "All done. Glad it is warm again."</li></ul>
-    <p><span class="tag check">not run on v2</span></p>` },
+    <p><span class="tag done">passed on v2 (pgTAP)</span></p>` },
 };
 
 const board = document.getElementById('board');

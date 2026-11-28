@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(46);
+select plan(59);
 
 -- Fixtures ------------------------------------------------------------------------
 -- Guest A: rsv-198d6c3f0eda (Daniel, Lindenhof Studio 11). Guest B: another reservation.
@@ -175,6 +175,63 @@ select is(
     'claims', jsonb_build_object('is_anonymous', true, 'app_metadata', '{"role": "admin"}'::jsonb))) -> 'claims' -> 'app_metadata',
   '{}'::jsonb,
   'hook: an anonymous session never gets a staff role');
+
+-- Handled events: server only ------------------------------------------------------------------
+
+select throws_ok($$insert into handled_events (actor, id, type) values ('system', 'evt 1', 'guest.said')$$, '23514', null,
+  'handled event: the id is a plain token');
+select throws_ok($$insert into handled_events (actor, id, type) values ('system', 'evt-1', 'guest_said')$$, '23514', null,
+  'handled event: the type is an incoming event type, like guest.said');
+
+select pg_temp.as_user('{"role": "service_role"}');
+set local role service_role;
+select lives_ok($$insert into handled_events (actor, id, type) values ('guest:rsv-198d6c3f0eda', 'evt-1', 'guest.said')$$, 'server: records a handled event');
+select throws_ok($$insert into handled_events (actor, id, type) values ('guest:rsv-198d6c3f0eda', 'evt-1', 'guest.said')$$,
+  '23505', null, 'server: the same sender''s event id is handled once');
+select lives_ok($$insert into handled_events (actor, id, type) values ('guest:rsv-3eeb36b503f1', 'evt-1', 'guest.said')$$,
+  'server: another sender reusing the id is not taken for a repeat');
+select lives_ok($$update handled_events set outcome = '{"replies": []}' where actor = 'guest:rsv-198d6c3f0eda' and id = 'evt-1'$$, 'server: stores the outcome');
+select throws_ok($$delete from handled_events$$, '42501', null, 'server: never forgets a handled event');
+
+reset role;
+select pg_temp.as_user('{"role": "authenticated", "app_metadata": {"role": "admin"}}');
+set local role authenticated;
+select throws_ok($$select * from handled_events$$, '42501', null, 'admin: handled events are server only');
+reset role;
+select pg_temp.as_user(jsonb_build_object('role', 'authenticated',
+  'app_metadata', jsonb_build_object('role', 'guest', 'reservation_id', 'rsv-198d6c3f0eda')));
+set local role authenticated;
+select throws_ok($$select * from handled_events$$, '42501', null, 'guest: handled events are server only');
+reset role;
+set local role anon;
+select throws_ok($$select * from handled_events$$, '42501', null, 'anon: handled events are server only');
+reset role;
+
+-- Default privileges (D5): a table made by a later migration gives the API roles nothing ---------
+
+create table d5_probe (x int);
+select ok(not has_table_privilege('anon', 'd5_probe', 'truncate, references, trigger')
+  and not has_table_privilege('authenticated', 'd5_probe', 'select, truncate, references, trigger'),
+  'new tables give anon and authenticated no rights');
+
+-- Every demo account gets its role from its team --------------------------------------------------
+
+select results_eq($$
+  select u.email::text,
+         private.custom_access_token_hook(jsonb_build_object('user_id', u.id,
+           'claims', jsonb_build_object('app_metadata', '{}'::jsonb))) -> 'claims' -> 'app_metadata' ->> 'role'
+  from auth.users u where u.email like '%@arbio.example' order by u.email$$,
+  $$values ('aylin.demir@arbio.example'::text, 'admin'::text), ('jonas.albrecht@arbio.example', 'management'),
+           ('katharina.gruber@arbio.example', 'management'), ('lena.hartmann@arbio.example', 'admin'),
+           ('marek.nowak@arbio.example', 'admin'), ('priya.menon@arbio.example', 'admin'),
+           ('sophie.wendt@arbio.example', 'management')$$,
+  'hook: each of the 7 staff accounts gets admin or management from its team');
+select is(
+  private.custom_access_token_hook(jsonb_build_object('user_id', '5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a06',
+    'claims', jsonb_build_object('app_metadata', '{"role": "admin", "reservation_id": "rsv-198d6c3f0eda"}'::jsonb)))
+    -> 'claims' -> 'app_metadata',
+  jsonb_build_object('role', 'management', 'person_id', 'ee1603d1d91df0af67ac0065', 'team_id', '9b16942684b928b98f33f5f4'),
+  'hook: a staff token never keeps a role or reservation it brought along');
 
 select * from finish();
 rollback;
