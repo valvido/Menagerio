@@ -101,9 +101,10 @@ attribution or Co-Authored-By lines in commits or PR descriptions.
 
 ## 4. Check it
 
-All worktrees share **one** local Supabase (port 54321) and the dev ports
-5173/8787. Take the shared-stack lock for `db:reset`, `test:db`, `npm run dev`
-and e2e:
+All worktrees share **one** local Supabase (port 54321). E2E starts its own
+server on ports 5180/8790 (never a running dev server on 5173/8787), so only one
+e2e run fits at a time. Take the shared-stack lock for `db:reset`, `test:db`,
+`npm run dev` and e2e:
 
 ```bash
 LOCK="$(git rev-parse --git-common-dir)/menagerio-stack.lock"
