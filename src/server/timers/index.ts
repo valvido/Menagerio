@@ -1,15 +1,16 @@
 // timers: time passing is an event too. On an interval, finds the jobs past
 // their due time, urgent jobs nobody took, and cases waiting on the guest too
-// long, and sends each one time.passed into casework, once. Reads the time
+// long, and workflow runs whose wait ran out or that ran past their limit,
+// and sends each one time.passed into casework, once. Reads the time
 // from the clock seam, so under the world player's clock the demo's evening
 // runs its timers at the demo's time.
 import type { CaseEvent, CaseOutcome } from '../../domain/events/index.ts'
 import type { Casework } from '../casework/index.ts'
 import type { Clock } from '../clock/index.ts'
 import type { Pg } from '../postgres/index.ts'
-import { timersDue, type OpenJob, type WaitingCase } from './internal/due.ts'
+import { timersDue, type OpenJob, type RunningRun, type WaitingCase } from './internal/due.ts'
 
-export { GUEST_WAIT_MS, TAKE_WITHIN_MS, timersDue, type OpenJob, type Timer, type WaitingCase } from './internal/due.ts'
+export { GUEST_WAIT_MS, TAKE_WITHIN_MS, timersDue, type OpenJob, type RunningRun, type Timer, type WaitingCase } from './internal/due.ts'
 
 export type Timers = {
   /** Sends every timer that ran out by now, in order; answers what casework made of each. */
@@ -26,7 +27,7 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
 
   async function tick(): Promise<CaseOutcome[]> {
     const now = clock.now()
-    const { jobs, cases } = await pg.transaction(async (tx) => {
+    const { jobs, cases, runs } = await pg.transaction(async (tx) => {
       const jobs = await tx<(Omit<OpenJob, 'sent'> & { sentDue: boolean; sentWait: boolean })[]>`
         select j.id, j.status::text, j.urgency::text, j.held_by_id as "heldById", j.due_at as "dueAt", j.created_at as "createdAt",
                exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_overdue' and e.occurred_at >= j.due_at) as "sentDue",
@@ -37,11 +38,17 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
         select c.id, c.updated_at as "waitingSince",
                exists (select 1 from events e where e.case_id = c.id and e.kind = 'wait_over' and e.occurred_at >= c.updated_at) as "sentWaitOver"
         from cases c where c.status = 'waiting_on_guest' order by c.updated_at, c.id`
-      return { jobs, cases }
+      const runs = await tx<RunningRun[]>`
+        select r.id::text, r.case_id as "caseId", r.current_step_id as "stepId", r.waiting_until as "waitingUntil",
+               r.started_at + make_interval(mins => coalesce((v.limits ->> 'handToPersonAfterMinutes')::int, 30)) as "handOverAt"
+        from workflow_runs r join workflow_versions v on v.id = r.version_id
+        where r.status = 'running' order by r.started_at, r.id`
+      return { jobs, cases, runs }
     })
     const due = timersDue({
       jobs: jobs.map(({ sentDue, sentWait, ...job }) => ({ ...job, sent: { due: sentDue, waitOver: sentWait } })),
       cases,
+      runs,
       now,
     })
     const outcomes: CaseOutcome[] = []

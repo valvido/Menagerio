@@ -198,7 +198,8 @@ from (values
   }
 }
 $workflow$),
-  -- S01, heating: the reset first, then a repair job Property Management decides on, until it is checked.
+  -- S01, heating: the reset unless the guest tried it already, then a repair job Property Management decides on,
+  -- until every job is done and the guest says it works again.
   ('8a0c1f3e-5b1d-4c2a-9f00-000000000102', '8a0c1f3e-5b1d-4c2a-9f00-000000000002', 'From the rule "No heating or hot water in the unit"', $workflow$
 {
   "trigger": { "event": "guest.said", "topic": "heating, hot water", "condition": "The heating or the hot water is off in the guest's unit, or the boiler shows an error code." },
@@ -206,8 +207,11 @@ $workflow$),
   "time_budget_seconds": 30,
   "limits": { "unlocksPerStay": 0, "maxCompensationEur": 0, "handToPersonAfterMinutes": 1440 },
   "graph": {
-    "start": "reset",
+    "start": "tried_reset",
     "steps": [
+      { "id": "tried_reset", "type": "branch", "title": "Reset tried already?",
+        "fields": { "condition": "The guest already tried the boiler reset, or the heating failed again after a reset." },
+        "next": { "worked": "repair_job", "failed": "reset" } },
       { "id": "reset", "type": "tell_guest", "title": "Walk through the reset",
         "fields": { "message": "Please hold the boiler's reset button for 5 seconds, wait two minutes, then feel the radiators. Does the heating come back?" },
         "next": { "worked": "reset_answer" } },
@@ -222,8 +226,14 @@ $workflow$),
                     "tools": ["openJob", "offerDecision", "reply"] },
         "next": { "worked": "repair_checked", "failed": "hand_over" } },
       { "id": "repair_checked", "type": "wait", "title": "Repair checked",
-        "fields": { "for": "job.changed", "what": "Property Management checked the technician's repair", "minutes": 1440 },
-        "next": { "worked": "resolve", "timed_out": "hand_over" } },
+        "fields": { "for": "job.changed", "what": "every job for this case is done, the repair checked by Property Management", "minutes": 1440 },
+        "next": { "worked": "ask_warm", "timed_out": "hand_over" } },
+      { "id": "ask_warm", "type": "ask_guest", "title": "Ask if it is warm",
+        "fields": { "question": "The repair is done. Is everything working again?", "waitMinutes": 720 },
+        "next": { "worked": "fixed", "timed_out": "hand_over" } },
+      { "id": "fixed", "type": "branch", "title": "Fixed?",
+        "fields": { "condition": "The guest says the heating and hot water work again." },
+        "next": { "worked": "resolve", "failed": "hand_over" } },
       { "id": "hand_over", "type": "hand_to_person", "title": "Hand to a person",
         "fields": { "reason": "rule", "note": "what was tried, which jobs are open, who is staying" }, "next": {} },
       { "id": "resolve", "type": "resolve_case", "title": "Resolve the case",

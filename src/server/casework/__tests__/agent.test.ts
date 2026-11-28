@@ -76,13 +76,11 @@ describe('the agent proposes, casework checks', () => {
   )
 
   it(
-    'when no rule fits, the agent proposes a learned rule that waits for approval',
+    'when no rule or workflow fits, the agent hands to a person and proposes no rule (a workflow is drafted once the case is resolved)',
     scenario(scriptedModel, async (casework, pg) => {
       const outcome = await casework.handle(said(ANNA, 'Can I bring my dog tomorrow?'))
       expect(await needsYouReasonOf(pg, outcome.changed.cases[0])).toBe('agent_unsure')
-      expect(await query(pg, `select status, source, times_used from rules where title = 'Guest asks about a dog'`)).toEqual([
-        { status: 'waiting_for_approval', source: 'learned', times_used: 0 },
-      ])
+      expect(await query(pg, `select 1 from rules where title = 'Guest asks about a dog'`)).toEqual([])
     }),
   )
 
@@ -266,15 +264,6 @@ describe('the agent cannot decide for the guest', () => {
       const [annaCase, repairJob] = [opened.changed.cases[0], opened.changed.jobs[0]]
       await casework.handle(event(management(JONAS), { type: 'job.changed', jobId: repairJob, change: { kind: 'choose', optionId: 'monday' } }))
       expect((await query(pg, `select guest_confirmed_at from cases where id = $1`, [annaCase]))[0]).toEqual({ guest_confirmed_at: null })
-    }),
-  )
-
-  it(
-    'a guest asking again does not propose a second rule for the same case',
-    scenario(scriptedModel, async (casework, pg) => {
-      await casework.handle(said(ANNA, 'Can I bring my dog tomorrow?'))
-      await casework.handle(said(ANNA, 'And my dog, really, can I bring it?'))
-      expect(await query(pg, `select count(*)::int as n from rules where title = 'Guest asks about a dog'`)).toEqual([{ n: 1 }])
     }),
   )
 

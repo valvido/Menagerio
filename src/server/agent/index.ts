@@ -2,6 +2,7 @@
 // what it knows about a case and the tools it may use; the model answers with
 // the tool calls it proposes. Casework checks every call before it acts.
 import type { z } from 'zod'
+import type { AgentLevel, Limits } from '../../domain/workflows/index.ts'
 import { geminiModel } from './internal/gemini.ts'
 import { scriptedModel } from './internal/scripted.ts'
 
@@ -24,6 +25,8 @@ export type Trigger =
   | { kind: 'partner_report'; from: string; channel: 'phone' | 'sms' | 'email'; text: string; jobId: string | null }
   /** A job serving the case ran past its due time, or an urgent or high job nobody took within 15 minutes. */
   | { kind: 'job_timer'; jobId: string; jobTitle: string; reason: 'overdue' | 'not_taken' }
+  /** A workflow step's wait ran out (or the workflow ran too long), and the run goes on. */
+  | { kind: 'workflow_timer'; stepTitle: string }
 
 export type AgentJob = {
   id: string
@@ -78,17 +81,41 @@ export type AgentContext = {
   rules: { id: string; category: string; title: string; appliesWhen: string; agentDoes: string; tellGuest: string | null; handToPerson: string | null }[]
   /** Outside companies in the stay's city the agent may dispatch a job to. */
   partners: { id: string; name: string; description: string }[]
+  /**
+   * The Playbook's live workflows that could apply, offered when a guest
+   * writes about a case that never followed one. When one applies, the agent
+   * calls followWorkflow with its id and the workflow's steps do the rest.
+   */
+  workflows?: { id: string; name: string; topic: string; condition: string }[]
+  /** Set when the agent works one step of a workflow: what this step asks of it. Only that step's tools are offered. */
+  step?: {
+    workflow: string
+    title: string
+    kind: 'ask_guest' | 'branch' | 'agent_decides' | 'check_wait'
+    /** What to do, in plain words: the question, the condition, the goal. */
+    instructions: string
+    limits: Limits
+  }
 }
+
+/** How one decision runs: the agent level (model and thinking) and how long it may take. */
+export type DecideOptions = { level?: AgentLevel; timeoutMs?: number }
 
 export type AgentModel = {
   name: string
   /** One decision: the tool calls the agent proposes, in order. */
-  decide(context: AgentContext, tools: ToolSpec[]): Promise<ToolCall[]>
+  decide(context: AgentContext, tools: ToolSpec[], options?: DecideOptions): Promise<ToolCall[]>
 }
 
 /** The real Gemini model when GEMINI_API_KEY is set, the scripted one otherwise. */
 export function createAgentModel(env: NodeJS.ProcessEnv = process.env): AgentModel {
   return env.GEMINI_API_KEY
-    ? geminiModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-4-neon', fallback: scriptedModel })
+    ? geminiModel({
+        apiKey: env.GEMINI_API_KEY,
+        model: env.GEMINI_MODEL || 'gemini-4-neon',
+        // Workflows pick a level per step; each may run on its own model (same model by default, more or less thinking).
+        models: { fast: env.GEMINI_MODEL_FAST || undefined, careful: env.GEMINI_MODEL_CAREFUL || undefined },
+        fallback: scriptedModel,
+      })
     : scriptedModel
 }

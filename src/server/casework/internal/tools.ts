@@ -3,11 +3,13 @@
 // Package 8 adds its door tools (unlock, backup key) through createCasework({ tools }).
 import { z } from 'zod'
 import { decisionOptionsSchema, type JobDraft, type JobUpdate, type Refusal } from '../../../domain/events/index.ts'
-import type { AgentContext, Trigger } from '../../agent/index.ts'
+import type { Limits, Outcome } from '../../../domain/workflows/index.ts'
+import type { AgentContext, ToolCall, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { AGENT, type Ctx } from './context.ts'
 import { offerDecision as offerDecisionRule } from '../../../domain/jobs/index.ts'
 import { createJob, linkJob, lockJob, openCasesOf, refreshCase, updateJob } from './jobs.ts'
+import { endRunningRun } from './run-store.ts'
 import type { Stay, TeamRole } from './stay.ts'
 import { teamFor } from './stay.ts'
 import { insertCase, insertEvent, insertMessage, type CaseRow } from './store.ts'
@@ -30,7 +32,12 @@ export type AgentSession = {
   /** The lock whose report woke the agent: a job it opens is marked with it, so the next report finds it. */
   lockId: string | null
   now: Date
+  /** Set while a workflow run acts: its limits hold for every tool, whatever the model says. */
+  run?: { id: string; limits: Limits }
 }
+
+/** How a tool did as a workflow step. */
+export type StepResult = { outcome: Outcome; summary?: string; jobId?: string }
 
 export type ToolCtx = Ctx & { session: AgentSession }
 
@@ -54,6 +61,14 @@ export type Tool<A = never> = {
    */
   suggest?(ctx: ToolCtx, args: A): Promise<Record<string, unknown>>
   run(ctx: ToolCtx, args: A, fetched?: Fetched): Promise<void>
+  /**
+   * The tool as a workflow step (open a job, unlock a door…): does only this,
+   * with no follow-up of its own, and answers how it went. The workflow's
+   * graph decides what comes next.
+   */
+  step?(ctx: ToolCtx, args: A): Promise<StepResult>
+  /** The decision ends with this call: later calls are skipped (followWorkflow: the workflow's steps do the rest). */
+  endsDecision?: boolean
 }
 
 /** What a tool's fetch answered before the apply transaction. */
@@ -171,6 +186,18 @@ const openCase = tool({
   },
 })
 
+/** The case follows this active Playbook rule (counted once per case); refused on the timeline when there is no such rule. */
+export async function followRuleOnCase(ctx: ToolCtx, kase: CaseRow, ruleId: string) {
+  const [rule] = await ctx.tx<{ title: string }[]>`select title from rules where id = ${ruleId} and status = 'active'`
+  if (!rule) return note(ctx, 'agent_tool_refused', 'No active rule with this id', { ruleId })
+  const [current] = await ctx.tx<{ rule_id: string | null }[]>`select rule_id from cases where id = ${kase.id}`
+  if (current.rule_id === ruleId) return
+  await ctx.tx`update rules set times_used = times_used + 1 where id = ${ruleId}`
+  await ctx.tx`update cases set rule_id = ${ruleId} where id = ${kase.id}`
+  await insertEvent(ctx.tx, { caseId: kase.id, kind: 'rule_followed', actor: AGENT, visibility: 'internal', summary: `Following "${rule.title}"`, ruleId }, ctx.stamp())
+  ctx.out.changedCase(kase.id)
+}
+
 const followRule = tool({
   name: 'followRule',
   description: 'Say which Playbook rule you follow for this case (its id from the context).',
@@ -178,15 +205,7 @@ const followRule = tool({
   whileColleagueHolds: 'run',
   async run(ctx, { ruleId }) {
     const kase = await ensureCase(ctx)
-    if (!kase) return
-    const [rule] = await ctx.tx<{ title: string }[]>`select title from rules where id = ${ruleId} and status = 'active'`
-    if (!rule) return note(ctx, 'agent_tool_refused', 'No active rule with this id', { ruleId })
-    const [current] = await ctx.tx<{ rule_id: string | null }[]>`select rule_id from cases where id = ${kase.id}`
-    if (current.rule_id === ruleId) return
-    await ctx.tx`update rules set times_used = times_used + 1 where id = ${ruleId}`
-    await ctx.tx`update cases set rule_id = ${ruleId} where id = ${kase.id}`
-    await insertEvent(ctx.tx, { caseId: kase.id, kind: 'rule_followed', actor: AGENT, visibility: 'internal', summary: `Following "${rule.title}"`, ruleId }, ctx.stamp())
-    ctx.out.changedCase(kase.id)
+    if (kase) await followRuleOnCase(ctx, kase, ruleId)
   },
 })
 
@@ -244,6 +263,36 @@ async function jobFor(ctx: ToolCtx, args: OpenJobArgs, kase: CaseRow | null, sta
   return { draft, caseIds, others }
 }
 
+/** Opens the job (or links the building's open one); answers its id, or null when there is no stay. */
+async function openJobFor(ctx: ToolCtx, args: OpenJobArgs): Promise<string | null> {
+  const { session } = ctx
+  const stay = session.stay
+  if (!stay) return null
+  const kase = session.trigger.kind === 'guest_message' ? await ensureCase(ctx) : session.kase
+  const { draft, caseIds, others } = await jobFor(ctx, args, kase, stay)
+  // The agent's guestLine is for its own guest only, on their own request.
+  const guestLine = kase && args.guestLine ? { caseId: kase.id, text: args.guestLine } : undefined
+
+  if (draft.target.scope === 'multi_unit') {
+    // One open building job per kind, also when two guests report at the same moment.
+    await ctx.tx`select pg_advisory_xact_lock(hashtext(${`building-job:${stay.buildingId}:${args.kind}`}))`
+    const [open] = await ctx.tx<{ id: string }[]>`
+      select id from jobs where scope = 'multi_unit' and property_resource_id = ${stay.buildingId} and kind = ${args.kind} and status not in ('done', 'cancelled')
+      order by created_at limit 1`
+    if (open) {
+      await linkJob(ctx, open.id, caseIds)
+      await insertEvent(ctx.tx, { jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'internal', summary: `Linked ${caseIds.join(', ')}`, data: { caseIds } }, ctx.stamp())
+      if (guestLine) await insertEvent(ctx.tx, { caseId: guestLine.caseId, jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'guest', guestLine: guestLine.text }, ctx.stamp())
+      for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
+      return open.id
+    }
+  }
+  const jobId = await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine, data: session.lockId ? { lockId: session.lockId } : undefined })
+  // Other guests' cases now have open work too. A case another event holds right now works its status out itself.
+  for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
+  return jobId
+}
+
 const openJob = tool({
   name: 'openJob',
   description:
@@ -258,31 +307,11 @@ const openJob = tool({
     return { job: draft, caseIds }
   },
   async run(ctx, args) {
-    const { session } = ctx
-    const stay = session.stay
-    if (!stay) return
-    const kase = session.trigger.kind === 'guest_message' ? await ensureCase(ctx) : session.kase
-    const { draft, caseIds, others } = await jobFor(ctx, args, kase, stay)
-    // The agent's guestLine is for its own guest only, on their own request.
-    const guestLine = kase && args.guestLine ? { caseId: kase.id, text: args.guestLine } : undefined
-
-    if (draft.target.scope === 'multi_unit') {
-      // One open building job per kind, also when two guests report at the same moment.
-      await ctx.tx`select pg_advisory_xact_lock(hashtext(${`building-job:${stay.buildingId}:${args.kind}`}))`
-      const [open] = await ctx.tx<{ id: string }[]>`
-        select id from jobs where scope = 'multi_unit' and property_resource_id = ${stay.buildingId} and kind = ${args.kind} and status not in ('done', 'cancelled')
-        order by created_at limit 1`
-      if (open) {
-        await linkJob(ctx, open.id, caseIds)
-        await insertEvent(ctx.tx, { jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'internal', summary: `Linked ${caseIds.join(', ')}`, data: { caseIds } }, ctx.stamp())
-        if (guestLine) await insertEvent(ctx.tx, { caseId: guestLine.caseId, jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'guest', guestLine: guestLine.text }, ctx.stamp())
-        for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
-        return
-      }
-    }
-    await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine, data: session.lockId ? { lockId: session.lockId } : undefined })
-    // Other guests' cases now have open work too. A case another event holds right now works its status out itself.
-    for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
+    await openJobFor(ctx, args)
+  },
+  async step(ctx, args) {
+    const jobId = await openJobFor(ctx, args)
+    return jobId ? { outcome: 'worked', jobId, summary: `Opened ${jobId}` } : { outcome: 'failed', summary: 'No stay to open a job for' }
   },
 })
 
@@ -396,40 +425,12 @@ const handToPerson = tool({
       update cases set status = 'needs_you', needs_you_reason = ${reason}, handover_note = ${handoverNote}, resolved_at = null
       where id = ${kase.id}`
     await insertEvent(ctx.tx, { caseId: kase.id, kind: 'needs_you', actor: AGENT, visibility: 'internal', summary: 'Handed to a person', why: handoverNote, data: { reason } }, ctx.stamp())
+    // A person has the case now: a workflow it followed ends here (a run's own hand-over step ends its run itself).
+    if (!ctx.session.run) await endRunningRun(ctx.tx, { caseId: kase.id, status: 'handed_to_person', why: 'the agent handed the case to a person' }, ctx.stamp)
     ctx.session.kase = { ...kase, status: 'needs_you', needs_you_reason: reason, handover_note: handoverNote }
     ctx.out.changedCase(kase.id)
     ctx.out.handedToPerson.push({ caseId: kase.id, reason })
     if (draft) await writeDraft(ctx, ctx.session.kase, draft)
-  },
-})
-
-const proposeRule = tool({
-  name: 'proposeRule',
-  description: 'When no Playbook rule fits, propose a rule for next time. Guest Communication approves it before it is used.',
-  parameters: z.object({
-    category: z.enum(['access', 'building', 'cleaning', 'compensation', 'move', 'repair', 'stay']),
-    title: text.max(200),
-    appliesWhen: text,
-    agentDoes: text,
-    tellGuest: text.optional(),
-    handToPerson: text.optional(),
-  }),
-  whileColleagueHolds: 'run',
-  async run(ctx, rule) {
-    // At most one proposal per case: a chatty guest cannot fill Guest Communication's approval list.
-    if (ctx.session.kase) {
-      const [already] = await ctx.tx`select 1 from events where case_id = ${ctx.session.kase.id} and kind = 'rule_proposed' limit 1`
-      if (already) return note(ctx, 'agent_tool_refused', 'A rule was already proposed for this case', { call: 'proposeRule' })
-    }
-    const [row] = await ctx.tx<{ id: string }[]>`
-      insert into rules (category, title, applies_when, agent_does, tell_guest, hand_to_person, status, source)
-      values (${rule.category}, ${rule.title}, ${rule.appliesWhen}, ${rule.agentDoes}, ${rule.tellGuest ?? null}, ${rule.handToPerson ?? null},
-              'waiting_for_approval', 'learned')
-      returning id::text`
-    const kase = await ensureCase(ctx)
-    if (kase) {
-      await insertEvent(ctx.tx, { caseId: kase.id, kind: 'rule_proposed', actor: AGENT, visibility: 'internal', summary: `Proposed a rule: ${rule.title}`, data: { ruleId: row.id } }, ctx.stamp())
-    }
   },
 })
 
@@ -471,6 +472,19 @@ const assistCall = tool({
       ctx.stamp(),
     )
     ctx.out.changedCase(kase.id)
+  },
+})
+
+const resolveCase = tool({
+  name: 'resolveCase',
+  description:
+    'The guest\'s problem is settled: the case is resolved as soon as every job serving it is done. guestLine is a last message to the guest.',
+  parameters: z.object({ guestLine: text.max(500).optional() }),
+  whileColleagueHolds: 'suggest',
+  async run(ctx, { guestLine }) {
+    if (!ctx.session.kase) return
+    if (guestLine) await sayToGuest(ctx, guestLine)
+    await requestDone(ctx, 'The agent resolved the case')
   },
 })
 
@@ -518,5 +532,35 @@ export const openJobAsAgent = async (
   return jobId
 }
 
-/** The agent's own tools. Door tools come from package 8. */
-export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, offerDecision, updateJobTool, handToPerson, proposeRule, guestConfirmed, assistCall]
+/**
+ * Runs the calls the model proposed, in order, each only after its arguments
+ * parse: an unknown tool, a tool not in `tools` or bad arguments go on the
+ * timeline as refused. While a colleague holds the conversation, tools that
+ * change work are only suggested. `fetched[i]` is what call i's tool fetched
+ * before the transaction (fetchFor).
+ */
+export async function runCalls(ctx: ToolCtx, calls: ToolCall[], tools: Tool[], fetched?: (Fetched | undefined)[]) {
+  const colleagueHolds = Boolean(ctx.session.kase?.taken_over_by_id)
+  for (const [i, call] of calls.entries()) {
+    const tool = tools.find((t) => t.name === call.name)
+    if (!tool) {
+      await note(ctx, 'agent_tool_refused', `Unknown tool ${call.name}`, { call: call.name })
+      continue
+    }
+    const args = tool.parameters.safeParse(call.args)
+    if (!args.success) {
+      await note(ctx, 'agent_tool_refused', `Refused ${call.name}: ${args.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`, { call: call.name })
+      continue
+    }
+    if (colleagueHolds && tool.whileColleagueHolds === 'suggest') {
+      const more = tool.suggest ? await tool.suggest(ctx, args.data as never) : {}
+      await note(ctx, 'agent_suggested', `Agent suggests: ${call.name}`, { call: call.name, args: args.data as Record<string, unknown>, ...more })
+      continue
+    }
+    await tool.run(ctx, args.data as never, fetched?.[i])
+    if (tool.endsDecision) return
+  }
+}
+
+/** The agent's own tools. Door tools come from package 8, followWorkflow from the workflow runtime. */
+export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, offerDecision, updateJobTool, handToPerson, guestConfirmed, resolveCase, assistCall]
