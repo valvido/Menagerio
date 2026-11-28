@@ -15,6 +15,7 @@ export { Button, ButtonLink, type ButtonProps, type ButtonLinkProps, type Button
 export { Input, TextArea, Select, Checkbox, ChoiceCard, type InputProps, type TextAreaProps, type SelectProps, type SelectOption, type CheckboxProps, type ChoiceCardProps } from './fields'
 export { SegmentedToggle, type SegmentedToggleProps, type SegmentOption } from './SegmentedToggle'
 export { Chip, type ChipProps } from './Chip'
+export { Switch, type SwitchProps } from './Switch'
 export { Pill, CaseStatusPill, JobStatusPill, UrgencyPill, type PillProps } from './Pill'
 export { Tag, TagBrand, Scope } from './tags'
 export { Card, Panel, Attn, Inverse, Glass, type SurfaceProps, type GlassProps } from './surfaces'

@@ -1,8 +1,15 @@
 import { Route, Routes } from 'react-router'
-import { teamLabel } from '../../../domain/teams'
+import { mayTalkToGuests, teamLabel } from '../../../domain/teams'
 import { signOut } from '../../session'
 import { AdminLayout, Button, Text, type NavEntry } from '../../ui'
 import './admin.css'
+import { AgentControlScreen } from './AgentControlScreen'
+import { useAgents } from './agentData'
+import { AgentDataProvider } from './AgentDataProvider'
+import { AgentNavCard } from './AgentNavCard'
+import { AgentSessionScreen } from './AgentSessionScreen'
+import './agents.css'
+import { agentCounts } from './logic/agents'
 import { CaseScreen } from './CaseScreen'
 import { CasesTrackerScreen } from './CasesTrackerScreen'
 import { ConversationsScreen } from './ConversationsScreen'
@@ -24,6 +31,7 @@ import { WorkByTeamScreen } from './WorkByTeamScreen'
 import { WorkflowScreen } from './workflows/WorkflowScreen'
 import { WorkflowsScreen } from './workflows/WorkflowsScreen'
 import { DemoLauncher } from '../../demo'
+import { useRun } from './useRun'
 
 /**
  * The admin dashboard, for Guest Communication and Guest Experience:
@@ -40,11 +48,14 @@ import { DemoLauncher } from '../../demo'
  *   /admin/assist(/:id) Live assist: a call with a guest, the agent helping (package 15)
  *   /admin/night(/:id)  Night phone: the night colleague's call screen, made for a phone (package 16)
  *   /admin/night/handover  The morning handover to the day shift
+ *   /admin/agents(/:caseId)  Agent control: everything the agent does live, one case watched (Guest Communication)
  */
 export function AdminScreen() {
   return (
     <AdminDataProvider>
-      <AdminShell />
+      <AgentDataProvider>
+        <AdminShell />
+      </AgentDataProvider>
     </AdminDataProvider>
   )
 }
@@ -59,6 +70,11 @@ function AdminShell() {
   const openJobs = workByTeam(data.jobs, DEFAULT_FILTER, data.now).reduce((n, t) => n + t.open, 0)
   const team = data.people.get(me.teamId)
   const liveConversations = conversations(data.messages, data.cases).filter((c) => isLive(c, data.now)).length
+  const agents = useAgents()
+  const agentNumbers = agentCounts(agents.live)
+  const switchAll = useRun()
+  // Only Guest Communication controls the agent (casework refuses anyone else).
+  const controlsAgent = mayTalkToGuests(me.desk)
 
   const nav: NavEntry[] = [
     { to: '/admin', label: 'Overview', icon: 'overview', end: true },
@@ -81,6 +97,18 @@ function AdminShell() {
     <AdminLayout
       nav={nav}
       tools={<DemoLauncher opens="up" />}
+      sidebarTop={
+        controlsAgent ? (
+          <AgentNavCard
+            on={agents.switches.all}
+            live={agentNumbers.live}
+            needsYou={agentNumbers.needsYou}
+            busy={switchAll.busy}
+            error={switchAll.error}
+            onSwitch={(on) => void switchAll.run({ type: 'agent.switched', agent: 'all', on })}
+          />
+        ) : undefined
+      }
       user={{ name: me.name, detail: team ? teamLabel(team.name) : undefined }}
       sidebarFooter={
         <div className="adm-foot">
@@ -111,6 +139,8 @@ function AdminShell() {
         <Route path="night/:id" element={<NightScreen />} />
         <Route path="assist" element={<LiveAssistScreen />} />
         <Route path="assist/:id" element={<LiveAssistScreen />} />
+        {controlsAgent && <Route path="agents" element={<AgentControlScreen />} />}
+        {controlsAgent && <Route path="agents/:caseId" element={<AgentSessionScreen />} />}
         <Route path="*" element={<OverviewScreen />} />
       </Routes>
     </AdminLayout>

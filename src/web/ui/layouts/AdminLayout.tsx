@@ -15,7 +15,9 @@ export interface AdminLayoutProps {
   nav: readonly NavEntry[]
   /** Further groups below it, e.g. Teams. */
   sections?: readonly AdminNavSection[]
-  /** Above the user at the bottom of the sidebar, e.g. the agent status card. */
+  /** Under the logo, above the navigation, e.g. the agent overview card (Nav-Admin). */
+  sidebarTop?: ReactNode
+  /** Above the user at the bottom of the sidebar. */
   sidebarFooter?: ReactNode
   user?: LayoutUser
   /** Small controls next to the theme switch, e.g. the Demo button. */
@@ -24,7 +26,7 @@ export interface AdminLayoutProps {
 }
 
 /** The admin dashboard on desktop: sidebar on the left (as Nav-Admin), page on the right. */
-export function AdminLayout({ nav, sections = [], sidebarFooter, user, tools, children }: AdminLayoutProps) {
+export function AdminLayout({ nav, sections = [], sidebarTop, sidebarFooter, user, tools, children }: AdminLayoutProps) {
   return (
     <div className="ui-admin">
       <SkipLink />
@@ -33,6 +35,7 @@ export function AdminLayout({ nav, sections = [], sidebarFooter, user, tools, ch
           <span className="disp ui-wordmark">Arbio</span>
           <Kbd>⌘K</Kbd>
         </div>
+        {sidebarTop}
         <nav aria-label="Main" className="ui-nav-list">
           {nav.map((e) => (
             <NavItem key={e.to} to={e.to} end={e.end} except={e.except} icon={navIcon(e)} count={e.count} countTone={e.countTone}>

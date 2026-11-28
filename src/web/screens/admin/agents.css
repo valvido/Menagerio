@@ -1,0 +1,44 @@
+/* Agent control (design/screens/Agent-Control, Agent-Session, the card in Nav-Admin). */
+
+.ar .agt-page { display: flex; flex-direction: column; gap: 24px; }
+.ar .agt-empty { display: block; padding: 16px 20px; }
+
+/* Live now: one grid for the head and every row, scrolled sideways on a phone. */
+.ar .agt-grid { display: grid; grid-template-columns: 1.3fr 1.3fr 1.4fr 1.8fr .6fr 1fr 1.6fr; gap: 12px; align-items: center; min-width: 980px; }
+.ar .agt-grid-head { padding: 12px 20px; border-bottom: 1px solid var(--divider); }
+.ar .agt-row { padding: 14px 20px; border-bottom: 1px solid var(--divider); }
+.ar .agt-row.attn { border-radius: 16px; margin: 6px; }
+
+/* Agents, tools and Stop all, side by side when there is room. */
+.ar .agt-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; align-items: start; }
+.ar .agt-card { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.ar .agt-setting { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--divider); }
+.ar .agt-tool { flex-wrap: wrap; }
+.ar .agt-limit { width: 96px; }
+.ar .agt-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.ar .agt-now { position: relative; }
+.ar .agt-now .orb { position: absolute; top: 16px; right: 16px; }
+
+.ar .agt-log-row { display: grid; grid-template-columns: 72px minmax(120px, .8fr) 3fr auto; gap: 12px; align-items: center; padding: 12px 20px; }
+@media (max-width: 640px) {
+  .ar .agt-log-row { grid-template-columns: 56px 1fr; }
+}
+
+/* One case. */
+.ar .agt-session { display: flex; flex-direction: column; gap: 16px; }
+.ar .agt-session-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--divider); }
+.ar .agt-session-body { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.ar .agt-session-main { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ar .agt-session-side { flex: 1 1 280px; max-width: 380px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ar .agt-thread { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.ar .agt-call { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.ar .agt-held { padding: 18px; display: flex; flex-direction: column; gap: 12px; border-radius: 16px; }
+.ar .agt-tell { display: flex; flex-direction: column; gap: 8px; }
+.ar .agt-tell-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+@media (max-width: 760px) {
+  .ar .agt-session-side { max-width: none; }
+}
+
+/* The agent overview in the sidebar. */
+.ar .agt-nav-card { display: flex; align-items: center; gap: 10px; padding: 12px; margin: 0 0 12px; border-radius: 16px; }
+.ar .agt-nav-link { font-weight: 500; text-decoration: none; }

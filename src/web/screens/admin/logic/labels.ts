@@ -8,6 +8,7 @@ export const NEEDS_YOU_REASON: Record<Enums['reason'], string> = {
   agent_unsure: 'Agent unsure',
   rule: 'Rule says so',
   unverified_contact: 'Unverified contact',
+  agent_off: 'Agent off or stopped',
 }
 
 export const JOB_KIND: Record<Enums['kind'], string> = {

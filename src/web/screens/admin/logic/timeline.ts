@@ -54,7 +54,8 @@ export function caseTimeline(messages: readonly MessageRow[], events: readonly E
       fromDraft: m.draft_id !== null,
       order: 0,
     })),
-    ...events.map((e) => ({
+    // The agent's own record of each call (agent_called) is for Agent control; the case shows what the call did.
+    ...events.filter((e) => e.kind !== 'agent_called').map((e) => ({
       type: 'event' as const,
       key: `e-${e.id}`,
       at: e.occurred_at,
