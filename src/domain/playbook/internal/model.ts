@@ -37,6 +37,8 @@ export type BrainNode = {
   status?: string
   /** The topics it is about, the main one first. */
   topics: TopicId[]
+  /** A knowledge entry that is not published or not marked AI eligible: colleagues see it, the agent is not given it. */
+  staffOnly?: true
   /** A notice: the day it takes effect (YYYY-MM-DD), when the email names one. */
   effectiveOn?: string
 }

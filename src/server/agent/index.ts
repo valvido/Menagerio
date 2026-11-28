@@ -90,6 +90,26 @@ export type AgentContext = {
   /** Outside companies in the stay's city the agent may dispatch a job to. */
   partners: { id: string; name: string; description: string }[]
   /**
+   * What the Playbook's brain knows that matters here: the brief for the
+   * guest's unit (with what it inherits from its building, property and city)
+   * on the topic the guest writes about. Door and key box codes and wifi
+   * passwords are hidden. Internal: guests hear only what they need.
+   */
+  knowledge?: {
+    /** The unit and the layers above it. */
+    about: string
+    /** What the guest's message is about, when the Playbook has a topic for it. */
+    topic: string | null
+    /** Entries that disagree, are out of date, do not work or keep coming back: do not rely on them as they are. */
+    checkFirst: { what: string; why: string }[]
+    /** What an email to the ops mailbox announced for this place, newest first. */
+    announcements: { id: string; title: string; text: string; receivedAt: string | null; takesEffect: string | null; about: string }[]
+    /** Equipment, place facts, knowledge entries and past jobs, the most specific first. */
+    facts: { id: string; kind: string; title: string; text: string; date: string | null; from: string; status: string | null; needsChecking: boolean }[]
+    /** Who acts here: the team for the topic, who is on call, outside companies, the owner, the building management. */
+    whoActs: { name: string; role: string; about: string }[]
+  }
+  /**
    * The Playbook's live workflows that could apply, offered when a guest
    * writes about a case that never followed one. When one applies, the agent
    * calls followWorkflow with its id and the workflow's steps do the rest.

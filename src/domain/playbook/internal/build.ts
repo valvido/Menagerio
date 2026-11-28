@@ -218,7 +218,7 @@ export function buildBrain(sources: BrainSources): Brain {
     const revision = obj(doc.latestRevision)
     const body = plain(str(revision.bodyMarkdown))
     const tags = arr(revision.tags).map(str).join(' ')
-    add({ id: row.resource_id, class: 'note', label: row.title, text: body, at: str(revision.createdAt) || null, source: { table: 'knowledge', id: row.resource_id }, status: row.status, topics: topicsIn(`${row.title} ${tags}`, body) })
+    add({ id: row.resource_id, class: 'note', label: row.title, text: body, at: str(revision.createdAt) || null, source: { table: 'knowledge', id: row.resource_id }, status: row.status, topics: topicsIn(`${row.title} ${tags}`, body), ...(row.status !== 'published' || !row.ai_eligible ? { staffOnly: true as const } : {}) })
     const places = arr(doc.links)
       .map(obj)
       .filter((l) => l.linkMode !== 'exclude')
