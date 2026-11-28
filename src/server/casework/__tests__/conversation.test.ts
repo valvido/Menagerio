@@ -4,7 +4,7 @@ import { scriptedModel } from '../../agent/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { createCasework, type Casework } from '../index.ts'
-import { admin, ANNA, AYLIN, CAMILLE, event, LENA, PAST_GUEST, query, said, openDrafts } from './fixtures.ts'
+import { admin, guestExperience, ANNA, AYLIN, CAMILLE, event, LENA, PAST_GUEST, query, said, openDrafts } from './fixtures.ts'
 
 // The conversation between guest, agent and Guest Communication, through
 // casework.handle against the local database. Each test rolls back.
@@ -242,6 +242,22 @@ describe('Guest Communication takes over', () => {
       const caseId = await annaOpens(casework)
       await casework.handle(event(admin(), { type: 'staff.resolved', caseId, reason: 'Guest left' }))
       expect((await casework.handle(event(admin(), { type: 'staff.tookOver', caseId }))).refused?.code).toBe('conflict')
+    }),
+  )
+  it(
+    'only Guest Communication talks to the guest: Guest Experience cannot take over, reply or send a draft',
+    scenario(async (casework, pg) => {
+      const caseId = await annaOpens(casework)
+      await needsYou(pg, caseId)
+      for (const body of [
+        { type: 'staff.tookOver', caseId },
+        { type: 'staff.said', caseId, text: 'Hello from Guest Experience' },
+        { type: 'staff.handedBack', caseId },
+      ]) {
+        const e = event(guestExperience(), body)
+        expect(await casework.handle(e)).toEqual({ ...empty(e.id), refused: { code: 'not_allowed', reason: expect.any(String) } })
+      }
+      expect((await caseRow(pg, caseId)).taken_over_by_id).toBeNull()
     }),
   )
 })

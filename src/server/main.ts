@@ -9,9 +9,10 @@ try {
   // No .env file: use the real environment.
 }
 
-const { app, timers } = createApp()
-// Timers tick on an interval here; TIMERS=off turns them off (e2e drives time itself).
-if (process.env.TIMERS !== 'off') timers.start()
+const { app, startBackground } = createApp()
+// The SMS dispatcher, the insights sync and the timers run on intervals here;
+// TIMERS=off turns the timers off (e2e drives time itself).
+startBackground()
 
 const port = Number(process.env.PORT ?? 8787)
 

@@ -1,26 +1,25 @@
 import { timingSafeEqual } from 'node:crypto'
 import { Hono } from 'hono'
-import type { Timers } from '../timers/index.ts'
 
 /**
  * For a scheduler, where no process keeps running between requests (a Vercel
- * Function). Vercel Cron Jobs send the project's CRON_SECRET this way; any
- * other cron can send the same header.
+ * Function). Supabase pg_cron (see the scheduled_tick migration), Vercel Cron
+ * Jobs or any other cron sends the CRON_SECRET this way.
  *
  * GET /timers/tick
  *   Authorization: Bearer <CRON_SECRET>
- * 200 { ticked: n }: every timer that ran out by now was sent into casework.
+ * 200 { ticked, dispatch, shipped }: one pass of the background work (timers
+ *     that ran out sent into casework, due SMS sent, timeline shipped to insights).
  * 401 { error: 'unauthorized' }: no header, or the wrong secret.
  *
  * Mounted only when CRON_SECRET is set (see app.ts).
  */
-export function timerRoutes(deps: { timers: Pick<Timers, 'tick'>; secret: string }) {
+export function timerRoutes(deps: { tick: () => Promise<object>; secret: string }) {
   const app = new Hono()
 
   app.get('/timers/tick', async (c) => {
     if (!sentSecret(c.req.header('authorization'), deps.secret)) return c.json({ error: 'unauthorized' }, 401)
-    const outcomes = await deps.timers.tick()
-    return c.json({ ticked: outcomes.length })
+    return c.json(await deps.tick())
   })
 
   return app

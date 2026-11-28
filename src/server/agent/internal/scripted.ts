@@ -14,6 +14,11 @@ const CHILD = /\b(child|son|daughter|baby|kid|toddler|kind|sohn|tochter)\b/i
 const DOOR = /\b(door|lock|keypad|code|locked out|can't get in|cannot get in|key box|tür|schloss)\b/i
 const KEY_BOX = /\b(key ?box|the box|backup key|schlüssel)/i
 const WIFI = /\b(wifi|wi-fi|wlan|internet|router)\b/i
+/** Local questions Arbio's data does not answer: the agent looks them up (webLookup, package 9), with a query that holds no personal data. */
+const LOCAL_INFO: [RegExp, string][] = [
+  [/\b(pharmac\w*|apotheke|chemist|medicine)\b/i, 'pharmacy open now nearby'],
+  [/\b(supermarket|supermarkt|grocer\w*|opening hours|shops? open)\b/i, 'supermarket opening hours today'],
+]
 const NO_RULE = /\b(dog|pet|cat|travel cot|baby cot|crib|high chair|parking|garage|bike)\b/i
 
 const firstName = (context: AgentContext) => context.stay?.guestName.split(/\s+/)[0] ?? ''
@@ -150,6 +155,14 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
       ...(ruleId(context, /wifi/i) ? [call('followRule', { ruleId: ruleId(context, /wifi/i) })] : []),
       call('openJob', { kind: 'repair', title: `Wifi in ${context.stay?.unitName}`, scope: 'unit', team: 'property_management', urgency: 'medium', guestLine: 'We asked our local team to look at the wifi.' }),
       reply('I am sorry about the wifi. Please unplug the router for 30 seconds, wait until the lights are steady and connect again. If it still does not work, our local team will look at it, usually the next working day.'),
+    ]
+  }
+  const local = LOCAL_INFO.find(([pattern]) => pattern.test(text))
+  if (local) {
+    return [
+      ...(context.case ? [] : [call('openCase', { title: `Guest asks: ${local[1]}`, guestTitle: 'Your question', urgency: 'low' })]),
+      reply(`Let me look that up for you, ${name}.`),
+      call('webLookup', { query: local[1] }),
     ]
   }
   if (NO_RULE.test(text)) {

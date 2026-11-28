@@ -1,7 +1,7 @@
 import { actorKey, type CaseEvent, type CaseOutcome } from '../../../domain/events/index.ts'
 import type { AgentModel } from '../../agent/index.ts'
 import type { Pg } from '../../postgres/index.ts'
-import { apply, prepare, wakeAgent, type AgentDecision, type AgentWake } from './agent.ts'
+import { apply, fetchFor, prepare, wakeAgent, type AgentDecision, type AgentWake } from './agent.ts'
 import type { Ctx } from './context.ts'
 import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver } from './conversation.ts'
 import { jobChanged, jobOpened, type OnJobUpdate } from './jobs.ts'
@@ -117,7 +117,9 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
   for (const wake of pending) {
     const prepared = await pg.transaction((tx) => prepare(tx, wake, new Date(event.at)))
     if (!prepared) continue
-    decisions.push({ wake, calls: await agent.model.decide(prepared.context, agent.tools), partnerIds: prepared.partnerIds })
+    const calls = await agent.model.decide(prepared.context, agent.tools)
+    // Tools that reach outside (a web search) do so here, still with nothing locked.
+    decisions.push({ wake, calls, partnerIds: prepared.partnerIds, fetched: await fetchFor(agent.tools, calls, prepared.context) })
   }
 
   return pg.transaction(async (tx) => {

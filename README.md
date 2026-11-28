@@ -1,4 +1,4 @@
-# Menagerio
+# Menagerio :)
 
 Guest problems handled end to end: a bot that solves them, a copilot for the person who takes over, and tickets that keep themselves up to date.
 
@@ -175,7 +175,7 @@ One Vercel project serves both halves:
 | Server | `api/index.ts` runs the same Hono app as `npm run dev`, as one Vercel Function, in Dublin (`dub1`) next to the online Supabase |
 | Routing | `vercel.json`: `/api/*` goes to the function, every other path to the web app |
 
-`src/server/app.ts` builds the app and its timers; `src/server/main.ts` reads `.env`, starts the timers and serves it locally; on Vercel the variables come from the project settings and a scheduler ticks the timers (see Limits).
+`src/server/app.ts` builds the app and its timers; `src/server/main.ts` reads `.env`, starts the timers and serves it locally; on Vercel the variables come from the project settings and Supabase's `pg_cron` calls the background pass (see Background work).
 
 ### Before the first deploy
 
@@ -190,7 +190,7 @@ One Vercel project serves both halves:
 | `DATABASE_URL` | the online project's **transaction pooler** connection string (port 6543, `pooler.supabase.com`); casework detects it and turns off prepared statements | Production, Preview |
 | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GRADIUM_API_KEY`, `TAVILY_API_KEY`, `CLICKHOUSE_*`, `VONAGE_*` | the partner keys | Production (and Preview if previews should use them) |
 | `CLOCK_FIXED_AT` | optional, e.g. `2026-11-28T10:00:00+01:00` on demo day so the snapshot's reservations stay current | Production |
-| `CRON_SECRET` | a long random string (`openssl rand -hex 32`); turns on `GET /api/timers/tick` for the scheduler, see Limits | Production |
+| `CRON_SECRET` | a long random string (`openssl rand -hex 32`); turns on `GET /api/timers/tick` for the scheduler, see Background work | Production |
 
 `PORT`, `TIMERS` and `WORLD` are not needed: leave `WORLD` off on Vercel, its clock lives in one instance only. A change to a `VITE_` variable needs a new deploy.
 
@@ -200,17 +200,18 @@ Every pushed branch gets a Preview URL. Before promoting to production, check th
 
 `npx vercel build` builds the same output locally, after `vercel link` to the project. Its log shows a few `TS2339` errors: Vercel's own type check runs without strict null checks. They don't stop the build; `npm run typecheck` is the check that counts.
 
-### Limits
+### Background work: scheduled by Supabase
 
-A Vercel Function runs per request: nothing keeps running between requests, so the timers (jobs past their due time, urgent jobs nobody took, guests waiting too long) don't tick on their own as they do locally. With `CRON_SECRET` set, `GET /api/timers/tick` sends every timer that ran out, once, when called with `Authorization: Bearer <CRON_SECRET>`. Something has to call it every minute or few:
+A Vercel Function runs per request: nothing keeps running between requests, so the loops `npm run dev` runs on intervals (timers for jobs past their due time, urgent jobs nobody took and guests waiting too long; the SMS dispatcher; the insights sync to ClickHouse) don't run on their own. With `CRON_SECRET` set, `GET /api/timers/tick` runs one pass of all three when called with `Authorization: Bearer <CRON_SECRET>`.
 
-- **Vercel Pro:** add to `vercel.json`, and Vercel sends the header itself:
-  ```json
-  "crons": [{ "path": "/api/timers/tick", "schedule": "* * * * *" }]
-  ```
-- **Vercel Hobby:** cron jobs there run at most once a day, and a more frequent schedule fails the deploy, so `vercel.json` has none. Use any outside scheduler that can send the header instead, for example a GitHub Actions workflow on a schedule or cron-job.org.
+The online Supabase calls it every 30 seconds: the `scheduled_tick` migration sets up a `pg_cron` job that calls it through `pg_net`. Where to call and the secret live in Vault, not in the repo; until both are set the job does nothing (so it is quiet locally). Turn it on once, in the online project's SQL editor:
 
-Without either, everything else works; only the timer-driven follow-ups wait.
+```sql
+select vault.create_secret('https://<deployment>/api/timers/tick', 'tick_url');
+select vault.create_secret('<the CRON_SECRET from Vercel>', 'cron_secret');
+```
+
+Check it: `select * from cron.job_run_details order by start_time desc limit 5;` for the runs and `select status_code, content from net._http_response order by created desc limit 5;` for the answers (`200`; `401` means the secret differs from Vercel's).
 
 ## Working day to day
 

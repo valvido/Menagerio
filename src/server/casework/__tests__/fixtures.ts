@@ -13,10 +13,14 @@ export const GUEST_COMM = '6213096e4461829f8814e3d4'
 export const JONAS = '8f743b3dd2a2a18bd68c8663'
 export const SOPHIE = 'ee1603d1d91df0af67ac0065'
 export const PM_BERLIN = '9b16942684b928b98f33f5f4'
+export const PRIYA = '326e4d325e96b1ed479694dd' // Guest Experience
+export const GUEST_EXPERIENCE = 'b3ec11eccd4788afec67f392'
 export const KOWALCZYK = 'b70fe5232d0d2703da973a5d'
 
 export const guest = (reservationId: string): Actor => ({ kind: 'guest', reservationId })
 export const admin = (personId = AYLIN): Actor => ({ kind: 'colleague', personId, teamId: GUEST_COMM, role: 'admin' })
+/** A Guest Experience colleague: an admin who does not talk to guests. */
+export const guestExperience = (personId = PRIYA): Actor => ({ kind: 'colleague', personId, teamId: GUEST_EXPERIENCE, role: 'admin' })
 export const management = (personId = JONAS): Actor => ({ kind: 'colleague', personId, teamId: PM_BERLIN, role: 'management' })
 
 let n = 0

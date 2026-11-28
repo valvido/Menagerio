@@ -1,24 +1,21 @@
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { CaseOutcome } from '../../../domain/events/index.ts'
 import { timerRoutes } from '../timers.ts'
 
 const SECRET = 'a-long-random-cron-secret'
 
-// A stand-in for the timers: each tick reports two outcomes and is recorded,
-// so a refused request can be seen to have ticked nothing.
+// A stand-in for the background pass: each tick is recorded, so a refused
+// request can be seen to have ticked nothing.
 let ticks: number
 let app: Hono
 
 beforeEach(() => {
   ticks = 0
-  const timers = {
-    tick: async () => {
-      ticks += 1
-      return [{}, {}] as CaseOutcome[]
-    },
+  const pass = async () => {
+    ticks += 1
+    return { ticked: 2 }
   }
-  app = new Hono().route('/', timerRoutes({ timers, secret: SECRET }))
+  app = new Hono().route('/', timerRoutes({ tick: pass, secret: SECRET }))
 })
 
 const tick = (authorization?: string) =>

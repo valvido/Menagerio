@@ -3,7 +3,7 @@
 // Package 8 adds its door tools (unlock, backup key) through createCasework({ tools }).
 import { z } from 'zod'
 import { decisionOptionsSchema, type JobDraft } from '../../../domain/events/index.ts'
-import type { Trigger } from '../../agent/index.ts'
+import type { AgentContext, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { AGENT, type Ctx } from './context.ts'
 import { createJob, linkJob, refreshCase } from './jobs.ts'
@@ -34,8 +34,18 @@ export type Tool<A = never> = {
   parameters: z.ZodType<A>
   /** While a colleague holds the conversation: run the call, or only suggest it on the timeline. */
   whileColleagueHolds: 'run' | 'suggest'
-  run(ctx: ToolCtx, args: A): Promise<void>
+  /**
+   * Optional work outside casework's transactions (e.g. a web search): runs
+   * after the model decided and before the calls are applied, with nothing
+   * locked, for the tool's first call in a decision only. What it answers, or
+   * the error it threw, reaches `run` as `fetched`; later calls get none.
+   */
+  fetch?(args: A, context: AgentContext): Promise<unknown>
+  run(ctx: ToolCtx, args: A, fetched?: Fetched): Promise<void>
 }
+
+/** What a tool's fetch answered before the apply transaction. */
+export type Fetched = { ok: true; value: unknown } | { ok: false; error: string }
 
 /** A tool, with its argument type checked against its parameters. */
 export const tool = <A>(t: Tool<A>): Tool => t as unknown as Tool
@@ -73,7 +83,7 @@ export function shorten(value: string, max = 80): string {
 }
 
 /** Records on the timeline what the agent wanted to do but did not, and why. */
-export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_refused', summary: string, data: Record<string, unknown>) {
+export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_refused' | 'web_lookup', summary: string, data: Record<string, unknown>) {
   const caseId = ctx.session.kase?.id
   if (!caseId) return
   await insertEvent(ctx.tx, { caseId, kind, actor: AGENT, visibility: 'internal', summary, data }, ctx.stamp())
@@ -295,7 +305,10 @@ export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | '
   handToPerson.run(ctx, args as never)
 
 /** Opens a job as the agent, for the cases given, and answers its id. */
-export const openJobAsAgent = (ctx: ToolCtx, input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown> }) =>
+export const openJobAsAgent = (
+  ctx: ToolCtx,
+  input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown>; alertOnCall?: boolean },
+) =>
   createJob(ctx, { ...input, actor: AGENT })
 
 /** The agent's own tools. Door tools come from package 8. */

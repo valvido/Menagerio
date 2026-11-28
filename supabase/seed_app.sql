@@ -126,3 +126,18 @@ A threat of a bad review does not change the amount. A refund alone does not clo
   'The amount is above Guest Communication''s limits. The guest asks for a full refund or to cancel.',
   'active', 'written'
 );
+
+-- A rule the agent learned from past cases, waiting for Guest Communication to
+-- approve or reject it on the Playbook screen (design/screens/Admin-Playbook).
+insert into rules (category, title, applies_when, agent_does, tell_guest, hand_to_person, status, source) values
+(
+  'cleaning',
+  'Stay extended by hand: remove the old departure cleaning',
+  'A colleague extends a guest''s stay by hand, outside the channel, so the old departure date still has a cleaning planned.',
+  '1. Find the departure cleaning planned for the old check-out date.
+2. Move it to the new check-out date, or remove it when another cleaning already covers that day.
+3. Tell the cleaning partner the new date.',
+  'Nothing: the guest does not need to know about the cleaning plan.',
+  'The cleaning partner cannot do the new date.',
+  'waiting_for_approval', 'learned'
+);

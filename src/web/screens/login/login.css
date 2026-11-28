@@ -76,3 +76,17 @@
     max-width: none;
   }
 }
+
+/* Short screens (small phones with the browser bars showing): drop the copyright line and the subtitle
+   and shrink the heading, so the form still fits without scrolling. */
+@media (max-height: 640px) {
+  .login-main > :last-child {
+    display: none;
+  }
+  .login-sub {
+    display: none;
+  }
+  .login .login-heading {
+    font-size: clamp(30px, 6vh, 40px);
+  }
+}

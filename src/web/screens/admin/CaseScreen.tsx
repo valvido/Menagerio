@@ -1,0 +1,189 @@
+import { useMemo, useState } from 'react'
+import { useParams } from 'react-router'
+import { ApiError, send, type EventToSend } from '../../api'
+import { Avatar, Card, Display, Mono, Row, SegmentedToggle, Text } from '../../ui'
+import { CaseJobs } from './CaseJobs'
+import { CaseView } from './CaseView'
+import { useAdmin, useCaseThread, type AdminData } from './data'
+import { caseActions } from './logic/caseActions'
+import { casesForDesk, casesInProgress, needsYouQueue, type CaseRow } from './logic/cases'
+import { ago } from './logic/time'
+import { caseTimeline, openDraft } from './logic/timeline'
+
+type Queue = 'needs' | 'open'
+
+/** Cases (design/screens/Admin-Ticket): the queue on the left, the open case in the middle, its jobs on the right. */
+export function CaseScreen() {
+  const data = useAdmin()
+  const { id } = useParams()
+  const mine = casesForDesk(data.me.desk, data.me.teamId, data)
+  const needs = needsYouQueue(mine)
+  const open = [...needs, ...casesInProgress(mine)]
+  const [queue, setQueue] = useState<Queue>(data.me.desk === 'guest_experience' ? 'open' : 'needs')
+  const current = data.cases.find((c) => c.id === id)
+
+  return (
+    <div className="adm-case-screen">
+      <section aria-label="Queue" className="adm-queue">
+        <Display size={24} as="h2">
+          {queue === 'needs' ? 'Needs you' : 'Open cases'}
+        </Display>
+        <SegmentedToggle<Queue>
+          label="Which cases"
+          size="sm"
+          value={queue}
+          onChange={setQueue}
+          options={[
+            { value: 'needs', label: `Needs you ${needs.length}` },
+            { value: 'open', label: `All open ${open.length}` },
+          ]}
+        />
+        <QueueList cases={queue === 'needs' ? needs : open} current={id} data={data} />
+      </section>
+
+      {id === undefined ? (
+        <div className="adm-conversation adm-empty">
+          <Text tone="sec">Pick a case from the queue.</Text>
+        </div>
+      ) : current ? (
+        <OpenCase key={current.id} c={current} data={data} />
+      ) : (
+        <div className="adm-conversation adm-empty">
+          <Text tone="sec">{data.loading ? 'Loading the case…' : `There is no case ${id}.`}</Text>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function QueueList({ cases, current, data }: { cases: CaseRow[]; current: string | undefined; data: AdminData }) {
+  if (cases.length === 0) return <Text tone="sec">Nothing here.</Text>
+  return (
+    <nav aria-label="Cases in the queue" className="adm-stack-4">
+      {cases.map((c) => {
+        const stay = c.reservation_resource_id ? data.stays.get(c.reservation_resource_id) : undefined
+        const guest = stay?.guestName ?? 'Unverified contact'
+        return (
+          <Row key={c.id} to={`/admin/cases/${c.id}`} className="adm-queue-row" aria-current={c.id === current ? 'page' : undefined}>
+            <Avatar name={guest} size="sm" />
+            <span className="adm-stack-2" style={{ flex: 1, minWidth: 0 }}>
+              <span className="adm-between">
+                <Text size="sm" style={{ fontWeight: 500 }}>
+                  {guest}
+                </Text>
+                <Text size="xs" tone="muted">
+                  {ago(c.updated_at, data.now)}
+                </Text>
+              </span>
+              <Text size="xs" tone="muted">
+                {c.id}
+                {stay ? ` · ${stay.unitName}` : ''}
+              </Text>
+              <Text size="sm" className="adm-ellipsis">
+                {c.title}
+              </Text>
+            </span>
+          </Row>
+        )
+      })}
+    </nav>
+  )
+}
+
+const ERRORS: Record<ApiError['reason'], string> = {
+  forbidden: 'That is not possible on this case any more. Someone else may have taken it over.',
+  signed_out: 'Your session has ended. Sign in again.',
+  unavailable: 'The server could not be reached. Try again.',
+  invalid: 'That did not go through.',
+}
+
+function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
+  const thread = useCaseThread(c)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const actions = caseActions(c, data.me)
+  const timeline = useMemo(() => caseTimeline(thread.messages, thread.events), [thread.messages, thread.events])
+  const draft = openDraft(thread.messages.filter((m) => m.case_id === c.id))
+  const stay = c.reservation_resource_id ? data.stays.get(c.reservation_resource_id) : undefined
+  const jobIds = new Set(data.caseJobs.filter((l) => l.case_id === c.id).map((l) => l.job_id))
+  const jobs = data.jobs.filter((j) => jobIds.has(j.id))
+  const guestLine = [...thread.events].reverse().find((e) => e.visibility === 'guest')?.guest_line
+
+  /** Sends one event; true when casework did it, false when it refused or the send failed. */
+  async function run(event: EventToSend): Promise<boolean> {
+    setBusy(true)
+    setError(null)
+    try {
+      const outcome = await send(event)
+      // Casework turned it down (e.g. someone else just changed the case): nothing changed.
+      const refused = (outcome as { refused?: { reason: string } }).refused
+      if (refused) setError(refused.reason)
+      return !refused
+    } catch (e) {
+      setError(e instanceof ApiError ? ERRORS[e.reason] : 'Something went wrong. Try again.')
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <CaseView
+        c={c}
+        stay={stay}
+        holderName={c.taken_over_by_id ? data.people.get(c.taken_over_by_id)?.name ?? null : null}
+        myName={data.me.name}
+        actions={actions}
+        timeline={timeline}
+        draft={draft}
+        busy={busy}
+        error={error}
+        onTakeOver={() => void run({ type: 'staff.tookOver', caseId: c.id })}
+        onHandBack={() => void run({ type: 'staff.handedBack', caseId: c.id })}
+        onSendDraft={(draftId, edited) => void run({ type: 'draft.sent', caseId: c.id, draftId, ...(edited ? { edited } : {}) })}
+        onDismissDraft={(draftId) => void run({ type: 'draft.dismissed', caseId: c.id, draftId })}
+        onReply={(text) => void run({ type: 'staff.said', caseId: c.id, text })}
+      />
+      <aside aria-label="Case details" className="adm-case-side">
+        {stay && (
+          <Card className="adm-stack-8" style={{ padding: 16 }}>
+            <div className="adm-between">
+              <Mono size="sm" className="muted">
+                Reservation
+              </Mono>
+              <Mono size="sm">{stay.bookingCode}</Mono>
+            </div>
+            <Display size={20} as="span">
+              {stay.unitName}
+            </Display>
+            <Text size="sm" tone="sec">
+              {stay.guestName} · {stay.arrival} to {stay.departure} · {stay.channel}
+            </Text>
+          </Card>
+        )}
+        <CaseJobs
+          jobs={jobs}
+          people={data.people}
+          teams={data.teams}
+          stay={stay}
+          now={data.now}
+          canOpenJob={actions.openJob}
+          busy={busy}
+          onOpenJob={(job) => run({ type: 'job.opened', caseIds: [c.id], job })}
+        />
+        {guestLine && (
+          <div className="adm-stack-8">
+            <Mono size="sm" className="muted">
+              Guest sees
+            </Mono>
+            <Card style={{ padding: '12px 14px', borderRadius: 16 }}>
+              <Text size="sm">“{guestLine}”</Text>
+            </Card>
+          </div>
+        )}
+      </aside>
+    </>
+  )
+}

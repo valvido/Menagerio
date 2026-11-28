@@ -70,7 +70,7 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
 
   const jobs = useLive('jobs', { order: { column: 'due_at' }, enabled })
   const members = useLive('job_members', { key: (m) => `${m.job_id}:${m.person_id}`, enabled })
-  // case_jobs is not in the Realtime publication: load the links again whenever a job or a case changes
+  // Load the links again whenever a job or a case changes (also correct now that case_jobs is published)
   // (opening a job for a case writes both), so a job's cases appear while the app is open.
   const caseJobs = useLiveQuery('case-jobs', loadCaseJobs, [{ table: 'jobs' }, { table: 'cases' }], enabled)
   const cases = useLive('cases', { enabled })
