@@ -8,6 +8,19 @@ import { appears, waitUntil, type Actor, type Stage } from './stage.ts'
 
 type Situation = DemoScenario
 
+/** The heating repair and request, however the agent named them. */
+const HEATING = /heating|boiler|Loft 31/i
+
+/** A job whose title matches, on the colleague's own list or else on the team board. */
+async function findJob(staff: Actor, title: RegExp) {
+  for (const path of ['/management', '/management/team']) {
+    await staff.goto(path)
+    const job = staff.page.getByRole('link', { name: /^Open J-\d+:/ }).and(staff.page.getByRole('link', { name: title }))
+    if (await appears(job, 10_000)) return job.first()
+  }
+  return null
+}
+
 /** Marek, on the Demo page, plays the situation's events up to `hhmm` on Saturday. */
 async function playUntil(marek: Actor, situation: Situation, hhmm: string) {
   const page = marek.page
@@ -27,18 +40,6 @@ async function playUntil(marek: Actor, situation: Situation, hhmm: string) {
   await marek.pause(1200)
 }
 
-/** Marek plays the next event of the situation. False when none is left. */
-async function playNext(marek: Actor, situation: Situation) {
-  const page = marek.page
-  if (!page.url().endsWith('/admin/demo')) await marek.goto('/admin/demo')
-  await marek.click(page.getByRole('group', { name: 'Situation' }).getByRole('button', { name: situation === 'S01' ? 'S01 Heating' : 'S02 Late arrival' }))
-  const next = page.getByRole('button', { name: 'Play next event' })
-  if (!(await next.isEnabled())) return false
-  await marek.click(next)
-  await waitUntil('playing the next event', () => page.getByRole('button', { name: 'Reset to Saturday 10:00' }).isEnabled(), 180_000)
-  return true
-}
-
 /** The guest writes in the chat and waits for the agent's answer. */
 async function guestWrites(guest: Actor, text: string) {
   const page = guest.page
@@ -48,7 +49,8 @@ async function guestWrites(guest: Actor, text: string) {
   const before = await answers.count()
   await guest.type(page.getByLabel('Message'), text)
   await guest.click(page.getByRole('button', { name: 'Send' }))
-  await waitUntil('the agent’s answer', async () => (await answers.count()) > before, 120_000)
+  // The agent may stay quiet (a person owns the conversation): go on after a while.
+  await waitUntil('the agent’s answer', async () => (await answers.count()) > before, 90_000).catch(() => {})
   await guest.pause(2500)
 }
 
@@ -124,35 +126,43 @@ async function s01(stage: Stage) {
   await playUntil(marek, 'S01', '10:20')
 
   const anna = await stage.person('anna')
-  await anna.step('Anna checks her heating request: the agent is booking a technician, urgent because of her 2-year-old')
-  await openRequest(anna, /Heating|heating/)
+  await anna.step('Anna opens her heating request: what the agent has done so far, urgent because of her 2-year-old')
+  await openRequest(anna, HEATING)
 
   const jonas = await stage.person('jonas')
   await jonas.step('Jonas, Property Management, has a decision waiting: when the technician comes')
   await jonas.goto('/management/decisions')
   const waiting = jonas.page.getByRole('navigation', { name: 'Waiting for you' }).getByRole('link')
   // With the real agent the job may open without times: the technician calls back with them at 11:40.
-  for (let tries = 0; !(await appears(waiting, 15_000)) && tries < 4; tries++) {
-    await marek.step('No times offered yet: Marek plays on until the technician calls back')
-    if (!(await playNext(marek, 'S01'))) break
+  // With the real agent the job may open without times: the technician calls back with them at 11:40.
+  if (!(await appears(waiting, 15_000))) {
+    await marek.step('No times offered yet: Marek plays on to 11:40, when the technician calls back')
+    await playUntil(marek, 'S01', '11:40')
     await jonas.goto('/management/decisions')
   }
-  const heating = waiting.filter({ hasText: /Heating|heating/ })
-  await jonas.click((await heating.count()) ? heating.first() : waiting.first())
-  const today = jonas.page.getByRole('article', { name: 'Today 16:00, weekend surcharge' })
-  const choice = (await appears(today, 5_000)) ? today : jonas.page.getByRole('article').filter({ has: jonas.page.getByRole('button', { name: 'Choose' }) }).first()
-  await jonas.step('He chooses today 16:00, with the weekend surcharge')
-  await jonas.click(choice.getByRole('button', { name: 'Choose' }))
-  await jonas.pause(1500)
-
-  await anna.step('Anna is told when the technician comes')
-  await openRequest(anna, /Heating|heating/)
+  if (await appears(waiting, 20_000)) {
+    const heating = waiting.filter({ hasText: HEATING })
+    await jonas.click((await heating.count()) ? heating.first() : waiting.first())
+    const today = jonas.page.getByRole('article', { name: 'Today 16:00, weekend surcharge' })
+    const offered = jonas.page.getByRole('article').filter({ has: jonas.page.getByRole('button', { name: 'Choose' }) })
+    const choice = (await appears(today, 5_000)) ? today : offered.first()
+    if (await appears(choice, 10_000)) {
+      await jonas.step('He chooses the earliest time, today 16:00 with the weekend surcharge')
+      await jonas.click(choice.getByRole('button', { name: 'Choose' }))
+      await jonas.pause(1500)
+      await anna.step('Anna is told when the technician comes')
+      await openRequest(anna, HEATING)
+    }
+  } else {
+    await jonas.step('The agent booked the repair without times to choose: nothing waits for Jonas')
+    await jonas.pause(2500)
+  }
 
   const camille = await stage.person('camille')
   await camille.step('Camille, in the same building, has no heating either')
   await guestWrites(camille, 'Hello, we have no heating either since this morning.')
-  await camille.step('The agent links her to one building check for both flats')
-  await openRequest(camille, /Heating|heating/)
+  await camille.step('She opens her request: the agent knows two flats in one building have no heating')
+  await openRequest(camille, HEATING)
 
   const sophie = await stage.person('sophie')
   await sophie.step('Sophie, on call, finds the building check on the team board')
@@ -180,14 +190,18 @@ async function s01(stage: Stage) {
 
   await jonas.step('16:40 the technician fixed the boiler: Jonas writes the report and checks the work')
   await jonas.goto('/management')
-  const repair = jonas.page.getByRole('link', { name: /Open J-\d+: .*(Heating|heating)/ })
-  await waitUntil('the heating repair on Jonas’s list', async () => (await repair.count()) > 0, 30_000)
-  await jonas.click(repair.first())
-  await writeReport(jonas, 'Haustechnik Kowalczyk replaced the ignition electrode.')
-  const confirm = jonas.page.getByLabel('Check the repair').getByRole('button', { name: 'Checked: the work is done' })
-  if (await appears(confirm, 15_000)) {
-    await jonas.click(confirm)
-    await jonas.pause(1500)
+  const repair = await findJob(jonas, HEATING)
+  if (repair) {
+    await jonas.click(repair)
+    await workTheJob(jonas, 'Haustechnik Kowalczyk replaced the ignition electrode.')
+    const confirm = jonas.page.getByLabel('Check the repair').getByRole('button', { name: 'Checked: the work is done' })
+    if (await appears(confirm, 15_000)) {
+      await jonas.click(confirm)
+      await jonas.pause(1500)
+    }
+  } else {
+    await jonas.step('No heating repair on Property Management’s lists this time')
+    await jonas.pause(2000)
   }
 
   await anna.step('Anna is asked whether it is warm again, and says yes')
@@ -195,7 +209,7 @@ async function s01(stage: Stage) {
   await anna.pause(2000)
   await guestWrites(anna, 'Yes, it is warm again, thank you!')
   await anna.step('Her request is resolved')
-  await openRequest(anna, /Heating|heating/)
+  await openRequest(anna, HEATING)
 }
 
 /** S02: the late arrival and the dying lock (demo guide, section 4). */
@@ -217,7 +231,7 @@ async function s02(stage: Stage) {
   await daniel.step('23:47 Daniel stands at the apartment door, and it won’t open')
   await daniel.click(daniel.page.getByRole('link', { name: /Something wrong\?/ }))
   await guestWrites(daniel, 'The door of the apartment does not open. The keypad blinks red. I am standing in the staircase with my suitcase.')
-  await daniel.step('The agent tried a remote unlock, found the lock dead, and sent him the key box code in the bike room')
+  await daniel.step('The agent tries a remote unlock; when the lock is dead it sends him the key box code in the bike room')
   await daniel.pause(3500)
 
   await sophie.step('Property Management has a new job: bring the backup key back')
@@ -227,9 +241,10 @@ async function s02(stage: Stage) {
 
   await marek.step('Marek, on the night phone, sees Daniel’s case with both jobs')
   await marek.goto('/admin/cases')
-  const daniels = marek.page.getByRole('link', { name: /^Open C-\d+:/ }).filter({ hasText: /Daniel|door|Door|lock|Lock/ })
-  const anyCase = marek.page.getByRole('link', { name: /^Open C-\d+:/ })
-  if (await appears(anyCase, 30_000)) await marek.click((await daniels.count()) ? daniels.first() : anyCase.first())
+  const queue = marek.page.getByRole('navigation', { name: 'Cases in the queue' }).getByRole('link')
+  const daniels = queue.filter({ hasText: /Daniel|Okafor|Studio 11/ })
+  if (await appears(queue, 30_000)) await marek.click((await daniels.count()) ? daniels.first() : queue.first())
+  await marek.page.getByRole('complementary', { name: 'Case details' }).waitFor({ timeout: 15_000 }).catch(() => {})
   await marek.pause(4000)
 }
 
