@@ -15,6 +15,9 @@ type Props = {
   voice: Voice
 }
 
+/** At most `lines` lines, then an ellipsis. */
+const clamp = (lines: number) => ({ display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical' as const, overflow: 'hidden' })
+
 const PERSON = 'I’d like to talk to a person, please.'
 
 const ORB_LABEL: Record<OrbLook, string> = {
@@ -192,25 +195,28 @@ export function VoiceScreen({ messages, events, outbox, pending, voice }: Props)
         </div>
       }
     >
-      <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 16, flex: 1 }}>
-        <div style={{ display: 'grid', placeItems: 'center', padding: '12px 0' }}>
-          <Orb state={orb} size={180} label={ORB_LABEL[orb]} />
+      {/* The orb and the latest words stay in view; the conversation scrolls beneath them. */}
+      <div style={{ padding: '8px 16px 0', display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0 }}>
+        <div style={{ display: 'grid', placeItems: 'center', padding: '8px 0', flex: 'none' }}>
+          <Orb state={orb} size={150} label={ORB_LABEL[orb]} />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'center', padding: '0 8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, textAlign: 'center', padding: '0 8px', flex: 'none' }}>
           {small && (
-            <Text size="sm" tone="muted" as="p" style={{ margin: 0 }}>
+            <Text size="sm" tone="muted" as="p" style={{ margin: 0, ...clamp(2) }}>
               {small}
             </Text>
           )}
-          <Display size={24} as="p" style={{ lineHeight: 1.25, margin: 0 }}>
+          <Display size={20} as="p" style={{ lineHeight: 1.3, margin: 0, ...clamp(4) }}>
             {big}
           </Display>
         </div>
         <span className="ui-vh" role="status">
           {orb === 'idle' ? '' : ORB_LABEL[orb]}
         </span>
-        <CallLog items={items} call={call} onRetry={outbox.retry} />
-        <div ref={endRef} />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', borderTop: '1px solid var(--divider)', paddingTop: 12 }}>
+          <CallLog items={items} call={call} onRetry={outbox.retry} />
+          <div ref={endRef} />
+        </div>
       </div>
     </PhoneLayout>
   )
