@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { cx } from './internal/cx'
 
 export interface SegmentOption<T extends string> {
@@ -27,6 +27,24 @@ export function SegmentedToggle<T extends string>({ label, options, value, onCha
   const chosen = options.findIndex((o) => o.value === value)
   // With no option chosen yet, the first one is still reachable by Tab.
   const tabStop = Math.max(0, chosen)
+  const groupRef = useRef<HTMLDivElement>(null)
+  // Where the chosen option sits. Options size to their labels on narrow screens, so measure rather than assume equal widths.
+  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = refs.current[chosen]
+      const group = groupRef.current
+      if (!el || !group) return setThumb(null)
+      const box = el.getBoundingClientRect()
+      setThumb({ left: box.left - group.getBoundingClientRect().left, width: box.width })
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined' || !groupRef.current) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(groupRef.current)
+    return () => observer.disconnect()
+  }, [chosen, options.length])
 
   function choose(index: number) {
     refs.current[index]?.focus()
@@ -45,7 +63,21 @@ export function SegmentedToggle<T extends string>({ label, options, value, onCha
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={cx('seg', size === 'sm' && 'seg-sm', className)} onKeyDown={onKeyDown}>
+    <div
+      ref={groupRef}
+      role="radiogroup"
+      aria-label={label}
+      className={cx('seg', 'ui-seg', size === 'sm' && 'seg-sm', className)}
+      onKeyDown={onKeyDown}
+    >
+      {/* The chosen look, drawn once and slid to the chosen option. */}
+      {thumb && (
+        <span
+          className="ui-seg-thumb"
+          aria-hidden="true"
+          style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` } as CSSProperties}
+        />
+      )}
       {options.map((o, i) => {
         const on = i === chosen
         return (
@@ -58,7 +90,6 @@ export function SegmentedToggle<T extends string>({ label, options, value, onCha
             role="radio"
             aria-checked={on}
             tabIndex={i === tabStop ? 0 : -1}
-            className={on ? 'on' : undefined}
             onClick={() => choose(i)}
           >
             {o.label}
