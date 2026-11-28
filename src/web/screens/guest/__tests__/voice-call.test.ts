@@ -43,14 +43,22 @@ describe('a voice turn', () => {
     expect({ heard, sent: sent.heard, mode: sent.mode, mic: wantsMic(sent) }).toEqual({ heard: 'The heating', sent: '', mode: 'ready', mic: false })
   })
 
-  it('thinks while the turn is on its way, then speaks the reply when it arrives', () => {
+  it('thinks while the turn is on its way, and until the reply can be heard, then speaks it', () => {
     const sent = play([{ type: 'turn' }], listening)
     const answered = play([{ type: 'messages', rows: [EARLIER, QUESTION, REPLY], loading: false }], sent)
-    expect({ thinking: orbFor(sent, true), answered: orbFor(answered, false), speaking: answered.speaking }).toEqual({
+    const heard = play([{ type: 'audible' }], answered)
+    expect({ thinking: orbFor(sent, true), answered: orbFor(answered, false), heard: orbFor(heard, false), speaking: heard.speaking }).toEqual({
       thinking: 'think',
-      answered: 'speak',
+      answered: 'think',
+      heard: 'speak',
       speaking: { id: 'm2', text: 'Try the thermostat reset first.' },
     })
+  })
+
+  it('the next reply in the queue thinks again until its own sound starts', () => {
+    const first = play([{ type: 'messages', rows: [EARLIER, REPLY, COLLEAGUE], loading: false }, { type: 'audible' }], ready)
+    const second = play([{ type: 'spoken' }], first)
+    expect({ first: orbFor(first, false), second: orbFor(second, false), speaking: second.speaking?.id }).toEqual({ first: 'speak', second: 'think', speaking: 'm3' })
   })
 
   it('returns to ready (mic closed) once the reply was spoken', () => {
@@ -173,6 +181,10 @@ describe('Arbio speaks first', () => {
   it('greets once as the call opens, before any reply', () => {
     const s = play([{ type: 'greet', text: 'Hi Carlos' }, { type: 'greet', text: 'Hi Carlos' }, { type: 'messages', rows: [EARLIER], loading: false }, { type: 'messages', rows: [EARLIER, REPLY], loading: false }])
     expect({ speaking: s.speaking, queue: s.queue.map((r) => r.id) }).toEqual({ speaking: { id: GREETING_ID, text: 'Hi Carlos' }, queue: ['m2'] })
+  })
+
+  it('shows the greeting as spoken while its sound loads: Arbio is not thinking about a hello', () => {
+    expect(orbFor(play([{ type: 'greet', text: 'Hi Carlos' }]), false)).toBe('speak')
   })
 
   it('without voice the greeting is not spoken', () => {
