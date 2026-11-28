@@ -1,0 +1,32 @@
+/* Layout helpers for the management app. Looks come from the ui kit. */
+.mg-page { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.mg-stack-4 { display: flex; flex-direction: column; gap: 4px; }
+.mg-stack-8 { display: flex; flex-direction: column; gap: 8px; }
+.mg-stack-12 { display: flex; flex-direction: column; gap: 12px; }
+.mg-stack-16 { display: flex; flex-direction: column; gap: 16px; }
+.mg-row-8 { display: flex; align-items: center; gap: 8px; }
+.mg-wrap { flex-wrap: wrap; }
+.mg-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mg-card { padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.mg-strong { font-weight: 500; line-height: 1.3; }
+.mg-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+
+/* Job tracker: the visit's steps */
+.mg-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.mg-step { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; padding: 8px 0; }
+.mg-step-dot {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--divider); color: var(--text-muted);
+}
+.mg-step[data-state='done'] .mg-step-dot { background: var(--text-default); color: var(--background); box-shadow: none; }
+.mg-step[data-state='current'] .mg-step-dot {
+  background: var(--color-brand); color: #121212; box-shadow: 0 0 0 4px rgba(221, 242, 153, 0.45);
+}
+
+/* Decisions desk */
+.mg-desk { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.mg-desk-list { flex: 1 1 280px; max-width: 380px; display: flex; flex-direction: column; gap: 8px; }
+.mg-desk-detail { flex: 999 1 480px; min-width: 0; padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+.mg-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.mg-item[aria-current='true'] { background: var(--background-secondary); }
