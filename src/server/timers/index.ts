@@ -5,6 +5,7 @@
 // from the clock seam, so under the world player's clock the demo's evening
 // runs its timers at the demo's time.
 import type { CaseEvent, CaseOutcome } from '../../domain/events/index.ts'
+import { modelStepGivenUpAt } from '../../domain/workflows/index.ts'
 import type { Casework } from '../casework/index.ts'
 import type { Clock } from '../clock/index.ts'
 import type { Pg } from '../postgres/index.ts'
@@ -44,13 +45,18 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
         select c.id, c.updated_at as "waitingSince",
                exists (select 1 from events e where e.case_id = c.id and e.kind = 'wait_over' and e.occurred_at >= c.updated_at) as "sentWaitOver"
         from cases c where c.status = 'waiting_on_guest' order by c.updated_at, c.id`
-      const runs = await tx<RunningRun[]>`
+      const runRows = await tx<(RunningRun & { updatedAt: Date; timeBudgetSeconds: number })[]>`
         select r.id::text, r.case_id as "caseId", r.current_step_id as "stepId", r.waiting_until as "waitingUntil",
+               r.updated_at as "updatedAt", v.time_budget_seconds as "timeBudgetSeconds",
                r.started_at + make_interval(mins => coalesce((v.limits ->> 'handToPersonAfterMinutes')::int, 30)) as "handOverAt"
         from workflow_runs r join workflow_versions v on v.id = r.version_id
         where r.status = 'running' order by r.started_at, r.id`
       const offers = await tx<OpenOffer[]>`
         select id::text, case_id as "caseId", answer_by as "answerBy" from offers where status = 'open' order by answer_by, id`
+      const runs = runRows.map(({ updatedAt, timeBudgetSeconds, ...run }): RunningRun => ({
+        ...run,
+        givenUpAt: run.waitingUntil ? null : modelStepGivenUpAt(updatedAt, timeBudgetSeconds),
+      }))
       return { jobs, cases, runs, offers }
     })
     const due = timersDue({

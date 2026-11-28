@@ -21,7 +21,15 @@ export type WaitingCase = {
 }
 
 /** A running workflow run: when its step's wait ends, and when it must go to a person (its limit). */
-export type RunningRun = { id: string; caseId: string; stepId: string | null; waitingUntil: Date | null; handOverAt: Date }
+export type RunningRun = {
+  id: string
+  caseId: string
+  stepId: string | null
+  waitingUntil: Date | null
+  handOverAt: Date
+  /** Parked on a step the model works (no waitingUntil): when that step counts as given up. */
+  givenUpAt?: Date | null
+}
 
 /** An offer the guest has not answered yet (src/domain/moves). */
 export type OpenOffer = { id: string; caseId: string; answerBy: Date }
@@ -59,6 +67,9 @@ export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?:
     if (run.handOverAt <= now) timers.push({ caseId: run.caseId, reason: 'wait_over', key: `run:${run.id}:limit` })
     else if (run.waitingUntil && run.waitingUntil <= now) {
       timers.push({ caseId: run.caseId, reason: 'wait_over', key: `run:${run.id}:${run.stepId}:${run.waitingUntil.getTime()}` })
+    } else if (!run.waitingUntil && run.stepId && run.givenUpAt && run.givenUpAt <= now) {
+      // The model's decision for the step never came back: the step timed out.
+      timers.push({ caseId: run.caseId, reason: 'wait_over', key: `run:${run.id}:${run.stepId}:given_up:${run.givenUpAt.getTime()}` })
     }
   }
   // An offer not answered in time runs out: no answer is not a yes. Once per offer.

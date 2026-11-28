@@ -43,7 +43,7 @@ export {
   type WorkflowSource,
   type WorkflowStatus,
 } from './internal/model.ts'
-export { firstStep, levelFor, next, outcomesOf, requiredOutcomes, toolsFor, type Next } from './internal/graph.ts'
+export { firstStep, levelFor, modelStepGivenUpAt, next, outcomesOf, requiredOutcomes, toolsFor, type Next } from './internal/graph.ts'
 export { validate, type Issue, type IssueCode } from './internal/validate.ts'
 export { applyEdit, parseEdits, type Edit, type EditResult } from './internal/edit.ts'
 export { describeStep, describeTrigger, diff, summary, type Change } from './internal/describe.ts'

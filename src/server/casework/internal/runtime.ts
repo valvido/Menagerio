@@ -19,7 +19,7 @@
 import { z } from 'zod'
 import type { JobUpdate } from '../../../domain/events/index.ts'
 import { describeCallForTimeline } from '../../../domain/agents/index.ts'
-import { STEP_TYPES, levelFor, next, outcomeLabel, toolsFor, type AgentLevel, type Outcome, type Step } from '../../../domain/workflows/index.ts'
+import { STEP_TYPES, levelFor, modelStepGivenUpAt, next, outcomeLabel, toolsFor, type AgentLevel, type Outcome, type Step } from '../../../domain/workflows/index.ts'
 import type { AgentContext, ToolCall } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import type { AgentWake } from './agent.ts'
@@ -45,11 +45,17 @@ const isNight = (at: Date) => {
 /**
  * Whether the run's time is up at `at`: past its hand-over limit ('deadline'),
  * or past its step's waiting_until (a wait for a time ends worked, any other
- * wait timed out). Null when nothing is due.
+ * wait timed out), or parked on a step the model works whose decision never
+ * came back (timed out). Null when nothing is due.
  */
 export function dueOutcome(run: LoadedRun, at: Date): Outcome | 'deadline' | null {
   if (at >= minutesFrom(run.started_at, run.workflow.limits.handToPersonAfterMinutes)) return 'deadline'
-  if (!run.waiting_until || at < run.waiting_until) return null
+  if (!run.waiting_until) {
+    // Only a step the model works parks with no waiting_until.
+    const given = run.current_step_id && at >= modelStepGivenUpAt(run.updated_at, run.workflow.timeBudgetSeconds)
+    return given ? 'timed_out' : null
+  }
+  if (at < run.waiting_until) return null
   const waiting = waitingOf(run)
   // A wait for a time, or for the timer, is over when the time is: that is the step working.
   return waiting?.for === 'time' || waiting?.for === 'time.passed' ? 'worked' : 'timed_out'

@@ -59,6 +59,8 @@ describe('which timers ran out', () => {
     ['the wait ran out: one timer for this step and deadline', { waitingUntil: at('22:40'), handOverAt: at('23:00') }, at('22:40'), [`run:R-1:guest_inside:${at('22:40').getTime()}`]],
     ['past the hand-over limit: the limit timer only', { waitingUntil: at('22:40'), handOverAt: at('23:00') }, at('23:00'), ['run:R-1:limit']],
     ['a run waiting for nothing reaches its limit too', { waitingUntil: null, handOverAt: at('23:00') }, at('23:05'), ['run:R-1:limit']],
+    ['a step the model works whose decision never came back: nothing before it is given up', { waitingUntil: null, givenUpAt: at('22:10'), handOverAt: at('23:00') }, at('22:09'), []],
+    ['a step the model works whose decision never came back: one timer once it is given up', { waitingUntil: null, givenUpAt: at('22:10'), handOverAt: at('23:00') }, at('22:10'), [`run:R-1:guest_inside:given_up:${at('22:10').getTime()}`]],
   ])('a workflow run: %s', (_, times, now, keys) => {
     const run = { id: 'R-1', caseId: 'C-1', stepId: 'guest_inside', ...times }
     expect(timersDue({ jobs: [], cases: [], runs: [run], now }).map((t) => t.key)).toEqual(keys)
