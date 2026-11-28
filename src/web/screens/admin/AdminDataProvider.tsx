@@ -80,10 +80,11 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
   // The server's time: in a demo the world player moves it, and due times follow.
   const now = useServerNow()
   const today = berlinDate(now)
+  // reservations is not in supabase_realtime; watch events + offers so moves and cancellations reload live.
   const upcoming = useLiveQuery(
     `upcoming-bookings:${today}`,
     () => loadUpcomingBookings(today),
-    [{ table: 'reservations' }, { table: 'events' }],
+    [{ table: 'events' }, { table: 'offers' }],
     enabled,
   )
 
