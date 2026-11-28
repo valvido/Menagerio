@@ -1,0 +1,86 @@
+import { afterAll, describe, expect, it } from 'vitest'
+import { scriptedModel } from '../../agent/index.ts'
+import { createCasework } from '../../casework/index.ts'
+import { event, management, PM_BERLIN, query } from '../../casework/__tests__/fixtures.ts'
+import { fixedClock } from '../../clock/index.ts'
+import { createPg } from '../../postgres/index.ts'
+import { rolledBack } from '../../postgres/testing.ts'
+import { createTimers, GUEST_WAIT_MS, TAKE_WITHIN_MS, timersDue, type OpenJob } from '../index.ts'
+
+const at = (time: string) => new Date(`2026-11-28T${time}:00+01:00`)
+const job = (overrides: Partial<OpenJob> = {}): OpenJob => ({
+  id: 'J-1',
+  status: 'to_do',
+  urgency: 'urgent',
+  heldById: 'sophie',
+  dueAt: at('23:30'),
+  createdAt: at('18:30'),
+  sent: { due: false, waitOver: false },
+  ...overrides,
+})
+const reasons = (jobs: OpenJob[], now: Date) => timersDue({ jobs, cases: [], now }).map((t) => t.reason)
+
+describe('which timers ran out', () => {
+  it.each([
+    ['nothing before the due time', [job()], at('23:29'), []],
+    ['due at the due time', [job()], at('23:30'), ['due']],
+    ['due once: not again after it was sent', [job({ sent: { due: true, waitOver: false } })], at('23:59'), []],
+    ['a done job never', [job({ status: 'done' })], at('23:59'), []],
+    ['an urgent job nobody took, 15 minutes after it opened', [job({ heldById: null, dueAt: at('23:59') })], new Date(at('18:30').getTime() + TAKE_WITHIN_MS), ['wait_over']],
+    ['not a minute earlier', [job({ heldById: null, dueAt: at('23:59') })], new Date(at('18:30').getTime() + TAKE_WITHIN_MS - 60_000), []],
+    ['a low job nobody took is no hurry', [job({ heldById: null, urgency: 'low', dueAt: at('23:59') })], at('20:00'), []],
+    ['a job waiting for a decision is not "not taken"', [job({ heldById: null, status: 'waiting', dueAt: at('23:59') })], at('20:00'), []],
+    ['an urgent job past due and not taken: both', [job({ heldById: null, dueAt: at('18:30') })], at('19:00'), ['due', 'wait_over']],
+  ])('%s', (_, jobs, now, expected) => {
+    expect(reasons(jobs, now)).toEqual(expected)
+  })
+
+  it('a case waiting on the guest for a day, once per wait', () => {
+    const kase = { id: 'C-1', waitingSince: at('10:00'), sentWaitOver: false }
+    const dayLater = new Date(at('10:00').getTime() + GUEST_WAIT_MS)
+    expect({
+      before: timersDue({ jobs: [], cases: [kase], now: new Date(dayLater.getTime() - 1) }),
+      after: timersDue({ jobs: [], cases: [kase], now: dayLater }),
+      sent: timersDue({ jobs: [], cases: [{ ...kase, sentWaitOver: true }], now: dayLater }),
+    }).toEqual({ before: [], after: [{ caseId: 'C-1', reason: 'wait_over', key: `C-1:guest_wait:${at('10:00').getTime()}` }], sent: [] })
+  })
+
+  it('a due time moved later is a new timer', () => {
+    const [first] = timersDue({ jobs: [job()], cases: [], now: at('23:30') })
+    const [moved] = timersDue({ jobs: [job({ dueAt: at('23:45') })], cases: [], now: at('23:45') })
+    expect(first.key).not.toBe(moved.key)
+  })
+})
+
+const root = createPg()
+afterAll(() => root.end())
+
+it('a tick sends time.passed through casework, which marks the job overdue once', () =>
+  rolledBack(root, async (pg) => {
+    const casework = createCasework({ pg, model: scriptedModel })
+    const clock = fixedClock('2026-11-28T10:00:00+01:00')
+    const opened = await casework.handle(
+      event(management(), {
+        type: 'job.opened',
+        caseIds: [],
+        job: { kind: 'check', title: 'Check the boiler room', target: { scope: 'unit', unitId: 'unt-04d1cfc2733a' }, handedToId: PM_BERLIN, urgency: 'high' },
+      }, '2026-11-28T10:00:00+01:00'),
+    )
+    const jobId = opened.changed.jobs[0]
+    const timers = createTimers({ pg, casework, clock })
+    const kinds = async () =>
+      (await query<{ kind: string }>(pg, `select kind from events where job_id = $1 and kind in ('job_overdue', 'wait_over') order by id`, [jobId])).map((e) => e.kind)
+
+    clock.set('2026-11-28T10:14:00+01:00')
+    await timers.tick()
+    expect(await kinds()).toEqual([])
+
+    clock.set('2026-11-28T10:15:00+01:00') // nobody took the high job within 15 minutes
+    await timers.tick()
+    expect(await kinds()).toEqual(['wait_over'])
+
+    clock.set('2026-11-28T12:00:00+01:00') // two hours: past due
+    await timers.tick()
+    await timers.tick()
+    expect(await kinds()).toEqual(['wait_over', 'job_overdue'])
+  }))

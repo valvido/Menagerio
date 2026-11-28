@@ -1,0 +1,73 @@
+// timers: time passing is an event too. On an interval, finds the jobs past
+// their due time, urgent jobs nobody took, and cases waiting on the guest too
+// long, and sends each one time.passed into casework, once. Reads the time
+// from the clock seam, so under the world player's clock the demo's evening
+// runs its timers at the demo's time.
+import type { CaseEvent, CaseOutcome } from '../../domain/events/index.ts'
+import type { Casework } from '../casework/index.ts'
+import type { Clock } from '../clock/index.ts'
+import type { Pg } from '../postgres/index.ts'
+import { timersDue, type OpenJob, type WaitingCase } from './internal/due.ts'
+
+export { GUEST_WAIT_MS, TAKE_WITHIN_MS, timersDue, type OpenJob, type Timer, type WaitingCase } from './internal/due.ts'
+
+export type Timers = {
+  /** Sends every timer that ran out by now, in order; answers what casework made of each. */
+  tick(): Promise<CaseOutcome[]>
+  /** Ticks every `everyMs` until stopped. A tick that fails is logged and the next one tries again. */
+  start(): void
+  stop(): void
+}
+
+export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>; clock: Clock; everyMs?: number }): Timers {
+  const { pg, casework, clock } = deps
+  let handle: ReturnType<typeof setInterval> | null = null
+  let running = false
+
+  async function tick(): Promise<CaseOutcome[]> {
+    const now = clock.now()
+    const { jobs, cases } = await pg.transaction(async (tx) => {
+      const jobs = await tx<(Omit<OpenJob, 'sent'> & { sentDue: boolean; sentWait: boolean })[]>`
+        select j.id, j.status::text, j.urgency::text, j.held_by_id as "heldById", j.due_at as "dueAt", j.created_at as "createdAt",
+               exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_overdue') as "sentDue",
+               exists (select 1 from events e where e.job_id = j.id and e.kind = 'wait_over') as "sentWait"
+        from jobs j where j.status <> 'done'
+        order by j.due_at, j.id`
+      const cases = await tx<WaitingCase[]>`
+        select c.id, c.updated_at as "waitingSince",
+               exists (select 1 from events e where e.case_id = c.id and e.kind = 'wait_over' and e.occurred_at >= c.updated_at) as "sentWaitOver"
+        from cases c where c.status = 'waiting_on_guest' order by c.updated_at, c.id`
+      return { jobs, cases }
+    })
+    const due = timersDue({
+      jobs: jobs.map(({ sentDue, sentWait, ...job }) => ({ ...job, sent: { due: sentDue, waitOver: sentWait } })),
+      cases,
+      now,
+    })
+    const outcomes: CaseOutcome[] = []
+    for (const timer of due) {
+      const { key, ...about } = timer
+      const event = { id: `timer:${key}`, at: now.toISOString(), actor: { kind: 'system', source: 'timer' }, type: 'time.passed', ...about } as CaseEvent
+      outcomes.push(await casework.handle(event))
+    }
+    return outcomes
+  }
+
+  return {
+    tick,
+    start() {
+      if (handle) return
+      handle = setInterval(() => {
+        if (running) return // one tick at a time
+        running = true
+        tick()
+          .catch((error) => console.error('timers: tick failed', error))
+          .finally(() => (running = false))
+      }, deps.everyMs ?? 30_000)
+    },
+    stop() {
+      if (handle) clearInterval(handle)
+      handle = null
+    },
+  }
+}
