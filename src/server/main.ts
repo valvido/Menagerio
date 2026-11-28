@@ -3,13 +3,18 @@ import { Hono } from 'hono'
 import { createAgentModel } from './agent/index.ts'
 import { createCasework } from './casework/index.ts'
 import { fixedClock, systemClock } from './clock/index.ts'
+import { doorTools } from './doors/index.ts'
+import { databaseLockStore, simulatedLocks } from './locks/index.ts'
 import { createPg } from './postgres/index.ts'
 import { eventRoutes } from './routes/events.ts'
 import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
+import { worldRoutes } from './routes/world.ts'
 import { createSessions } from './sessions/index.ts'
 import { createStay } from './stay/index.ts'
 import { createServiceClient } from './supabase/index.ts'
+import { createTimers } from './timers/index.ts'
+import { createWorld, databaseFacts } from './world/index.ts'
 
 // Composition root: builds adapters, wires modules, maps routes to them.
 
@@ -26,7 +31,13 @@ const pg = createPg()
 const sessions = createSessions({ db, clock })
 const model = createAgentModel()
 console.log(`agent: ${model.name}`)
-const casework = createCasework({ pg, model })
+// Locks: simulated over smart_locks until a real vendor's adapter replaces it.
+const locks = simulatedLocks({ store: databaseLockStore(pg), clock })
+const casework = createCasework({ pg, model, tools: [...doorTools({ locks })] })
+// Timers send time.passed into casework; the world player plays Arbio's situations (move the clock with CLOCK_FIXED_AT).
+const timers = createTimers({ pg, casework, clock })
+if (process.env.TIMERS !== 'off') timers.start()
+const world = createWorld({ casework, locks, clock, facts: databaseFacts(pg) })
 const stay = createStay({ db, clock })
 
 const app = new Hono().basePath('/api')
@@ -35,6 +46,7 @@ app.get('/health', (c) => c.json({ ok: true }))
 app.route('/', sessionRoutes(sessions))
 app.route('/', eventRoutes({ sessions, casework, clock }))
 app.route('/', stayRoutes({ db, stay }))
+app.route('/', worldRoutes({ sessions, world }))
 
 const port = Number(process.env.PORT ?? 8787)
 
