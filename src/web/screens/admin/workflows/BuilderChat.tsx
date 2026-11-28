@@ -37,7 +37,8 @@ export function BuilderChat({
   const end = useRef<HTMLLIElement>(null)
 
   async function send(message: string) {
-    const history = turns.map(({ from, text }) => ({ from, text }))
+    // The server takes at most 40 earlier turns of at most 4000 characters each.
+    const history = turns.slice(-40).map(({ from, text }) => ({ from, text: text.slice(0, 4000) }))
     setTurns((t) => [...t, { from: 'admin', text: message }])
     setThinking(true)
     setError(null)
@@ -127,7 +128,7 @@ export function BuilderChat({
         </Text>
       ) : (
         <form className="wf-chat-form" onSubmit={submit}>
-          <Input label="Message the builder" hideLabel size="sm" className="wf-grow" placeholder="Describe a change…" value={text} onChange={(e) => setText(e.target.value)} />
+          <Input label="Message the builder" hideLabel size="sm" className="wf-grow" placeholder="Describe a change…" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
           <Button type="submit" variant="primary" disabled={thinking || !text.trim()}>
             Send
           </Button>

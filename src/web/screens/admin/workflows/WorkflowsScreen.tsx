@@ -88,6 +88,7 @@ export function WorkflowsScreen() {
               hideLabel
               className="wf-grow"
               placeholder="When a guest is locked out, try a remote unlock, then the key box, then call maintenance"
+              maxLength={2000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
