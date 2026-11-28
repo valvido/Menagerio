@@ -59,7 +59,8 @@ test.describe('Signing in', () => {
   test('Sophie in Property Management lands on the management app', async ({ page }) => {
     await signInAsColleague(page, 'sophie.wendt@arbio.example')
     await expect(page).toHaveURL(/\/management$/)
-    await expect(page.getByRole('heading', { name: 'Management app' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /on you$/ })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /My jobs/ })).toHaveAttribute('aria-current', 'page')
   })
 
   test('a page asked for before signing in opens after signing in', async ({ page }) => {
