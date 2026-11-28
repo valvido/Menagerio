@@ -63,7 +63,7 @@ export function Gallery() {
     <div style={{ maxWidth: 1080, margin: '0 auto', padding: '48px 24px', display: 'flex', flexDirection: 'column', gap: 40 }}>
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
         <div style={stack}>
-          <Mono className="muted">Menagerio · ui kit</Mono>
+          <Mono className="muted">Erio · ui kit</Mono>
           <Display size={64} as="h1">
             Components
           </Display>

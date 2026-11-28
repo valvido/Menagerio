@@ -20,6 +20,9 @@ const LOCAL_INFO: [RegExp, string][] = [
   [/\b(supermarket|supermarkt|grocer\w*|opening hours|shops? open)\b/i, 'supermarket opening hours today'],
 ]
 const NO_RULE = /\b(dog|pet|cat|travel cot|baby cot|crib|high chair|parking|garage|bike)\b/i
+const LATE_CHECK_OUT = /\b(late check[- ]?out|later check[- ]?out|check[- ]?out (later|late|at|until|by)|leave later|später auschecken)\b/i
+const EXTEND = /\b(extend|extension|stay longer|(more|extra|another) (night|week)s?|länger bleiben|verlängern)\b/i
+const YES = /^\s*(yes|yep|yeah|ok|okay|sure|please|book it|go ahead|ja|gerne)\b/i
 
 const firstName = (context: AgentContext) => context.stay?.guestName.split(/\s+/)[0] ?? ''
 const ruleId = (context: AgentContext, title: RegExp) => context.rules.find((r) => title.test(r.title))?.id
@@ -95,6 +98,10 @@ function heating(context: AgentContext, text: string): ToolCall[] {
 }
 
 function handToPerson(context: AgentContext): ToolCall[] {
+  // Already handed over and nobody took the conversation yet: stay with the guest.
+  if (context.case?.status === 'needs_you') {
+    return [reply('A colleague from our guest team has your request and will write to you here. Until then I am still here: tell me if anything changes.')]
+  }
   const opened = context.jobs.map((j) => `${j.title} (${j.status.replace('_', ' ')})`).join('; ')
   const note = [
     context.case ? `Case: ${context.case.title}.` : 'No case open yet.',
@@ -114,6 +121,50 @@ function handToPerson(context: AgentContext): ToolCall[] {
 }
 
 const has = (tools: ToolSpec[], name: string) => tools.some((t) => t.name === name)
+
+/** "until 13", "at 1 pm", "by 12:30" as HH:MM; null when the guest named no time. */
+function timeIn(text: string): string | null {
+  const m = text.match(/\b(?:until|till|at|by)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\b/i)
+  if (!m) return null
+  const hour = Number(m[1]) + (m[3]?.toLowerCase() === 'pm' && Number(m[1]) < 12 ? 12 : 0)
+  return hour > 23 ? null : `${String(hour).padStart(2, '0')}:${m[2] ?? '00'}`
+}
+
+const COUNT: Record<string, number> = { a: 1, an: 1, one: 1, another: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 }
+
+/** "until 2026-12-03", "two more nights", "one more week" as the new departure date; null when the guest named none. */
+function departureIn(text: string, departureDate: string): string | null {
+  const date = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0]
+  if (date) return date
+  const m = text.match(/\b(\d+|a|an|one|another|two|three|four|five|six|seven)\s+(?:more\s+|extra\s+)?(night|week)s?\b/i)
+  if (!m) return null
+  const nights = (COUNT[m[1].toLowerCase()] ?? Number(m[1])) * (m[2].toLowerCase() === 'week' ? 7 : 1)
+  const d = new Date(`${departureDate}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + nights)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Checking out later and staying longer: the stay-change tools check the
+ * calendar, tell the guest what is possible and book once the guest says yes
+ * to their offer ("Shall I book it?"). No person, no job.
+ */
+function stayChange(context: AgentContext, text: string, tools: ToolSpec[]): ToolCall[] | null {
+  const offered = [...context.messages].reverse().find((m) => m.from === 'agent')?.text ?? ''
+  if (YES.test(text) && /Shall I book it/.test(offered)) {
+    const name = /check[- ]?out/i.test(offered) ? 'lateCheckOut' : 'extendStay'
+    return has(tools, name) ? [call(name, { accept: true })] : null
+  }
+  if (LATE_CHECK_OUT.test(text) && has(tools, 'lateCheckOut')) {
+    const until = timeIn(text)
+    return [call('lateCheckOut', until ? { until } : {})]
+  }
+  if (EXTEND.test(text) && has(tools, 'extendStay') && context.stay) {
+    const until = departureIn(text, context.stay.departureDate)
+    return [call('extendStay', until ? { until } : {})]
+  }
+  return null
+}
 
 /**
  * The guest cannot get in: open the door remotely; if its lock does not
@@ -138,6 +189,8 @@ function door(context: AgentContext, text: string): ToolCall[] {
 function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): ToolCall[] {
   const name = firstName(context)
   if (WANTS_PERSON.test(text)) return handToPerson(context)
+  const change = stayChange(context, text, tools)
+  if (change) return change
   if (CONFIRMS.test(text) && context.case) return [call('guestConfirmed'), reply(`That is good to hear, ${name}. Thank you for letting us know!`)]
   if (HEATING.test(text)) return heating(context, text)
   if (DOOR.test(text) && has(tools, 'unlockDoor')) return door(context, text)

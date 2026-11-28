@@ -253,19 +253,19 @@ describe('when the lock still answers', () => {
   )
 
   it(
-    'while the case waits for a person in Needs you, the agent only suggests opening the door: nothing opens, the guest is told nothing',
+    'while the case waits for a person in Needs you, the agent only suggests opening the door: nothing opens, and the guest is told a colleague has it',
     s02(async ({ pg, casework, locks }) => {
       const early = await casework.handle(said(DANIEL, STUCK, at('10:30'))) // before check-in: to a person
       const caseId = early.changed.cases[0]
       const later = await casework.handle(said(DANIEL, STUCK, at('22:30')))
       const guestLines = await query<{ guest_line: string }>(pg, `select guest_line from events where case_id = $1 and visibility = 'guest' and kind = 'door_unlock'`, [caseId])
       expect({
-        replies: later.replies,
+        replies: later.replies.length,
         battery: (await locks.status(APARTMENT_LOCK))?.battery,
         unlocks: (await timeline(pg, caseId)).filter((e) => e.kind === 'door_unlock').map((e) => e.data.result),
         suggested: (await timeline(pg, caseId)).filter((e) => e.kind === 'agent_suggested').map((e) => e.data.call),
         guestLines,
-      }).toEqual({ replies: [], battery: 9, unlocks: ['refused'], suggested: ['unlockDoor'], guestLines: [] })
+      }).toEqual({ replies: 1, battery: 9, unlocks: ['refused'], suggested: ['unlockDoor'], guestLines: [] })
     }),
   )
 })

@@ -63,14 +63,23 @@ async function queueSms(tx: Tx, input: { to: { id: string; phone: string | null 
     on conflict (dedupe_key) do nothing`
 }
 
+/** Decisions in which the guest was already told that a person has the door. */
+const toldToWait = new WeakSet<object>()
+
 /**
- * While the case waits for a person (Needs you) or a colleague holds it, the
- * agent's words are drafts: a door tool then only suggests what it would do,
- * so nothing physical happens and no guest line claims what the guest never read.
+ * While the case waits for a person (Needs you) or a colleague holds it, a
+ * door tool only suggests what it would do, so nothing physical happens and no
+ * guest line claims what the guest never read. A guest still waiting for the
+ * colleague is told that a person has it: they are not left in silence.
  */
 async function onlySuggest(ctx: ToolCtx, call: string, args: Record<string, unknown>) {
-  if (ctx.session.mode !== 'draft') return false
+  const { session } = ctx
+  if (session.mode !== 'draft' && !session.waitsForPerson) return false
   await note(ctx, 'agent_suggested', `Agent suggests: ${call}`, { call, args })
+  if (session.mode === 'reply' && session.trigger.kind === 'guest_message' && !toldToWait.has(session)) {
+    toldToWait.add(session)
+    await sayToGuest(ctx, 'A colleague from our guest team has your case and will help you with the door in this chat. I cannot open it from here in the meantime.')
+  }
   return true
 }
 

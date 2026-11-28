@@ -19,6 +19,7 @@ import { voiceRoutes } from './routes/voice.ts'
 import { worldRoutes } from './routes/world.ts'
 import { createSessions } from './sessions/index.ts'
 import { createStay } from './stay/index.ts'
+import { stayChangeTools } from './stay-changes/index.ts'
 import { createServiceClient } from './supabase/index.ts'
 import { createTimers } from './timers/index.ts'
 import { createVoice } from './voice/index.ts'
@@ -51,7 +52,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const partnerTools = [webLookupTool(lookup, { secrets: stayCodes(pg) })]
   // Locks: simulated over smart_locks until a real vendor's adapter replaces it.
   const locks = simulatedLocks({ store: databaseLockStore(pg), clock })
-  const handled = createCasework({ pg, model, tools: [...doorTools({ locks }), ...partnerTools] })
+  const handled = createCasework({ pg, model, tools: [...doorTools({ locks }), ...stayChangeTools(), ...partnerTools] })
   // casework.handle resolves after its transaction commits: then ship the new timeline rows to insights.
   const casework: Casework = { handle: (event) => handled.handle(event).finally(shipInsights) }
   // Timers send time.passed into casework. Built here, started by whoever runs the app.

@@ -12,6 +12,7 @@ export {
   handCaseToPerson,
   note,
   openJobAsAgent,
+  requestDone,
   sayToGuest,
   tool,
   type AgentSession,
