@@ -37,11 +37,18 @@ export function heldBy(c: Pick<CaseRow, 'taken_over_by_id'>, me: string): HeldBy
  * - While another colleague holds it: no answering, so two people never
  *   answer the same guest at once; take it over from them first (a shift
  *   ends, someone is away). Opening jobs stays possible.
+ * - An unverified contact (no reservation, from "Can't get in?") has no chat:
+ *   take it over and reach them by phone or email; no replies, drafts or
+ *   handing back to the agent.
  */
-export function caseActions(c: Pick<CaseRow, 'status' | 'taken_over_by_id'>, me: { personId: string; desk: AdminDesk | null }): CaseActions {
+export function caseActions(
+  c: Pick<CaseRow, 'status' | 'taken_over_by_id'> & { reservation_resource_id?: string | null },
+  me: { personId: string; desk: AdminDesk | null },
+): CaseActions {
   const held = heldBy(c, me.personId)
   if (c.status === 'resolved') return { heldBy: held, ...NOTHING }
   if (!mayTalkToGuests(me.desk)) return { heldBy: held, ...NOTHING, openJob: me.desk !== null }
+  if (c.reservation_resource_id === null) return { heldBy: held, ...NOTHING, takeOver: held !== 'me', openJob: true }
   switch (held) {
     case 'agent':
       return { heldBy: held, ...NOTHING, takeOver: true, openJob: true }

@@ -26,6 +26,18 @@ describe('what a colleague may do on a case', () => {
     ['a resolved case: read only', { status: 'resolved', taken_over_by_id: AYLIN }, GC, may('me', {})],
     ['Guest Experience never talks to the guest, but hands work to teams', { status: 'needs_you', taken_over_by_id: null }, GX, may('agent', { openJob: true })],
     ['someone at no desk may do nothing', { status: 'in_progress', taken_over_by_id: null }, { personId: AYLIN, desk: null }, may('agent', {})],
+    [
+      'an unverified contact has no chat: take it over and open jobs, but no replies or drafts',
+      { status: 'needs_you', taken_over_by_id: null, reservation_resource_id: null },
+      GC,
+      may('agent', { takeOver: true, openJob: true }),
+    ],
+    [
+      'an unverified contact you took over: nothing to hand back to the agent',
+      { status: 'in_progress', taken_over_by_id: AYLIN, reservation_resource_id: null },
+      GC,
+      may('me', { openJob: true }),
+    ],
   ] as const)('%s', (_, c, me, expected) => {
     expect(caseActions(c, me)).toEqual(expected)
   })

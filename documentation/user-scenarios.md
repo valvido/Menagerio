@@ -122,3 +122,38 @@ The repair above leaves the owner out. When Jonas wants the owner's say (the sec
 3. **Jonas decides.** Her answer lands in *Decisions* with her name; choosing her option needs no further consent, and the technician is booked.
 
 **Done when:** Frau Weiß chose "Repair Monday" in writing and Jonas's decision went ahead. She sees nothing of other owners' flats.
+
+---
+
+## 3. Can't sign in, and still gets help
+
+**Based on:** a guest who cannot sign in (Arbio's own process for a guest who can't get in starts with checking who they are). Not a situation in the data pack.
+**Reservation:** Mikkel Lund (`rsv-c3c3c18f9dec`, booking code `DIR-90257`), or someone whose booking cannot be found.
+**Who takes part:** the guest (not signed in), the agent, Guest Communication (Aylin Demir)
+
+### The situation
+
+The guest is standing outside or has a problem, and the sign-in form does not let them in: a typo in the booking code, the booking is under someone else's name, the confirmation email is not at hand. On the sign-in page they tap **Can't get in? Talk to us now**.
+
+### What Menagerio does
+
+1. **The agent asks what is wrong**, then for the last name on the booking and the booking code. A code in the first message is picked up; "I don't have it" skips the code.
+2. **Booking code and last name check out:** the server checks them the way sign-in does (same limit on tries), signs the guest in and puts their problem into their chat. The agent works the case as for any guest message: it can open jobs, unlock doors, hand to a person. The guest lands in their chat with the agent's answer.
+3. **They do not check out:** one more try, then the agent asks for a phone number or email. The case goes to **Needs you** as an **unverified contact**, high urgency, with a handover note: what they said, what they gave, how to reach them.
+4. **Either way Guest Communication sees "Couldn't sign in"** on the case, with why the server's check failed: no such booking code, the code exists under another last name (and which reservation), the stay is cancelled or over, or code and name match (the form itself failed them).
+
+### What each person sees
+
+| Who | Where | What they see |
+|---|---|---|
+| Guest | sign-in page, then guest app | A chat without signing in. Verified: their stay's chat, with their message and the agent's answer. Unverified: their request number and that a colleague will reach them. Never whether a booking code exists. |
+| Aylin | admin dashboard | The case, flagged "Couldn't sign in" with the reason and what they gave. An unverified contact is in *Needs you*; she reaches them by phone or email (there is no chat to write in). |
+
+### Done when
+
+- A verified guest is signed in and their problem is in their chat, answered by the agent.
+- An unverified contact's case is in *Needs you* with their contact and why sign-in failed.
+
+### What can follow
+
+Linking an unverified contact to a reservation once a colleague has verified them by phone, and a voice call from the sign-in page.

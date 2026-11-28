@@ -34,3 +34,14 @@ export const eventId = z.string().regex(/^[A-Za-z0-9._:-]{1,200}$/, 'an event id
 
 export const time = z.iso.datetime({ offset: true })
 export const text = z.string().trim().min(1).max(4000)
+export const shortText = z.string().trim().min(1).max(200)
+
+/**
+ * What our server found when it checked a sign-in that did not work:
+ *   matches           booking code and last name match a current reservation
+ *   no_booking_code   the guest gave no booking code
+ *   code_not_found    no reservation has this booking code
+ *   name_differs      the code exists, but the last name on it is different
+ *   stay_not_current  the booking is cancelled, expired, a no-show, or the stay is over
+ */
+export const signInCheck = z.enum(['matches', 'no_booking_code', 'code_not_found', 'name_differs', 'stay_not_current'])

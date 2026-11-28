@@ -134,7 +134,7 @@ export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_r
  * newer one replaces what the agent drafted before (the guest wrote again),
  * so the colleague sends an answer to the latest message.
  */
-async function writeDraft(ctx: ToolCtx, kase: CaseRow, body: string) {
+async function writeDraft(ctx: ToolCtx, kase: CaseRow, reservationId: string, body: string) {
   const replaced = await ctx.tx<{ id: string }[]>`
     update messages set draft_status = 'dismissed'
     where case_id = ${kase.id} and author_kind = 'agent' and draft_status = 'open' returning id::text`
@@ -143,7 +143,7 @@ async function writeDraft(ctx: ToolCtx, kase: CaseRow, body: string) {
   }
   const draftId = await insertMessage(
     ctx.tx,
-    { reservationId: kase.reservation_resource_id, caseId: kase.id, author: AGENT, visibility: 'internal', body, draftStatus: 'open' },
+    { reservationId, caseId: kase.id, author: AGENT, visibility: 'internal', body, draftStatus: 'open' },
     ctx.stamp(),
   )
   ctx.out.drafts.push({ caseId: kase.id, draftId, text: body })
@@ -162,7 +162,7 @@ const reply = tool({
     if (!session.stay || session.trigger.kind === 'device' || session.trigger.kind === 'partner_report' || session.trigger.kind === 'job_timer') {
       return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
     }
-    if (session.mode === 'draft' && session.kase) return writeDraft(ctx, session.kase, body)
+    if (session.mode === 'draft' && session.kase) return writeDraft(ctx, session.kase, session.stay.reservationId, body)
     const channel = session.trigger.kind === 'guest_message' ? session.trigger.channel : 'chat'
     await insertMessage(
       ctx.tx,
@@ -430,7 +430,7 @@ const handToPerson = tool({
     ctx.session.kase = { ...kase, status: 'needs_you', needs_you_reason: reason, handover_note: handoverNote }
     ctx.out.changedCase(kase.id)
     ctx.out.handedToPerson.push({ caseId: kase.id, reason })
-    if (draft) await writeDraft(ctx, ctx.session.kase, draft)
+    if (draft && ctx.session.stay) await writeDraft(ctx, ctx.session.kase, ctx.session.stay.reservationId, draft)
   },
 })
 

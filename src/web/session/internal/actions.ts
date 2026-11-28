@@ -45,6 +45,51 @@ export async function signInGuest(bookingCode: string, lastName: string): Promis
   }
 }
 
+export type HelpRequest = { requestId: string; problem: string; lastName?: string; bookingCode?: string; contact?: string }
+
+export type HelpAnswer =
+  | { status: 'signed_in' }
+  | { status: 'handed_to_person'; caseId: string }
+  | { status: 'not_found' | 'too_many_attempts' | 'refused' | 'failed' }
+
+async function postHelp(accessToken: string, request: HelpRequest) {
+  return fetch('/api/help', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(request),
+  })
+}
+
+/**
+ * The "Can't get in?" chat asks the server for help (POST /api/help) with an
+ * anonymous session. When booking code and last name check out, the server
+ * signs the guest in and this refreshes the session, so useSession() follows.
+ */
+export async function askForHelp(request: HelpRequest): Promise<HelpAnswer> {
+  try {
+    let token = await anonymousToken()
+    if (!token) return { status: 'failed' }
+    let res = await postHelp(token, request)
+    if (res.status === 401) {
+      await supabase.auth.signOut({ scope: 'local' })
+      token = await anonymousToken()
+      if (!token) return { status: 'failed' }
+      res = await postHelp(token, request)
+    }
+    if (res.status === 404) return { status: 'not_found' }
+    if (res.status === 429) return { status: 'too_many_attempts' }
+    if (res.status === 409) return { status: 'refused' }
+    if (!res.ok) return { status: 'failed' }
+    const body = (await res.json()) as { status: string; caseId?: string }
+    if (body.status === 'handed_to_person' && body.caseId) return { status: 'handed_to_person', caseId: body.caseId }
+    if (body.status !== 'signed_in') return { status: 'failed' }
+    const { error } = await supabase.auth.refreshSession()
+    return error ? { status: 'failed' } : { status: 'signed_in' }
+  } catch {
+    return { status: 'failed' }
+  }
+}
+
 export type StaffSignInError = 'invalid_credentials' | 'no_access' | 'failed'
 export type StaffSignInResult = { ok: true } | { ok: false; error: StaffSignInError }
 

@@ -3,7 +3,7 @@
 import { adminDeskOf, mayTalkToGuests } from '../../../domain/teams/index.ts'
 import { berlinDate } from '../../clock/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
-import { wakeAgent } from './agent.ts'
+import { wakeAgent, type AgentWake } from './agent.ts'
 import { refuse } from './outcome.ts'
 import { draftFromCase } from './draft.ts'
 import { endRunningRun } from './run-store.ts'
@@ -21,8 +21,22 @@ import {
 
 /** A guest wrote: the message joins their open case, and the agent answers (or drafts, while a colleague holds the conversation). */
 export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
+  const { event } = ctx
+  await guestMessage(ctx, { reservationId: event.reservationId, text: event.text, channel: event.channel })
+}
+
+/**
+ * A message from the guest of `reservationId`, whatever event brought it (the
+ * guest app, or the "Can't get in?" chat once the server verified them). The
+ * agent opens a case if it needs one, as for any message; `signInTrouble` is
+ * recorded on that case after the agent acted.
+ */
+export async function guestMessage(
+  ctx: Ctx,
+  input: { reservationId: string; text: string; channel: 'chat' | 'voice'; signInTrouble?: AgentWake['signInTrouble'] },
+) {
   const { tx, event, out, stamp } = ctx
-  const reservationId = event.reservationId
+  const { reservationId } = input
   if (!(await isCurrentReservation(tx, reservationId, berlinDate(new Date(event.at))))) {
     refuse('not_allowed', 'this stay is over')
   }
@@ -31,7 +45,7 @@ export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
   let kase = await lockOpenCase(tx, reservationId)
   const guestMessageId = await insertMessage(
     tx,
-    { reservationId, caseId: kase?.id ?? null, author: { kind: 'guest' }, channel: event.channel, visibility: 'guest', body: event.text },
+    { reservationId, caseId: kase?.id ?? null, author: { kind: 'guest' }, channel: input.channel, visibility: 'guest', body: input.text },
     stamp(),
   )
   if (kase) {
@@ -44,11 +58,12 @@ export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
   // A workflow run waiting for the guest takes the message (if it counts); otherwise the agent answers it.
   const waiting = kase ? await runWaitingFor(tx, kase.id, 'guest.said') : null
   wakeAgent(ctx, {
-    trigger: { kind: 'guest_message', text: event.text, channel: event.channel },
+    trigger: { kind: 'guest_message', text: input.text, channel: input.channel },
     reservationId,
     caseId: kase?.id ?? null,
     guestMessageId,
     ...(waiting ? { run: waiting.wake } : {}),
+    ...(input.signInTrouble ? { signInTrouble: input.signInTrouble } : {}),
   })
 }
 
@@ -76,7 +91,7 @@ const colleagueOf = (ctx: Ctx) => {
 }
 
 /** The colleague holds the conversation from now on; Needs you is cleared. A no-op if they already hold it. */
-async function takeOver(ctx: Ctx, kase: CaseRow): Promise<CaseRow> {
+async function takeOver<K extends CaseRow>(ctx: Ctx, kase: K): Promise<K> {
   const colleague = colleagueOf(ctx)
   if (kase.taken_over_by_id === colleague.personId) return kase
   const at = ctx.stamp()
@@ -122,11 +137,17 @@ export async function staffHandedBack(ctx: Ctx<EventOf<'staff.handedBack'>>) {
 
 /** A colleague writes to the guest; writing takes the conversation over from the agent. */
 export async function staffSaid(ctx: Ctx<EventOf<'staff.said'>>) {
-  const kase = await takeOver(ctx, await openCase(ctx))
+  const kase = await takeOver(ctx, withChat(await openCase(ctx)))
   await colleagueMessage(ctx, kase, ctx.event.text, null)
 }
 
-async function colleagueMessage(ctx: Ctx, kase: CaseRow, body: string, draftId: string | null) {
+/** An unverified contact has no chat in the guest app (no reservation): a colleague calls or emails them instead. */
+function withChat(kase: CaseRow): CaseRow & { reservation_resource_id: string } {
+  if (!kase.reservation_resource_id) return refuse('conflict', 'an unverified contact has no chat: reach them by phone or email')
+  return { ...kase, reservation_resource_id: kase.reservation_resource_id }
+}
+
+async function colleagueMessage(ctx: Ctx, kase: CaseRow & { reservation_resource_id: string }, body: string, draftId: string | null) {
   const colleague = colleagueOf(ctx)
   await insertMessage(
     ctx.tx,
@@ -156,7 +177,7 @@ async function openDraft(ctx: Ctx<EventOf<'draft.sent' | 'draft.dismissed'>>, ka
 
 /** A colleague sends an agent draft, maybe edited. The draft and what was really sent both stay on record. */
 export async function draftSent(ctx: Ctx<EventOf<'draft.sent'>>) {
-  let kase = await openCase(ctx)
+  let kase = withChat(await openCase(ctx))
   const draft = await openDraft(ctx, kase)
   kase = await takeOver(ctx, kase)
   const edited = ctx.event.edited !== undefined && ctx.event.edited !== draft.body
