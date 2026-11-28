@@ -47,10 +47,9 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 /* Segmented toggle: one thumb slides under the chosen option (SegmentedToggle). */
 .ar .ui-seg { position: relative; isolation: isolate; }
 .ar .ui-seg > .ui-seg-thumb {
-  position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; height: auto; padding: 0;
-  width: calc((100% - 8px - (var(--seg-n) - 1) * 4px) / var(--seg-n));
-  transform: translateX(calc(var(--seg-i) * (100% + 4px)));
-  transition: transform .28s cubic-bezier(.3, .7, .2, 1);
+  position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 0; height: auto; padding: 0;
+  /* Width and offset come from the chosen option's measured box (SegmentedToggle). */
+  transition: transform .28s cubic-bezier(.3, .7, .2, 1), width .28s cubic-bezier(.3, .7, .2, 1);
   background: var(--background); box-shadow: 0 1px 2px rgba(0,0,0,.08); pointer-events: none;
 }
 .ar.dark .ui-seg > .ui-seg-thumb { background: var(--color-dark-20); }
