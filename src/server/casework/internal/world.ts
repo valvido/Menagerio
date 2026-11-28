@@ -1,7 +1,7 @@
 // Events from outside: smart locks, outside companies and building
 // management, and timers. Package 8 plays them from Arbio's situations.
 import { berlinDate } from '../../../domain/time/index.ts'
-import { askAgent } from './agent.ts'
+import { openLockJob, wakeAgent } from './agent.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
 import { loadStay } from './stay.ts'
@@ -27,18 +27,20 @@ export async function deviceReported(ctx: Ctx<EventOf<'device.reported'>>) {
 
   const stay = await loadStay(tx, lock.reservation_id)
   if (!stay || stay.departureDate < berlinDate(new Date(event.at))) return
-  // One battery job at a time per unit, however often the lock reports.
-  const [open] = await tx<{ id: string }[]>`
-    select id from jobs where unit_resource_id = ${stay.unitId} and status <> 'done' and title ilike '%batter%' limit 1`
+  // While a job opened for this lock is open, every report goes on its timeline.
+  const open = await openLockJob(tx, event.lockId)
   if (open) {
-    await insertEvent(tx, { jobId: open.id, kind: 'device_reported', actor: actorRow(event.actor), visibility: 'internal', summary: `${lock.name}: ${event.report.replace('_', ' ')}` }, ctx.stamp())
-    ctx.out.changedJob(open.id)
+    await insertEvent(tx, { jobId: open, kind: 'device_reported', actor: actorRow(event.actor), visibility: 'internal', summary: `${lock.name}: ${event.report.replace('_', ' ')}` }, ctx.stamp())
+    ctx.out.changedJob(open)
     return
   }
-  await askAgent(ctx, {
+  // Only a dying battery needs the agent; a code used or a short outage does not.
+  if (event.report !== 'battery_critical') return
+  wakeAgent(ctx, {
     trigger: { kind: 'device', lockName: lock.name, report: event.report, batteryLevel: lock.battery_level },
-    stay,
-    kase: null,
+    reservationId: stay.reservationId,
+    caseId: null,
+    lockId: event.lockId,
   })
 }
 

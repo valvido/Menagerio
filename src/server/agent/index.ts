@@ -47,8 +47,12 @@ export type AgentContext = {
   jobs: AgentJob[]
   /** The latest messages of the conversation, oldest first. */
   messages: { from: 'guest' | 'agent' | 'colleague' | 'system'; text: string; at: string }[]
-  /** Open cases of other guests in the same building, with their jobs: one building problem may already be known. */
-  nearby: { caseId: string; title: string; unitName: string; jobs: AgentJob[] }[]
+  /**
+   * Open cases of other guests in the same building: one building problem may
+   * already be known. Only the unit, the short title the guest sees (e.g.
+   * "Heating") and the kind of work open, never the other guest's words.
+   */
+  nearby: { caseId: string; guestTitle: string; unitName: string; jobs: Pick<AgentJob, 'id' | 'kind' | 'scope' | 'status'>[] }[]
   /** The Playbook's active rules. */
   rules: { id: string; category: string; title: string; appliesWhen: string; agentDoes: string; tellGuest: string | null; handToPerson: string | null }[]
   /** Outside companies in the stay's city the agent may dispatch a job to. */

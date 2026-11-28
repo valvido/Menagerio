@@ -161,6 +161,27 @@ describe('what a change does', () => {
     })
   })
 
+  it.each(['parts', 'building_management'] as const)(
+    'a dispatched job waiting for %s goes on once the holder reports back, and Property Management can check it',
+    (waitingFor) => {
+      const waiting = heldBy(JONAS, { status: 'waiting', waitingFor, dispatchedToId: KOWALCZYK })
+      const reported = applyChange(waiting, { kind: 'report', outcome: 'fixed_on_site' }, jonas, AT)
+      if (!reported.ok) throw new Error(reported.refusal.reason)
+      const afterReport = { ...waiting, status: reported.patch.status ?? waiting.status, waitingFor: reported.patch.waitingFor ?? null, reportedAt: AT }
+      expect({ status: afterReport.status, waitingFor: afterReport.waitingFor, check: codeOf(afterReport, { kind: 'check' }, sophie) }).toEqual({
+        status: 'in_progress',
+        waitingFor: null,
+        check: 'ok',
+      })
+    },
+  )
+
+  it('a job waiting for the owner is not resumed by a report', () => {
+    const waiting = heldBy(JONAS, { status: 'waiting', waitingFor: 'owner_consent', dispatchedToId: KOWALCZYK })
+    const reported = applyChange(waiting, { kind: 'report', outcome: 'needs_technician' }, jonas, AT)
+    expect(reported.ok && { status: reported.patch.status, waitingFor: reported.patch.waitingFor }).toEqual({ status: undefined, waitingFor: undefined })
+  })
+
   it('work the holder did themselves is done when they report it fixed', () => {
     const j = heldBy(SOPHIE, { kind: 'check', status: 'in_progress' })
     expect(applyChange(j, { kind: 'report', outcome: 'fixed_on_site' }, sophie, AT)).toMatchObject({

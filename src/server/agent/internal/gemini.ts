@@ -24,8 +24,11 @@ How you write to guests:
 - Never promise compensation, a move or a time you do not know. Never give door codes.
 - If someone is in danger (gas smell, fire, medical emergency): tell them to call 112 first.`
 
-/** The Gemini adapter. One request per decision; on any failure it falls back to `fallback`. */
-export function geminiModel(options: { apiKey: string; model: string; fallback: AgentModel }): AgentModel {
+/**
+ * The Gemini adapter. One request per decision; on any failure, or when it
+ * takes longer than `timeoutMs`, it falls back to `fallback`.
+ */
+export function geminiModel(options: { apiKey: string; model: string; fallback: AgentModel; timeoutMs?: number }): AgentModel {
   const ai = new GoogleGenAI({ apiKey: options.apiKey })
   return {
     name: `gemini:${options.model}`,
@@ -35,6 +38,7 @@ export function geminiModel(options: { apiKey: string; model: string; fallback: 
           model: options.model,
           contents: [{ role: 'user', parts: [{ text: `Context for this decision (JSON):\n${JSON.stringify(context)}` }] }],
           config: {
+            abortSignal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
             systemInstruction: INSTRUCTIONS,
             temperature: 0.3,
             tools: [

@@ -2,9 +2,8 @@
 // guest messages, takeovers, hand-backs, agent drafts and closing a case.
 import { berlinDate } from '../../clock/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
-import { askAgent } from './agent.ts'
+import { wakeAgent } from './agent.ts'
 import { refuse } from './outcome.ts'
-import { loadStay } from './stay.ts'
 import {
   firstName,
   insertEvent,
@@ -38,10 +37,10 @@ export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
       kase = { ...kase, status: 'in_progress' }
     }
   }
-  await askAgent(ctx, {
+  wakeAgent(ctx, {
     trigger: { kind: 'guest_message', text: event.text, channel: event.channel },
-    stay: await loadStay(tx, reservationId),
-    kase: kase ?? null,
+    reservationId,
+    caseId: kase?.id ?? null,
     guestMessageId,
   })
 }

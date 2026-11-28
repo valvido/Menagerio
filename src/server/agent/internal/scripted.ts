@@ -38,7 +38,7 @@ function heating(context: AgentContext, text: string): ToolCall[] {
       ),
     ]
   }
-  const sameBuilding = context.nearby.filter((c) => HEATING.test(c.title))
+  const sameBuilding = context.nearby.filter((c) => HEATING.test(c.guestTitle))
   if (sameBuilding.length > 0) {
     return [
       call('openCase', { title: `No heating in ${stay.unitName}, same building as ${sameBuilding[0].unitName}`, guestTitle: 'Heating', urgency: 'high' }),
@@ -74,7 +74,10 @@ function heating(context: AgentContext, text: string): ToolCall[] {
       urgency: urgent ? 'urgent' : 'high',
       ...(heatingTechnician ? { dispatchedToId: heatingTechnician.id } : {}),
       decisionOptions: [
-        { id: 'today', label: 'Today 16:00, weekend surcharge', costEur: 180, when: atBerlin(today, '16:00').toISOString(), needsOwnerConsent: false },
+        // Today 16:00 only while it is still ahead (the agent also falls back to this script when Gemini fails).
+        ...(atBerlin(today, '16:00') > now
+          ? [{ id: 'today', label: 'Today 16:00, weekend surcharge', costEur: 180, when: atBerlin(today, '16:00').toISOString(), needsOwnerConsent: false }]
+          : []),
         { id: 'monday', label: 'Monday 08:00, normal rate', costEur: 95, when: atBerlin(nextMonday(now), '08:00').toISOString(), needsOwnerConsent: false },
       ],
       guestLine: 'We are booking a heating technician.',

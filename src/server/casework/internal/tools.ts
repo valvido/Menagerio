@@ -6,7 +6,7 @@ import { decisionOptionsSchema, type JobDraft } from '../../../domain/events/ind
 import type { Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { AGENT, type Ctx } from './context.ts'
-import { createJob, linkJob } from './jobs.ts'
+import { createJob, linkJob, refreshCase } from './jobs.ts'
 import type { Stay, TeamRole } from './stay.ts'
 import { teamFor } from './stay.ts'
 import { insertCase, insertEvent, insertMessage, type CaseRow } from './store.ts'
@@ -21,6 +21,8 @@ export type AgentSession = {
   guestMessageId: string | null
   /** Partner ids the agent was shown, the only ones it may dispatch to. */
   partnerIds: string[]
+  /** The lock whose report woke the agent: a job it opens is marked with it, so the next report finds it. */
+  lockId: string | null
   now: Date
 }
 
@@ -171,16 +173,23 @@ const openJob = tool({
     const stay = session.stay
     if (!stay) return
     const kase = session.trigger.kind === 'guest_message' ? await ensureCase(ctx) : session.kase
-    const caseIds = [...(kase ? [kase.id] : []), ...(await casesInBuilding(ctx.tx, stay, args.alsoForCaseIds ?? []))]
+    const others = await casesInBuilding(ctx.tx, stay, (args.alsoForCaseIds ?? []).filter((id) => id !== kase?.id))
+    const caseIds = [...(kase ? [kase.id] : []), ...others]
     const scope = args.scope === 'building' && stay.buildingId ? 'multi_unit' : args.scope === 'reservation' ? 'reservation' : args.scope === 'building' ? 'unit' : args.scope
+    // The agent's guestLine is for its own guest only, on their own request.
+    const guestLine = kase && args.guestLine ? { caseId: kase.id, text: args.guestLine } : undefined
 
     if (scope === 'multi_unit') {
+      // One open building job per kind, also when two guests report at the same moment.
+      await ctx.tx`select pg_advisory_xact_lock(hashtext(${`building-job:${stay.buildingId}:${args.kind}`}))`
       const [open] = await ctx.tx<{ id: string }[]>`
         select id from jobs where scope = 'multi_unit' and property_resource_id = ${stay.buildingId} and kind = ${args.kind} and status <> 'done'
         order by created_at limit 1`
       if (open) {
         await linkJob(ctx, open.id, caseIds)
         await insertEvent(ctx.tx, { jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'internal', summary: `Linked ${caseIds.join(', ')}`, data: { caseIds } }, ctx.stamp())
+        if (guestLine) await insertEvent(ctx.tx, { caseId: guestLine.caseId, jobId: open.id, kind: 'job_linked', actor: AGENT, visibility: 'guest', guestLine: guestLine.text }, ctx.stamp())
+        for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
         return
       }
     }
@@ -200,7 +209,9 @@ const openJob = tool({
       dispatchedToId,
       decisionOptions: args.decisionOptions,
     }
-    await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine: args.guestLine })
+    await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine, data: session.lockId ? { lockId: session.lockId } : undefined })
+    // Other guests' cases now have open work too. A case another event holds right now works its status out itself.
+    for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
   },
 })
 
@@ -237,6 +248,11 @@ const proposeRule = tool({
   }),
   whileColleagueHolds: 'run',
   async run(ctx, rule) {
+    // At most one proposal per case: a chatty guest cannot fill Guest Communication's approval list.
+    if (ctx.session.kase) {
+      const [already] = await ctx.tx`select 1 from events where case_id = ${ctx.session.kase.id} and kind = 'rule_proposed' limit 1`
+      if (already) return note(ctx, 'agent_tool_refused', 'A rule was already proposed for this case', { call: 'proposeRule' })
+    }
     const [row] = await ctx.tx<{ id: string }[]>`
       insert into rules (category, title, applies_when, agent_does, tell_guest, hand_to_person, status, source)
       values (${rule.category}, ${rule.title}, ${rule.appliesWhen}, ${rule.agentDoes}, ${rule.tellGuest ?? null}, ${rule.handToPerson ?? null},
@@ -257,6 +273,10 @@ const guestConfirmed = tool({
   async run(ctx) {
     const kase = ctx.session.kase
     if (!kase) return
+    // Only the guest's own words confirm a fix, never a job update or a lock report.
+    if (ctx.session.trigger.kind !== 'guest_message') {
+      return note(ctx, 'agent_tool_refused', 'Only the guest confirms a fix', { call: 'guestConfirmed' })
+    }
     await ctx.tx`update cases set guest_confirmed_at = ${ctx.stamp()} where id = ${kase.id}`
     await insertEvent(ctx.tx, { caseId: kase.id, kind: 'guest_confirmed', actor: AGENT, visibility: 'internal', summary: 'The guest confirmed the fix' }, ctx.stamp())
     ctx.out.changedCase(kase.id)

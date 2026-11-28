@@ -245,7 +245,10 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
         line: { kind: 'job_waiting', summary: `Waiting for ${change.for.replace('_', ' ')}` },
       }
     case 'report': {
-      const reported: JobPatch = { outcome: change.outcome, report: change.report ?? null, reportedAt: at }
+      // Waiting for parts or building management ends when the holder reports back.
+      const resumed: JobPatch =
+        job.waitingFor === 'parts' || job.waitingFor === 'building_management' ? { status: 'in_progress', waitingFor: null } : {}
+      const reported: JobPatch = { outcome: change.outcome, report: change.report ?? null, reportedAt: at, ...resumed }
       if (change.outcome === 'fixed_on_site' && !job.dispatchedToId) {
         return { ok: true, patch: { ...reported, status: 'done', waitingFor: null, stage: 'done' }, line: { kind: 'job_done', summary: 'Fixed on site', guestLine: DONE_LINE[job.kind] } }
       }

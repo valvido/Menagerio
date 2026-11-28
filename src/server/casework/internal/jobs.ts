@@ -23,7 +23,7 @@ const OPENED_LINE: Record<JobDraft['kind'], string> = {
  */
 export async function createJob(
   ctx: Ctx,
-  input: { draft: JobDraft; caseIds: string[]; actor: ActorRow; guestLine?: string },
+  input: { draft: JobDraft; caseIds: string[]; actor: ActorRow; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown> },
 ): Promise<string> {
   const { tx, stamp } = ctx
   const { draft } = input
@@ -46,12 +46,15 @@ export async function createJob(
   ctx.out.changedJob(jobId)
   await insertEvent(
     tx,
-    { jobId, kind: 'job_opened', actor: input.actor, visibility: 'internal', summary: `Opened: ${draft.title}`, data: { urgency: draft.urgency, caseIds: input.caseIds } },
+    { jobId, kind: 'job_opened', actor: input.actor, visibility: 'internal', summary: `Opened: ${draft.title}`, data: { urgency: draft.urgency, caseIds: input.caseIds, ...input.data } },
     at,
   )
   await linkJob(ctx, jobId, input.caseIds)
-  if (input.caseIds.length > 0) {
-    await insertEvent(tx, { jobId, kind: 'job_opened', actor: input.actor, visibility: 'guest', guestLine: input.guestLine ?? OPENED_LINE[draft.kind] }, stamp())
+  // Each guest reads it on their own request. Only the case the agent works on
+  // may get the agent's own words; every other guest gets the fixed line.
+  for (const caseId of input.caseIds) {
+    const guestLine = input.guestLine?.caseId === caseId ? input.guestLine.text : OPENED_LINE[draft.kind]
+    await insertEvent(tx, { caseId, jobId, kind: 'job_opened', actor: input.actor, visibility: 'guest', guestLine }, stamp())
   }
   return jobId
 }
@@ -75,11 +78,21 @@ export async function openCasesOf(tx: Tx, jobId: string): Promise<string[]> {
 
 /**
  * Works out a case's status again (rule in src/domain/cases) and stores it.
- * Resolving tells the guest. Answers the status before and after.
+ * Resolving tells the guest. Answers the status before and after, or null
+ * when `skipLocked` and another event holds the case (it works the status out
+ * itself).
  */
-export async function refreshCase(ctx: Ctx, caseId: string): Promise<{ before: CaseStatus; after: CaseStatus }> {
-  const [kase] = await ctx.tx<{ status: CaseStatus; guest_confirmed: boolean }[]>`
-    select status, guest_confirmed_at is not null as guest_confirmed from cases where id = ${caseId} for update`
+export async function refreshCase(
+  ctx: Ctx,
+  caseId: string,
+  options: { skipLocked?: boolean } = {},
+): Promise<{ before: CaseStatus; after: CaseStatus } | null> {
+  const [kase] = options.skipLocked
+    ? await ctx.tx<{ status: CaseStatus; guest_confirmed: boolean }[]>`
+        select status, guest_confirmed_at is not null as guest_confirmed from cases where id = ${caseId} for no key update skip locked`
+    : await ctx.tx<{ status: CaseStatus; guest_confirmed: boolean }[]>`
+        select status, guest_confirmed_at is not null as guest_confirmed from cases where id = ${caseId} for no key update`
+  if (!kase) return null
   const jobs = await ctx.tx<{ status: JobState['status'] }[]>`
     select j.status from case_jobs cj join jobs j on j.id = cj.job_id where cj.case_id = ${caseId}`
   const after = caseStatus({ current: kase.status, jobs: jobs.map((j) => j.status), guestConfirmed: kase.guest_confirmed })
@@ -120,7 +133,7 @@ export async function lockJob(tx: Tx, jobId: string): Promise<(JobState & { titl
   const [r] = await tx<JobRow[]>`
     select id, kind, status, waiting_for, stage, handed_to_id, held_by_id, dispatched_to_id, booked_for,
            decision_options, decision, owner_consent, reported_at, checked_at, title
-    from jobs where id = ${jobId} for update`
+    from jobs where id = ${jobId} for no key update`
   if (!r) return undefined
   return {
     id: r.id,
@@ -192,7 +205,8 @@ async function checkPeople(tx: Tx, job: JobState, change: EventOf<'job.changed'>
 export async function jobOpened(ctx: Ctx<EventOf<'job.opened'>>) {
   const { tx, event } = ctx
   const caseIds = [...new Set(event.caseIds)]
-  const found = await tx<{ id: string }[]>`select id from cases where id = any(${caseIds}) and status <> 'resolved' for update`
+  const found = await tx<{ id: string }[]>`
+    select id from cases where id = any(${caseIds}) and status <> 'resolved' order by id for no key update`
   if (found.length !== caseIds.length) refuse('not_found', 'every case must exist and be open')
   if (!(await isPerson(tx, event.job.handedToId, ['Team']))) refuse('not_found', 'a job is handed to a team')
   if (event.job.dispatchedToId && !(await isPerson(tx, event.job.dispatchedToId, ['Technician', 'Team', 'Cleaner']))) {
@@ -228,7 +242,7 @@ export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJ
     await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor: { kind: 'system' }, visibility: 'guest', guestLine: result.line.guestLine }, ctx.stamp())
   }
   for (const caseId of cases) {
-    const { before, after } = await refreshCase(ctx, caseId)
+    const { before, after } = (await refreshCase(ctx, caseId))!
     const allJobsDone = after === 'waiting_on_guest' && before !== 'waiting_on_guest'
     if (result.line.guestLine || allJobsDone) {
       await onUpdate(ctx, caseId, { jobTitle: job.title, guestLine: result.line.guestLine ?? null, allJobsDone })

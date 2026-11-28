@@ -79,7 +79,7 @@ it('S01: heating stops, Property Management decides, the building is checked, An
     })
 
     // 4 · 12:00 Anna asks for a person: Needs you, with a handover note and a draft for the colleague.
-    const asked = await casework.handle(said(ANNA, 'I want to talk to a person please.', at('12:00')))
+    await casework.handle(said(ANNA, 'I want to talk to a person please.', at('12:00')))
     expect(await needsYouReasonOf(pg, annaCase)).toBe('guest_asked')
     const [draft] = await openDrafts(pg, annaCase)
     expect(draft).toBeDefined()
@@ -125,7 +125,7 @@ it('S01: heating stops, Property Management decides, the building is checked, An
     expect(await guestLines(pg, ANNA)).toEqual([
       'We got your request.',
       'We are booking a heating technician.',
-      'We are checking the heating for the whole building.',
+      'We are sending someone to check.', // Camille's agent opened the building check; Anna gets the fixed line, not its words
       'A technician comes today at 16:00.',
       'Someone from our team is on site.',
       'The check is done.',

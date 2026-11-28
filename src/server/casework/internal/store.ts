@@ -35,11 +35,16 @@ export function createStamps(): (at: string) => Stamp {
   }
 }
 
-/** The case, locked until the transaction ends. */
+/**
+ * The case, locked until the transaction ends. Rows are locked "for no key
+ * update" everywhere (cases and jobs), so linking a job to a case (a foreign
+ * key check) never waits on a lock: a guest message and a job change on the
+ * same building job cannot deadlock.
+ */
 export async function lockCase(tx: Tx, caseId: string): Promise<CaseRow | undefined> {
   const [row] = await tx<CaseRow[]>`
     select id, reservation_resource_id, status, taken_over_by_id, needs_you_reason, handover_note
-    from cases where id = ${caseId} for update`
+    from cases where id = ${caseId} for no key update`
   return row
 }
 
@@ -48,7 +53,7 @@ export async function lockOpenCase(tx: Tx, reservationId: string): Promise<CaseR
   const [row] = await tx<CaseRow[]>`
     select id, reservation_resource_id, status, taken_over_by_id, needs_you_reason, handover_note
     from cases where reservation_resource_id = ${reservationId} and status <> 'resolved'
-    order by updated_at desc, created_at desc limit 1 for update`
+    order by updated_at desc, created_at desc limit 1 for no key update`
   return row
 }
 

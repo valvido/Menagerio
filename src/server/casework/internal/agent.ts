@@ -1,12 +1,40 @@
-// One decision of the agent: gather what it may know, ask the model once,
-// check and run each tool call it proposes, then work out the case status.
-import type { AgentContext, AgentJob, Trigger } from '../../agent/index.ts'
+// One decision of the agent, in three steps so the model never runs while a
+// transaction holds locks:
+//   1. the event's handler asks for the agent (wakeAgent): a wake is stored
+//      with the event, in the event's transaction;
+//   2. prepare reads what the agent may know (a short read, no locks) and the
+//      model decides with no transaction open;
+//   3. apply takes the locks again, looks at the case as it is now (a
+//      colleague may have taken over meanwhile) and runs each checked call.
+import type { AgentContext, AgentJob, ToolCall, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import type { Ctx } from './context.ts'
 import { refreshCase } from './jobs.ts'
-import { partnersIn, type Stay } from './stay.ts'
-import type { CaseRow } from './store.ts'
+import { loadStay, partnersIn } from './stay.ts'
+import { insertEvent, lockCase, lockOpenCase, lockReservation, type CaseRow } from './store.ts'
 import { note, type AgentSession, type ToolCtx } from './tools.ts'
+
+/**
+ * What woke the agent, stored with the event until the agent has acted.
+ * `caseId` null: the guest has no open case yet (a guest message) or there is
+ * none (a lock report).
+ */
+export type AgentWake = {
+  trigger: Trigger
+  reservationId: string | null
+  caseId: string | null
+  guestMessageId?: string | null
+  /** The lock that reported, so a second report finds the job opened for the first. */
+  lockId?: string | null
+}
+
+/** Asks for the agent once this event's transaction has committed. */
+export function wakeAgent(ctx: Ctx, wake: AgentWake) {
+  ctx.wakes.push(wake)
+}
+
+/** A decision the model made, ready to apply. */
+export type AgentDecision = { wake: AgentWake; calls: ToolCall[]; partnerIds: string[] }
 
 async function jobsOf(tx: Tx, caseIds: string[]): Promise<(AgentJob & { caseId: string })[]> {
   if (!caseIds.length) return []
@@ -17,9 +45,40 @@ async function jobsOf(tx: Tx, caseIds: string[]): Promise<(AgentJob & { caseId: 
     where cj.case_id = any(${caseIds}) order by j.created_at`
 }
 
-async function contextFor(ctx: Ctx, session: AgentSession, partners: AgentContext['partners']): Promise<AgentContext> {
-  const { tx } = ctx
-  const { stay, kase } = session
+const modeOf = (kase: CaseRow | null): AgentSession['mode'] =>
+  kase && (kase.taken_over_by_id || kase.status === 'needs_you') ? 'draft' : 'reply'
+
+/** The case a wake is about, as it is now; null when there is none or it was resolved meanwhile. */
+async function currentCase(tx: Tx, wake: AgentWake, lock: boolean): Promise<CaseRow | null> {
+  if (wake.caseId) {
+    const kase = lock
+      ? await lockCase(tx, wake.caseId)
+      : (
+          await tx<CaseRow[]>`
+            select id, reservation_resource_id, status, taken_over_by_id, needs_you_reason, handover_note from cases where id = ${wake.caseId}`
+        )[0]
+    return kase && kase.status !== 'resolved' ? kase : null
+  }
+  if (wake.trigger.kind !== 'guest_message' || !wake.reservationId) return null
+  // The guest had no open case; another message may have opened one meanwhile.
+  if (lock) return (await lockOpenCase(tx, wake.reservationId)) ?? null
+  const [kase] = await tx<CaseRow[]>`
+    select id, reservation_resource_id, status, taken_over_by_id, needs_you_reason, handover_note from cases
+    where reservation_resource_id = ${wake.reservationId} and status <> 'resolved' order by updated_at desc, created_at desc limit 1`
+  return kase ?? null
+}
+
+/**
+ * Everything the agent may know for one decision. Other guests' cases in the
+ * building carry only their unit, the short title they were given and what
+ * kind of work is open: never their words. Null when the case was resolved
+ * meanwhile and there is nothing to decide.
+ */
+export async function prepare(tx: Tx, wake: AgentWake, now: Date): Promise<{ context: AgentContext; partnerIds: string[] } | null> {
+  const kase = await currentCase(tx, wake, false)
+  if (wake.caseId && !kase) return null
+  const stay = wake.reservationId ? await loadStay(tx, wake.reservationId) : null
+  const partners = stay ? await partnersIn(tx, stay.city) : []
   const [caseRow] = kase
     ? await tx<NonNullable<AgentContext['case']>[]>`
         select id, title, status::text, urgency::text, rule_id::text as "ruleId", handover_note as "handoverNote" from cases where id = ${kase.id}`
@@ -35,8 +94,8 @@ async function contextFor(ctx: Ctx, session: AgentSession, partners: AgentContex
       ).reverse()
     : []
   const nearbyCases = stay?.buildingId
-    ? await tx<{ caseId: string; title: string; unitName: string }[]>`
-        select c.id as "caseId", c.title, u.name as "unitName" from cases c
+    ? await tx<{ caseId: string; guestTitle: string; unitName: string }[]>`
+        select c.id as "caseId", c.guest_title as "guestTitle", u.name as "unitName" from cases c
         join reservations r on r.resource_id = c.reservation_resource_id
         join units u on u.resource_id = r.unit_resource_id
         join properties b on b.pms_id = u.parent_pms_id
@@ -54,40 +113,72 @@ async function contextFor(ctx: Ctx, session: AgentSession, partners: AgentContex
     return rest
   }
   return {
-    now: session.now.toISOString(),
-    trigger: session.trigger,
-    mode: session.mode,
-    stay,
-    case: caseRow ?? null,
-    jobs: jobs.filter((j) => j.caseId === kase?.id).map(strip),
-    messages,
-    nearby: nearbyCases.map((c) => ({ ...c, jobs: jobs.filter((j) => j.caseId === c.caseId).map(strip) })),
-    rules,
-    partners,
+    partnerIds: partners.map((p) => p.id),
+    context: {
+      now: now.toISOString(),
+      trigger: wake.trigger,
+      mode: modeOf(kase),
+      stay,
+      case: caseRow ?? null,
+      jobs: jobs.filter((j) => j.caseId === kase?.id).map(strip),
+      messages,
+      nearby: nearbyCases.map((c) => ({
+        ...c,
+        jobs: jobs.filter((j) => j.caseId === c.caseId).map(({ id, kind, scope, status }) => ({ id, kind, scope, status })),
+      })),
+      rules,
+      partners,
+    },
   }
 }
 
+/** An open job opened for this lock's report, if any. */
+export async function openLockJob(tx: Tx, lockId: string): Promise<string | null> {
+  const [row] = await tx<{ id: string }[]>`
+    select j.id from jobs j
+    where j.status <> 'done'
+      and exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_opened' and e.data ->> 'lockId' = ${lockId})
+    order by j.created_at limit 1`
+  return row?.id ?? null
+}
+
 /**
- * Wakes the agent for one trigger. While the agent holds the conversation its
- * words go to the guest; while a colleague holds it (or the case waits for
- * one) they become drafts, and actions that change work are only suggested.
+ * Runs one decision in the apply transaction. While the agent holds the
+ * conversation its words go to the guest; while a colleague holds it (or the
+ * case waits for one) they become drafts, and actions that change work are
+ * only suggested. Decided on the case as it is now, not as the model saw it.
  */
-export async function askAgent(ctx: Ctx, input: { trigger: Trigger; stay: Stay | null; kase: CaseRow | null; guestMessageId?: string | null }) {
-  const { kase } = input
-  const colleagueHolds = Boolean(kase?.taken_over_by_id)
+export async function apply(ctx: Ctx, decision: AgentDecision) {
+  const { wake, calls } = decision
+  const { tx } = ctx
+  if (wake.trigger.kind === 'guest_message' && wake.reservationId) await lockReservation(tx, wake.reservationId)
+  if (wake.lockId) {
+    // One job per lock, however often and however fast the lock reports.
+    await tx`select pg_advisory_xact_lock(hashtext(${'lock-job:' + wake.lockId}))`
+    const open = await openLockJob(tx, wake.lockId)
+    if (open) {
+      await insertEvent(tx, { jobId: open, kind: 'device_reported', actor: { kind: 'system' }, visibility: 'internal', summary: 'The lock reported again' }, ctx.stamp())
+      ctx.out.changedJob(open)
+      return
+    }
+  }
+  const kase = await currentCase(tx, wake, true)
+  if (wake.caseId && !kase) return // resolved while the agent was thinking
+  if (kase && wake.guestMessageId) {
+    await tx`update messages set case_id = ${kase.id} where id = ${wake.guestMessageId} and case_id is null`
+  }
   const session: AgentSession = {
-    trigger: input.trigger,
-    mode: kase && (colleagueHolds || kase.status === 'needs_you') ? 'draft' : 'reply',
-    stay: input.stay,
+    trigger: wake.trigger,
+    mode: modeOf(kase),
+    stay: wake.reservationId ? await loadStay(tx, wake.reservationId) : null,
     kase,
-    guestMessageId: input.guestMessageId ?? null,
-    partnerIds: [],
+    guestMessageId: wake.guestMessageId ?? null,
+    partnerIds: decision.partnerIds,
+    lockId: wake.lockId ?? null,
     now: new Date(ctx.event.at),
   }
-  const partners = input.stay ? await partnersIn(ctx.tx, input.stay.city) : []
-  session.partnerIds = partners.map((p) => p.id)
+  const colleagueHolds = Boolean(kase?.taken_over_by_id)
   const tools = ctx.agent.tools
-  const calls = await ctx.agent.model.decide(await contextFor(ctx, session, partners), tools)
   const toolCtx: ToolCtx = { ...ctx, session }
 
   for (const call of calls) {
