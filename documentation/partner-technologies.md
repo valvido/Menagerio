@@ -6,7 +6,7 @@ The Big Berlin Hack partner technologies Menagerio uses, what each one does for 
 |---|---|---|---|
 | [Google Gemini](#google-gemini) | The agent's brain: understands the guest, follows the playbook, opens cases and jobs, writes replies | `src/server/agent/` | Built (#13, #18, #26, #31) |
 | [Gradium](#gradium) | The agent's voice: guests talk to it out loud and hear it answer | `src/server/voice/`, `src/web/voice/` | Built (#29, #34) |
-| [Vonage](#vonage) | 2FA for staff sign-in; texts urgent jobs to Property Management on call | `src/server/dispatch/` | SMS built (#21); 2FA to do |
+| [Vonage](#vonage) | 2FA for staff sign-in; texts urgent jobs to Property Management on call | `src/server/dispatch/`, `src/server/second-factor/` | Built: SMS (#21), 2FA |
 | [Tavily](#tavily) | Looks things up on the web: appliance manuals, emergency services nearby | `src/server/lookup/` | Built (#21) |
 | [ClickHouse](#clickhouse) | Keeps every event for the numbers on the admin dashboard | `src/server/insights/` | Built (#21) |
 | [Aikido](#aikido) | Scans the repo for security problems | GitHub | Set up once |
@@ -53,7 +53,7 @@ Built so far: the voice screen at `/stay/voice`, a "Talk to Arbio" mic on Your s
 
 **Securing staff sign-in, and reaching the person on call.**
 
-- **2FA for staff** (not built yet). Guest Communication and Property Management see door codes, guest details and owners' decisions. After the password, Vonage Verify sends a code by SMS.
+- **2FA for staff** (built, off unless `STAFF_2FA=on`). Guest Communication, Property Management, Central Ops and FinOps see door codes, guest details and money. After the password, Vonage Verify sends a code by SMS (to `DEMO_SMS_TO` in the demo). Until our server has checked it, the access token hook gives the session no role, so row-level security shows it nothing. A code lives 5 minutes and takes 5 tries; at most 3 codes per colleague in 15 minutes, 30 s apart. Without real SMS, a fake accepts `123456`. Owners and guests sign in without it.
 - **Urgent alerts** (built). When an urgent job lands with Property Management at night or at the weekend, casework queues an SMS to the colleague on call in the same transaction as the job, and a dispatch worker sends it through Vonage, with retries. For the demo, `DEMO_SMS_TO` sends every SMS to our own phone; the data's numbers get texts only with `VONAGE_REAL_RECIPIENTS` set.
 - **Later: phone calls.** A number guests can call, with the audio passed to Gradium.
 

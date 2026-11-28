@@ -51,9 +51,9 @@ export type VerifyResult =
 export type SecondFactor = {
   /** The adapter's name, for the log and /api/health. */
   name: string
-  /** Whether colleagues must type a code (STAFF_2FA). */
-  required: boolean
-  /** Writes `required` where the access token hook reads it. Run once when the server starts. */
+  /** Whether colleagues must type a code (STAFF_2FA): null leaves the database's setting alone. */
+  required: boolean | null
+  /** Writes `required` where the access token hook reads it, unless it is null. Run once when the server starts. */
   applySetting(): Promise<void>
   /** The session behind an access token, when its token says the code is still to come; null otherwise or for a bad token. */
   pendingFor(accessToken: string): Promise<Pending | null>
@@ -81,7 +81,7 @@ export function createSecondFactor(deps: {
   pg: Pg
   codes: CodeSender
   clock: Clock
-  required: boolean
+  required: boolean | null
   /** Verifies an access token and answers its claims; null when it is missing, expired or forged. */
   readClaims: (accessToken: string) => Promise<Record<string, unknown> | null>
   /** DEMO_SMS_TO: every code goes to this number instead (the data pack's numbers are fake). */
@@ -116,6 +116,7 @@ export function createSecondFactor(deps: {
     required: deps.required,
 
     async applySetting() {
+      if (deps.required === null) return
       await pg.transaction(
         (tx) => tx`insert into private.second_factor_settings (id, required) values (true, ${deps.required})
                    on conflict (id) do update set required = excluded.required`,
@@ -203,8 +204,10 @@ export function createSecondFactor(deps: {
 
 /**
  * The code sender and setting from the environment. STAFF_2FA=on makes
- * colleagues type a code after their password; anything else (or unset)
- * leaves sign-in as it was. Codes go through Vonage Verify when smsFromEnv
+ * colleagues type a code after their password, STAFF_2FA=off turns that off;
+ * unset leaves the database's setting alone, so a deployment without the
+ * flag (a Vercel preview on the same database) cannot switch production's
+ * 2FA off. A fresh database starts off. Codes go through Vonage Verify when smsFromEnv
  * allows real SMS (keys, plus DEMO_SMS_TO or VONAGE_REAL_RECIPIENTS=true),
  * otherwise through the fake, whose code is FAKE_CODE.
  */
@@ -213,5 +216,5 @@ export function secondFactorFromEnv(env: NodeJS.ProcessEnv = process.env, log: (
   const codes = vonage
     ? vonageVerify({ apiKey: vonage.apiKey, apiSecret: vonage.apiSecret, brand: env.VONAGE_VERIFY_BRAND || 'Arbio' })
     : fakeCodes({ log: (line) => log(`second factor (fake): ${line}`) })
-  return { codes, demoSmsTo, required: env.STAFF_2FA === 'on' }
+  return { codes, demoSmsTo, required: env.STAFF_2FA === 'on' ? true : env.STAFF_2FA === 'off' ? false : null }
 }

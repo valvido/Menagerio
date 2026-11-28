@@ -73,7 +73,11 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
     },
     onError: (e) => console.error('second factor:', e),
   })
-  console.log(`second factor: ${secondFactor.required ? `on, ${secondFactor.name}` : 'off (STAFF_2FA=on turns it on)'}`)
+  const factorNote = { true: `on, ${secondFactor.name}`, false: 'off', null: 'as the database says (STAFF_2FA unset)' }[String(secondFactor.required) as 'true' | 'false' | 'null']
+  console.log(`second factor: ${factorNote}`)
+  if (secondFactor.required && secondFactor.name === 'fake-codes') {
+    console.warn('second factor: STAFF_2FA=on with the fake sender: the code is 123456 and shown on the sign-in page. Set the Vonage keys and DEMO_SMS_TO or VONAGE_REAL_RECIPIENTS for real codes.')
+  }
   // Where the access token hook reads it: one small write when the app starts (locally and on each Vercel cold start).
   void secondFactor.applySetting().catch((e) => console.error('second factor setting:', e))
   const shipInsights = () => void insights.sync().catch((e) => console.error('insights:', e))
@@ -119,7 +123,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
 
   // Which adapter runs behind each partner seam: names only, never a key. A fake starts without an error,
   // so this is how to see what a deploy really runs. It does not prove a call succeeds (Gemini falls back on errors).
-  const adapters = { agent: model.name, lookup: lookup.name, insights: eventLog.name, sms: dispatch.sms.name, voice: voice.name, secondFactor: secondFactor.required ? secondFactor.name : 'off' }
+  const adapters = { agent: model.name, lookup: lookup.name, insights: eventLog.name, sms: dispatch.sms.name, voice: voice.name, secondFactor: secondFactor.name }
   app.get('/health', (c) => c.json({ ok: true, adapters }))
   // The server's time, so screens count due times from it (fixed with CLOCK_FIXED_AT for a demo).
   app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !env.CLOCK_FIXED_AT }))
