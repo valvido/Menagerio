@@ -63,3 +63,76 @@ export function caseActions(
       return { heldBy: held, ...NOTHING, takeOver: true, openJob: true }
   }
 }
+
+/** An action the agent held for a person to approve (agent_held_actions). */
+export type HeldStep = { id: string; case_id: string; tool: string; args: unknown; status: string; created_at: string }
+
+const DOOR_WORDS: Record<string, string> = { gate: 'courtyard gate', house_door: 'house door', apartment_door: 'apartment door' }
+/** Tools that mean a guest is standing at a door. */
+const DOOR_TOOLS = new Set(['unlockDoor', 'giveBackupKey', 'checkLock'])
+
+/** The button text for approving what the agent wants to do next. */
+export function stepLabel(tool: string, args: unknown): string {
+  const a = args && typeof args === 'object' ? (args as Record<string, unknown>) : {}
+  switch (tool) {
+    case 'unlockDoor':
+      return `Unlock ${DOOR_WORDS[String(a.door)] ?? 'the door'} now`
+    case 'giveBackupKey':
+      return 'Send key box code'
+    case 'reply':
+      return 'Send the agent’s reply'
+    case 'openJob':
+      return 'Open the job'
+    default:
+      return 'Do the agent’s next step'
+  }
+}
+
+export type UrgentCardActions = {
+  /** The lime button: approve the agent's held step, or take over when there is none. */
+  primary: { kind: 'approve'; actionId: string; label: string } | { kind: 'takeOver'; label: string } | null
+  /** "Take over" as a second button, when the agent's step is the first and there is no key box button (at most two others). */
+  takeOver: boolean
+  /** "Send key box code": a guest at a door, and the key box is not already the agent's step. */
+  keyBox: boolean
+  callGuest: boolean
+  /** The reply field: send the agent's draft or write to the guest. Writing takes the conversation over. */
+  write: boolean
+  /** The guest is at a door, so the wait reads "waiting outside". */
+  atDoor: boolean
+}
+
+/**
+ * What an Urgent now card offers, from caseActions and the agent's held step
+ * for this case (its newest one still held). Approving, the key box and
+ * writing are only for whoever may talk to the guest; while a colleague holds
+ * the conversation only "Take over" is offered, so two people never answer
+ * the same guest.
+ */
+export function urgentCardActions(
+  c: Pick<CaseRow, 'id' | 'status' | 'taken_over_by_id'> & { reservation_resource_id: string | null },
+  me: { personId: string; desk: AdminDesk | null },
+  held: readonly HeldStep[],
+): UrgentCardActions {
+  const actions = caseActions(c, me)
+  const step = held
+    .filter((h) => h.case_id === c.id && h.status === 'held')
+    .reduce<HeldStep | null>((latest, h) => (!latest || h.created_at > latest.created_at ? h : latest), null)
+  const atDoor = step !== null && DOOR_TOOLS.has(step.tool)
+  const mayAct = actions.callGuest // the agent or I hold a guest's conversation, and I may talk to guests
+  const primary: UrgentCardActions['primary'] =
+    mayAct && step
+      ? { kind: 'approve', actionId: step.id, label: stepLabel(step.tool, step.args) }
+      : actions.takeOver
+        ? { kind: 'takeOver', label: actions.heldBy === 'colleague' ? 'Take over from colleague' : 'Take over' }
+        : null
+  const keyBox = mayAct && atDoor && step?.tool !== 'giveBackupKey'
+  return {
+    primary,
+    takeOver: primary?.kind === 'approve' && actions.takeOver && !keyBox,
+    keyBox,
+    callGuest: actions.callGuest,
+    write: actions.answerDraft || (actions.heldBy === 'agent' && actions.callGuest),
+    atDoor,
+  }
+}

@@ -87,3 +87,35 @@ export function overviewCounts(cases: readonly CaseRow[], me: string, now: Date)
     overdue: open.filter((c) => caseDueAt(c) < now && c.status === 'needs_you').length,
   }
 }
+
+/** Overdue first: the longest past due, then the longest waiting, then by id. */
+const byLongestWaiting = (a: CaseRow, b: CaseRow) =>
+  caseDueAt(a).getTime() - caseDueAt(b).getTime() || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+
+const isUrgentNow = (c: CaseRow, now: Date) => c.status === 'needs_you' && (c.urgency === 'urgent' || caseDueAt(c) < now)
+
+/**
+ * Overview "Urgent now": Needs you cases that are urgent (a guest is blocked,
+ * e.g. can't get in) or already past due, the longest waiting or most overdue first.
+ */
+export function urgentNow(cases: readonly CaseRow[], now: Date): CaseRow[] {
+  return cases.filter((c) => isUrgentNow(c, now)).sort(byLongestWaiting)
+}
+
+/** Overview "Needs you today": the rest of the Needs you queue, in queue order. */
+export function needsYouToday(cases: readonly CaseRow[], now: Date): CaseRow[] {
+  return needsYouQueue(cases).filter((c) => !isUrgentNow(c, now))
+}
+
+/** Open cases the agent holds on its own: not resolved, not handed to a person, taken over by nobody. */
+export function agentOnlyCount(cases: readonly CaseRow[]): number {
+  return cases.filter((c) => c.status !== 'resolved' && c.status !== 'needs_you' && c.taken_over_by_id === null).length
+}
+
+/** Overview search: every word must appear in the case id, title, guest or unit. An empty search keeps everything. */
+export function matchesSearch(c: Pick<CaseRow, 'id' | 'title'>, stay: { guestName: string; unitName: string } | undefined, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const text = [c.id, c.title, stay?.guestName ?? '', stay?.unitName ?? ''].join(' ').toLowerCase()
+  return words.every((w) => text.includes(w))
+}
