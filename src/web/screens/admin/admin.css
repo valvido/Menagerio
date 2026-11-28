@@ -58,6 +58,7 @@
 .ar .adm-rules { flex: 1 1 320px; max-width: 420px; display: flex; flex-direction: column; gap: 8px; }
 .ar .adm-rule-item { padding: 14px 16px; border-radius: 16px; }
 .ar .adm-rule-item[aria-current='true'] { background: var(--background-secondary); }
+.ar .adm-voice-excerpt { white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ar .adm-rule { flex: 999 1 460px; min-width: 0; padding: 28px; display: flex; flex-direction: column; gap: 22px; }
 .ar .adm-rule-block { display: grid; grid-template-columns: 140px 1fr; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--divider); }
 

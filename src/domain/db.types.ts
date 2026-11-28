@@ -79,6 +79,45 @@ export type Database = {
           },
         ]
       }
+      agent_voices: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          replaces_id: string | null
+          written_by_id: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          replaces_id?: string | null
+          written_by_id?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          replaces_id?: string | null
+          written_by_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_voices_replaces_id_fkey"
+            columns: ["replaces_id"]
+            isOneToOne: true
+            referencedRelation: "agent_voices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_voices_written_by_id_fkey"
+            columns: ["written_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       call_lines: {
         Row: {
           at: string

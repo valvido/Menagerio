@@ -46,6 +46,14 @@ export function mayDecideLearnedRules(desk: AdminDesk | null): boolean {
   return desk === 'guest_communication'
 }
 
+/** Only Guest Communication writes the agent's voice (how it sounds to guests), as it owns the conversation. */
+export function mayEditAgentVoice(desk: AdminDesk | null): boolean {
+  return desk === 'guest_communication'
+}
+
+/** The longest agent voice the Playbook takes: a style guide, not a manual. */
+export const AGENT_VOICE_MAX = 4000
+
 /** Only Guest Communication talks to the guest: take over, hand back, send drafts, reply. */
 export function mayTalkToGuests(desk: AdminDesk | null): boolean {
   return desk === 'guest_communication'
