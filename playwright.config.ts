@@ -17,6 +17,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev',
     url: 'http://localhost:5173',
+    // The server's clock stands at the snapshot, so the seed's current reservations stay current.
+    env: { CLOCK_FIXED_AT: '2026-11-28T10:00:00+01:00' },
     reuseExistingServer: !process.env.CI,
   },
 })
