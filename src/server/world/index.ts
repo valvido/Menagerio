@@ -16,7 +16,7 @@ import type { WorldFacts } from './internal/facts.ts'
 import { SCRIPT, type Situation, type WorldRow } from './internal/script.ts'
 
 export { databaseFacts, type Target, type WorldFacts } from './internal/facts.ts'
-export { SCRIPT, type Condition, type Happening, type Situation, type WorldRow } from './internal/script.ts'
+export { ANNA_CALL, SCRIPT, SCRIPTED_PHRASES, type Condition, type Happening, type Situation, type WorldRow } from './internal/script.ts'
 
 export type RowSummary = { id: string; situation: Situation; at: string; what: string }
 
@@ -70,7 +70,7 @@ export function createWorld(deps: {
         await locks.play(h.lockId, h.report)
         return { ...base, actor: { kind: 'system', source: 'lock' }, type: 'device.reported', lockId: h.lockId, report: h.report }
       case 'guest':
-        return { ...base, actor: { kind: 'guest', reservationId: h.reservationId }, type: 'guest.said', reservationId: h.reservationId, text: h.text, channel: 'chat' }
+        return { ...base, actor: { kind: 'guest', reservationId: h.reservationId }, type: 'guest.said', reservationId: h.reservationId, text: h.text, channel: h.channel ?? 'chat' }
       case 'partner': {
         const target = await facts.target(h.about.reservationId, h.about.job)
         if (!target.caseId && !target.jobId) return { skip: 'nobody it is about has an open case' }
