@@ -104,14 +104,19 @@
   }
 }
 
-/* "Can't get in? Talk to us now": the way to a person without signing in (design: the pill under the form). */
+/* "Can't get in? Talk to us now": the way to a person without signing in. The same pill as the agent in the guest app. */
 .login .login-help {
-  align-self: flex-start;
+  align-self: stretch;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 20px 8px 8px;
+  gap: 10px;
+  padding: 6px 6px 6px 8px;
   border-radius: 999px;
+  background: #121212;
+  color: #fff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
   text-decoration: none;
-  color: inherit;
 }
+.login .login-help-text { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.login .login-help-more { color: #939393; font-weight: 400; }
+.login .login-help-chat { width: 40px; height: 40px; flex: none; border-radius: 50%; background: #2f2f2f; display: grid; place-items: center; }

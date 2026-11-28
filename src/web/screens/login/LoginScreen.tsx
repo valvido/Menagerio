@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useLocation } from 'react-router'
+import { Link, Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
-import { Button, Display, Glass, Input, Orb, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
+import { Button, Display, Glass, Icon, Input, Orb, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
 import loginPhoto from './login-photo.webp'
 import './login.css'
 import { DemoLauncher } from '../../demo'
@@ -102,15 +102,16 @@ export function LoginScreen() {
           </Glass>
 
           {mode === 'guest' && (
-            <Glass to="/help" className="login-help">
+            // The same pill as the agent in the guest app: Arbio, one line, and the round chat button.
+            <Link to="/help" className="login-help" aria-label="Can’t get in? Talk to us now, no booking code needed, 24/7">
               <Orb state="listen" size={40} />
-              <span style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 15, fontWeight: 500 }}>Can’t get in? Talk to us now</span>
-                <Text size="sm" tone="sec">
-                  No booking code needed · 24/7
-                </Text>
+              <span className="login-help-text">
+                Can’t get in? <span className="login-help-more">Talk to us now</span>
               </span>
-            </Glass>
+              <span className="login-help-chat" aria-hidden="true">
+                <Icon name="chat" />
+              </span>
+            </Link>
           )}
         </div>
 
