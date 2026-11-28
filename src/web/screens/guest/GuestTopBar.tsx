@@ -56,7 +56,7 @@ function Account({ guestName }: { guestName: string | null }) {
     <div ref={root} style={{ position: 'relative' }}>
       <AvatarButton name={guestName ?? ''} label="Account and sign out" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)} />
       {open && (
-        <Card id={menuId} style={{ position: 'absolute', right: 0, top: 40, zIndex: 5, padding: 12, minWidth: 180, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <Card id={menuId} style={{ position: 'absolute', right: 0, top: 40, zIndex: 5, padding: 12, minWidth: 180, background: 'var(--background)', boxShadow: '0 12px 32px rgba(0,0,0,.16)', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {guestName && (
             <Text size="sm" tone="sec">
               Signed in as {guestName}
