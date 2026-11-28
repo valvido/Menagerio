@@ -317,7 +317,7 @@ Everything goes through `/api`. Every call but `health`, `clock` and the schedul
 | `POST /api/help` | The *Can't get in?* chat, with an anonymous session: checks booking code and last name (signs the guest in on a match, same limit as sign-in), or with a phone or email hands the request to a person. Answers `signed_in` or `handed_to_person` |
 | `GET /api/stay` | The signed-in guest's own stay: dates, door codes from check-in time, wifi, check-in steps |
 | `POST /api/rules/:id/approve` · `/reject` | Guest Communication decides a learned Playbook rule |
-| `GET /api/world` · `POST /api/world/next` · `/play` · `/reset` | The world player, admin only, and only with `WORLD=on` |
+| `GET /api/world` · `POST /api/world/next` · `/play` · `/reset` | The world player, admin only, and only with `WORLD=on`. `/reset` returns the app's data to the seed |
 | `GET /api/voice-token` | A single-use pass for one Gradium socket, for a signed-in guest. Limited per reservation |
 | `GET /api/insights/overview` | The Overview's numbers from the event log, for admins |
 | `GET /api/timers/tick` | One pass of the background work, for a scheduler that sends `CRON_SECRET`. Mounted only when that is set |
@@ -431,7 +431,7 @@ The unit tests use the local database and roll back what they write. They expect
 | `DEMO_SMS_TO`, `VONAGE_REAL_RECIPIENTS` | Who really gets a text: every SMS to one demo number, or `true` for the people directory's numbers. Never with the data pack's numbers, which are invented |
 | `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler. Locally the server ticks the timers itself |
 | `CLOCK_FIXED_AT` | Optional. Freezes the server's clock, for example at the snapshot `2026-11-28T10:00:00+01:00` |
-| `WORLD` | Optional. `on` mounts the world player (`/api/world/*`, admin only). Use it with `CLOCK_FIXED_AT`, never in production |
+| `WORLD` | Optional. `on` mounts the world player (`/api/world/*`, admin only). Use it with `CLOCK_FIXED_AT`, never in production. Its `/reset` gives a clean day without `npm run db:reset`: cases, jobs, messages, events, notifications, workflow runs, the Playbook (rules, workflows) and the locks go back to the seed (`private.reset_demo_day()`, which refuses on a database that was not seeded locally); Arbio's data and the sign-in accounts stay |
 
 Only variables that start with `VITE_` reach the browser.
 
