@@ -1,0 +1,74 @@
+import { guestSignInError, sessionFromAccessToken, type GuestSignInError } from '../claims.ts'
+import { supabase } from './client.ts'
+
+export type GuestSignInResult = { ok: true } | { ok: false; error: GuestSignInError }
+
+/** An anonymous session to prove the booking with: the current one if it is anonymous, else a new one. */
+async function anonymousToken(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession()
+  if (data.session?.user.is_anonymous) return data.session.access_token
+  if (data.session) await supabase.auth.signOut({ scope: 'local' })
+  const { data: created, error } = await supabase.auth.signInAnonymously()
+  return error ? null : (created.session?.access_token ?? null)
+}
+
+async function askServer(accessToken: string, bookingCode: string, lastName: string) {
+  return fetch('/api/session/guest', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ bookingCode, lastName }),
+  })
+}
+
+/**
+ * Signs a guest in with booking code and last name: opens an anonymous
+ * session, has the server check the booking, then refreshes the session so
+ * the token carries role guest and reservation_id. useSession() follows.
+ */
+export async function signInGuest(bookingCode: string, lastName: string): Promise<GuestSignInResult> {
+  try {
+    let token = await anonymousToken()
+    if (!token) return { ok: false, error: 'failed' }
+    let res = await askServer(token, bookingCode, lastName)
+    if (res.status === 401) {
+      // The saved anonymous session is gone on the server (expired, or the database was reset): start a new one.
+      await supabase.auth.signOut({ scope: 'local' })
+      token = await anonymousToken()
+      if (!token) return { ok: false, error: 'failed' }
+      res = await askServer(token, bookingCode, lastName)
+    }
+    if (!res.ok) return { ok: false, error: guestSignInError(res.status) }
+    const { error } = await supabase.auth.refreshSession()
+    return error ? { ok: false, error: 'failed' } : { ok: true }
+  } catch {
+    return { ok: false, error: 'failed' }
+  }
+}
+
+export type StaffSignInError = 'invalid_credentials' | 'no_access' | 'failed'
+export type StaffSignInResult = { ok: true } | { ok: false; error: StaffSignInError }
+
+/**
+ * Signs a colleague in with their Arbio email and password. An account the
+ * access token hook gives no staff role (not in people, or not in a team that
+ * uses Menagerio) is signed out again.
+ */
+export async function signInStaff(email: string, password: string): Promise<StaffSignInResult> {
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) return { ok: false, error: error.status === 400 ? 'invalid_credentials' : 'failed' }
+    const role = sessionFromAccessToken(data.session.access_token).role
+    if (role !== 'admin' && role !== 'management') {
+      await supabase.auth.signOut({ scope: 'local' })
+      return { ok: false, error: 'no_access' }
+    }
+    return { ok: true }
+  } catch {
+    return { ok: false, error: 'failed' }
+  }
+}
+
+/** Signs out on this device. A guest can sign in again with booking code and last name. */
+export async function signOut(): Promise<void> {
+  await supabase.auth.signOut({ scope: 'local' })
+}

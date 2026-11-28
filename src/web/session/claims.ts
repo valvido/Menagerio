@@ -1,0 +1,92 @@
+// Pure decisions about who is signed in and where they belong. No React, no I/O.
+
+export type Role = 'guest' | 'admin' | 'management'
+
+/**
+ * Who is signed in, read from the access token's claims, which the access
+ * token hook fills: staff get role, person_id and team_id from their team in
+ * people; guests get role and reservation_id once the server has checked
+ * their booking code and last name.
+ */
+export type Session =
+  | { role: 'guest'; userId: string; reservationId: string }
+  | { role: 'admin' | 'management'; userId: string; personId: string; teamId: string; email: string | null }
+  /** Signed in without a role: an anonymous session before the guest check, or an account not in people. */
+  | { role: null; userId: string }
+
+type Claims = {
+  sub?: string
+  email?: string
+  app_metadata?: { role?: unknown; person_id?: unknown; team_id?: unknown; reservation_id?: unknown }
+}
+
+const text = (value: unknown) => (typeof value === 'string' && value ? value : null)
+
+function decodePayload(accessToken: string): Claims {
+  const part = accessToken.split('.')[1]
+  if (!part) return {}
+  try {
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))
+    return JSON.parse(new TextDecoder().decode(bytes)) as Claims
+  } catch {
+    return {}
+  }
+}
+
+/** The session an access token stands for. Missing or half-filled claims mean no role. */
+export function sessionFromAccessToken(accessToken: string): Session {
+  const claims = decodePayload(accessToken)
+  const userId = claims.sub ?? ''
+  const meta = claims.app_metadata ?? {}
+  const role = meta.role
+  if (role === 'guest') {
+    const reservationId = text(meta.reservation_id)
+    if (reservationId) return { role, userId, reservationId }
+  }
+  if (role === 'admin' || role === 'management') {
+    const personId = text(meta.person_id)
+    const teamId = text(meta.team_id)
+    if (personId && teamId) return { role, userId, personId, teamId, email: claims.email ?? null }
+  }
+  return { role: null, userId }
+}
+
+const HOMES: Record<Role, string> = { guest: '/stay', admin: '/admin', management: '/management' }
+
+/** Each role's home: guest /stay, admin /admin, management /management. */
+export function homeFor(role: Role): string {
+  return HOMES[role]
+}
+
+const within = (path: string, home: string) => path === home || path.startsWith(`${home}/`)
+
+/**
+ * What a page that needs `role` does with the current session: show itself,
+ * send someone without a role to /login (remembering where they wanted to go),
+ * or send someone with another role to their own home.
+ */
+export function guard(
+  session: Session | null,
+  role: Role,
+  path: string,
+): { allow: true } | { redirect: string; from?: string } {
+  if (!session || session.role === null) return { redirect: '/login', from: path }
+  if (session.role !== role) return { redirect: homeFor(session.role) }
+  return { allow: true }
+}
+
+/** Where to go after signing in: back to the page asked for, if it is in this role's app, otherwise home. */
+export function afterSignIn(role: Role, from: string | null | undefined): string {
+  const home = homeFor(role)
+  return from && within(from, home) ? from : home
+}
+
+export type GuestSignInError = 'not_found' | 'too_many_attempts' | 'failed'
+
+/** The server's answer to POST /api/session/guest, as what the guest is told. */
+export function guestSignInError(status: number): GuestSignInError {
+  if (status === 404 || status === 400) return 'not_found'
+  if (status === 429) return 'too_many_attempts'
+  return 'failed'
+}
