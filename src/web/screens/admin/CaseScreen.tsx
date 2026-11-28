@@ -169,6 +169,7 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
           people={data.people}
           teams={data.teams}
           stay={stay}
+          places={data.places}
           now={data.now}
           canOpenJob={actions.openJob}
           busy={busy}

@@ -53,6 +53,7 @@ describe('a building’s name', () => {
   it.each([
     ['its own name wins', { ...BACK, doc: { profile: { name: 'Hinterhaus' } } }, [LINDENHOF, FRONT], 'Hinterhaus'],
     ['without a door word, two buildings are told apart by their reference', { ...BACK, doc: door('Building door') }, [LINDENHOF, FRONT], 'Lindenhof, BLD-9012'],
+    ['a building door step that is not a door name is not a building word', { ...BACK, doc: door('Pick up the keys') }, [LINDENHOF, FRONT], 'Lindenhof, BLD-9012'],
     ['without a named property, the reference', BACK, [FRONT], 'BLD-9012'],
     ['a property is called by its own name', LINDENHOF, [], 'Lindenhof'],
   ])('%s', (_, place, others, expected) => {

@@ -56,7 +56,9 @@ function buildingWord(b: PlaceRecord): string | null {
   for (const step of steps) {
     const s = record(step)
     if (s?.accessPoint !== 'building_door' || typeof s.name !== 'string') continue
-    const word = s.name.trim().replace(/\s+door$/i, '')
+    // Only a name like "Back building door" names the building; "Pick up the keys" does not.
+    const match = /^(.+?)\s+door$/i.exec(s.name.trim())
+    const word = match?.[1]
     // "Building door" says nothing that tells two buildings apart.
     if (word && !/^building$/i.test(word)) return word.charAt(0).toLowerCase() + word.slice(1)
   }
