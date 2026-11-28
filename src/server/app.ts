@@ -19,6 +19,7 @@ import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
 import { timerRoutes } from './routes/timers.ts'
 import { voiceRoutes } from './routes/voice.ts'
+import { workflowTryRoutes } from './routes/workflow-try.ts'
 import { workflowRoutes } from './routes/workflows.ts'
 import { worldRoutes } from './routes/world.ts'
 import { createSessions } from './sessions/index.ts'
@@ -30,6 +31,7 @@ import { createVoice } from './voice/index.ts'
 import { builderModelFromEnv, createWorkflowBuilder } from './workflow-builder/index.ts'
 import { createWorkflows } from './workflows/index.ts'
 import { createWorld, databaseFacts, SCRIPTED_PHRASES } from './world/index.ts'
+import { tryWorkflow } from './workflow-try/index.ts'
 
 /**
  * Composition root: builds adapters, wires modules, maps routes to them.
@@ -104,6 +106,8 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', voiceRoutes({ sessions, voice, clock }))
   app.route('/', callRoutes({ sessions, calls }))
   if (world) app.route('/', worldRoutes({ sessions, world }))
+  // Try a workflow on a scenario before publishing it (package 12a; the Playbook canvas calls it).
+  app.route('/', workflowTryRoutes({ db, pg, tryWorkflow: (input) => tryWorkflow({ pg }, input) }))
   app.route('/', playbookRoutes({ db, playbook }))
   app.route('/', workflowRoutes({ sessions, workflows, builder }))
   app.route('/', insightsRoutes({ sessions, insights, clock, onError: (e) => console.error('insights:', e) }))
