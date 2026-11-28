@@ -7,6 +7,8 @@ import { CaseScreen } from './CaseScreen'
 import { CasesTrackerScreen } from './CasesTrackerScreen'
 import { ConversationsScreen } from './ConversationsScreen'
 import { LiveAssistScreen } from './LiveAssistScreen'
+import { NightHandoverScreen } from './NightHandoverScreen'
+import { NightScreen } from './NightScreen'
 import { callIsOn } from './logic/calls'
 import { AdminDataProvider } from './AdminDataProvider'
 import { useAdmin } from './data'
@@ -36,6 +38,8 @@ import { DemoLauncher } from '../../demo'
  *   /admin/workflows/:id One workflow: canvas and builder chat, versions, runs
  *   /admin/playbook     Playbook rules, learned rules to approve
  *   /admin/assist(/:id) Live assist: a call with a guest, the agent helping (package 15)
+ *   /admin/night(/:id)  Night phone: the night colleague's call screen, made for a phone (package 16)
+ *   /admin/night/handover  The morning handover to the day shift
  */
 export function AdminScreen() {
   return (
@@ -67,6 +71,8 @@ function AdminShell() {
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
     // The dot while a call rings or you are on one.
     { to: '/admin/assist', label: 'Live assist', icon: 'call', ...(callIsOn(data.calls, me.personId) ? { count: <span aria-label="Call on">●</span>, countTone: 'hl' as const } : {}) },
+    // The dot while a call rings for you at night.
+    { to: '/admin/night', label: 'Night phone', icon: 'moon', ...(data.calls.some((c) => c.status === 'ringing' && c.routed_to_id === me.personId) ? { count: <span aria-label="Call ringing">●</span>, countTone: 'hl' as const } : {}) },
     { to: '/admin/workflows', label: 'Workflows', icon: 'workflows' },
     { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
   ]
@@ -100,6 +106,9 @@ function AdminShell() {
         <Route path="workflows" element={<WorkflowsScreen />} />
         <Route path="workflows/:id" element={<WorkflowScreen />} />
         <Route path="playbook" element={<PlaybookScreen />} />
+        <Route path="night" element={<NightScreen />} />
+        <Route path="night/handover" element={<NightHandoverScreen />} />
+        <Route path="night/:id" element={<NightScreen />} />
         <Route path="assist" element={<LiveAssistScreen />} />
         <Route path="assist/:id" element={<LiveAssistScreen />} />
         <Route path="*" element={<OverviewScreen />} />

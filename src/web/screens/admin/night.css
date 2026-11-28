@@ -1,0 +1,29 @@
+/* The night phone: one column, made for a phone, also inside the admin layout on a desktop. */
+.ar .night { display: flex; flex-direction: column; gap: 12px; max-width: 420px; width: 100%; margin: 0 auto; min-width: 0; }
+.ar .night-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ar .night-link { font-size: 13px; color: var(--text-secondary); }
+.ar .night-stack { display: flex; flex-direction: column; gap: 8px; }
+.ar .night-list { list-style: none; margin: 0; padding: 0; }
+.ar .night-call, .ar .night-card { padding: 16px; display: flex; flex-direction: column; gap: 12px; border-radius: 16px; }
+.ar .night-caller { display: flex; align-items: center; gap: 12px; }
+.ar .night-grow { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.ar .night-happened { padding: 10px 12px; border-radius: 12px; background: var(--background-secondary); }
+.ar .night-happened ol { display: flex; flex-direction: column; gap: 6px; }
+.ar .night-happened-row { display: flex; gap: 10px; align-items: center; }
+.ar .night-dot { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 11px; }
+.ar .night-dot.ok { background: var(--text-default); color: var(--background); }
+.ar .night-dot.bad { background: var(--danger); color: #fff; }
+.ar .night-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ar .night-buttons > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ar .night-steps { display: flex; flex-direction: column; gap: 10px; }
+.ar .night-step { padding: 12px; border-radius: 14px; display: flex; flex-direction: column; gap: 8px; }
+.ar .night-step b { font-weight: 500; }
+.ar .night-start { align-self: flex-start; }
+.ar .night-open { padding: 12px 14px; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-decoration: none; }
+.ar .night-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ar .night-case-title { font-weight: 500; margin: 0; font-size: 15px; }
+.ar .night-log { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.ar .night-log > div { display: flex; justify-content: space-between; gap: 12px; }
+.ar .night-log dd { margin: 0; text-align: right; }
+.ar .night-foot { position: sticky; bottom: 0; padding: 12px 0 8px; background: var(--background); border-top: 1px solid var(--divider); display: flex; flex-direction: column; gap: 6px; }
+.ar .night-center { text-align: center; }

@@ -3,15 +3,15 @@
 // the server (GET /api/calls/:id/assist) and is read again whenever the case's
 // timeline, messages or jobs change. The colleague's mic goes through the
 // voice module (Gradium); without one, they type what they say.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { send } from '../../api'
 import { useLive, useLiveQuery } from '../../live'
 import { Text } from '../../ui'
-import { voice, type Listening } from '../../voice'
 import { callsApi, type Assist } from './callsApi'
 import { useAdmin } from './data'
 import { LiveAssistView } from './LiveAssistView'
+import { useMic } from './useMic'
 import { callLength, callToShow, transcript, type CallLineRow, type CallRow } from './logic/calls'
 
 export function LiveAssistScreen() {
@@ -132,48 +132,4 @@ function useCallLength(call: CallRow, serverNow: Date): string {
     return () => clearInterval(timer)
   }, [call.status])
   return callLength(now - start)
-}
-
-/** The colleague's mic: each turn they finish is said on the call. Without a mic or a key, they type. */
-function useMic(onCall: boolean, onTurn: (text: string) => void) {
-  const [state, setState] = useState<'off' | 'on' | 'unavailable'>('off')
-  const [heard, setHeard] = useState('')
-  const listening = useRef<Listening | null>(null)
-  const turn = useRef(onTurn)
-  useLayoutEffect(() => {
-    turn.current = onTurn
-  })
-  const stop = () => {
-    listening.current?.stop()
-    listening.current = null
-    setHeard('')
-    setState((s) => (s === 'unavailable' ? s : 'off'))
-  }
-  const start = () => {
-    if (listening.current) return
-    voice
-      .listen({
-        onPartial: setHeard,
-        onTurn: (text) => {
-          setHeard('')
-          if (text.trim()) turn.current(text.trim())
-        },
-        onLost: () => stop(),
-      })
-      .then(
-        (l) => {
-          listening.current = l
-          setState('on')
-        },
-        () => setState('unavailable'),
-      )
-  }
-  useEffect(() => {
-    if (!onCall) {
-      listening.current?.stop()
-      listening.current = null
-    }
-  }, [onCall])
-  useEffect(() => () => listening.current?.stop(), [])
-  return { state, heard, start, stop, toggle: () => (listening.current ? stop() : start()) }
 }
