@@ -31,7 +31,7 @@ async function signedIn(browser: Browser, who: Who): Promise<Page> {
   return page
 }
 
-/** The guest writes in the chat and waits for the agent's next answer, which it returns. */
+/** The guest writes in the chat and waits for the agent's next answer. Returns all the agent's answers, to filter by text. */
 async function writes(page: Page, text: string) {
   await page.goto('/stay/chat')
   const answers = page.getByRole('log', { name: 'Conversation' }).getByRole('article', { name: /^Arbio,/ })
@@ -40,7 +40,7 @@ async function writes(page: Page, text: string) {
   await page.getByLabel('Message').fill(text)
   await page.getByRole('button', { name: 'Send' }).click()
   await expect.poll(() => answers.count()).toBeGreaterThan(before)
-  return answers.last()
+  return answers
 }
 
 /** The updates on the guest's heating request. */
@@ -52,6 +52,9 @@ async function heatingRequest(page: Page) {
 
 test.describe('2. The heating stops on a cold Saturday', () => {
   test.describe.configure({ mode: 'serial' })
+  test.beforeAll(async () => {
+    await world.requireFresh('S01')
+  })
   test.afterAll(async ({ request }) => {
     await world.reset(request)
   })
@@ -85,7 +88,8 @@ test.describe('2. The heating stops on a cold Saturday', () => {
 
     const camille = await signedIn(browser, 'camille')
     await test.step('Camille, same building, has no heating either: one building check serves both flats', async () => {
-      await expect(await writes(camille, 'Hello, we have no heating either since this morning.')).toContainText('Other apartments in your building')
+      const answers = await writes(camille, 'Hello, we have no heating either since this morning.')
+      await expect(answers.filter({ hasText: 'Other apartments in your building' })).toBeVisible()
       await expect(await heatingRequest(camille)).toContainText('We are checking the heating for the whole building.')
     })
 
@@ -106,11 +110,13 @@ test.describe('2. The heating stops on a cold Saturday', () => {
     })
 
     await test.step('Anna asks for a person; Marek finds her case in Needs you with the handover note', async () => {
-      await expect(await writes(anna, 'I want to talk to a person please.')).toContainText('colleague')
+      const answers = await writes(anna, 'I want to talk to a person please.')
+      await expect(answers.filter({ hasText: 'passing you to a colleague' })).toBeVisible()
       const marek = await signedIn(browser, 'marek')
       const queue = marek.getByRole('list', { name: 'Needs you queue' })
-      await expect(queue).toContainText('Anna Zielińska')
-      await queue.getByRole('link', { name: /^Open C-\d+:/ }).first().click()
+      const annasCase = queue.getByRole('article').filter({ hasText: 'Anna Zielińska' })
+      await expect(annasCase).toBeVisible()
+      await annasCase.getByRole('link', { name: /^Open C-\d+:/ }).click()
       await expect(marek.getByLabel('Handover note')).toContainText('Heating technician for Lindenhof Loft 31')
 
       await test.step('he takes over, sends the agent draft and hands back to the agent', async () => {

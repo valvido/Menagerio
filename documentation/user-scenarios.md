@@ -81,13 +81,18 @@ Anna, her partner and their two year old son stay in Lindenhof Loft 31 until Tue
 | Sat 16:45 | If the technician came: the ignition electrode is broken, the part arrives Monday. |
 | Sat 17:10 | Anna: cold until Monday? They want to move or get money back. |
 
+**Differs from the data, on purpose.** Three choices for the demo, to show work the data does not combine in one situation:
+- **Camille's heating.** In the data Camille (Garden Flat 02, same back building as Anna) reports black mould (S03), not heating. The data's building heating problem is S04 (Sarah, Balcony 21), but that is the front building, which shares no boiler and no building check with Anna's back building. To show one **multi-unit building check** serving two cases, Camille reports that her heating is off too.
+- **The repair is fixed on Saturday.** In the data the technician finds a broken ignition electrode and the part comes on Monday (16:45). Here the repair is done and checked on Saturday, so the case can be resolved.
+- **The owner is left out.** The owner's out-of-office (12:10) and Monday's call about a new boiler (09:15) only happen if the owner is asked; nothing here asks the owner.
+
 ### What Menagerio does
 
 1. **The agent follows the playbook.** It reads what Anna already wrote on the channel, follows "No heating or hot water in the unit", and opens an urgent case and a **repair job** for Property Management Berlin, dispatched to the heating technician, with **decision options**: today 16:00 with the surcharge, or Monday 08:00. Anna reads "We are booking a heating technician."
 2. **Property Management decides.** Jonas chooses today 16:00 in *Decisions*. The technician is booked and Anna is told when he comes. If the options only come with the technician's call, the agent puts them on the job then.
-3. **One building check for several flats.** Camille in Garden Flat 02, same building, writes that her heating is off too. The agent opens her case and one **multi-unit building check** that serves both cases. Sophie, on call, checks the building herself.
+3. **One building check for several flats.** Camille in Garden Flat 02, same building, writes that her heating is off too (differs from the data, see above). The agent opens her case and one **multi-unit building check** that serves both cases. Sophie, on call, checks the building herself.
 4. **Anna asks for a person.** The case goes to *Needs you* with a handover note: what the agent did and which jobs are open. Marek takes over, sends the agent's draft or his own words, and hands back when the guest has what she needs.
-5. **The repair is checked.** The technician fixes it; Property Management checks the work. Only then is the job done, and the agent asks Anna whether everything works again.
+5. **The repair is checked.** The technician fixes it the same day (differs from the data, see above); Property Management checks the work. Only then is the job done, and the agent asks Anna whether everything works again.
 
 ### What each person sees
 
