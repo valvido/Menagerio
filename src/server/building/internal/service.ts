@@ -181,10 +181,17 @@ export function createService(deps: BuildingDeps) {
       const state = await stateOf(hash, now)
       return { ok: false, state: state === 'usable' ? 'answered' : state }
     }
+    // The link is used up now: tell every case, even when one of them fails, so one bad case
+    // does not keep the answer from the others. Each event id is the email's and the case's, so a
+    // later re-send of a case that failed here is handled once.
     let told = 0
     for (const [i, caseId] of used.case_ids.entries()) {
-      const outcome = await deps.casework.handle(answered(used, caseId, i === 0, reply, now))
-      if (!outcome.refused) told++
+      try {
+        const outcome = await deps.casework.handle(answered(used, caseId, i === 0, reply, now))
+        if (!outcome.refused) told++
+      } catch (error) {
+        console.error(`building answer: email ${used.id} could not reach case ${caseId}:`, error instanceof Error ? error.message : error)
+      }
     }
     return { ok: true, told }
   }
