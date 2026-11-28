@@ -1,0 +1,18 @@
+/* Building management: the reply form (BM-Reply) and the emergency email (BM-Email). */
+.bm-page { min-height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; background: var(--background); color: var(--text-default); }
+.bm-head { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.bm-body { padding: 0 16px 120px; display: flex; flex-direction: column; gap: 14px; }
+.bm-status { display: flex; flex-direction: column; gap: 6px; }
+.bm-choices { display: flex; flex-direction: column; gap: 6px; }
+.bm-choice { justify-content: flex-start; white-space: normal; }
+.bm-foot { position: sticky; bottom: 0; padding: 12px 0 20px; background: var(--background); border-top: 1px solid var(--divider); }
+
+.bm-mail-meta { display: flex; flex-direction: column; gap: 4px; padding: 0 8px; }
+.bm-mail-meta b { font-weight: 600; color: var(--text-default); }
+.bm-mail { border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; background: var(--background); }
+.bm-mail-top { background: #121212; color: #fff; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bm-mail-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.bm-facts { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.bm-fact { display: flex; justify-content: space-between; gap: 12px; }
+.bm-fact > :last-child { text-align: right; }
+.bm-pre { white-space: pre-wrap; margin: 0; font: inherit; line-height: 1.6; }

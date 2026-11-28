@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AdminScreen } from './screens/admin/AdminScreen'
+import { BuildingReplyScreen } from './screens/building/BuildingReplyScreen'
 import { CentralOpsScreen } from './screens/central-ops/CentralOpsScreen'
 import { FinOpsScreen } from './screens/finops/FinOpsScreen'
 import { HelpScreen } from './screens/help/HelpScreen'
@@ -19,6 +20,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginScreen />} />
           <Route path="/help" element={<HelpScreen />} />
+          {/* The building management answers without login: the link's one-time token is the key. */}
+          <Route path="/building/reply/:token" element={<BuildingReplyScreen />} />
           <Route path="/stay/*" element={<RequireRole role="guest"><StayScreen /></RequireRole>} />
           <Route path="/admin/*" element={<RequireRole role="admin"><AdminScreen /></RequireRole>} />
           <Route path="/management/*" element={<RequireRole role="management"><ManagementScreen /></RequireRole>} />

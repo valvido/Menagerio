@@ -250,3 +250,19 @@ update workflows set live_version_id = v.id
 from workflow_versions v
 where v.workflow_id = workflows.id and v.status = 'published';
 
+-- Building management (package 22) -------------------------------------------------
+--
+-- Arbio's data names no Hausverwaltung, so each property gets one here, with a
+-- made-up address (.example never delivers). The agent drafts its emergency
+-- email to this contact.
+
+insert into building_contacts (place_resource_id, name, email, emergency_phone)
+select v.place, v.name, v.email, v.phone
+from (values
+  ('prp-0efd576848a5', 'Hausverwaltung Lindenhof', 'notdienst@hv-lindenhof.example', '+49 30 5550 1180'),
+  ('prp-2907a8a99479', 'Hausverwaltung Kanalblick', 'notdienst@hv-kanalblick.example', '+49 30 5550 2290'),
+  ('prp-2a58d584daf5', 'Hausverwaltung Hofgarten', 'notfall@hv-hofgarten.example', '+43 1 5550 3310'),
+  ('prp-6ba760f356ae', 'Hausverwaltung Stadtbahnbogen', 'notfall@hv-stadtbahnbogen.example', '+43 1 5550 4420')
+) as v (place, name, email, phone)
+where exists (select 1 from properties p where p.resource_id = v.place);
+

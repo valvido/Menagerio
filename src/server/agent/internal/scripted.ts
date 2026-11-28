@@ -1,6 +1,7 @@
 // The scripted agent: keyword rules that play Arbio's demo situations (S01
 // heating, S02 lock battery and the door that won't open) sensibly without a model. Used in tests, and
 // whenever no GEMINI_API_KEY is set, so the app works end to end without one.
+import { guestLineFor, readAnswer } from '../../../domain/building/index.ts'
 import { isClosed, type JobStatus } from '../../../domain/jobs/index.ts'
 import { atBerlin, berlinDate } from '../../../domain/time/index.ts'
 import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
@@ -45,7 +46,25 @@ function nextMonday(now: Date): string {
   return d.toISOString().slice(0, 10)
 }
 
-function heating(context: AgentContext, text: string): ToolCall[] {
+/**
+ * Several flats in one building without heating: the building's problem. The
+ * emergency email to the building management, drafted in German for Property
+ * Management to send (package 22).
+ */
+function emailBuildingManagement(context: AgentContext, text: string, units: string[]): ToolCall {
+  const now = new Date(context.now)
+  const day = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: '2-digit', month: '2-digit' }).format(now)
+  const time = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }).format(now)
+  const hotWater = /hot water|warm ?wasser|shower|dusche/i.test(text) || context.messages.some((m) => m.from === 'guest' && /hot water|warm ?wasser/i.test(m.text))
+  return call('emailBuildingManagement', {
+    problem: hotWater ? 'Keine Heizung und kein Warmwasser' : 'Keine Heizung',
+    since: `${day}, spätestens seit ${time} Uhr`,
+    found: `${units.length} Wohnungen im Haus melden keine Heizung (${units.join(', ')}). Unsere Kollegin vom Bereitschaftsdienst prüft die Heizung des Hauses.`,
+    guests: 'In allen betroffenen Wohnungen wohnen gerade Gäste, bei winterlichen Temperaturen.',
+  })
+}
+
+function heating(context: AgentContext, text: string, tools: ToolSpec[] = []): ToolCall[] {
   const stay = context.stay!
   const name = firstName(context)
   if (context.case && HEATING.test(context.case.title)) {
@@ -73,6 +92,7 @@ function heating(context: AgentContext, text: string): ToolCall[] {
         alsoForCaseIds: sameBuilding.map((c) => c.caseId),
         guestLine: 'We are checking the heating for the whole building.',
       }),
+      ...(has(tools, 'emailBuildingManagement') ? [emailBuildingManagement(context, text, [stay.unitName, ...sameBuilding.map((c) => c.unitName)])] : []),
       reply(
         `I am sorry, ${name}. Other apartments in your building have no heating either, so our local team is checking the building's heating now. I will update you at least every 30 minutes.`,
       ),
@@ -300,7 +320,7 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
     }
     return [ask]
   }
-  if (HEATING.test(text)) return heating(context, text)
+  if (HEATING.test(text)) return heating(context, text, tools)
   if (DOOR.test(text) && has(tools, 'unlockDoor')) return door(context, text)
   if (DOOR.test(text)) {
     return [
@@ -355,6 +375,9 @@ function dayOf(word: string, now: Date): string {
  * option for Property Management, unless the job is decided or booked already.
  */
 function partnerReport(context: AgentContext, trigger: Extract<AgentContext['trigger'], { kind: 'partner_report' }>): ToolCall[] {
+  // The building management answered the emergency email: the guest hears when it should work again.
+  const answer = readAnswer(trigger.text)
+  if (answer) return [reply(guestLineFor(answer))]
   const job = context.jobs.find((j) => j.id === trigger.jobId)
   if (!job || job.status === 'done' || job.status === 'cancelled' || job.bookedFor || (job.status === 'waiting' && job.waitingFor !== 'decision')) return []
   const now = new Date(context.now)

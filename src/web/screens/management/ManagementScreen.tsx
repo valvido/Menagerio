@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router'
+import { BuildingEmailScreen } from './BuildingEmailScreen'
 import { DecisionsScreen } from './DecisionsScreen'
 import { JobReportScreen, JobScreen } from './JobScreen'
 import { ManagementDataProvider } from './ManagementDataProvider'
@@ -21,6 +22,7 @@ export function ManagementScreen() {
         <Route path="jobs/:jobId/report" element={<JobReportScreen />} />
         <Route path="decisions" element={<DecisionsScreen />} />
         <Route path="decisions/:jobId" element={<DecisionsScreen />} />
+        <Route path="building-email/:emailId" element={<BuildingEmailScreen />} />
       </Routes>
     </ManagementDataProvider>
   )

@@ -97,8 +97,9 @@ Anna, her partner and their two year old son stay in Lindenhof Loft 31 until Tue
 1. **The agent follows the playbook.** It reads what Anna already wrote on the channel, follows "No heating or hot water in the unit", and opens an urgent case and a **repair job** for Property Management Berlin, dispatched to the heating technician, with **decision options**: today 16:00 with the surcharge, or Monday 08:00. Anna reads "We are booking a heating technician."
 2. **Property Management decides.** Jonas chooses today 16:00 in *Decisions*. The technician is booked and Anna is told when he comes. If the options only come with the technician's call, the agent puts them on the job then.
 3. **One building check for several flats.** Camille in Garden Flat 02, same building, writes that her heating is off too (differs from the data, see above). The agent opens her case and one **multi-unit building check** that serves both cases. Sophie, on call, checks the building herself.
-4. **Anna asks for a person.** The case goes to *Needs you* with a handover note: what the agent did and which jobs are open. Marek takes over, sends the agent's draft or his own words, and hands back when the guest has what she needs. **On a call:** when Anna talks to Arbio by voice and asks for a person, her call rings in Marek's *Live assist*. He answers; her Polish is shown in English, and the agent listens and suggests what to say, the playbook step and a job he opens with one click. Ending the call puts a summary on her case.
-5. **The repair is checked.** The technician fixes it the same day (differs from the data, see above); Property Management checks the work. Only then is the job done, and the agent asks Anna whether everything works again.
+4. **The building management is emailed.** Two flats in one building without heating may be the building's problem: the agent drafts the emergency email to Hausverwaltung Lindenhof, in German (what, since when, the flats, what we found, the guests at risk). Jonas finds it on the building check, adds what was found and sends it. The email links to a reply form without login; the building management answers there: planned, back on Monday 30 November at 12:00. Anna and Camille are told when it should work again, never who answered or their note, and both cases show "Building management answered".
+5. **Anna asks for a person.** The case goes to *Needs you* with a handover note: what the agent did and which jobs are open. Marek takes over, sends the agent's draft or his own words, and hands back when the guest has what she needs. **On a call:** when Anna talks to Arbio by voice and asks for a person, her call rings in Marek's *Live assist*. He answers; her Polish is shown in English, and the agent listens and suggests what to say, the playbook step and a job he opens with one click. Ending the call puts a summary on her case.
+6. **The repair is checked.** The technician fixes it the same day (differs from the data, see above); Property Management checks the work. Only then is the job done, and the agent asks Anna whether everything works again.
 
 ### What each person sees
 
@@ -108,11 +109,13 @@ Anna, her partner and their two year old son stay in Lindenhof Loft 31 until Tue
 | Camille | guest app | Her own request and the building check. Nothing of Anna's case. |
 | Jonas | management app, Decisions | The repair job with its options, the cost and whether the owner must agree. He chooses; the job is his. |
 | Sophie | management app, Team board and field route | The building check, not taken yet; she takes it, goes, reports. She checks the technician's repair. |
+| Hausverwaltung Lindenhof | the emergency email and its reply form, no login | The email in German with the facts and one link. The form: status, expected time, company, name, note. The link works once and for seven days. |
 | Marek | admin dashboard | Anna's case in *Needs you* with the handover note and the agent's draft; the case's timeline and jobs. On a call, *Live assist*: her words translated, what to say next, the playbook step, the jobs to hand over, and the call's summary on her case. |
 
 ### Done when
 
 - The repair is checked by Property Management, and the building check is done.
+- The building management's answer (planned, back on Monday) reached Anna and Camille.
 - Anna confirmed it is warm again. Her case is resolved, and she sees it.
 
 ### What can follow
