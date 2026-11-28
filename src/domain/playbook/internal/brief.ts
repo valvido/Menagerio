@@ -124,7 +124,8 @@ export function briefFor(brain: Brain, query: { placeId: string; topic?: TopicId
     place: { id: place.id, label: place.label },
     layers: layers.map(({ id, class: cls, label }) => ({ id, class: cls, label })),
     topic,
-    watchOut: brain.findings.filter((f) => layerIds.has(f.placeId) && (!topic || f.topic === topic)),
+    // A finding that rests on an entry the agent may not rely on is not for the agent either: it would quote that entry.
+    watchOut: brain.findings.filter((f) => layerIds.has(f.placeId) && (!topic || f.topic === topic) && !(query.reader === 'agent' && f.nodeIds.some((id) => at.node(id)?.staffOnly))),
     notices: relevant
       .filter((s) => s.node.class === 'notice')
       .sort((a, b) => (b.node.at ?? '').localeCompare(a.node.at ?? ''))

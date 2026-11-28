@@ -31,7 +31,7 @@ async function sources(tx: Tx): Promise<BrainSources> {
 
 /**
  * The brief for a unit, on the topic the given texts are about (the guest's
- * message, the case's title; the first one that names a topic wins). Without
+ * case's title, then the guest's message; the first one that names a topic wins, so a stray word in a follow-up ("the technician is at the door") does not change what an open case is about). Without
  * a topic: what is known about the unit. Null when the unit is not in the
  * brain. Never contains a door code, a key box code or a wifi password.
  */

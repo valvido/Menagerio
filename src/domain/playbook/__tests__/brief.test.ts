@@ -95,6 +95,13 @@ describe('the brief for a place', () => {
     expect({ staff: notes('staff'), agent: notes('agent') }).toEqual({ staff: ['kne-draft', 'kne-internal', 'kne-ok'], agent: ['kne-ok'] })
   })
 
+  it('a finding that rests on a staff-only entry is not handed to the agent', () => {
+    const old = { ...note('kne-wifi', 'Kanalblick 1.2 internet', 'WLAN: Kanalblick-12', '2025-06-12T12:30:00+02:00', [IDS.workAndStay]), ai_eligible: false }
+    const b = buildBrain(world({ knowledge: [old], cleaningAndRepairs: [repair(7, IDS.workAndStay, 'Replace the router (wifi very slow)', '2026-11-15', 'New network KB12-5G.')] }))
+    const kinds = (reader: 'staff' | 'agent') => briefFor(b, { placeId: IDS.workAndStay, reader })?.watchOut.length
+    expect({ staff: (kinds('staff') ?? 0) > 0, agent: kinds('agent') }).toEqual({ staff: true, agent: 0 })
+  })
+
   it('answers nothing for an id that is not a place', () => {
     expect([briefFor(brain(), { placeId: 'unt-gone' }), briefFor(brain(), { placeId: IDS.sophie })]).toEqual([null, null])
   })

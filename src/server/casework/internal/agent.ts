@@ -164,7 +164,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
     void caseId
     return rest
   }
-  const knowledge = stay ? await knowledgeFor(tx, stay.unitId, [wake.trigger.kind === 'guest_message' ? wake.trigger.text : '', caseRow?.title ?? '']) : null
+  const knowledge = stay ? await knowledgeFor(tx, stay.unitId, [caseRow?.title ?? '', wake.trigger.kind === 'guest_message' ? wake.trigger.text : '']) : null
   return {
     partnerIds: partners.map((p) => p.id),
     context: {
