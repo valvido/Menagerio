@@ -5,7 +5,7 @@ import { apply, fetchFor, prepare, wakeAgent, type AgentDecision, type AgentWake
 import { planStep, runWaitingFor, type WorkflowChoice } from './runtime.ts'
 import type { Ctx } from './context.ts'
 import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver } from './conversation.ts'
-import { jobChanged, jobOpened, type OnJobUpdate } from './jobs.ts'
+import { jobChanged, jobOpened, ownerAnswered, type OnJobUpdate } from './jobs.ts'
 import { outcomeFor, Refused } from './outcome.ts'
 import type { Stamp } from './store.ts'
 import type { Tool } from './tools.ts'
@@ -80,6 +80,8 @@ function run(ctx: Ctx): Promise<void> {
       return jobOpened(as<typeof event>())
     case 'job.changed':
       return jobChanged(as<typeof event>(), tellCase)
+    case 'owner.answered':
+      return ownerAnswered(as<typeof event>(), tellCase)
     case 'device.reported':
       return deviceReported(as<typeof event>())
     case 'partner.reported':

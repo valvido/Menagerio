@@ -27,6 +27,7 @@ export function actorRow(actor: Actor): ActorRow {
       return { kind: 'guest' }
     case 'colleague':
     case 'partner':
+    case 'owner':
       return { kind: actor.kind, personId: actor.personId }
     case 'system':
       return { kind: 'system' }

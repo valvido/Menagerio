@@ -23,6 +23,7 @@ const RAISED_BY: Record<EventType, readonly string[]> = {
   'staff.resolved': ['admin'],
   'job.opened': ['admin', 'management'],
   'job.changed': ['admin', 'management'],
+  'owner.answered': ['owner'],
   'device.reported': ['system'],
   'partner.reported': ['partner', 'system'],
   'time.passed': ['system'],
@@ -64,6 +65,7 @@ export function actorKey(actor: Actor): string {
       return `guest:${actor.reservationId}`
     case 'colleague':
     case 'partner':
+    case 'owner':
       return `${actor.kind}:${actor.personId}`
     case 'system':
       return `system:${actor.source}`

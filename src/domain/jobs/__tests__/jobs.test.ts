@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Actor, JobChange } from '../../events/index.ts'
-import { allowedChanges, applyChange, dueAt, isOverdue, offerDecision, openingStatus, type JobState } from '../index.ts'
+import { allowedChanges, answerByOwner, applyChange, dueAt, isOverdue, offerDecision, openingStatus, type JobState } from '../index.ts'
 
 const AT = '2026-11-28T11:20:00+01:00'
 const PM_BERLIN = '9b16942684b928b98f33f5f4'
@@ -30,6 +30,7 @@ const job = (over: Partial<JobState> = {}): JobState => ({
   decisionOptions: null,
   decision: null,
   ownerConsent: null,
+  ownerChoice: null,
   reportedAt: null,
   checkedAt: null,
   ...over,
@@ -224,5 +225,108 @@ describe('an outside company offers times: the job waits for Property Management
     ['done', job({ status: 'done' })],
   ])('a job already %s is not reopened', (_, j) => {
     expect(offerDecision(j, OFFERS)).toMatchObject({ ok: false, refusal: { code: 'conflict' } })
+  })
+})
+
+describe("the flat's owner chooses in writing (S01: the boiler in Loft 31)", () => {
+  const BOILER = [
+    { id: 'monday', label: 'Repair Monday 08:00', costEur: 240, when: '2026-11-30T08:00:00+01:00', needsOwnerConsent: false },
+    { id: 'replace', label: 'Replace the boiler', costEur: 4200, needsOwnerConsent: true },
+  ]
+  const owner: Actor = { kind: 'owner', personId: '7744564f62565b04b93a2314' }
+  const deciding = (over: Partial<JobState> = {}) =>
+    job({ status: 'waiting', waitingFor: 'decision', decisionOptions: BOILER, dispatchedToId: KOWALCZYK, ...over })
+  const asked = (over: Partial<JobState> = {}) => deciding({ waitingFor: 'owner_consent', ownerConsent: 'asked', ...over })
+  const choose = (optionId: string) => ({ kind: 'choose' as const, optionId, inWriting: true as const })
+
+  it('Property Management asks the owner: the job waits for them, and any earlier answer is cleared', () => {
+    expect(applyChange(deciding({ ownerConsent: 'refused', ownerChoice: null }), { kind: 'askOwner' }, jonas, AT)).toEqual({
+      ok: true,
+      patch: { status: 'waiting', waitingFor: 'owner_consent', ownerConsent: 'asked', ownerConsentAt: AT, ownerChoice: null, ownerSignedAs: null, ownerCallAskedAt: null },
+      line: { kind: 'owner_consent_asked', summary: 'Asked the owner to choose, in writing' },
+    })
+  })
+
+  it.each([
+    ['a job not waiting for a decision', job({ status: 'in_progress' }), jonas, 'conflict'],
+    ['a job already waiting for the owner', asked(), jonas, 'conflict'],
+    ['another Property Management team', deciding(), katharina, 'not_allowed'],
+    ['the owner themselves', deciding(), owner, 'not_allowed'],
+  ])('only the deciding team asks the owner, while the job waits for a decision: not %s', (_, j, actor, code) => {
+    expect(codeOf(j, { kind: 'askOwner' }, actor)).toBe(code)
+  })
+
+  it('shows Ask the owner only while the job waits for a decision', () => {
+    expect([allowedChanges(deciding(), jonas).includes('askOwner'), allowedChanges(asked(), jonas).includes('askOwner')]).toEqual([true, false])
+  })
+
+  it("the owner's choice goes back to Decisions, signed, for Property Management to decide", () => {
+    expect(answerByOwner(asked(), choose('monday'), 'Frau Weiß', AT)).toEqual({
+      ok: true,
+      patch: { ownerConsent: 'given', ownerConsentAt: AT, ownerChoice: 'monday', ownerSignedAs: 'Frau Weiß', waitingFor: 'decision', decision: null, decidedById: null, decidedAt: null },
+      line: { kind: 'owner_consent_given', summary: 'Frau Weiß chose in writing: Repair Monday 08:00. Decide now' },
+    })
+  })
+
+  it("then choosing the owner's option goes ahead and books the technician, even one above budget", () => {
+    const monday = applyChange(deciding({ ownerConsent: 'given', ownerChoice: 'monday' }), { kind: 'choose', optionId: 'monday' }, jonas, AT)
+    const replace = applyChange(deciding({ ownerConsent: 'given', ownerChoice: 'replace' }), { kind: 'choose', optionId: 'replace' }, jonas, AT)
+    expect({ monday, replace: replace.ok && replace.patch.status }).toEqual({
+      monday: {
+        ok: true,
+        patch: { decision: 'monday', decidedById: JONAS, decidedAt: AT, heldById: JONAS, stage: 'accepted', status: 'in_progress', waitingFor: null, bookedFor: '2026-11-30T08:00:00+01:00' },
+        line: { kind: 'job_decided', summary: 'Chose: Repair Monday 08:00, as the owner chose in writing', guestLine: 'A technician comes on Monday 30 November at 08:00.' },
+      },
+      replace: 'in_progress',
+    })
+  })
+
+  it('choosing another option above budget than the one the owner chose asks the owner again', () => {
+    const result = applyChange(deciding({ ownerConsent: 'given', ownerChoice: 'monday' }), { kind: 'choose', optionId: 'replace' }, jonas, AT)
+    expect(result).toMatchObject({ ok: true, patch: { decision: 'replace', waitingFor: 'owner_consent', ownerConsent: 'asked', ownerChoice: null } })
+  })
+
+  it('the owner agreeing to the option Property Management already chose lets the job go ahead', () => {
+    const result = answerByOwner(asked({ decision: 'replace' }), choose('replace'), 'Frau Weiß', AT)
+    expect(result).toEqual({
+      ok: true,
+      patch: { ownerConsent: 'given', ownerConsentAt: AT, ownerChoice: 'replace', ownerSignedAs: 'Frau Weiß', status: 'in_progress', waitingFor: null },
+      line: { kind: 'owner_consent_given', summary: 'Frau Weiß agreed in writing to Replace the boiler' },
+    })
+  })
+
+  it('the owner choosing another option than the one chosen sends it back to Decisions', () => {
+    expect(answerByOwner(asked({ decision: 'replace' }), choose('monday'), 'Frau Weiß', AT)).toMatchObject({
+      ok: true,
+      patch: { ownerChoice: 'monday', waitingFor: 'decision', decision: null },
+    })
+  })
+
+  it('"Call me first" keeps the job waiting for the owner, and says who asked', () => {
+    expect(answerByOwner(asked(), { kind: 'call' }, 'Frau Weiß', AT)).toEqual({
+      ok: true,
+      patch: { ownerCallAskedAt: AT, ownerSignedAs: 'Frau Weiß' },
+      line: { kind: 'owner_asked_call', summary: 'Frau Weiß asks Property Management to call before deciding' },
+    })
+  })
+
+  it.each([
+    ['nothing waits for the owner', deciding(), choose('monday'), 'conflict'],
+    ['the owner already answered', deciding({ ownerConsent: 'given', ownerChoice: 'monday' }), choose('replace'), 'conflict'],
+    ['the job is done', asked({ status: 'done' }), choose('monday'), 'conflict'],
+    ['the job is cancelled', asked({ status: 'cancelled' }), { kind: 'call' as const }, 'conflict'],
+    ['the option does not exist', asked(), choose('tomorrow'), 'not_found'],
+  ])('refuses an answer when %s', (_, j, answer, code) => {
+    const result = answerByOwner(j, answer, 'Frau Weiß', AT)
+    expect(result.ok ? 'ok' : result.refusal.code).toBe(code)
+  })
+
+  it('Property Management recording "Owner agreed" after a call, before choosing, hands the decision back to them', () => {
+    const agreed = applyChange(asked(), { kind: 'ownerConsent', consent: 'given' }, jonas, AT)
+    const replace = applyChange(deciding({ ownerConsent: 'given', ownerChoice: null }), { kind: 'choose', optionId: 'replace' }, jonas, AT)
+    expect({ agreed, replace: replace.ok && replace.patch.status }).toEqual({
+      agreed: { ok: true, patch: { ownerConsent: 'given', ownerConsentAt: AT, waitingFor: 'decision' }, line: { kind: 'owner_consent_given', summary: 'The owner agreed; decide now' } },
+      replace: 'in_progress',
+    })
   })
 })

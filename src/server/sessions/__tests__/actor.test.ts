@@ -38,6 +38,16 @@ describe('who sends an event, from the token claims', () => {
       { app_metadata: { role: 'finops', person_id: NADIA, team_id: FINOPS } },
       { kind: 'colleague', personId: NADIA, teamId: FINOPS, role: 'finops' },
     ],
+    [
+      'a flat\'s owner is the owner record, without a team',
+      { is_anonymous: false, app_metadata: { role: 'owner', person_id: LINDENHOF_OWNER } },
+      { kind: 'owner', personId: LINDENHOF_OWNER },
+    ],
+    [
+      'an owner\'s token never carries a team into the actor',
+      { app_metadata: { role: 'owner', person_id: LINDENHOF_OWNER, team_id: PM_BERLIN } },
+      { kind: 'owner', personId: LINDENHOF_OWNER },
+    ],
   ])('%s', (_, claims, expected) => {
     expect(actorFromClaims(claims)).toEqual(expected)
   })
@@ -51,7 +61,9 @@ describe('who sends an event, from the token claims', () => {
     ['a colleague without a team', { app_metadata: { role: 'admin', person_id: AYLIN } }],
     ['a colleague without a person', { app_metadata: { role: 'management', team_id: PM_BERLIN } }],
     ['a role we do not know', { app_metadata: { role: 'superuser', person_id: AYLIN, team_id: GUEST_COMM } }],
-    ['a flat\'s owner, who sends no events yet', { app_metadata: { role: 'owner', person_id: LINDENHOF_OWNER } }],
+    ['an owner without a person', { app_metadata: { role: 'owner' } }],
+    ['an owner with a malformed person id', { app_metadata: { role: 'owner', person_id: "7744' or 1=1" } }],
+    ['an anonymous session claiming to be an owner', { is_anonymous: true, app_metadata: { role: 'owner', person_id: LINDENHOF_OWNER } }],
     ['FinOps without a team', { app_metadata: { role: 'finops', person_id: NADIA } }],
   ])('%s is nobody', (_, claims) => {
     expect(actorFromClaims(claims)).toBeNull()
