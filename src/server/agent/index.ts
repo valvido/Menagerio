@@ -22,6 +22,8 @@ export type Trigger =
   | { kind: 'device'; lockName: string; report: 'battery_critical' | 'code_used' | 'unreachable'; batteryLevel: number | null }
   /** An outside company called, texted or emailed about the case, e.g. a technician offering times for a job. */
   | { kind: 'partner_report'; from: string; channel: 'phone' | 'sms' | 'email'; text: string; jobId: string | null }
+  /** A job serving the case ran past its due time, or an urgent or high job nobody took within 15 minutes. */
+  | { kind: 'job_timer'; jobId: string; jobTitle: string; reason: 'overdue' | 'not_taken' }
 
 export type AgentJob = {
   id: string
@@ -34,6 +36,10 @@ export type AgentJob = {
   urgency: string
   dueAt: string
   handedTo: string
+  /** The colleague who holds the job; null: not taken yet. */
+  heldBy: string | null
+  /** The outside company doing the work, if any. */
+  dispatchedTo: string | null
   bookedFor: string | null
 }
 

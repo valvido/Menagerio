@@ -44,9 +44,11 @@ export const ALERT_MAX = 135
  * office is closed (nights and weekends), to the colleague on call in the team
  * the job is handed to: SMS when they have a phone, else email. Once per job
  * (dedupe_key job:<id>:urgent_on_call, shared with the door tools' alert), so a retried event or a second call queues nothing.
- * `at` is the event's time. Answers what it queued, or why nothing.
+ * `at` is the event's time. `dedupeKey` replaces the default key, e.g. so a
+ * job handed to another team alerts that team's colleague on call too.
+ * Answers what it queued, or why nothing.
  */
-export async function queueUrgentJobAlert(tx: Tx, jobId: string, at: Date): Promise<QueuedAlert> {
+export async function queueUrgentJobAlert(tx: Tx, jobId: string, at: Date, dedupeKey?: string): Promise<QueuedAlert> {
   const [job] = await tx<{ id: string; title: string; urgency: string; handed_to_id: string; due_at: Date; place: string | null }[]>`
     select j.id, j.title, j.urgency::text, j.handed_to_id, j.due_at,
            coalesce(u.name, ru.name, p.doc -> 'profile' ->> 'name', p.id_reference) as place
@@ -75,7 +77,7 @@ export async function queueUrgentJobAlert(tx: Tx, jobId: string, at: Date): Prom
     values (${address.channel}, ${address.to}, ${person.id}, ${job.id},
             ${address.channel === 'email' ? `Urgent job ${job.id}` : null},
             ${alertText({ id: job.id, title: job.title, place: job.place, dueAt: job.due_at })},
-            ${`job:${job.id}:urgent_on_call`})
+            ${dedupeKey ?? `job:${job.id}:urgent_on_call`})
     on conflict (dedupe_key) do nothing
     returning id::text`
   if (!row) return { queued: false, reason: 'already_queued' }

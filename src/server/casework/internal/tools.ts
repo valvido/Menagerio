@@ -2,12 +2,12 @@
 // parsed here and checked against the rules before anything is written.
 // Package 8 adds its door tools (unlock, backup key) through createCasework({ tools }).
 import { z } from 'zod'
-import { decisionOptionsSchema, type JobDraft } from '../../../domain/events/index.ts'
+import { decisionOptionsSchema, type JobDraft, type JobUpdate, type Refusal } from '../../../domain/events/index.ts'
 import type { AgentContext, Trigger } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { AGENT, type Ctx } from './context.ts'
 import { offerDecision as offerDecisionRule } from '../../../domain/jobs/index.ts'
-import { createJob, linkJob, lockJob, openCasesOf, refreshCase } from './jobs.ts'
+import { createJob, linkJob, lockJob, openCasesOf, refreshCase, updateJob } from './jobs.ts'
 import type { Stay, TeamRole } from './stay.ts'
 import { teamFor } from './stay.ts'
 import { insertCase, insertEvent, insertMessage, type CaseRow } from './store.ts'
@@ -78,7 +78,7 @@ export async function ensureCase(
   // Work the agent opened for this stay before the guest had a case (S02: the lock batteries, 18:30) joins it.
   const forThisStay = await ctx.tx<{ id: string }[]>`
     select j.id from jobs j
-    where j.status <> 'done' and not exists (select 1 from case_jobs cj where cj.job_id = j.id)
+    where j.status not in ('done', 'cancelled') and not exists (select 1 from case_jobs cj where cj.job_id = j.id)
       and exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_opened' and e.data ->> 'reservationId' = ${session.stay.reservationId})
     order by j.created_at`
   await insertEvent(ctx.tx, { caseId: id, kind: 'case_opened', actor: AGENT, visibility: 'guest', guestLine: 'We got your request.' }, ctx.stamp())
@@ -132,7 +132,7 @@ const reply = tool({
     const { session } = ctx
     // A lock's or an outside company's report never reaches the guest straight away: prices and internal
     // details stay with colleagues, who can pass on what the guest needs.
-    if (!session.stay || session.trigger.kind === 'device' || session.trigger.kind === 'partner_report') {
+    if (!session.stay || session.trigger.kind === 'device' || session.trigger.kind === 'partner_report' || session.trigger.kind === 'job_timer') {
       return note(ctx, 'agent_suggested', `Agent suggests telling the guest: ${body}`, {})
     }
     if (session.mode === 'draft' && session.kase) return writeDraft(ctx, session.kase, body)
@@ -175,12 +175,14 @@ const followRule = tool({
   },
 })
 
+const TEAM = z.enum(['property_management', 'cleaning_partner', 'guest_experience'])
+
 const openJobArgs = z.object({
   kind: z.enum(['repair', 'check', 'cleaning', 'bring_item']),
   title: text.max(200),
   details: text.optional(),
   scope: z.enum(['reservation', 'unit', 'building']).describe('What the job covers: this stay, this unit, or the whole building'),
-  team: z.enum(['property_management', 'cleaning_partner', 'guest_experience']),
+  team: TEAM,
   urgency,
   dispatchedToId: z.string().optional().describe('An outside company from partners, when one does the work'),
   decisionOptions: decisionOptionsSchema.optional().describe('Options for Property Management to choose from; the job waits for the decision'),
@@ -221,7 +223,7 @@ const openJob = tool({
       // One open building job per kind, also when two guests report at the same moment.
       await ctx.tx`select pg_advisory_xact_lock(hashtext(${`building-job:${stay.buildingId}:${args.kind}`}))`
       const [open] = await ctx.tx<{ id: string }[]>`
-        select id from jobs where scope = 'multi_unit' and property_resource_id = ${stay.buildingId} and kind = ${args.kind} and status <> 'done'
+        select id from jobs where scope = 'multi_unit' and property_resource_id = ${stay.buildingId} and kind = ${args.kind} and status not in ('done', 'cancelled')
         order by created_at limit 1`
       if (open) {
         await linkJob(ctx, open.id, caseIds)
@@ -273,6 +275,78 @@ const offerDecision = tool({
     await insertEvent(ctx.tx, { jobId, kind: result.line.kind, actor: AGENT, visibility: 'internal', summary: result.line.summary, data: { options } }, ctx.stamp())
     ctx.out.changedJob(jobId)
     for (const caseId of await openCasesOf(ctx.tx, jobId)) await refreshCase(ctx, caseId, { skipLocked: caseId !== kase.id })
+  },
+})
+
+const updateJobArgs = z.object({
+  jobId: z.string().regex(/^J-[0-9]+$/),
+  change: z
+    .enum(['handTo', 'urgency', 'due', 'cancel', 'close', 'link'])
+    .describe(
+      'handTo: hand to another team (team). urgency: raise or lower it (urgency); the due time follows. due: move the due time (dueAt). ' +
+        'cancel: the work is no longer needed (reason). close: you finished it yourself, e.g. the guest fixed it with your steps (report). ' +
+        'link: the job also serves another case in the same place (caseId; leave it out to link a nearby job to this case).',
+    ),
+  team: TEAM.optional(),
+  urgency: urgency.optional(),
+  dueAt: z.iso.datetime({ offset: true }).optional().describe('ISO time with offset, e.g. 2026-11-28T16:00:00+01:00'),
+  reason: text.max(500).optional().describe('Why, in a few words, for colleagues. Required to cancel.'),
+  report: text.max(1000).optional().describe('What was done, for colleagues. Required to close.'),
+  caseId: caseId.optional(),
+})
+
+/** The update the tool's flat arguments describe, or what is missing. */
+async function updateFrom(ctx: ToolCtx, args: z.infer<typeof updateJobArgs>): Promise<JobUpdate | string> {
+  const reason = args.reason ? { reason: args.reason } : {}
+  switch (args.change) {
+    case 'handTo':
+      if (!args.team) return 'handTo needs a team'
+      if (!ctx.session.stay) return 'no stay to find the team for'
+      return { kind: 'handTo', teamId: await teamFor(ctx.tx, ctx.session.stay.city, args.team), ...reason }
+    case 'urgency':
+      return args.urgency ? { kind: 'urgency', urgency: args.urgency, ...reason } : 'urgency needs an urgency'
+    case 'due':
+      return args.dueAt ? { kind: 'due', dueAt: args.dueAt, ...reason } : 'due needs dueAt'
+    case 'cancel':
+      return args.reason ? { kind: 'cancel', reason: args.reason } : 'cancel needs a reason'
+    case 'close':
+      return args.report ? { kind: 'close', report: args.report } : 'close needs a report'
+    case 'link': {
+      const target = args.caseId ?? ctx.session.kase?.id
+      return target ? { kind: 'link', caseId: target } : 'link needs a caseId'
+    }
+  }
+}
+
+/**
+ * The agent updates a job (its updateJob tool, or a workflow step acting as
+ * the agent). It may change only a job that serves the case it works on; a
+ * link may also bring a nearby job to its own case. A refusal goes on the
+ * case's timeline and is answered; null when the job was updated.
+ */
+export async function updateJobAsAgent(ctx: ToolCtx, jobId: string, update: JobUpdate): Promise<Refusal | null> {
+  const kase = ctx.session.kase
+  const serves = kase ? (await openCasesOf(ctx.tx, jobId)).includes(kase.id) : false
+  const linksHere = update.kind === 'link' && kase !== null && update.caseId === kase.id
+  const refusal: Refusal | null =
+    serves || linksHere
+      ? await updateJob(ctx, { jobId, update, actor: AGENT, ownCaseId: kase?.id ?? null })
+      : { code: 'not_allowed', reason: `${jobId} does not serve this case` }
+  if (refusal) await note(ctx, 'agent_tool_refused', `Did not update ${jobId} (${update.kind}): ${refusal.reason}`, { call: 'updateJob', jobId, update })
+  return refusal
+}
+
+const updateJobTool = tool({
+  name: 'updateJob',
+  description:
+    'Change a job that serves this case: hand it to another team, raise or lower its urgency, move its due time, cancel it with a reason, ' +
+    'close one you finished yourself, or link it to another case in the same place. The team that now holds the job is told.',
+  parameters: updateJobArgs,
+  whileColleagueHolds: 'suggest',
+  async run(ctx, args) {
+    const update = await updateFrom(ctx, args)
+    if (typeof update === 'string') return note(ctx, 'agent_tool_refused', `Refused updateJob: ${update}`, { call: 'updateJob', jobId: args.jobId })
+    await updateJobAsAgent(ctx, args.jobId, update)
   },
 })
 
@@ -391,4 +465,4 @@ export const openJobAsAgent = async (
 }
 
 /** The agent's own tools. Door tools come from package 8. */
-export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, offerDecision, handToPerson, proposeRule, guestConfirmed]
+export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, offerDecision, updateJobTool, handToPerson, proposeRule, guestConfirmed]

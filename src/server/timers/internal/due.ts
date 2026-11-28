@@ -3,7 +3,7 @@
 
 export type OpenJob = {
   id: string
-  status: 'to_do' | 'in_progress' | 'waiting' | 'done'
+  status: 'to_do' | 'in_progress' | 'waiting' | 'done' | 'cancelled'
   urgency: 'urgent' | 'high' | 'medium' | 'low'
   heldById: string | null
   dueAt: Date
@@ -35,7 +35,7 @@ export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; now: D
   const { now } = input
   const timers: Timer[] = []
   for (const job of input.jobs) {
-    if (job.status === 'done') continue
+    if (job.status === 'done' || job.status === 'cancelled') continue
     if (!job.sent.due && job.dueAt <= now) timers.push({ jobId: job.id, reason: 'due', key: `${job.id}:due:${job.dueAt.getTime()}` })
     const notTaken = !job.heldById && (job.urgency === 'urgent' || job.urgency === 'high') && job.status === 'to_do'
     if (notTaken && !job.sent.waitOver && now.getTime() - job.createdAt.getTime() >= TAKE_WITHIN_MS) {

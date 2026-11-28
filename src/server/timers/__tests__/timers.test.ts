@@ -26,6 +26,7 @@ describe('which timers ran out', () => {
     ['due at the due time', [job()], at('23:30'), ['due']],
     ['due once: not again after it was sent', [job({ sent: { due: true, waitOver: false } })], at('23:59'), []],
     ['a done job never', [job({ status: 'done' })], at('23:59'), []],
+    ['a cancelled job never, also when nobody took it', [job({ status: 'cancelled', heldById: null })], at('23:59'), []],
     ['an urgent job nobody took, 15 minutes after it opened', [job({ heldById: null, dueAt: at('23:59') })], new Date(at('18:30').getTime() + TAKE_WITHIN_MS), ['wait_over']],
     ['not a minute earlier', [job({ heldById: null, dueAt: at('23:59') })], new Date(at('18:30').getTime() + TAKE_WITHIN_MS - 60_000), []],
     ['a low job nobody took is no hurry', [job({ heldById: null, urgency: 'low', dueAt: at('23:59') })], at('20:00'), []],

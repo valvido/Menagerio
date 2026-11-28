@@ -23,7 +23,7 @@ export function databaseFacts(pg: Pg): WorldFacts {
       if (!kase || !job) return { caseId: kase?.id ?? null, jobId: null }
       const [row] = await tx<{ id: string }[]>`
         select j.id from case_jobs cj join jobs j on j.id = cj.job_id
-        where cj.case_id = ${kase.id} and j.status <> 'done' and j.title ~* ${job} order by j.created_at limit 1`
+        where cj.case_id = ${kase.id} and j.status not in ('done', 'cancelled') and j.title ~* ${job} order by j.created_at limit 1`
       return { caseId: kase.id, jobId: row?.id ?? null }
     })
   }

@@ -1,9 +1,9 @@
 // Jobs: opening them, linking them to cases, and every change to them, under
 // the job rules in src/domain/jobs. A job's guest-visible lines reach the
 // guests of every case it serves.
-import type { DecisionOption, JobDraft } from '../../../domain/events/index.ts'
+import type { DecisionOption, JobDraft, JobUpdate, Refusal } from '../../../domain/events/index.ts'
 import { caseStatus, type CaseStatus } from '../../../domain/cases/index.ts'
-import { applyChange, dueAt, openingStatus, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
+import { applyChange, dueAt, openingStatus, updateByAgent, type AgentJobState, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
 import { queueUrgentJobAlert } from '../../dispatch/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
@@ -144,15 +144,17 @@ type JobRow = {
   reported_at: Date | null
   checked_at: Date | null
   title: string
+  urgency: AgentJobState['urgency']
+  due_at: Date
 }
 
 const iso = (d: Date | null) => (d ? d.toISOString() : null)
 
 /** The job, locked until the transaction ends, as the job rules see it. */
-export async function lockJob(tx: Tx, jobId: string): Promise<(JobState & { title: string }) | undefined> {
+export async function lockJob(tx: Tx, jobId: string): Promise<(AgentJobState & { title: string }) | undefined> {
   const [r] = await tx<JobRow[]>`
     select id, kind, status, waiting_for, stage, handed_to_id, held_by_id, dispatched_to_id, booked_for,
-           decision_options, decision, owner_consent, reported_at, checked_at, title
+           decision_options, decision, owner_consent, reported_at, checked_at, title, urgency, due_at
     from jobs where id = ${jobId} for no key update`
   if (!r) return undefined
   return {
@@ -171,6 +173,8 @@ export async function lockJob(tx: Tx, jobId: string): Promise<(JobState & { titl
     reportedAt: iso(r.reported_at),
     checkedAt: iso(r.checked_at),
     title: r.title,
+    urgency: r.urgency,
+    dueAt: r.due_at.toISOString(),
   }
 }
 
@@ -193,6 +197,18 @@ const COLUMNS: Record<Exclude<keyof JobPatch, 'addMember'>, string> = {
   reportedAt: 'reported_at',
   checkedById: 'checked_by_id',
   checkedAt: 'checked_at',
+  urgency: 'urgency',
+  dueAt: 'due_at',
+  cancelledAt: 'cancelled_at',
+  cancelReason: 'cancel_reason',
+}
+
+/** Writes a change's patch to the job (and job_members). */
+async function writePatch(tx: Tx, jobId: string, patch: JobPatch) {
+  const { addMember, ...fields } = patch
+  const columns = Object.fromEntries(Object.entries(fields).map(([k, v]) => [COLUMNS[k as keyof typeof COLUMNS], v]))
+  if (Object.keys(columns).length) await tx`update jobs set ${tx(columns as never)} where id = ${jobId}`
+  if (addMember) await tx`insert into job_members (job_id, person_id) values (${jobId}, ${addMember}) on conflict do nothing`
 }
 
 /** Is `personId` a person of one of these types, and (when given) in this team? */
@@ -249,10 +265,7 @@ export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJ
   if (!result.ok) return refuse(result.refusal.code, result.refusal.reason)
   await checkPeople(tx, job, event.change)
 
-  const { addMember, ...fields } = result.patch
-  const columns = Object.fromEntries(Object.entries(fields).map(([k, v]) => [COLUMNS[k as keyof typeof COLUMNS], v]))
-  if (Object.keys(columns).length) await tx`update jobs set ${tx(columns as never)} where id = ${job.id}`
-  if (addMember) await tx`insert into job_members (job_id, person_id) values (${job.id}, ${addMember}) on conflict do nothing`
+  await writePatch(tx, job.id, result.patch)
   ctx.out.changedJob(job.id)
 
   const actor = actorRow(event.actor)
@@ -270,4 +283,73 @@ export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJ
       await onUpdate(ctx, caseId, { jobTitle: job.title, guestLine, allJobsDone })
     }
   }
+}
+
+/** Is the case open, and is its stay in the place the job covers (the reservation, the unit, or a unit in the building or property)? */
+async function caseFitsJob(tx: Tx, caseId: string, jobId: string): Promise<boolean> {
+  const [row] = await tx`
+    select 1 from cases c
+    join reservations r on r.resource_id = c.reservation_resource_id
+    join units u on u.resource_id = r.unit_resource_id
+    join jobs j on j.id = ${jobId}
+    left join properties p on p.resource_id = j.property_resource_id
+    where c.id = ${caseId} and c.status <> 'resolved'
+      and case j.scope
+        when 'reservation' then j.reservation_resource_id = r.resource_id
+        when 'unit' then j.unit_resource_id = u.resource_id
+        else p.pms_id is not null and (u.parent_pms_id = p.pms_id or u.parent_pms_id like p.pms_id || '.%')
+      end`
+  return Boolean(row)
+}
+
+/**
+ * One update to a job by the agent, or by a workflow step acting as the agent
+ * (package 12a's "update a ticket"): hand to another team, raise or lower the
+ * urgency, move the due time, cancel, close work the agent finished itself,
+ * link to one more case. Rules in src/domain/jobs (updateByAgent).
+ *
+ * Writes the change on the job's timeline and on the timeline of every open
+ * case it serves (internal), works those cases out again, and alerts the team
+ * that now holds the job: an urgent job handed to a team, or raised to urgent,
+ * texts that team's colleague on call outside office hours. Otherwise the team
+ * sees it live on its board.
+ *
+ * `ownCaseId`: the case the caller works on and has locked; any other case is
+ * worked out only when no other event holds it. Answers null when done, or why
+ * not; on a refusal nothing was written.
+ */
+export async function updateJob(
+  ctx: Ctx,
+  input: { jobId: string; update: JobUpdate; actor: ActorRow; ownCaseId?: string | null },
+): Promise<Refusal | null> {
+  const { tx } = ctx
+  const { update } = input
+  const job = await lockJob(tx, input.jobId)
+  if (!job) return { code: 'not_found', reason: `no job ${input.jobId}` }
+  const at = ctx.stamp()
+  const result = updateByAgent(job, update, at.toISOString())
+  if (!result.ok) return result.refusal
+  if (update.kind === 'handTo' && !(await isPerson(tx, update.teamId, ['Team']))) return { code: 'not_found', reason: 'no team with this id' }
+  if (update.kind === 'link') {
+    if ((await openCasesOf(tx, job.id)).includes(update.caseId)) return { code: 'conflict', reason: `the job serves ${update.caseId} already` }
+    if (!(await caseFitsJob(tx, update.caseId, job.id))) return { code: 'not_found', reason: `${update.caseId} is not an open case in the place this job covers` }
+    await linkJob(ctx, job.id, [update.caseId])
+  }
+
+  await writePatch(tx, job.id, result.patch)
+  ctx.out.changedJob(job.id)
+  const data = { update }
+  await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor: input.actor, visibility: 'internal', summary: result.line.summary, data }, at)
+  const cases = await openCasesOf(tx, job.id)
+  for (const caseId of cases) {
+    await insertEvent(tx, { caseId, kind: result.line.kind, actor: input.actor, visibility: 'internal', summary: `${job.id} ${job.title}: ${result.line.summary}`, data: { jobId: job.id, ...data } }, ctx.stamp())
+    await refreshCase(ctx, caseId, { skipLocked: caseId !== input.ownCaseId })
+  }
+
+  const nowUrgent = update.kind === 'urgency' ? update.urgency === 'urgent' : job.urgency === 'urgent'
+  if (nowUrgent && (update.kind === 'handTo' || update.kind === 'urgency')) {
+    const team = update.kind === 'handTo' ? update.teamId : job.handedToId
+    await queueUrgentJobAlert(tx, job.id, new Date(ctx.event.at), update.kind === 'handTo' ? `job:${job.id}:urgent_on_call:${team}` : undefined)
+  }
+  return null
 }

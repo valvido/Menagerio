@@ -31,7 +31,7 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
         select j.id, j.status::text, j.urgency::text, j.held_by_id as "heldById", j.due_at as "dueAt", j.created_at as "createdAt",
                exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_overdue' and e.occurred_at >= j.due_at) as "sentDue",
                exists (select 1 from events e where e.job_id = j.id and e.kind = 'wait_over') as "sentWait"
-        from jobs j where j.status <> 'done'
+        from jobs j where j.status not in ('done', 'cancelled')
         order by j.due_at, j.id`
       const cases = await tx<WaitingCase[]>`
         select c.id, c.updated_at as "waitingSince",
