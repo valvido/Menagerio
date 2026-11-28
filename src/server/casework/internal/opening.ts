@@ -8,7 +8,7 @@ import { z } from 'zod'
 import type { ToolCall } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import type { Fetched } from './tools.ts'
-import { shorten } from './tools.ts'
+import { openCaseArgs, shorten } from './tools.ts'
 
 /** One call of a decision, with what its tool fetched before apply. */
 export type Planned = { call: ToolCall; fetched?: Fetched }
@@ -32,7 +32,9 @@ const TOPICS: [RegExp, string][] = [
   [/\b(leak\w*|flood\w*|water damage|dripping)\b/i, 'Water leak'],
   [/\b(power|electricity|fuse|no light|strom)\b/i, 'Electricity'],
   [/\b(wifi|wi-fi|wlan|internet|router)\b/i, 'Wi-Fi'],
-  [/\b(door|locked out|keypad|key ?box|can'?t get in|cannot get in|tür|schloss)\b/i, 'Getting in'],
+  // Not "door" alone: a fridge or shower door is no reason to say "Getting in".
+  [/\b(locked out|keypad|key ?box|smart ?lock|door code|(front|apartment|house|building|entrance) door|can'?t get in|cannot get in|schloss)\b/i, 'Getting in'],
+  [/(?<!\b(fridge|freezer|shower|oven|cupboard|wardrobe|closet|cabinet|balcony|bathroom|toilet) )\bdoor\b.{0,30}?\b(won'?t|doesn'?t|does not|will not|isn'?t|is not|can'?t|cannot) (open|unlock)\b/i, 'Getting in'],
   [/\b(clean\w*|dirty|linen|rubbish|trash)\b/i, 'Cleaning'],
   [/\b(noise|noisy|loud)\b/i, 'Noise'],
 ]
@@ -46,27 +48,35 @@ const ruleArgs = z.object({ ruleId: z.uuid() })
 
 /**
  * The calls of a guest's decision in the order they run, with openCase first.
- * `coreTools`: casework's own tools; a decision with another tool (a door or
- * lookup tool) is left to that tool, which opens its own case with its own title.
+ * `coreTools`: casework's own tools. When the model skipped openCase in a
+ * decision with another tool (a door or lookup tool), that tool opens the case
+ * with its own title; a tool that needs it more urgent raises it (ensureCase).
  */
 export async function withCaseOpening(tx: Tx, planned: Planned[], guestText: string, coreTools: Set<string>): Promise<Planned[]> {
   const jobs = planned.filter((p) => p.call.name === 'openJob').map((p) => jobArgs.safeParse(p.call.args).data ?? {})
   const jobUrgency = mostUrgent(jobs.map((j) => j.urgency))
   const opening = planned.find((p) => p.call.name === 'openCase')
-  if (opening) {
-    const args = (opening.call.args ?? {}) as Record<string, unknown>
-    const urgency = mostUrgent([args.urgency, jobUrgency]) ?? args.urgency
-    return [{ ...opening, call: { ...opening.call, args: { ...args, urgency } } }, ...planned.filter((p) => p !== opening)]
+  const proposed = opening ? openCaseArgs.safeParse(opening.call.args) : null
+  if (opening && proposed?.success) {
+    const urgency = mostUrgent([proposed.data.urgency, jobUrgency]) ?? proposed.data.urgency
+    return [{ ...opening, call: { ...opening.call, args: { ...proposed.data, urgency } } }, ...planned.filter((p) => p !== opening)]
   }
-  if (!planned.some((p) => NEEDS_CASE.has(p.call.name))) return planned
+  // An openCase that fails its checks (a guestTitle too long) is refused when it runs: the case is opened here instead.
+  if (!opening && !planned.some((p) => NEEDS_CASE.has(p.call.name))) return planned
   if (planned.some((p) => !coreTools.has(p.call.name))) return planned
 
   const job = jobs.find((j) => j.urgency === jobUrgency) ?? jobs[0]
   const ruleId = planned.map((p) => (p.call.name === 'followRule' ? ruleArgs.safeParse(p.call.args).data?.ruleId : undefined)).find(Boolean)
   const [rule] = ruleId ? await tx<{ title: string; category: string }[]>`select title, category::text from rules where id = ${ruleId} and status = 'active'` : []
-  const title = shorten(job?.title ?? rule?.title ?? guestText, 200)
+  // What the model's own openCase got right, when only part of it failed its checks.
+  const model = (opening?.call.args ?? {}) as Record<string, unknown>
+  const modelTitle = openCaseArgs.shape.title.safeParse(model.title).data
+  const modelGuestTitle = openCaseArgs.shape.guestTitle.safeParse(model.guestTitle).data
+  const title = modelTitle ?? shorten(job?.title ?? rule?.title ?? guestText, 200)
   const guestTitle =
+    modelGuestTitle ??
     topic(job?.title) ?? topic(rule?.title) ?? BY_CATEGORY[rule?.category ?? ''] ?? BY_JOB_KIND[job?.kind ?? ''] ?? topic(guestText) ?? 'Your request'
-  const call: ToolCall = { name: 'openCase', args: { title, guestTitle, urgency: jobUrgency ?? 'medium' } }
+  const modelUrgency = model.urgency
+  const call: ToolCall = { name: 'openCase', args: { title, guestTitle, urgency: mostUrgent([jobUrgency, modelUrgency]) ?? 'medium' } }
   return [{ call }, ...planned]
 }

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { scriptedModel, type AgentContext, type AgentModel, type ToolCall } from '../../agent/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
-import { createCasework, tool, type Casework } from '../index.ts'
+import { createCasework, ensureCase, tool, type Casework } from '../index.ts'
 import { admin, ANNA, CAMILLE, DANIEL, event, JONAS, management, needsYouReasonOf, openDrafts, PM_BERLIN, query, said } from './fixtures.ts'
 import { z } from 'zod'
 
@@ -368,4 +368,52 @@ describe('every case opens properly, also when the model skips openCase', () => 
       expect((await caseOf(pg, first.changed.cases[0])).urgency).toEqual('high')
     }),
   )
+
+  it(
+    'a door tool that needs the case urgent raises the case the model opened as high',
+    scenario(
+      proposing(call('stuckAtDoor'), call('openCase', { title: 'Keypad blinks red', guestTitle: 'Getting in', urgency: 'high' })),
+      async (casework, pg) => {
+        const outcome = await casework.handle(said(DANIEL, 'The door of the apartment does not open.'))
+        expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'Keypad blinks red', guest_title: 'Getting in', urgency: 'urgent' })
+      },
+      [
+        tool({
+          name: 'stuckAtDoor',
+          description: 'test tool: needs the case urgent, as the door tools do',
+          parameters: z.object({}),
+          whileColleagueHolds: 'run',
+          async run(ctx) {
+            await ensureCase(ctx, { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' })
+          },
+        }),
+      ],
+    ),
+  )
+
+  it(
+    'an openCase that fails its checks still opens the case properly, with what it got right',
+    scenario(
+      proposing(call('openCase', { title: 'No heating in Loft 31', guestTitle: 'x'.repeat(120), urgency: 'medium' }), heatingJob('urgent')),
+      async (casework, pg) => {
+        const outcome = await casework.handle(said(ANNA, 'hi so the heating is dead'))
+        expect(await caseOf(pg, outcome.changed.cases[0])).toEqual({ title: 'No heating in Loft 31', guest_title: 'Heating', urgency: 'urgent' })
+      },
+    ),
+  )
+
+  it.each([
+    ['The door of the apartment does not open. The keypad blinks red.', 'Getting in'],
+    ['I am outside and the door won\'t open', 'Getting in'],
+    ['The apartment door does not open, the keypad blinks red', 'Getting in'],
+    ['The shower door fell off its hinge', 'Your request'],
+    ['The fridge door does not open', 'Your request'],
+    ['The bathroom door is not opening properly and squeaks', 'Your request'],
+  ])('a guest who writes "%s" sees the request as "%s"', async (text, guestTitle) => {
+    await rolledBack(root, async (pg) => {
+      const model = proposing(call('handToPerson', { reason: 'agent_unsure', note: 'Unsure' }))
+      const outcome = await createCasework({ pg, model }).handle(said(ANNA, text))
+      expect((await caseOf(pg, outcome.changed.cases[0])).guest_title).toEqual(guestTitle)
+    })
+  })
 })
