@@ -1541,6 +1541,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      central_ops_extension_asks: {
+        Args: never
+        Returns: {
+          at: string
+          case_id: string
+          reservation_id: string
+          summary: string
+          until: string
+        }[]
+      }
       guest_requests: {
         Args: never
         Returns: {
