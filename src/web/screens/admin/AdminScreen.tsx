@@ -1,22 +1,73 @@
-import { signOut, useSession } from '../../session'
-import { Button, Display, Text } from '../../ui'
+import { Route, Routes } from 'react-router'
+import { teamLabel } from '../../../domain/teams'
+import { signOut } from '../../session'
+import { AdminLayout, Button, Text, type NavEntry } from '../../ui'
+import './admin.css'
+import { CaseScreen } from './CaseScreen'
+import { AdminDataProvider } from './AdminDataProvider'
+import { useAdmin } from './data'
+import { casesForDesk, overviewCounts } from './logic/cases'
+import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
+import { OverviewScreen } from './OverviewScreen'
+import { PlaybookScreen } from './PlaybookScreen'
+import { WorkByTeamScreen } from './WorkByTeamScreen'
 
-/** Placeholder for the admin screens; the admin package replaces it. */
+/**
+ * The admin dashboard, for Guest Communication and Guest Experience:
+ *   /admin              Overview (Needs you, cases in progress)
+ *   /admin/cases        Cases, with the queue on the left
+ *   /admin/cases/:id    One case: conversation, timeline, jobs
+ *   /admin/work         Work by team
+ *   /admin/playbook     Playbook rules, learned rules to approve
+ */
 export function AdminScreen() {
-  const { session } = useSession()
   return (
-    <main style={{ padding: 'clamp(20px, 5vw, 48px)', display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'flex-start' }}>
-      <Display size={48} as="h1">
-        Admin dashboard
-      </Display>
-      <Text tone="sec">{describe(session)}</Text>
-      <Button onClick={() => void signOut()}>Sign out</Button>
-    </main>
+    <AdminDataProvider>
+      <AdminShell />
+    </AdminDataProvider>
   )
 }
 
-function describe(session: ReturnType<typeof useSession>['session']) {
-  if (session?.role === 'guest') return `Reservation ${session.reservationId}`
-  if (session?.role === 'admin' || session?.role === 'management') return `Signed in as ${session.email ?? session.personId}`
-  return ''
+function AdminShell() {
+  const data = useAdmin()
+  const { me, connection } = data
+  const mine = casesForDesk(me.desk, me.teamId, data)
+  const counts = overviewCounts(mine, me.personId, data.now)
+  const openJobs = workByTeam(data.jobs, DEFAULT_FILTER, data.now).reduce((n, t) => n + t.open, 0)
+  const team = data.people.get(me.teamId)
+
+  const nav: NavEntry[] = [
+    { to: '/admin', label: 'Overview', icon: 'overview', end: true },
+    me.desk === 'guest_experience'
+      ? { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open }
+      : { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl' },
+    { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
+    { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
+  ]
+
+  return (
+    <AdminLayout
+      nav={nav}
+      user={{ name: me.name, detail: team ? teamLabel(team.name) : undefined }}
+      sidebarFooter={
+        <div className="adm-foot">
+          <Text size="xs" tone="muted" role="status">
+            {connection === 'live' ? 'Live' : connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
+          </Text>
+          <Button size="sm" variant="ghost" onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        </div>
+      }
+    >
+      <Routes>
+        <Route index element={<OverviewScreen />} />
+        <Route path="cases" element={<CaseScreen />} />
+        <Route path="cases/:id" element={<CaseScreen />} />
+        <Route path="work" element={<WorkByTeamScreen />} />
+        <Route path="playbook" element={<PlaybookScreen />} />
+        <Route path="*" element={<OverviewScreen />} />
+      </Routes>
+    </AdminLayout>
+  )
 }
