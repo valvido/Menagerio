@@ -255,6 +255,8 @@ export function createGradiumVoice(deps: Deps): Voice {
         finish = resolve
         fail = reject
       })
+      let sounded: () => void = () => {}
+      const heardFirst = new Promise<void>((resolve) => (sounded = resolve))
 
       let connectTimer: ReturnType<typeof setTimeout> | undefined
       // Closes the socket and silences what is already scheduled.
@@ -324,7 +326,10 @@ export function createGradiumVoice(deps: Deps): Voice {
             if (message?.type === 'audio' && typeof message.audio === 'string') {
               const samples = base64ToFloat(message.audio)
               if (samples.length === 0) return
-              if (!heard) clearTimeout(connectTimer)
+              if (!heard) {
+                clearTimeout(connectTimer)
+                sounded()
+              }
               heard = true
               const buffer = ctx.createBuffer(1, samples.length, TTS_RATE)
               buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0)
@@ -360,7 +365,7 @@ export function createGradiumVoice(deps: Deps): Voice {
         }
       })()
 
-      return { done, stop }
+      return { heard: heardFirst, done, stop }
     },
   }
 }

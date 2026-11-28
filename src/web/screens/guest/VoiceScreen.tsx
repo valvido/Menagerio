@@ -157,6 +157,8 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
     if (!speaking) return
     const speech = voice.speak(speaking.text)
     let current = true
+    // Until the first sound plays, Arbio still looks like it is thinking.
+    void speech.heard.then(() => current && dispatch({ type: 'audible' }))
     speech.done.then(
       () => current && dispatch({ type: 'spoken' }),
       () => current && dispatch({ type: 'speechFailed' }),
@@ -182,7 +184,7 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
   const actionHint =
     call.mode === 'typed'
       ? null
-      : call.ending || thinking
+      : orb === 'think'
         ? 'One moment…'
         : call.quiet
           ? 'Done? Press to stop speaking'
