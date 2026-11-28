@@ -20,12 +20,14 @@ import { helpRoutes } from './routes/help.ts'
 import { insightsRoutes } from './routes/insights.ts'
 import { nightRoutes } from './routes/night.ts'
 import { playbookRoutes } from './routes/playbook.ts'
+import { secondFactorRoutes } from './routes/second-factor.ts'
 import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
 import { timerRoutes } from './routes/timers.ts'
 import { voiceRoutes } from './routes/voice.ts'
 import { workflowTryRoutes } from './routes/workflow-try.ts'
 import { workflowRoutes } from './routes/workflows.ts'
+import { createSecondFactor, secondFactorFromEnv } from './second-factor/index.ts'
 import { createSessions } from './sessions/index.ts'
 import { createStay } from './stay/index.ts'
 import { stayChangeTools } from './stay-changes/index.ts'
@@ -60,6 +62,20 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const dispatcher = createDispatcher({ pg, ...dispatch, clock: systemClock, onError: (e) => console.error('dispatch:', e) })
   const smsNote = dispatch.demoSmsTo ? ' (every SMS to DEMO_SMS_TO)' : dispatch.sms.name === 'fake-sms' && env.VONAGE_API_KEY ? ' (Vonage keys set: set DEMO_SMS_TO to send real SMS)' : ''
   console.log(`partners: lookup ${lookup.name}, insights ${eventLog.name}, sms ${dispatch.sms.name}${smsNote}`)
+  // Second factor for colleagues' sign-in: STAFF_2FA=on; Vonage Verify with the same keys and rules as SMS, else a fake (code in the log).
+  const secondFactor = createSecondFactor({
+    pg,
+    ...secondFactorFromEnv(env),
+    clock: systemClock,
+    readClaims: async (token) => {
+      const { data, error } = await db.auth.getClaims(token)
+      return error || !data ? null : (data.claims as Record<string, unknown>)
+    },
+    onError: (e) => console.error('second factor:', e),
+  })
+  console.log(`second factor: ${secondFactor.required ? `on, ${secondFactor.name}` : 'off (STAFF_2FA=on turns it on)'}`)
+  // Where the access token hook reads it: one small write when the app starts (locally and on each Vercel cold start).
+  void secondFactor.applySetting().catch((e) => console.error('second factor setting:', e))
   const shipInsights = () => void insights.sync().catch((e) => console.error('insights:', e))
   const partnerTools = [webLookupTool(lookup, { secrets: stayCodes(pg) })]
   // Locks: simulated over smart_locks until a real vendor's adapter replaces it.
@@ -103,11 +119,12 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
 
   // Which adapter runs behind each partner seam: names only, never a key. A fake starts without an error,
   // so this is how to see what a deploy really runs. It does not prove a call succeeds (Gemini falls back on errors).
-  const adapters = { agent: model.name, lookup: lookup.name, insights: eventLog.name, sms: dispatch.sms.name, voice: voice.name }
+  const adapters = { agent: model.name, lookup: lookup.name, insights: eventLog.name, sms: dispatch.sms.name, voice: voice.name, secondFactor: secondFactor.required ? secondFactor.name : 'off' }
   app.get('/health', (c) => c.json({ ok: true, adapters }))
   // The server's time, so screens count due times from it (fixed with CLOCK_FIXED_AT for a demo).
   app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !env.CLOCK_FIXED_AT }))
   app.route('/', sessionRoutes(sessions))
+  app.route('/', secondFactorRoutes(secondFactor))
   app.route('/', helpRoutes(helpdesk))
   app.route('/', eventRoutes({ sessions, casework, clock }))
   app.route('/', stayRoutes({ db, stay }))
