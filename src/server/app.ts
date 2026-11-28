@@ -15,6 +15,7 @@ import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
 import { agentRoutes } from './routes/agents.ts'
 import { callRoutes } from './routes/calls.ts'
+import { languageRoutes } from './routes/language.ts'
 import { eventRoutes } from './routes/events.ts'
 import { helpRoutes } from './routes/help.ts'
 import { insightsRoutes } from './routes/insights.ts'
@@ -113,6 +114,8 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', stayRoutes({ db, stay }))
   app.route('/', voiceRoutes({ sessions, voice, clock }))
   app.route('/', callRoutes({ sessions, calls }))
+  // The case page: the agent's draft shorter, warmer or in the guest's language; the guest's messages in English.
+  app.route('/', languageRoutes({ sessions, language }))
   app.route('/', nightRoutes({ sessions, night }))
   // Try a workflow on a scenario before publishing it (package 12a; the Playbook canvas calls it).
   app.route('/', workflowTryRoutes({ db, pg, tryWorkflow: (input) => tryWorkflow({ pg }, input) }))

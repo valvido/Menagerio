@@ -2,6 +2,7 @@
 //
 //   guest talks to the agent by voice ──asks for a person──▶ ringing
 //   a colleague answers in Live assist (takes the conversation over) ──▶ live
+//   or: a colleague presses Call guest on the case ──▶ live at once, theirs
 //   every turn: a line of the call, translated; the words reach the case through casework
 //   End call: the summary goes on the case's timeline ──▶ ended
 //
@@ -155,6 +156,52 @@ export function callsCore({ pg, casework, language, clock }: Deps) {
   }
 
   /**
+   * A colleague calls the guest of a case (Call guest on the case page): a call
+   * starts at once and is theirs, and they hold the guest's conversation, as
+   * when answering. The guest's language comes from the last thing she wrote,
+   * so what the colleague says reaches her translated. A call already open on
+   * the case is answered instead (it rang) or given back (it is theirs);
+   * another colleague's call is refused. Casework decides who may talk to the
+   * guest: when it refuses, no call is left behind.
+   */
+  async function dial(by: Colleague, caseId: string): Promise<CallResult> {
+    const kase = await read(async (tx) => {
+      const [row] = await tx<{ id: string; reservation_resource_id: string | null; status: string; last_said: string | null }[]>`
+        select c.id, c.reservation_resource_id, c.status::text as status,
+          (select m.body from messages m where m.reservation_resource_id = c.reservation_resource_id and m.author_kind = 'guest'
+           order by m.created_at desc limit 1) as last_said
+        from cases c where c.id = ${caseId}`
+      return row ?? null
+    })
+    if (!kase) return refused('not_found', `no case ${caseId}`)
+    if (!kase.reservation_resource_id) return refused('conflict', 'an unverified contact has no stay to call: reach them by phone or email')
+    if (kase.status === 'resolved') return refused('conflict', 'the case is resolved')
+    const open = await read(async (tx) => {
+      const [row] = await tx.unsafe<CallRow[]>(`select ${COLUMNS} from calls where case_id = $1 and status <> 'ended'`, [caseId])
+      return row ?? null
+    })
+    if (open) {
+      if (open.status === 'ringing') return answer(by, open.id)
+      return open.colleague_id === by.personId ? { ok: true, call: open } : refused('not_allowed', 'another colleague is on a call with this guest')
+    }
+    const guestLanguage = kase.last_said ? (await language.translate(kase.last_said, 'en')).from : 'en'
+    const created = await read(async (tx) => {
+      const [row] = await tx.unsafe<CallRow[]>(
+        `insert into calls (case_id, reservation_resource_id, guest_language, rang_at) values ($1, $2, $3, $4)
+         on conflict (case_id) where status <> 'ended' do nothing returning ${COLUMNS}`,
+        [caseId, kase.reservation_resource_id, guestLanguage, clock.now()],
+      )
+      return row ?? null
+    })
+    // Someone else's call started meanwhile: answer or refuse as above.
+    if (!created) return dial(by, caseId)
+    const answered = await answer(by, created.id)
+    // Casework refused (not Guest Communication…): the call never really started.
+    if (!answered.ok) await read((tx) => tx`delete from calls where id = ${created.id} and status = 'ringing' and colleague_id is null`)
+    return answered
+  }
+
+  /**
    * The colleague says something on the call, in English: their own words, or
    * the agent's draft (Say next). The guest hears it in her language: it goes
    * to her conversation translated (staff.said, or draft.sent for a draft),
@@ -238,5 +285,5 @@ export function callsCore({ pg, casework, language, clock }: Deps) {
     return { ok: true, call: ended }
   }
 
-  return { handle, answer, say, shorter, end }
+  return { handle, answer, dial, say, shorter, end }
 }

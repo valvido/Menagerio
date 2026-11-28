@@ -43,3 +43,18 @@ describe('a call summary', () => {
     ).toBe('Marek talked with Anna for 4 min, in Polish. Anna: "All right, thank you." Marek: "The technician comes at 16:00."')
   })
 })
+
+describe('the agent\'s draft rewritten without a model', () => {
+  it.each([
+    ['shorter keeps the first sentence', 'Hi Anna, Tomasz comes at 19:15. Two heaters arrive by courier.', 'shorter', 'Hi Anna, Tomasz comes at 19:15.'],
+    ['warmer opens with an apology', 'Tomasz comes at 19:15.', 'warmer', 'I am sorry for the trouble, and thank you for your patience. Tomasz comes at 19:15.'],
+    [
+      'warmer twice does not apologise twice',
+      'I am sorry for the trouble, and thank you for your patience. Tomasz comes at 19:15.',
+      'warmer',
+      'I am sorry for the trouble, and thank you for your patience. Tomasz comes at 19:15.',
+    ],
+  ] as const)('%s', async (_, text, how, expected) => {
+    expect(await language.rewrite(text, how)).toBe(expected)
+  })
+})

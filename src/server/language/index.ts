@@ -1,6 +1,7 @@
-// The language seam: what Live assist needs from a language model besides the
-// agent's decisions. Translating a call both ways, making a suggestion
-// shorter, and summing a call up for the case. Gemini with GEMINI_API_KEY; a
+// The language seam: what Live assist and the case page need from a language
+// model besides the agent's decisions. Translating a call or a chat both ways,
+// making a suggestion shorter, rewriting the agent's draft shorter or warmer,
+// and summing a call up for the case. Gemini with GEMINI_API_KEY; a
 // phrasebook without one, which knows the scripted demo call and passes
 // everything else through unchanged.
 import { geminiLanguage } from './internal/gemini.ts'
@@ -21,6 +22,9 @@ export type CallForSummary = {
   lines: SummaryLine[]
 }
 
+/** How a colleague asks for the agent's draft to change. */
+export type Rewrite = 'shorter' | 'warmer'
+
 export type Translation = {
   text: string
   /** The language `text` was in before, ISO 639-1; "en" when it was English or could not be told. */
@@ -33,6 +37,12 @@ export type Language = {
   translate(text: string, to: string): Promise<Translation>
   /** One shorter sentence that says the same, for a colleague to say. Never throws. */
   shorten(text: string): Promise<string>
+  /**
+   * The agent's draft to a guest rewritten `shorter` (same facts and times, fewer words)
+   * or `warmer` (kinder, still plain), in the draft's own language. Never throws: when
+   * it cannot, the draft as is.
+   */
+  rewrite(text: string, how: Rewrite): Promise<string>
   /** Two or three sentences for the case's timeline: what the guest needed, what was agreed. Never throws. */
   summarize(call: CallForSummary): Promise<string>
 }
