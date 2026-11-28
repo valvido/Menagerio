@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
-import { send } from '../../api'
 import type { LiveRows, Row } from '../../live'
 import { Bubble, Button, ButtonLink, Icon, Input, Orb, PhoneLayout, SysLine, Text, type NavEntry } from '../../ui'
 import { agentThinking, AGENT_NAME, chatItems, newPending, type EventRow, type Pending } from './chat'
+import type { Outbox } from './outbox'
 import { timeLabel } from './stay'
 
 type Props = {
   tabs: NavEntry[]
-  reservationId: string
   messages: LiveRows<Row<'messages'>>
+  /** Messages on their way; held by StayScreen so they outlive this tab. */
+  outbox: Outbox
+  pending: readonly Pending[]
   events: EventRow[]
   guestName: string | null
 }
@@ -22,10 +24,9 @@ const ASK: Record<string, string> = {
 }
 
 /** Chat with the agent (or the colleague who took over), live. */
-export function ChatScreen({ tabs, reservationId, messages, events }: Props) {
+export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
   const [params] = useSearchParams()
   const [draft, setDraft] = useState(() => ASK[params.get('ask') ?? ''] ?? '')
-  const [pending, setPending] = useState<Pending[]>([])
   const endRef = useRef<HTMLDivElement>(null)
 
   const items = chatItems(messages.rows, events, pending)
@@ -35,26 +36,12 @@ export function ChatScreen({ tabs, reservationId, messages, events }: Props) {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [items.length, thinking])
 
-  const deliver = (p: Pending) => {
-    setPending((all) => all.map((x) => (x.id === p.id ? { ...x, state: 'sending' } : x)))
-    send({ type: 'guest.said', reservationId, text: p.text, channel: 'chat' }, { id: p.id }).then(
-      () => {
-        setPending((all) => all.map((x) => (x.id === p.id ? { ...x, state: 'sent' } : x)))
-        // Realtime brings the reply; load once more in case the connection missed it.
-        messages.reload()
-      },
-      () => setPending((all) => all.map((x) => (x.id === p.id ? { ...x, state: 'failed' } : x))),
-    )
-  }
-
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const text = draft.trim()
     if (!text) return
-    const p = newPending(messages.rows, pending, crypto.randomUUID(), text)
-    setPending((all) => [...all, p])
+    outbox.add(newPending(messages.rows, pending, crypto.randomUUID(), text))
     setDraft('')
-    deliver(p)
   }
 
   return (
@@ -97,7 +84,15 @@ export function ChatScreen({ tabs, reservationId, messages, events }: Props) {
             Loading your messages…
           </Text>
         )}
-        {items.length === 0 && !messages.loading && (
+        {items.length === 0 && !messages.loading && messages.error && (
+          <span role="alert" style={{ alignSelf: 'center', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Text tone="sec">Couldn’t load your messages.</Text>
+            <Button size="sm" variant="ghost" onClick={messages.reload}>
+              Try again
+            </Button>
+          </span>
+        )}
+        {items.length === 0 && !messages.loading && !messages.error && (
           <Bubble from="agent" style={{ maxWidth: 290 }}>
             Hi, I’m {AGENT_NAME}. Tell me what’s wrong or what you need, in any language, and I’ll sort it out.
           </Bubble>
@@ -124,7 +119,7 @@ export function ChatScreen({ tabs, reservationId, messages, events }: Props) {
                   <Text size="xs" tone="sec">
                     Not sent.
                   </Text>
-                  <Button size="sm" variant="ghost" onClick={() => deliver(pending.find((p) => p.id === item.id)!)}>
+                  <Button size="sm" variant="ghost" onClick={() => outbox.retry(item.id)}>
                     Try again
                   </Button>
                 </span>

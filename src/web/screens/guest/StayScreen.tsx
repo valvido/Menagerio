@@ -1,9 +1,12 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Route, Routes } from 'react-router'
+import { send } from '../../api'
 import { useSession } from '../../session'
 import type { NavEntry } from '../../ui'
 import { ChatScreen } from './ChatScreen'
 import { useGuestEvents, useMessages, useRequests, useStay } from './data'
 import { HomeScreen } from './HomeScreen'
+import { createOutbox } from './outbox'
 import { RequestScreen, RequestsScreen } from './RequestScreen'
 
 /**
@@ -18,6 +21,15 @@ export function StayScreen() {
   const events = useGuestEvents()
   const requests = useRequests(reservationId)
 
+  // Messages on their way outlive the Chat tab: a failed send still offers Try again when the guest comes back.
+  const [outbox] = useState(() =>
+    createOutbox({ send: (m) => send({ type: 'guest.said', reservationId, text: m.text, channel: 'chat' }, { id: m.id }) }),
+  )
+  const pending = useSyncExternalStore(outbox.subscribe, outbox.pending)
+  // Realtime brings the reply; load once more in case the connection missed it.
+  const reloadMessages = messages.reload
+  useEffect(() => outbox.onDelivered(reloadMessages), [outbox, reloadMessages])
+
   const open = (requests.value ?? []).filter((r) => r.status !== 'resolved').length
   const tabs: NavEntry[] = [
     { to: '/stay', label: 'Your stay', icon: 'key', end: true },
@@ -25,17 +37,20 @@ export function StayScreen() {
     { to: '/stay/requests', label: 'Requests', icon: 'cases', count: open || undefined, countTone: 'hl' },
   ]
   const loadingRequests = requests.loading && !requests.value
+  // Nothing to show and the load failed: say so, rather than "nothing open".
+  const requestsFailed = !requests.loading && requests.value === undefined && requests.error !== null
   const shared = { tabs, events: events.rows, requests: requests.value ?? [] }
+  const requestProps = { ...shared, loading: loadingRequests, failed: requestsFailed, retry: requests.reload }
 
   return (
     <Routes>
       <Route index element={<HomeScreen {...shared} stay={stay} />} />
       <Route
         path="chat"
-        element={<ChatScreen {...shared} messages={messages} reservationId={reservationId} guestName={stay.stay?.guestFirstName ?? null} />}
+        element={<ChatScreen {...shared} messages={messages} outbox={outbox} pending={pending} guestName={stay.stay?.guestFirstName ?? null} />}
       />
-      <Route path="requests" element={<RequestsScreen {...shared} loading={loadingRequests} />} />
-      <Route path="requests/:caseId" element={<RequestScreen {...shared} loading={loadingRequests} />} />
+      <Route path="requests" element={<RequestsScreen {...requestProps} />} />
+      <Route path="requests/:caseId" element={<RequestScreen {...requestProps} />} />
     </Routes>
   )
 }

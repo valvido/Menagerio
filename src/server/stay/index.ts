@@ -2,14 +2,20 @@
 // guest-safe copy (see guest-stay.ts). Guests cannot read Arbio's tables; this
 // module reads them with the server's key and hands out only what is theirs.
 import type { Clock } from '../clock/index.ts'
+import { NOT_CURRENT_STATES } from '../sessions/index.ts'
 import type { Db } from '../supabase/index.ts'
 import { guestStay, type GuestStay, type StayRecords } from './guest-stay.ts'
 
 export { berlinInstant, guestStay, type GuestStay, type StayRecords } from './guest-stay.ts'
 
 export type Stay = {
-  /** The guest's stay at the server's time, or null when the reservation is unknown. Throws when Supabase fails. */
-  forReservation(reservationId: string): Promise<GuestStay | null>
+  /**
+   * The guest's stay at the server's time; 'ended' when the reservation was
+   * cancelled, expired or a no-show since the guest signed in (nothing of it is
+   * handed out then, no codes, address or wifi); null when it is unknown.
+   * Throws when Supabase fails.
+   */
+  forReservation(reservationId: string): Promise<GuestStay | 'ended' | null>
 }
 
 export function createStay(deps: { db: Db; clock: Clock }): Stay {
@@ -24,11 +30,12 @@ export function createStay(deps: { db: Db; clock: Clock }): Stay {
     async forReservation(reservationId) {
       const found = await db
         .from('reservations')
-        .select('resource_id, channel_reservation_id, arrival_date, departure_date, unit_resource_id, doc')
+        .select('resource_id, channel_reservation_id, lifecycle_state, arrival_date, departure_date, unit_resource_id, doc')
         .eq('resource_id', reservationId)
         .maybeSingle()
       const reservation = must(found, 'the reservation')
       if (!reservation) return null
+      if ((NOT_CURRENT_STATES as readonly string[]).includes(reservation.lifecycle_state)) return 'ended'
 
       const [unit, codes] = await Promise.all([
         db.from('units').select('name, parent_pms_id, doc').eq('resource_id', reservation.unit_resource_id).maybeSingle(),

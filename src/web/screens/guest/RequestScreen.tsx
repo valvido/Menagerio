@@ -1,15 +1,35 @@
 import type { CSSProperties } from 'react'
 import { useParams } from 'react-router'
-import { Attn, ButtonLink, Card, Display, Icon, Mono, PhoneLayout, Pill, TagBrand, Text, type NavEntry } from '../../ui'
+import { Attn, Button, ButtonLink, Card, Display, Icon, Mono, PhoneLayout, Pill, TagBrand, Text, type NavEntry } from '../../ui'
 import { eventsOf, latestLine, requestStatus, requestSteps, sortRequests, type RequestEvent, type RequestRow, type RequestStep } from './requests'
 import { dayLabel, timeLabel } from './stay'
 
-type Props = { tabs: NavEntry[]; requests: RequestRow[]; events: RequestEvent[]; loading: boolean }
+type Props = {
+  tabs: NavEntry[]
+  requests: RequestRow[]
+  events: RequestEvent[]
+  loading: boolean
+  /** The requests could not be loaded and none are known. */
+  failed: boolean
+  retry: () => void
+}
+
+/** Said instead of "nothing open" when the requests could not be loaded. */
+function LoadFailed({ retry }: { retry: () => void }) {
+  return (
+    <span role="alert" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      <Text tone="sec">Couldn’t load your requests.</Text>
+      <Button size="sm" variant="ghost" onClick={retry}>
+        Try again
+      </Button>
+    </span>
+  )
+}
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column' }
 
 /** All the guest's requests, open ones first. With one open request, its status opens straight away. */
-export function RequestsScreen({ tabs, requests, events, loading }: Props) {
+export function RequestsScreen({ tabs, requests, events, loading, failed, retry }: Props) {
   const sorted = sortRequests(requests)
   return (
     <PhoneLayout tabs={tabs}>
@@ -21,6 +41,8 @@ export function RequestsScreen({ tabs, requests, events, loading }: Props) {
           <Text tone="muted" role="status">
             Loading…
           </Text>
+        ) : failed ? (
+          <LoadFailed retry={retry} />
         ) : sorted.length === 0 ? (
           <Card style={{ padding: 20, ...column, gap: 12, alignItems: 'flex-start' }}>
             <Text>Nothing open. If something isn’t right in the apartment, tell us in the chat and you can follow it here.</Text>
@@ -57,7 +79,7 @@ export function RequestsScreen({ tabs, requests, events, loading }: Props) {
 }
 
 /** One request's status: where it stands, and every update since the guest told us. */
-export function RequestScreen({ tabs, requests, events, loading }: Props) {
+export function RequestScreen({ tabs, requests, events, loading, failed, retry }: Props) {
   const { caseId } = useParams()
   const request = requests.find((r) => r.id === caseId)
 
@@ -75,9 +97,13 @@ export function RequestScreen({ tabs, requests, events, loading }: Props) {
     return (
       <PhoneLayout tabs={tabs} header={header}>
         <div style={{ padding: 16 }}>
-          <Text tone="muted" role="status">
-            {loading ? 'Loading…' : 'We couldn’t find this request.'}
-          </Text>
+          {failed ? (
+            <LoadFailed retry={retry} />
+          ) : (
+            <Text tone="muted" role="status">
+              {loading ? 'Loading…' : 'We couldn’t find this request.'}
+            </Text>
+          )}
         </div>
       </PhoneLayout>
     )

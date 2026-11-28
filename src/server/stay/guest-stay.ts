@@ -24,6 +24,7 @@ export type StayRecords = {
 }
 
 const DAY_MS = 24 * 60 * 60_000
+const NIGHT_TURNS_AT_NOON_MS = 12 * 60 * 60_000
 const UNUSABLE_CODE = new Set(['expired', 'revoked', 'cancelled', 'deleted'])
 
 // Reading loosely typed JSON ------------------------------------------------------
@@ -40,6 +41,12 @@ function inherited<T>(records: StayRecords, pick: (doc: Json) => T | null): T | 
     if (found !== null && found !== undefined) return found
   }
   return null
+}
+
+/** A wall-clock time like '15:00' or '9:30', or null when the record holds something else. */
+const wallTime = (v: Json): string | null => {
+  const t = str(v)
+  return t && /^([01]?\d|2[0-3]):[0-5]\d$/.test(t) ? t : null
 }
 
 // Berlin time -----------------------------------------------------------------------
@@ -78,11 +85,13 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T
 export function guestStay(records: StayRecords, now: Date): GuestStay {
   const { reservation, unit } = records
   const doc = reservation.doc
-  const checkIn = berlinInstant(reservation.arrival_date, str(path(doc, 'checkInTime')) ?? '15:00')
-  const checkOut = berlinInstant(reservation.departure_date, str(path(doc, 'checkOutTime')) ?? '11:00')
+  const checkIn = berlinInstant(reservation.arrival_date, wallTime(path(doc, 'checkInTime')) ?? '15:00')
+  const checkOut = berlinInstant(reservation.departure_date, wallTime(path(doc, 'checkOutTime')) ?? '11:00')
   const nights = Math.max(daysBetween(reservation.arrival_date, reservation.departure_date), 0)
   const phase = now < checkIn ? 'before' : now < checkOut ? 'during' : 'after'
-  const night = phase === 'during' ? Math.min(daysBetween(reservation.arrival_date, berlinDay(now)) + 1, Math.max(nights, 1)) : null
+  // A night belongs to the evening it starts on: until noon it is still the night before.
+  const nightOf = berlinDay(new Date(now.getTime() - NIGHT_TURNS_AT_NOON_MS))
+  const night = phase === 'during' ? Math.min(Math.max(daysBetween(reservation.arrival_date, nightOf) + 1, 1), Math.max(nights, 1)) : null
 
   // Codes: the reservation's own codes per lock, or a door's fixed code, only while valid.
   const usable = records.accessCodes.filter((c) => !UNUSABLE_CODE.has(c.status))

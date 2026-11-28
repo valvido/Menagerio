@@ -185,13 +185,26 @@ describe('the guest-safe copy of a stay', () => {
   })
 
   it.each([
-    ['the first night, after midnight', '2026-11-29T01:00:00+01:00', 'during', 2],
+    ['the arrival night, after midnight', '2026-11-29T00:30:00+01:00', 'during', 1],
+    ['the first full day, after noon', '2026-11-29T14:00:00+01:00', 'during', 2],
     ['the third day', '2026-11-30T20:00:00+01:00', 'during', 3],
     ['the morning of departure', '2026-12-01T09:00:00+01:00', 'during', 3],
     ['after check-out', '2026-12-01T12:00:00+01:00', 'after', null],
   ])('counts the nights: %s', (_, now, phase, night) => {
     const stay = guestStay(daniel(), at(now))
     expect({ phase: stay.phase, night: stay.night }).toEqual({ phase, night })
+  })
+
+  it('falls back to 15:00 and 11:00 when the record holds a check-in or check-out time it cannot read', () => {
+    const records = daniel()
+    const doc = records.reservation.doc as Record<string, unknown>
+    doc.checkInTime = 'ab 15 Uhr'
+    doc.checkOutTime = '25:00'
+    const stay = guestStay(records, at('2026-11-28T23:47:00+01:00'))
+    expect({ checkInAt: stay.checkInAt, checkOutAt: stay.checkOutAt }).toEqual({
+      checkInAt: '2026-11-28T14:00:00.000Z',
+      checkOutAt: '2026-12-01T10:00:00.000Z',
+    })
   })
 
   it('takes the wifi from the building when the apartment has none', () => {
