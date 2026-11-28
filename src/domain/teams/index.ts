@@ -40,6 +40,7 @@ export function adminDeskOf(teamName: string | null | undefined): AdminDesk | nu
   return null
 }
 
+
 /** Only Guest Communication approves or rejects the rules the agent learned. */
 export function mayDecideLearnedRules(desk: AdminDesk | null): boolean {
   return desk === 'guest_communication'

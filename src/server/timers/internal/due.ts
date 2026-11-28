@@ -22,6 +22,9 @@ export type WaitingCase = {
 /** A running workflow run: when its step's wait ends, and when it must go to a person (its limit). */
 export type RunningRun = { id: string; caseId: string; stepId: string | null; waitingUntil: Date | null; handOverAt: Date }
 
+/** An offer the guest has not answered yet (src/domain/moves). */
+export type OpenOffer = { id: string; caseId: string; answerBy: Date }
+
 export type Timer = { jobId: string; reason: 'due' | 'wait_over'; key: string } | { caseId: string; reason: 'wait_over'; key: string }
 
 /** An urgent or high job nobody took this long after it opened: the wait is over, someone must look. */
@@ -32,9 +35,9 @@ export const GUEST_WAIT_MS = 24 * 3_600_000
 /**
  * The timers that ran out at `now`, each once: a job past its due time, an
  * urgent or high job not taken within 15 minutes, a case waiting on the guest
- * for a day. Each has a key that names it exactly, so sending it twice is one event.
+ * for a day, an offer the guest did not answer by its time. Each has a key that names it exactly, so sending it twice is one event.
  */
-export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?: RunningRun[]; now: Date }): Timer[] {
+export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?: RunningRun[]; offers?: OpenOffer[]; now: Date }): Timer[] {
   const { now } = input
   const timers: Timer[] = []
   for (const job of input.jobs) {
@@ -56,6 +59,10 @@ export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?:
     else if (run.waitingUntil && run.waitingUntil <= now) {
       timers.push({ caseId: run.caseId, reason: 'wait_over', key: `run:${run.id}:${run.stepId}:${run.waitingUntil.getTime()}` })
     }
+  }
+  // An offer not answered in time runs out: no answer is not a yes. Once per offer.
+  for (const offer of input.offers ?? []) {
+    if (offer.answerBy <= now) timers.push({ caseId: offer.caseId, reason: 'wait_over', key: `offer:${offer.id}` })
   }
   return timers
 }

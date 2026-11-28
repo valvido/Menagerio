@@ -1,7 +1,7 @@
 // The events every screen, timer and the world player send to casework.handle,
 // and the outcome it answers with. The whole write interface of Menagerio.
 import type { z } from 'zod'
-import type { decisionOptionSchema, jobChangeSchema, jobDraftSchema, jobUpdateSchema, ownerAnswerSchema } from './events.ts'
+import type { decisionOptionSchema, jobChangeSchema, jobDraftSchema, jobUpdateSchema, ownerAnswerSchema, preparedOfferSchema } from './events.ts'
 import type { signInCheck } from './values.ts'
 
 export { caseEventSchema, decisionOptionsSchema, jobUpdateSchema } from './events.ts'
@@ -15,3 +15,4 @@ export type JobChange = z.infer<typeof jobChangeSchema>
 export type JobUpdate = z.infer<typeof jobUpdateSchema>
 export type OwnerAnswer = z.infer<typeof ownerAnswerSchema>
 export type SignInCheck = z.infer<typeof signInCheck>
+export type PreparedOffer = z.infer<typeof preparedOfferSchema>

@@ -111,7 +111,7 @@ Anna, her partner and their two year old son stay in Lindenhof Loft 31 until Tue
 
 ### What can follow
 
-The hotel request (13:30) and the move or money back (17:10) are decisions for Guest Communication and Guest Experience, handed to a person by the playbook rule. Designing those desks is open (implementation plan, Design gaps).
+The hotel request (13:30) and the move or money back (17:10): scenario 2b.
 
 ### The owner's written OK (follow-up)
 
@@ -122,6 +122,44 @@ The repair above leaves the owner out. When Jonas wants the owner's say (the sec
 3. **Jonas decides.** Her answer lands in *Decisions* with her name; choosing her option needs no further consent, and the technician is booked.
 
 **Done when:** Frau Weiß chose "Repair Monday" in writing and Jonas's decision went ahead. She sees nothing of other owners' flats.
+
+## 2b. Another place to stay: a hotel for tonight, then move or money back
+
+**Based on:** S01 13:30 and 17:10, with data/HOW_WE_WORK.md §10 (move to another flat)
+**Unit:** Lindenhof Loft 31 (`unt-a80ad179fd0b`) · **Reservation:** Anna Zielińska (`rsv-3eeb36b503f1`), 3 guests, 118 € a night, until Tue 1 Dec
+**Who takes part:** Anna, the agent, Central Ops (Felix Brandt decides moves), Guest Experience (Priya Menon sends refunds), Guest Communication (Marek Nowak follows the case)
+
+### The situation
+
+The heating is still off. At 13:30 Anna writes that their son has a runny nose and asks us to book a hotel for tonight. At 17:10 she asks to move to another apartment or get money back. No Arbio flat in Berlin is free tonight; Lindenhof Balcony 21 (front building, same address) is free from Sunday, when Sarah leaves.
+
+**Who decides what** (GLOSSARY: Move, Offer). Central Ops decides moves: which one option the guest gets. A refund the guest accepts goes to Guest Experience, who sends it. Guest Communication stays responsible for the guest and sees every step on the case.
+
+### What Menagerio does
+
+1. **The agent asks Central Ops for another place.** It opens a **move job** for Central Ops with options prepared in code, never by the model: the best free flat in Arbio's order (same building, then the same address, then the city; it must fit everyone; never a flat another guest holds or one in a building with an open problem), a hotel nearby up to 150 € a night, and cancelling the nights with a refund of the nightly rate (never more than was paid). It tells Anna honestly what happens next and promises nothing.
+2. **Central Ops offers one option.** Felix, on *Moves* in the Central Ops app, offers the hotel for tonight. Anna reads it on her request: what it is, any downgrade said plainly, and by when to answer (one hour). While she has an offer to answer, nothing else can be offered.
+3. **Anna says yes.** Central Ops books it and marks it done; Anna reads "Your hotel is booked."
+4. **The rest of the stay.** At 17:10 the agent opens a second move job for the nights not covered yet (Sunday to Tuesday). Felix offers Lindenhof Balcony 21; Anna says no. The move cannot be offered again. Felix offers cancelling the two nights with 236 € back; Anna says yes, and the job goes to Guest Experience. Priya sends the refund, and Anna is told.
+5. **No answer is not a yes.** An offer not answered in time runs out: nothing is booked or cancelled, the job goes back to Central Ops, and the case goes to *Needs you* so a person contacts the guest.
+
+### What each person sees
+
+| Who | Where | What they see |
+|---|---|---|
+| Anna | guest app, her request | We are looking for another place; one option at a time with Yes, I accept and No, thank you; what happened after each answer. Never costs to Arbio or internal notes. |
+| Felix | Central Ops app, Moves (`/central-ops/moves`) | The move jobs for Central Ops: guest, stay, why, each option with its cost, what the guest would read and where it stands (offered, yes, no, no answer). |
+| Priya | admin dashboard, Moves | The refunds guests said yes to; she takes one and marks it sent. |
+| Marek | admin dashboard, the case | Every offer made and every answer on the case timeline. |
+
+### Done when
+
+- Anna said yes to one option for each night she asked about, and it is booked or refunded.
+- Anna was told each result, and Guest Communication sees every answer on her case.
+
+### What can follow
+
+Sending the new check-in details for a move by hand; blocking the empty flat and moving the cleanings (Central Ops, §10 step 6); compensation for the cold nights within Guest Communication's limits.
 
 ---
 

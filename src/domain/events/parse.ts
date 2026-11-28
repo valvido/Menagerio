@@ -15,6 +15,7 @@ export type ParsedEvent =
 // a job, a guest only during their stay) belong to casework.
 const RAISED_BY: Record<EventType, readonly string[]> = {
   'guest.said': ['guest'],
+  'guest.answered': ['guest'],
   'staff.said': ['admin'],
   'staff.tookOver': ['admin'],
   'staff.handedBack': ['admin'],
@@ -22,7 +23,7 @@ const RAISED_BY: Record<EventType, readonly string[]> = {
   'draft.dismissed': ['admin'],
   'staff.resolved': ['admin'],
   'job.opened': ['admin', 'management'],
-  'job.changed': ['admin', 'management'],
+  'job.changed': ['admin', 'management', 'central_ops'], // Central Ops: its move jobs
   'owner.answered': ['owner'],
   'device.reported': ['system'],
   'partner.reported': ['partner', 'system'],

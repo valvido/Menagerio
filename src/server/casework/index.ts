@@ -4,6 +4,7 @@ import { outcomeForSender, type CaseEvent, type CaseOutcome } from '../../domain
 import type { AgentModel } from '../agent/index.ts'
 import type { Pg } from '../postgres/index.ts'
 import { handleEvent } from './internal/handle.ts'
+import { findAnotherPlace } from './internal/moves.ts'
 import { createStamps } from './internal/store.ts'
 import { followWorkflowTool, type WorkflowChoice } from './internal/runtime.ts'
 import { CORE_TOOLS, type Tool } from './internal/tools.ts'
@@ -56,7 +57,7 @@ export type Casework = {
  * ('off': the agent always works freely), or only one (Try it plays a single workflow).
  */
 export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]; workflows?: WorkflowChoice }): Casework {
-  const agent = { model: deps.model, tools: [...CORE_TOOLS, followWorkflowTool, ...(deps.tools ?? [])], workflows: deps.workflows }
+  const agent = { model: deps.model, tools: [...CORE_TOOLS, followWorkflowTool, findAnotherPlace, ...(deps.tools ?? [])], workflows: deps.workflows }
   const stamps = createStamps()
   return {
     handle: async (event) => outcomeForSender(await handleEvent(deps.pg, { ...agent, stamps }, event), event.actor),

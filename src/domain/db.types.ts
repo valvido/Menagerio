@@ -892,6 +892,85 @@ export type Database = {
           },
         ]
       }
+      offers: {
+        Row: {
+          amount_eur: number | null
+          answer_by: string
+          answered_at: string | null
+          case_id: string
+          created_at: string
+          details: string
+          downgrade: string | null
+          id: string
+          job_id: string
+          kind: Database["public"]["Enums"]["offer_kind"]
+          nights_from: string
+          nights_to: string
+          option_id: string
+          status: Database["public"]["Enums"]["offer_status"]
+          title: string
+          unit_resource_id: string | null
+        }
+        Insert: {
+          amount_eur?: number | null
+          answer_by: string
+          answered_at?: string | null
+          case_id: string
+          created_at?: string
+          details: string
+          downgrade?: string | null
+          id?: string
+          job_id: string
+          kind: Database["public"]["Enums"]["offer_kind"]
+          nights_from: string
+          nights_to: string
+          option_id: string
+          status?: Database["public"]["Enums"]["offer_status"]
+          title: string
+          unit_resource_id?: string | null
+        }
+        Update: {
+          amount_eur?: number | null
+          answer_by?: string
+          answered_at?: string | null
+          case_id?: string
+          created_at?: string
+          details?: string
+          downgrade?: string | null
+          id?: string
+          job_id?: string
+          kind?: Database["public"]["Enums"]["offer_kind"]
+          nights_from?: string
+          nights_to?: string
+          option_id?: string
+          status?: Database["public"]["Enums"]["offer_status"]
+          title?: string
+          unit_resource_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offers_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offers_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offers_unit_resource_id_fkey"
+            columns: ["unit_resource_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["resource_id"]
+          },
+        ]
+      }
       people: {
         Row: {
           doc: Json
@@ -1407,7 +1486,7 @@ export type Database = {
       call_status: "ringing" | "live" | "ended"
       case_status: "needs_you" | "in_progress" | "waiting_on_guest" | "resolved"
       draft_status: "open" | "sent" | "dismissed"
-      job_kind: "repair" | "check" | "cleaning" | "bring_item"
+      job_kind: "repair" | "check" | "cleaning" | "bring_item" | "move"
       job_outcome:
         | "fixed_on_site"
         | "needs_technician"
@@ -1421,6 +1500,7 @@ export type Database = {
         | "owner_consent"
         | "parts"
         | "building_management"
+        | "guest"
       message_channel: "chat" | "voice" | "phone" | "sms" | "email"
       needs_you_reason:
         | "guest_asked"
@@ -1429,6 +1509,8 @@ export type Database = {
         | "unverified_contact"
       notification_channel: "sms" | "email"
       notification_status: "pending" | "sent" | "failed"
+      offer_kind: "move" | "hotel" | "refund"
+      offer_status: "open" | "accepted" | "declined" | "expired" | "withdrawn"
       owner_consent: "asked" | "given" | "refused"
       rule_category:
         | "access"
@@ -1584,7 +1666,7 @@ export const Constants = {
       call_status: ["ringing", "live", "ended"],
       case_status: ["needs_you", "in_progress", "waiting_on_guest", "resolved"],
       draft_status: ["open", "sent", "dismissed"],
-      job_kind: ["repair", "check", "cleaning", "bring_item"],
+      job_kind: ["repair", "check", "cleaning", "bring_item", "move"],
       job_outcome: [
         "fixed_on_site",
         "needs_technician",
@@ -1599,6 +1681,7 @@ export const Constants = {
         "owner_consent",
         "parts",
         "building_management",
+        "guest",
       ],
       message_channel: ["chat", "voice", "phone", "sms", "email"],
       needs_you_reason: [
@@ -1609,6 +1692,8 @@ export const Constants = {
       ],
       notification_channel: ["sms", "email"],
       notification_status: ["pending", "sent", "failed"],
+      offer_kind: ["move", "hotel", "refund"],
+      offer_status: ["open", "accepted", "declined", "expired", "withdrawn"],
       owner_consent: ["asked", "given", "refused"],
       rule_category: [
         "access",

@@ -32,11 +32,11 @@ const TEAM_NAMES = {
   Vienna: { property_management: 'property_management_at', cleaning_partner: 'Sauber & Co Wien' },
 } as const
 
-export type TeamRole = 'property_management' | 'cleaning_partner' | 'guest_experience'
+export type TeamRole = 'property_management' | 'cleaning_partner' | 'guest_experience' | 'central_ops'
 
 /** The team in people that does this kind of work in the city. */
 export async function teamFor(tx: Tx, city: Stay['city'], role: TeamRole): Promise<string> {
-  const name = role === 'guest_experience' ? 'guest_experience' : TEAM_NAMES[city][role]
+  const name = role === 'guest_experience' || role === 'central_ops' ? role : TEAM_NAMES[city][role]
   const [row] = await tx<{ id: string }[]>`select id from people where type = 'Team' and name = ${name}`
   if (!row) throw new Error(`no team ${name} in people`)
   return row.id

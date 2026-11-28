@@ -21,7 +21,7 @@ export function CaseScreen() {
   const mine = casesForDesk(data.me.desk, data.me.teamId, data)
   const needs = needsYouQueue(mine)
   const open = [...needs, ...casesInProgress(mine)]
-  const [queue, setQueue] = useState<Queue>(data.me.desk === 'guest_experience' ? 'open' : 'needs')
+  const [queue, setQueue] = useState<Queue>(data.me.desk === 'guest_communication' ? 'needs' : 'open')
   const current = data.cases.find((c) => c.id === id)
 
   return (

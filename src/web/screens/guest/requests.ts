@@ -4,6 +4,8 @@ import type { Database } from '../../../domain/db.types.ts'
 import type { EventRow } from './chat.ts'
 
 export type RequestRow = Database['public']['Functions']['guest_requests']['Returns'][number]
+/** An offer on one of the guest's requests: a move, a hotel or a refund, to say yes or no to. */
+export type OfferRow = Database['public']['Tables']['offers']['Row']
 export type RequestEvent = EventRow & { case_id: string | null; job_id: string | null }
 
 export type RequestStep = { title: string; detail?: string; at: string | null; state: 'done' | 'now' | 'todo' }
@@ -67,4 +69,9 @@ export function requestSteps(request: RequestRow, events: readonly RequestEvent[
 export function latestLine(request: RequestRow, events: readonly RequestEvent[]): string {
   const last = events[events.length - 1]
   return last?.guest_line ?? request.guest_title ?? 'We’re on it'
+}
+
+/** The one offer on a request the guest has to answer, if any (one at a time: src/domain/moves). */
+export function openOfferOn(caseId: string, offers: readonly OfferRow[]): OfferRow | null {
+  return offers.find((o) => o.case_id === caseId && o.status === 'open') ?? null
 }

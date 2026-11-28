@@ -9,6 +9,9 @@ const reply = (text: string) => call('reply', { text })
 
 const WANTS_PERSON = /\b(a person|a human|real person|someone real|talk to (someone|somebody|a)|speak to (someone|somebody|a)|call me|manager|mensch|mitarbeiter)\b|porozmawiać z|prawdziw\p{L}* osob/iu
 const CONFIRMS = /\b(works again|working again|warm again|is fixed|it works|all good now|problem solved|funktioniert wieder|i'?m inside|i am inside|i'?m in now|i am in now|got in)\b/i
+/** The guest asks for another place to stay: a hotel, another flat, or money back instead (S01 13:30 and 17:10). */
+const ANOTHER_PLACE = /\b(hotel|another (apartment|flat|place)|move (us|to)|want to move|money back|refund|umziehen|andere wohnung)\b/i
+const ONLY_TONIGHT = /\b(tonight|for the night|heute nacht)\b/i
 const HEATING = /\b(heat|heating|heater|radiator|boiler|hot water|cold shower|freezing|f\.?28|heizung|kalt)\b|ogrzewani|zimno|kaloryfer/iu
 const CHILD = /\b(child|son|daughter|baby|kid|toddler|kind|sohn|tochter|syn|dziecko|córka)\b/iu
 /** Live assist: on a call the guest says one room stays cold, or the heater is not enough. */
@@ -273,6 +276,16 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
         .map((j) => call('updateJob', { jobId: j.id, change: 'close', report: 'The guest says it works again.' })),
       reply(`That is good to hear, ${name}. Thank you for letting us know!`),
     ]
+  }
+  if (ANOTHER_PLACE.test(text) && has(tools, 'findAnotherPlace')) {
+    // A hotel for tonight is one night; "move or money back" is the rest of the stay. The tool tells the guest itself.
+    const tonightOnly = ONLY_TONIGHT.test(text) && !/\b(move|money back|refund|apartment)\b/i.test(text)
+    const ask = call('findAnotherPlace', { tonightOnly, why: text.slice(0, 500) })
+    // While a colleague holds the conversation (or it waits for one) the tool is only suggested: draft the words for them.
+    if (context.mode === 'draft') {
+      return [ask, reply(`I am sorry, ${name}. I am asking our team for another place for you to stay. You will get one option on your request and decide yes or no.`)]
+    }
+    return [ask]
   }
   if (HEATING.test(text)) return heating(context, text)
   if (DOOR.test(text) && has(tools, 'unlockDoor')) return door(context, text)
