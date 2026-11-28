@@ -357,6 +357,20 @@ export const sayToGuest = (ctx: ToolCtx, text: string) => reply.run(ctx, { text 
 export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | 'agent_unsure' | 'rule'; note: string; draft?: string }) =>
   handToPerson.run(ctx, args as never)
 
+/**
+ * The guest asked for something and the agent did it at once (a booked late
+ * check-out, added nights): there is no fix for the guest to confirm, so the
+ * case resolves as soon as it has no open job. Only for a case that holds
+ * nothing but that request.
+ */
+export async function requestDone(ctx: ToolCtx, summary: string) {
+  const kase = ctx.session.kase
+  if (!kase) return
+  await ctx.tx`update cases set guest_confirmed_at = ${ctx.stamp()} where id = ${kase.id} and guest_confirmed_at is null`
+  await insertEvent(ctx.tx, { caseId: kase.id, kind: 'request_done', actor: AGENT, visibility: 'internal', summary }, ctx.stamp())
+  ctx.out.changedCase(kase.id)
+}
+
 /** Opens a job as the agent, for the cases given, and answers its id. */
 export const openJobAsAgent = async (
   ctx: ToolCtx,
