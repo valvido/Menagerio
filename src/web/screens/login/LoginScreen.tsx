@@ -15,7 +15,7 @@ const GUEST_ERRORS: Record<GuestSignInError, string> = {
 
 const STAFF_ERRORS: Record<StaffSignInError, string> = {
   invalid_credentials: 'This email and password don’t match.',
-  no_access: 'This account has no access to Menagerio. Ask your team lead.',
+  no_access: 'This account has no access to Erio. Ask your team lead.',
   failed: 'Something went wrong on our side. Please try again.',
 }
 

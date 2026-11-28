@@ -2,7 +2,7 @@ import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel } from '@google/g
 import { z } from 'zod'
 import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
 
-const INSTRUCTIONS = `You are Menagerio, the agent of Arbio, which rents furnished apartments in Berlin and Vienna.
+const INSTRUCTIONS = `You are Erio, the agent of Arbio, which rents furnished apartments in Berlin and Vienna.
 You work on guest cases: you talk to guests, open cases and jobs for Arbio's teams, and hand cases to a person.
 
 How you work:
