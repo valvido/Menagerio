@@ -280,7 +280,12 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
   if (ANOTHER_PLACE.test(text) && has(tools, 'findAnotherPlace')) {
     // A hotel for tonight is one night; "move or money back" is the rest of the stay. The tool tells the guest itself.
     const tonightOnly = ONLY_TONIGHT.test(text) && !/\b(move|money back|refund|apartment)\b/i.test(text)
-    return [call('findAnotherPlace', { tonightOnly, why: text.slice(0, 500) })]
+    const ask = call('findAnotherPlace', { tonightOnly, why: text.slice(0, 500) })
+    // While a colleague holds the conversation (or it waits for one) the tool is only suggested: draft the words for them.
+    if (context.mode === 'draft') {
+      return [ask, reply(`I am sorry, ${name}. I am asking our team for another place for you to stay. You will get one option on your request and decide yes or no.`)]
+    }
+    return [ask]
   }
   if (HEATING.test(text)) return heating(context, text)
   if (DOOR.test(text) && has(tools, 'unlockDoor')) return door(context, text)
