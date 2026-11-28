@@ -93,6 +93,7 @@ export function problemOf(e: WorkflowError): string {
     case 'signed_out':
       return 'Your session has ended. Sign in again.'
     case 'invalid':
+      return 'The server did not accept that. Check it and try again.'
     case 'unavailable':
       return 'The server could not be reached. Try again.'
   }
