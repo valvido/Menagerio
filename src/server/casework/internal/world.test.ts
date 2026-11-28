@@ -11,6 +11,8 @@ vi.mock('./moves.ts', () => ({ expireOffers: (...args: unknown[]) => expireOffer
 vi.mock('./runtime.ts', () => ({ runDue: (...args: unknown[]) => runDueMock(...args) }))
 vi.mock('./agent.ts', () => ({ wakeAgent: (...args: unknown[]) => wakeAgentMock(...args), openLockJob: vi.fn() }))
 vi.mock('./store.ts', () => ({ insertEvent: (...args: unknown[]) => insertEventMock(...args) }))
+// Package 17's wait for "I'm in": none is pending in these cases.
+vi.mock('./waits.ts', () => ({ escalateWait: async () => false }))
 
 import { timePassed } from './world.ts'
 

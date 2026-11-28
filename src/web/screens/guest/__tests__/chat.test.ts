@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentThinking, chatItems, newPending, stillPending, type EventRow, type MessageRow, type Pending } from '../chat.ts'
+import { agentThinking, asksIfInside, chatItems, newPending, stillPending, type EventRow, type MessageRow, type Pending } from '../chat.ts'
 
 const msg = (id: string, author_kind: MessageRow['author_kind'], body: string, created_at: string, extra: Partial<MessageRow> = {}): MessageRow => ({
   id,
@@ -120,5 +120,32 @@ describe('a message on its way', () => {
       colleagueAnswered: agentThinking([earlier, asked, colleague], sending),
       onlyInternalSinceThen: agentThinking([earlier, asked, internal], sending),
     }).toEqual({ notArrivedYet: true, arrivedNoAnswer: true, answered: false, colleagueAnswered: false, onlyInternalSinceThen: true })
+  })
+})
+
+// Package 17: the chat shows the agent opening the door, and asks whether the guest got in.
+describe('when the agent opens the door', () => {
+  const opened = { ...event(7, 'We opened your apartment door remotely.', '2026-11-28T23:48:00+01:00'), kind: 'door_unlock' }
+  const answer = msg('m2', 'agent', 'I opened the apartment door for you remotely.', '2026-11-28T23:48:00+01:00')
+  const stuck = msg('m1', 'guest', STUCK, '2026-11-28T23:47:00+01:00')
+
+  it('the opening is a door card, after the agent says so', () => {
+    expect(chatItems([stuck, answer], [opened], []).map((i) => [i.kind, i.id])).toEqual([
+      ['message', 'm1'],
+      ['message', 'm2'],
+      ['door', 'event-7'],
+    ])
+  })
+
+  it.each([
+    ['right after the door opened', [stuck, answer], [], true],
+    ['not once the guest wrote again', [stuck, answer, msg('m3', 'guest', 'Yes, I’m in', '2026-11-28T23:49:00+01:00')], [], false],
+    ['not while the guest’s answer is on its way', [stuck, answer], [pending('p1', 'Yes, I’m in')], false],
+  ])('offers "Yes, I\'m in" and "Still locked" %s', (_, messages, waiting, expected) => {
+    expect(asksIfInside(chatItems(messages, [opened], waiting))).toBe(expected)
+  })
+
+  it('does not ask before any door was opened', () => {
+    expect(asksIfInside(chatItems([stuck, answer], [event(8, 'We got your request.', '2026-11-28T23:47:30+01:00')], []))).toBe(false)
   })
 })

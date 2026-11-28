@@ -1,10 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Route, Routes } from 'react-router'
-import { send } from '../../api'
+import { send, useServerNow } from '../../api'
 import { useSession } from '../../session'
 import { voice } from '../../voice'
+import { arrivalOf } from './arrival'
 import { ChatScreen } from './ChatScreen'
-import { useGuestEvents, useMessages, useOffers, useRequests, useStay } from './data'
+import { useGuestEvents, useLockLog, useMessages, useOffers, useRequests, useStay } from './data'
 import { HomeScreen } from './HomeScreen'
 import { GuestTopBar, type GuestSection } from './GuestTopBar'
 import './guest.css'
@@ -24,6 +25,13 @@ export function StayScreen() {
   const events = useGuestEvents()
   const requests = useRequests(reservationId)
   const offers = useOffers()
+  const lockLog = useLockLog(reservationId)
+  const now = useServerNow()
+  const steps = stay.stay?.checkInSteps
+  const arrival = useMemo(
+    () => (steps ? arrivalOf({ steps, log: lockLog.rows, events: events.rows, requests: requests.value ?? [], now }) : null),
+    [steps, lockLog.rows, events.rows, requests.value, now],
+  )
 
   // Messages on their way outlive the Chat tab: a failed send still offers Try again when the guest comes back.
   const [outbox] = useState(() =>
@@ -59,7 +67,7 @@ export function StayScreen() {
 
   return (
     <Routes>
-      <Route index element={<HomeScreen {...shared} stay={stay} />} />
+      <Route index element={<HomeScreen {...shared} stay={stay} arrival={arrival} />} />
       <Route
         path="chat"
         element={<ChatScreen {...shared} messages={messages} outbox={outbox} pending={pending} />}

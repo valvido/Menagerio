@@ -3,18 +3,22 @@ import { Link } from 'react-router'
 import { voice } from '../../voice'
 import { Attn, Button, Card, Display, Icon, Mono, Orb, PhoneLayout, Pill, Text } from '../../ui'
 import { AGENT_NAME } from './chat'
+import { STAGE_LABEL, type Arrival } from './arrival'
 import type { EventRow } from './chat'
 import type { StayState } from './data'
 import { apartmentPhoto } from './photos'
 import { eventsOf, latestLine, sortRequests, type RequestEvent, type RequestRow } from './requests'
 import { datesLabel, dayLabel, phaseLabel, sharedCode, timeLabel, whenLabel } from './stay'
 
-type Props = { top: ReactNode; stay: StayState; events: (EventRow & Pick<RequestEvent, 'case_id' | 'job_id'>)[]; requests: RequestRow[] }
+type Props = { top: ReactNode; stay: StayState; events: (EventRow & Pick<RequestEvent, 'case_id' | 'job_id'>)[]; requests: RequestRow[]
+  /** Where the guest is on arrival night, from their lock log; null outside an arrival. */
+  arrival?: Arrival | null
+}
 
 const column: CSSProperties = { display: 'flex', flexDirection: 'column' }
 
 /** Your stay: the apartment, how to get in, the codes and wifi, and the open request. */
-export function HomeScreen({ top, stay: { stay, error, reload }, events, requests }: Props) {
+export function HomeScreen({ top, stay: { stay, error, reload }, events, requests, arrival = null }: Props) {
   const open = sortRequests(requests).find((r) => r.status !== 'resolved')
   const code = stay && sharedCode(stay)
   const photo = stay && apartmentPhoto(stay.apartment.listingId)
@@ -63,6 +67,8 @@ export function HomeScreen({ top, stay: { stay, error, reload }, events, request
                 {[stay.apartment.address ?? stay.apartment.city, datesLabel(stay)].filter(Boolean).join(' · ')}
               </Text>
             </div>
+
+            {arrival && <GettingIn arrival={arrival} />}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
               <Card as="section" aria-label="Door code" style={{ padding: 16, ...column, gap: 6, borderRadius: 16 }}>
@@ -226,5 +232,76 @@ function AgentBar() {
         <Icon name="chat" />
       </Link>
     </div>
+  )
+}
+
+const HOW: Record<NonNullable<Arrival['doors'][number]['how']>, string> = { code: 'your code', remote: 'opened by Arbio', backup_key: 'backup key' }
+
+/** Arrival night (design/screens/Demo-Arrive): each door, and where the guest is now. */
+function GettingIn({ arrival }: { arrival: Arrival }) {
+  const stuck = arrival.stage === 'at_door' && arrival.doors.at(-1)?.state === 'failed'
+  return (
+    <section aria-labelledby="getting-in" style={{ ...column, gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
+        <Mono size="sm" className="muted" id="getting-in">
+          Getting in
+        </Mono>
+        <Text size="sm" role="status" style={{ fontWeight: 600 }}>
+          {STAGE_LABEL[arrival.stage]}
+        </Text>
+      </div>
+      <Card as="div" style={{ borderRadius: 16, padding: '4px 16px' }}>
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {arrival.doors.map((d, i) => (
+            <li key={`${d.name}-${i}`} style={{ padding: '12px 0', borderTop: i ? '1px solid var(--divider)' : undefined, display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: '50%',
+                  flex: 'none',
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  ...(d.state === 'failed'
+                    ? { background: 'var(--danger)', color: '#fff' }
+                    : d.state === 'waiting'
+                      ? { border: '1.5px dashed var(--text-muted)' }
+                      : { background: 'var(--text-default)', color: 'var(--background)' }),
+                }}
+              >
+                {d.state === 'failed' ? '!' : d.state === 'waiting' ? '' : <Icon name="check" size={11} />}
+              </span>
+              <span style={{ ...column, flex: 1, minWidth: 0 }}>
+                <span style={{ fontWeight: 500 }}>{d.name}</span>
+                <Text size="xs" tone="sec">
+                  {d.state === 'failed' ? 'The lock did not answer' : d.state === 'waiting' ? 'Not yet' : d.how ? HOW[d.how] : 'Passed'}
+                </Text>
+              </span>
+              {d.at && <Mono size="sm">{timeLabel(d.at)}</Mono>}
+            </li>
+          ))}
+          {arrival.insideAt && (
+            <li style={{ padding: '12px 0', borderTop: '1px solid var(--divider)', display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+              <span style={{ fontWeight: 500 }}>Inside · welcome</span>
+              <Mono size="sm">{timeLabel(arrival.insideAt)}</Mono>
+            </li>
+          )}
+        </ol>
+      </Card>
+      {stuck && (
+        <Attn to="/stay/chat" style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Icon name="key" />
+          <span style={{ ...column, flex: 1 }}>
+            <span style={{ fontWeight: 500 }}>Can’t get in?</span>
+            <Text size="sm" tone="sec">
+              Tell Arbio, we can open it for you
+            </Text>
+          </span>
+        </Attn>
+      )}
+    </section>
   )
 }

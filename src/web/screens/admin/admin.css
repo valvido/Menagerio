@@ -172,3 +172,16 @@
   .ar .adm-assist-side { max-width: none; }
   .ar .adm-assist-line { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Case page tabs, and the agent's live view (package 17, design/screens/Demo-Agent) */
+.ar .adm-case-tabs { display: flex; padding: 12px 24px 0; }
+.ar .adm-live { display: flex; flex-wrap: wrap; gap: 16px; padding: 0 24px; align-items: flex-start; }
+.ar .adm-live-steps { flex: 3 1 420px; min-width: 0; padding: 4px 20px; }
+.ar .adm-live-chat { flex: 2 1 260px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.ar .adm-live-list { list-style: none; margin: 0; padding: 0; }
+.ar .adm-live-step { display: grid; grid-template-columns: 22px 56px minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--divider); }
+.ar .adm-live-step:last-child { border-bottom: 0; }
+.ar .adm-live-mark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--text-default); color: var(--background); }
+.ar .adm-live-mark.is-bad { background: var(--danger); color: #fff; }
+.ar .adm-live-mark.is-next { background: none; border: 1.5px dashed var(--text-muted); }
+.ar .adm-live-step.is-next { opacity: .8; }

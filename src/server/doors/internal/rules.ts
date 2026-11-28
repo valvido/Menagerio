@@ -93,6 +93,62 @@ export function decideBackupKey(input: {
   return { ok: true }
 }
 
+/**
+ * One condition of a door rule, as the agent's live view shows it: "active
+ * booking", "check-in window", "1st unlock this stay". Every condition is
+ * checked, also after one failed, so the colleague sees all of them.
+ */
+export type RuleCheck = { check: 'guest' | 'booking' | 'window' | 'door' | 'limit' | 'lock_failed' | 'backup'; label: string; ok: boolean }
+
+const ORDINAL = ['1st', '2nd', '3rd']
+const nth = (n: number) => ORDINAL[n - 1] ?? `${n}th`
+
+function whoAndWhen(requester: Actor, stay: StayForDoors, now: Date): RuleCheck[] {
+  const before = now < stay.checkInAt
+  return [
+    { check: 'guest', label: 'signed-in guest of this booking', ok: requester.kind === 'guest' && requester.reservationId === stay.reservationId },
+    { check: 'booking', label: stay.current ? 'active booking' : 'booking not active', ok: stay.current },
+    {
+      check: 'window',
+      label: before ? 'before check-in' : now >= stay.checkOutAt ? 'after check-out' : 'check-in window',
+      ok: !before && now < stay.checkOutAt,
+    },
+  ]
+}
+
+/** The conditions of opening a door remotely (decideUnlock), each with whether it holds. */
+export function unlockChecks(input: Parameters<typeof decideUnlock>[0]): RuleCheck[] {
+  const next = input.openedThisStay + 1
+  const max = Math.min(REMOTE_OPENINGS_PER_STAY, input.limit ?? REMOTE_OPENINGS_PER_STAY)
+  return [
+    ...whoAndWhen(input.requester, input.stay, input.now),
+    { check: 'door', label: input.lockId ? 'a door of this stay' : 'not a door of this stay', ok: Boolean(input.lockId) },
+    {
+      check: 'limit',
+      label: next <= max ? `${nth(next)} unlock this stay` : `limit of ${max} unlocks this stay reached`,
+      ok: next <= max,
+    },
+  ]
+}
+
+/** The conditions of giving out the backup key (decideBackupKey), each with whether it holds. */
+export function backupKeyChecks(input: Parameters<typeof decideBackupKey>[0]): RuleCheck[] {
+  const failed = input.lastAttempt === 'unreachable' || input.lockReachable === false
+  return [
+    ...whoAndWhen(input.requester, input.stay, input.now),
+    { check: 'lock_failed', label: failed ? 'the lock failed' : 'the lock still answers', ok: failed },
+    { check: 'backup', label: input.hasBackup ? 'key box code on file' : 'no key box code on file', ok: input.hasBackup },
+  ]
+}
+
+/** The rule check in one line: "Remote unlock allowed: active booking, check-in window, 1st unlock this stay". */
+export function ruleCheckLine(action: 'Remote unlock' | 'Backup key', checks: RuleCheck[]): string {
+  const failing = checks.filter((c) => !c.ok)
+  return failing.length
+    ? `${action} not allowed: ${failing.map((c) => c.label).join(', ')}`
+    : `${action} allowed: ${checks.map((c) => c.label).join(', ')}`
+}
+
 /** One colleague of a team, as people describes them. */
 export type Colleague = { id: string; name: string; availability: string; phone: string | null }
 

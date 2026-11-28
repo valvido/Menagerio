@@ -126,6 +126,7 @@ export function guestStay(records: StayRecords, now: Date): GuestStay {
         instructions: methods.map((m) => str(path(m, 'instructions'))).filter((s): s is string => s !== null),
         code: takesCode ? codeFor(lockId, fixed) : null,
         takesCode,
+        lockId,
       }
     })
 

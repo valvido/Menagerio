@@ -17,6 +17,10 @@ export const useGuestEvents = () => useLive('events', { filter: { visibility: 'g
 /** The offers on the guest's requests (row-level security picks them), live. */
 export const useOffers = () => useLive('offers', { order: { column: 'created_at' } })
 
+/** The guest's own lock log, oldest first: their code at each door, a door we opened, a lock that did not answer (package 17). */
+export const useLockLog = (reservationId: string) =>
+  useLive('lock_log', { filter: { reservation_resource_id: reservationId }, order: { column: 'occurred_at' }, enabled: Boolean(reservationId) })
+
 async function loadRequests(): Promise<RequestRow[]> {
   const { data, error } = await supabase.rpc('guest_requests')
   if (error) throw new Error(error.message)

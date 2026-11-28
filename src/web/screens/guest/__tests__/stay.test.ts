@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GuestStay } from '../../../../domain/stay.ts'
 import { nextChangeAt, phaseLabel, sharedCode, whenLabel } from '../stay.ts'
 
-const step = (name: string, code: string | null, takesCode = true) => ({ name, description: null, instructions: [], code, takesCode })
+const step = (name: string, code: string | null, takesCode = true) => ({ name, description: null, instructions: [], code, takesCode, lockId: null })
 
 function stay(overrides: Partial<GuestStay> = {}): GuestStay {
   return {

@@ -35,6 +35,8 @@ export type GuestStay = {
     code: string | null
     /** True when this door takes a code. */
     takesCode: boolean
+    /** The door's lock, to match the guest's lock log to the step (package 17); null without a smart lock. */
+    lockId: string | null
   }[]
   /** When the door codes work. Codes are shown only in this window. */
   codes: { validFrom: string | null; validUntil: string | null; shown: boolean }

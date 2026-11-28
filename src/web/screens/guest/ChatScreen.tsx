@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import type { LiveRows, Row } from '../../live'
-import { Bubble, Button, ButtonLink, Icon, Input, Orb, PhoneLayout, SysLine, Text, TypingBubble } from '../../ui'
+import { Bubble, Button, ButtonLink, Card, Icon, Input, Mono, Orb, PhoneLayout, SysLine, Text, TypingBubble } from '../../ui'
 import { voice } from '../../voice'
-import { agentThinking, AGENT_NAME, chatItems, newPending, type EventRow, type Pending } from './chat'
+import { agentThinking, AGENT_NAME, asksIfInside, chatItems, INSIDE_REPLIES, newPending, type EventRow, type Pending } from './chat'
 import type { EscalationEvent } from './escalation'
 import type { Outbox } from './outbox'
 import { ASK_FOR_PERSON, usePersonOffer } from './usePersonOffer'
@@ -46,6 +46,8 @@ const ASK: Record<string, string> = {
   person: ASK_FOR_PERSON,
 }
 
+const DOOR_TITLE = { remote: 'Door opened remotely', backup_key: 'Backup key' } as const
+
 /** Chat with the agent (or the colleague who took over), live. */
 export function ChatScreen({ top, messages, events, outbox, pending }: Props) {
   const [params] = useSearchParams()
@@ -62,11 +64,12 @@ export function ChatScreen({ top, messages, events, outbox, pending }: Props) {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [items.length, thinking])
 
+  const say = (text: string) => outbox.add(newPending(messages.rows, pending, crypto.randomUUID(), text))
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const text = draft.trim()
     if (!text) return
-    outbox.add(newPending(messages.rows, pending, crypto.randomUUID(), text))
+    say(text)
     setDraft('')
   }
   const askForPerson = () => {
@@ -136,6 +139,21 @@ export function ChatScreen({ top, messages, events, outbox, pending }: Props) {
         {items.map((item) =>
           item.kind === 'line' ? (
             <SysLine key={item.id}>{item.text}</SysLine>
+          ) : item.kind === 'door' ? (
+            <Card key={item.id} as="div" role="article" aria-label={`${DOOR_TITLE[item.how]}, ${timeLabel(item.at)}`} style={{ alignSelf: 'flex-start', maxWidth: 290, padding: 14, borderRadius: 16, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              <span aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', background: 'var(--text-default)', color: 'var(--background)' }}>
+                <Icon name={item.how === 'remote' ? 'check' : 'key'} size={14} />
+              </span>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span style={{ fontWeight: 500 }}>{DOOR_TITLE[item.how]}</span>
+                <Text size="sm" tone="sec">
+                  {item.text}
+                </Text>
+                <Mono size="sm" className="muted">
+                  {timeLabel(item.at)}
+                </Mono>
+              </span>
+            </Card>
           ) : item.kind === 'message' ? (
             <Bubble key={item.id} from={item.from} role="article" aria-label={`${item.author}, ${timeLabel(item.at)}`} style={{ maxWidth: 290 }}>
               {item.from === 'human' && (
@@ -164,7 +182,16 @@ export function ChatScreen({ top, messages, events, outbox, pending }: Props) {
           ),
         )}
         {thinking && <TypingBubble />}
-        {person.offer && !thinking && (
+        {asksIfInside(items) && (
+          <div role="group" aria-label="Quick replies" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignSelf: 'flex-end', justifyContent: 'flex-end' }}>
+            {INSIDE_REPLIES.map((reply) => (
+              <Button key={reply} size="sm" variant={reply === INSIDE_REPLIES[0] ? 'primary' : 'secondary'} onClick={() => (reply === 'Talk to a person' ? askForPerson() : say(reply))}>
+                {reply}
+              </Button>
+            ))}
+          </div>
+        )}
+        {person.offer && !thinking && !asksIfInside(items) && (
           <Button size="sm" variant="brand" className="guest-person" onClick={askForPerson} style={{ alignSelf: 'flex-end' }}>
             Talk to a person
           </Button>

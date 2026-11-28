@@ -1,7 +1,7 @@
 // The case itself (design/screens/Admin-Ticket, centre column): who talks to
 // the guest, the conversation and timeline, the handover note, and the
 // composer. Takes props and reaches no module, so it can be rendered alone.
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Avatar, Bubble, Button, Card, CaseStatusPill, Display, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
 import type { Stay } from './data'
 import { languageLine, languageName } from './logic/calls'
@@ -15,6 +15,8 @@ import type { MessageRow, TimelineItem } from './logic/timeline'
 export type DraftChange = 'shorter' | 'warmer' | 'translate'
 
 export type CaseViewProps = {
+  /** The case page's tabs, shown at the top (package 17). */
+  tabs?: ReactNode
   c: CaseRow
   stay: Stay | undefined
   /** The colleague holding the conversation, when one does. */
@@ -47,6 +49,7 @@ export function CaseView(props: CaseViewProps) {
   const guest = stay?.guestName ?? 'Guest'
   return (
     <section aria-label="Conversation" className="adm-conversation">
+      {props.tabs}
       <header className="adm-case-head">
         <Avatar name={guest} size="lg" />
         <span className="adm-stack-2" style={{ flex: 1, minWidth: 180 }}>

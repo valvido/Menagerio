@@ -11,6 +11,7 @@ import { runDue } from './runtime.ts'
 import { loadStay } from './stay.ts'
 import { expireOffers } from './moves.ts'
 import { insertEvent } from './store.ts'
+import { escalateWait } from './waits.ts'
 
 /**
  * A smart lock reports a problem. The agent sees whose stay the lock serves
@@ -28,6 +29,10 @@ export async function deviceReported(ctx: Ctx<EventOf<'device.reported'>>) {
              order by a.valid_from limit 1) as reservation_id
     from smart_locks s where s.resource_id = ${event.lockId}`
   if (!lock) return refuse('not_found', `no lock ${event.lockId}`)
+  // The lock log: whose code opened the gate, the apartment lock not answering (package 17).
+  await tx`
+    insert into lock_log (lock_id, reservation_resource_id, report, battery, occurred_at)
+    values (${event.lockId}, coalesce((select resource_id from reservations where resource_id = ${event.codeOf ?? null}), ${lock.reservation_id}), ${event.report}, ${lock.battery_level}, ${ctx.stamp()})`
   if (!lock.reservation_id) return // nobody arrives with this lock: nothing to prevent
 
   const stay = await loadStay(tx, lock.reservation_id)
@@ -135,6 +140,8 @@ export async function timePassed(ctx: Ctx<EventOf<'time.passed'>>) {
     wakeAgent(ctx, { trigger: { kind: 'workflow_timer', stepTitle: due.stepTitle }, reservationId: kase.reservation_resource_id, caseId: event.caseId!, run: due.wake })
   }
   if (expired > 0 || due) return
+  // The agent waited for the guest to say they are inside, and heard nothing: a person takes over (package 17).
+  if (await escalateWait(ctx, event.caseId!)) return
   if (kase.status !== 'waiting_on_guest') return
   await insertEvent(tx, { caseId: event.caseId!, kind: 'wait_over', actor: actorRow(event.actor), visibility: 'internal', summary: 'The wait is over' }, ctx.stamp())
   ctx.out.changedCase(event.caseId!)

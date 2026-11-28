@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Actor } from '../../../domain/events/index.ts'
 import {
+  backupKeyChecks,
   decideBackupKey,
   decideUnlock,
   keyBoxCodeIn,
   nightPhoneColleague,
   onCallColleague,
   REMOTE_OPENINGS_PER_STAY,
+  ruleCheckLine,
   smsNumber,
+  unlockChecks,
   type Colleague,
   type StayForDoors,
 } from '../index.ts'
@@ -116,5 +119,65 @@ describe('reading the records', () => {
     [null, null],
   ])('%s as an SMS number is %s', (phone, expected) => {
     expect(smsNumber(phone)).toBe(expected)
+  })
+})
+
+// Package 17: the rule check as the agent's live view shows it.
+describe('the rule check, condition by condition', () => {
+  const unlockInput = (overrides: Partial<Parameters<typeof decideUnlock>[0]> = {}) => ({
+    requester: daniel,
+    stay: STAY,
+    lockId: 'sml-a8eb8ee4c426',
+    openedThisStay: 0,
+    now: LATE_EVENING,
+    ...overrides,
+  })
+  const backupInput = (overrides: Partial<Parameters<typeof decideBackupKey>[0]> = {}) => ({
+    requester: daniel,
+    stay: STAY,
+    lastAttempt: 'unreachable' as const,
+    lockReachable: false,
+    hasBackup: true,
+    now: LATE_EVENING,
+    ...overrides,
+  })
+
+  it.each([
+    [{}],
+    [{ requester: otherGuest }],
+    [{ stay: { ...STAY, current: false } }],
+    [{ now: new Date('2026-11-28T14:59:00+01:00') }],
+    [{ now: STAY.checkOutAt }],
+    [{ lockId: null }],
+    [{ openedThisStay: 1 }],
+    [{ openedThisStay: REMOTE_OPENINGS_PER_STAY }],
+  ])('opening a door: the conditions all hold exactly when the rule allows it (%o)', (overrides) => {
+    const input = unlockInput(overrides)
+    expect(unlockChecks(input).every((c) => c.ok)).toBe(decideUnlock(input).ok)
+  })
+
+  it.each([
+    [{}],
+    [{ requester: colleague }],
+    [{ lastAttempt: 'opened' as const, lockReachable: true }],
+    [{ lastAttempt: null, lockReachable: false }],
+    [{ hasBackup: false }],
+  ])('the backup key: the conditions all hold exactly when the rule allows it (%o)', (overrides) => {
+    const input = backupInput(overrides)
+    expect(backupKeyChecks(input).every((c) => c.ok)).toBe(decideBackupKey(input).ok)
+  })
+
+  it.each([
+    ['the first opening of the stay', 0, 'Remote unlock allowed: signed-in guest of this booking, active booking, check-in window, a door of this stay, 1st unlock this stay'],
+    ['the second', 1, 'Remote unlock allowed: signed-in guest of this booking, active booking, check-in window, a door of this stay, 2nd unlock this stay'],
+    ['past the limit, only what fails', REMOTE_OPENINGS_PER_STAY, `Remote unlock not allowed: limit of ${REMOTE_OPENINGS_PER_STAY} unlocks this stay reached`],
+  ])('%s', (_, openedThisStay, line) => {
+    expect(ruleCheckLine('Remote unlock', unlockChecks(unlockInput({ openedThisStay })))).toBe(line)
+  })
+
+  it('names every condition that fails, not only the first', () => {
+    expect(ruleCheckLine('Remote unlock', unlockChecks(unlockInput({ requester: otherGuest, now: new Date('2026-11-28T14:00:00+01:00') })))).toBe(
+      'Remote unlock not allowed: signed-in guest of this booking, before check-in',
+    )
   })
 })

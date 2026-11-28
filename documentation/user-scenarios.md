@@ -35,9 +35,9 @@ Daniel arrives tonight at around 23:30 for self check-in. One personal code open
 
 | Who | Where | What they see |
 |---|---|---|
-| Daniel | guest app | His check-in steps and code. If stuck: the agent opening the door, or the key box code and where the box is. |
+| Daniel | guest app | His check-in steps and code, and where he is on arrival (at the gate, at the door, door opened, inside) from his lock log. If stuck: the agent opening the door, or the key box code and where the box is; then "Yes, I'm in" or "Still locked". |
 | Sophie | management app, field route | "Change lock batteries (5%) · Lindenhof Studio 11 · guest arrives 23:30, must be done before." She marks *I'm here* and reports when done. |
-| Marek | admin dashboard | The case and its timeline: battery critical, job opened, door opened remotely or not, backup key given. In *Needs you* only if nothing worked. |
+| Marek | admin dashboard | The case and its timeline: battery critical, job opened, door opened remotely or not, backup key given. In *Needs you* only if nothing worked, or if Daniel does not say he is in within 3 minutes. On the case's *Agent live* tab, each step as it happens: Daniel's message, who he is, the lock data, the rule check, the opening and the lock's confirmation, what the agent waits for, and the batteries job. |
 | Marek | night phone (admin, on his phone) | Daniel's call: what happened, warnings, *Agent · do this now*, the other cases open tonight. At 06:50 the handover to draft and hand to Lena. |
 
 ### Rules for opening doors remotely
@@ -53,6 +53,8 @@ Opening doors is the most sensitive thing the agent does, so these limits are en
 ### The lock system
 
 The data has two kinds of locks: pin pads (`vendor_a`) at gates and house doors, and smart locks with batteries (`vendor_b`) on apartment doors, with battery level and when each was last seen. We don't have a real lock vendor's interface, so the agent talks to a **`locks` module** with a simulated adapter. It reads the lock data, plays the device events, and fails when the battery is dead. A real vendor's adapter can replace it later without changing the agent.
+
+The data has the lock dead by 23:46, so remote unlock fails and the backup key is the way in. If the lock still answers when Daniel gets there (battery low, not empty), the agent opens the door remotely and the batteries job stays for the morning.
 
 ### Done when
 
