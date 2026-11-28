@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
-import { Button, Display, Glass, Input, SegmentedToggle, TagBrand, Text, ThemeToggle } from '../../ui'
+import { Button, Display, Glass, Input, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
+import loginPhoto from './login-photo.jpg'
 
 type Mode = 'guest' | 'team'
 
@@ -35,6 +36,7 @@ export function LoginScreen() {
   const { loading, session } = useSession()
   const location = useLocation()
   const [mode, setMode] = useState<Mode>('guest')
+  const { theme } = useTheme()
 
   if (loading) return null
   if (session?.role) {
@@ -53,16 +55,35 @@ export function LoginScreen() {
           display: 'flex',
           flexDirection: 'column',
           gap: 32,
+          position: 'relative',
+          overflow: 'hidden',
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        {/* The photo, blurred and tinted behind the form (design: .backdrop + .backdrop-tint). */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: '-10%',
+            backgroundImage: `url(${loginPhoto})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            filter: 'blur(70px) saturate(130%)',
+            opacity: 0.9,
+          }}
+        />
+        <div
+          aria-hidden="true"
+          style={{ position: 'absolute', inset: 0, background: 'var(--background)', opacity: theme === 'dark' ? 0.72 : 0.9 }}
+        />
+        <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span className="disp" style={{ fontSize: 32, letterSpacing: '-0.04em' }}>
             Arbio
           </span>
           <ThemeToggle />
         </div>
 
-        <div style={{ margin: 'auto 0', display: 'flex', flexDirection: 'column', gap: 28, width: '100%', maxWidth: 480 }}>
+        <div style={{ position: 'relative', margin: 'auto 0', display: 'flex', flexDirection: 'column', gap: 28, width: '100%', maxWidth: 480 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <TagBrand style={{ alignSelf: 'flex-start' }}>{copy.eyebrow}</TagBrand>
             <Display size={64} as="h1">
@@ -86,13 +107,14 @@ export function LoginScreen() {
           </Glass>
         </div>
 
-        <Text size="xs" tone="sec">
+        <Text size="xs" tone="sec" style={{ position: 'relative' }}>
           © 2026 Arbio
         </Text>
       </main>
 
       <aside
-        aria-hidden="true"
+        role="img"
+        aria-label="Whitewashed apartment terrace under a blue sky"
         style={{
           flex: '999 1 520px',
           minHeight: 520,
@@ -102,7 +124,9 @@ export function LoginScreen() {
           display: 'flex',
           alignItems: 'flex-end',
           color: '#fff',
-          background: 'linear-gradient(160deg, #6f8fb8 0%, #b9c9a0 55%, #e9dcc2 100%)',
+          backgroundImage: `url(${loginPhoto})`,
+          backgroundSize: 'cover',
+          backgroundPosition: '30% 50%',
         }}
       >
         <Display size={48} as="p" style={{ maxWidth: 460, textShadow: '0 2px 20px rgba(0,0,0,.15)' }}>
