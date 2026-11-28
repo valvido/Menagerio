@@ -79,8 +79,11 @@ async function offer(ctx: ToolCtx, kase: Kase, data: Omit<Offer, 'ownCase'>, sum
   await sayToGuest(ctx, text)
 }
 
-async function refused(ctx: ToolCtx, kase: Kase, change: Change, reason: string, summary: string, text: string | null) {
-  await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'stay_change_refused', actor: AGENT, visibility: 'internal', summary, data: { change, reason } }, ctx.stamp())
+/** `until`: the new departure the guest asked for, when they named one (the Central Ops calendar shows it). */
+async function refused(ctx: ToolCtx, kase: Kase, change: Change, reason: string, summary: string, text: string | null, until: string | null = null) {
+  // Only a real date: the model works it out ("two more nights"), and the calendar reads it as a date.
+  const asked = until && !Number.isNaN(Date.parse(`${until}T12:00:00Z`)) && new Date(`${until}T12:00:00Z`).toISOString().startsWith(until) ? until : null
+  await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'stay_change_refused', actor: AGENT, visibility: 'internal', summary, data: { change, reason, until: asked } }, ctx.stamp())
   ctx.out.changedCase(kase.id)
   if (text) await sayToGuest(ctx, text)
 }
@@ -276,7 +279,7 @@ const extendStay = tool({
             ? 'Your stay has already ended, so I cannot add nights to it.'
             : null
       const why = decision.reason === 'unit_taken' ? `the next guest arrives on ${stay.departureDate}` : WHO_TEXT[decision.reason]
-      return refused(ctx, kase, 'extension', decision.reason, `Stay not extended: ${why}`, text)
+      return refused(ctx, kase, 'extension', decision.reason, `Stay not extended: ${why}`, text, args.until ?? null)
     }
 
     if (decision.do === 'hand_over') {
@@ -284,7 +287,7 @@ const extendStay = tool({
         decision.reason === 'no_rate'
           ? 'the booking names no price per night'
           : `the stay would get longer than the agent may book (${LONG_STAY_NIGHTS} nights, or the unit's longest stay): a long stay needs a contract addendum`
-      await refused(ctx, kase, 'extension', decision.reason, `Stay not extended by the agent: ${why}`, null)
+      await refused(ctx, kase, 'extension', decision.reason, `Stay not extended by the agent: ${why}`, null, args.until ?? null)
       await sayToGuest(ctx, 'A stay this long needs a colleague to set it up with you. I am passing your request on, and they will write to you here.')
       return handCaseToPerson(ctx, {
         reason: 'rule',

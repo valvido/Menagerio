@@ -156,6 +156,12 @@ const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
     z.strictObject({ ...meta, type: z.literal('job.opened'), caseIds: z.array(caseId).max(50).default([]), job: jobDraftSchema }),
     /** A job moves on: taken, decided, dispatched, a stage, reported, checked, handed over. */
     z.strictObject({ ...meta, type: z.literal('job.changed'), jobId, change: jobChangeSchema }),
+    /**
+     * Central Ops holds a free flat for a guest who has to move (the calendar's
+     * Relocate, e.g. a double booking) and offers it to them: a move job with
+     * that flat chosen, and the message to the guest (the agent's draft, maybe edited) first.
+     */
+    z.strictObject({ ...meta, type: z.literal('move.held'), reservationId, unitId, reason: z.enum(['double_booking', 'flat_unusable']), message: text.max(1000) }),
     /** A flat's owner answers a consent request on a job, signed with their name. */
     z.strictObject({ ...meta, type: z.literal('owner.answered'), jobId, answer: ownerAnswerSchema, signedAs: text.max(200) }),
     /** A smart lock reports a problem or a code being used. */

@@ -124,13 +124,23 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
  * a refund. Each carries the offer the guest gets if it is chosen, written
  * for the guest.
  */
-export function prepareMoveOptions(input: { stay: MoveStay; flats: readonly FreeFlat[]; nights: Nights; today: string; alreadyRefunded?: number }): DecisionOption[] {
+export function prepareMoveOptions(input: {
+  stay: MoveStay
+  flats: readonly FreeFlat[]
+  nights: Nights
+  today: string
+  alreadyRefunded?: number
+  /** A flat Central Ops picked itself (the calendar's Relocate): offered too when it fits, even if it is not among the best FLATS_OFFERED. */
+  include?: string
+}): DecisionOption[] {
   const { stay, nights, today } = input
   const n = nightCount(nights)
   const when = nightsForGuest(nights, today)
   const options: DecisionOption[] = []
 
-  for (const flat of rankFlats(stay, input.flats).slice(0, FLATS_OFFERED)) {
+  const ranked = rankFlats(stay, input.flats)
+  const picked = ranked.filter((f, i) => i < FLATS_OFFERED || f.unitId === input.include)
+  for (const flat of picked) {
     const downgrade = downgradeOf(stay, flat)
     const where = locality(stay, flat) === 0 ? 'in your building' : locality(stay, flat) === 1 ? 'at the same address' : 'in the same city'
     const size = flat.bedrooms === 0 ? 'a studio' : `${plural(flat.bedrooms, 'bedroom')}`

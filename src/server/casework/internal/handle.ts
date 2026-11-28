@@ -10,6 +10,7 @@ import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, s
 import { helpRequested } from './help.ts'
 import { jobChanged, jobOpened, ownerAnswered, type OnJobUpdate } from './jobs.ts'
 import { guestAnswered } from './moves.ts'
+import { moveHeld } from './relocate.ts'
 import { outcomeFor, Refused } from './outcome.ts'
 import { actionApproved, actionUndone, agentLevelSet, agentPaused, agentResumed, agentStoppedAll, agentSwitched, agentTold, toolSet } from './supervision.ts'
 import type { Stamp } from './store.ts'
@@ -102,6 +103,8 @@ function run(ctx: Ctx): Promise<void> {
       return jobChanged(as<typeof event>(), tellCase)
     case 'owner.answered':
       return ownerAnswered(as<typeof event>(), tellCase)
+    case 'move.held':
+      return moveHeld(as<typeof event>(), tellCase)
     case 'device.reported':
       return deviceReported(as<typeof event>())
     case 'partner.reported':

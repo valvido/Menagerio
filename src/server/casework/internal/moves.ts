@@ -40,9 +40,9 @@ import { insertEvent, lockCase, lockReservation, type CaseRow } from './store.ts
 import { tool } from './tool.ts'
 import { ensureCase, note, sayToGuest } from './tools.ts'
 
-type StayRow = MoveStay & { guestName: string; cityPms: string }
+export type StayRow = MoveStay & { guestName: string; cityPms: string }
 
-async function loadMoveStay(tx: Tx, reservationId: string): Promise<StayRow | null> {
+export async function loadMoveStay(tx: Tx, reservationId: string): Promise<StayRow | null> {
   const [row] = await tx<StayRow[]>`
     select r.unit_resource_id as "unitId", u.name as "unitName", r.guest_full_name as "guestName",
            b.resource_id as "buildingId", p.resource_id as "propertyId", split_part(u.parent_pms_id, '.', 1) as "cityPms",
@@ -64,7 +64,7 @@ async function loadMoveStay(tx: Tx, reservationId: string): Promise<StayRow | nu
  * held by an offer another guest has or accepted. Whether each fits, and in
  * which order, is the move rules' call (rankFlats).
  */
-async function freeFlats(tx: Tx, stay: StayRow, nights: Nights): Promise<FreeFlat[]> {
+export async function freeFlats(tx: Tx, stay: StayRow, nights: Nights): Promise<FreeFlat[]> {
   return tx<FreeFlat[]>`
     select u.resource_id as "unitId", u.name as "unitName", b.resource_id as "buildingId", p.resource_id as "propertyId",
            coalesce((u.doc ->> 'maxOccupancy')::int, 0) as "maxOccupancy", coalesce((u.doc ->> 'bedrooms')::int, 0) as bedrooms,
@@ -318,6 +318,7 @@ export async function guestAnswered(ctx: Ctx<EventOf<'guest.answered'>>) {
         await tx`update jobs set status = 'in_progress', waiting_for = null, handed_to_id = ${gx}, held_by_id = null, stage = null where id = ${job.id}`
       } else {
         await tx`update jobs set status = 'in_progress', waiting_for = null where id = ${job.id}`
+        if (offer.kind === 'move') await moveBooking(ctx, kase.id, job.id, offer.id)
       }
       break
     case 'decide_again':
@@ -345,6 +346,42 @@ export async function guestAnswered(ctx: Ctx<EventOf<'guest.answered'>>) {
   ctx.out.changedJob(job.id)
   await refreshCase(ctx, kase.id)
   wakeAgent(ctx, { trigger: { kind: 'job_update', jobTitle: job.title, guestLine: result.guestLine, allJobsDone: false }, reservationId: kase.reservation_resource_id, caseId: kase.id })
+}
+
+/**
+ * The guest said yes to a move that covers their whole stay (a guest still to
+ * arrive, e.g. after a double booking): the booking moves to the new flat, so
+ * the calendar shows it there. A move in the middle of a stay keeps the
+ * booking where it is; Central Ops books the rest by hand.
+ */
+async function moveBooking(ctx: Ctx, caseId: string, jobId: string, offerId: string) {
+  const [offer] = await ctx.tx<{ unit: string | null }[]>`select unit_resource_id as unit from offers where id = ${offerId}::uuid and kind = 'move'`
+  if (!offer?.unit) return
+  // The same lock as checkMoveChoice: one change to a flat's nights at a time.
+  await ctx.tx`select pg_advisory_xact_lock(hashtext(${'flat:' + offer.unit}))`
+  const [moved] = await ctx.tx<{ unit_name: string }[]>`
+    update reservations r set unit_resource_id = o.unit_resource_id,
+           doc = r.doc || jsonb_build_object('unitResourceId', o.unit_resource_id, 'listingName', u.name)
+    from offers o join units u on u.resource_id = o.unit_resource_id
+    where o.id = ${offerId}::uuid
+      and r.resource_id = (select reservation_resource_id from cases where id = o.case_id)
+      and o.nights_from <= r.arrival_date and o.nights_to = r.departure_date
+      -- Never into a flat booked since it was held (a stay extended into those nights): that would be a new double booking.
+      and not exists (
+        select 1 from reservations other where other.unit_resource_id = o.unit_resource_id and other.resource_id <> r.resource_id
+          and other.lifecycle_state <> all(${NOT_CURRENT_STATES as unknown as string[]})
+          and other.arrival_date < r.departure_date and other.departure_date > r.arrival_date)
+    returning u.name as unit_name`
+  if (moved) {
+    await insertEvent(ctx.tx, { caseId, jobId, kind: 'booking_moved', actor: AGENT, visibility: 'internal', summary: `Moved the booking to ${moved.unit_name}. Send the new check-in details and set the cleanings of both flats.` }, ctx.stamp())
+    return
+  }
+  const [whole] = await ctx.tx`
+    select 1 from offers o join cases c on c.id = o.case_id join reservations r on r.resource_id = c.reservation_resource_id
+    where o.id = ${offerId}::uuid and o.nights_from <= r.arrival_date and o.nights_to = r.departure_date`
+  if (whole) {
+    await insertEvent(ctx.tx, { caseId, jobId, kind: 'booking_not_moved', actor: AGENT, visibility: 'internal', summary: 'The booking was not moved: the held flat was booked for some of those nights since. Find the guest another place before telling them anything more.' }, ctx.stamp())
+  }
 }
 
 /**

@@ -167,6 +167,44 @@ Sending the new check-in details for a move by hand; blocking the empty flat and
 
 ---
 
+## 2c. A double booking in Kanalblick: hold a flat before telling anyone
+
+**Based on:** S08, with data/HOW_WE_WORK.md §10 (move to another flat, also for double bookings)
+**Unit:** Kanalblick Work and Stay (`unt-467bd4d4d64f`) · **Reservations:** Robert Kline (`rsv-e4c67947410e`, Expedia, 3 to 6 Dec, booked 26 Nov) and Mei Tanaka (`rsv-35d51096e409`, Airbnb, 4 to 7 Dec, booked 12 Nov), both paid
+**Who takes part:** Felix Brandt (Central Ops), the agent, Robert
+
+### The situation
+
+On Thursday night a new Expedia booking came in for Kanalblick Work and Stay that overlaps a paid Airbnb booking. Nobody has noticed. Robert arrives in five days.
+
+### What Menagerio does
+
+1. **The calendar shows it.** Felix opens the Central Ops calendar (`/central-ops`): every flat in Berlin and Vienna, the next 11 days, each booking as a bar with the guest's name. Both bookings on Kanalblick Work and Stay are red (clash). The title counts the double bookings of this week where both guests paid, and *Needs you* lists it first: "Hold a replacement before telling anyone."
+2. **Who moves.** The booking that came in last moves (Robert), unless that guest is already in the flat. Felix can choose the other guest.
+3. **Felix holds a flat.** *Find replacement* lists the flats free for all of Robert's nights that fit everyone, in Arbio's order (same building, then the same address, then the city; a downgrade said plainly). Kanalblick Loft, in the same building, comes first.
+4. **The agent drafts the message.** An honest apology with the flat and the dates. Felix may edit it. *Hold Kanalblick Loft and tell Robert* holds the flat and tells Robert in one go: a move job for Central Ops with Kanalblick Loft chosen, Robert's one offer, and the database refuses any other hold on that flat for those nights.
+5. **Robert says yes** on his request. His booking moves to Kanalblick Loft, the clash is gone from the calendar, and Central Ops sends the new check-in details. If he says no, the job goes back to Central Ops to choose another option (a hotel, or cancelling with a refund) on *Moves*.
+
+*Needs you* also lists relocations other teams asked for (2b: the agent asked for another place for Anna) and extensions the agent could not book (S07: Arjun asks to stay until 7 December; the next guest arrives on 30 November).
+
+### What each person sees
+
+| Who | Where | What they see |
+|---|---|---|
+| Felix | Central Ops app, Calendar (`/central-ops`) | Flats and bookings: booked, clash, asked but not booked (a held flat, an extension), move requested, new today. *Needs you* and Relocate. |
+| Robert | guest app, chat and request | The apology, then one option: the flat, any downgrade, and by when to answer. Yes, I accept / No, thank you. |
+
+### Done when
+
+- Felix sees the Kanalblick double booking, holds a replacement flat, and Robert is told in his chat.
+- After Robert says yes, his booking is on the new flat and the calendar shows no clash.
+
+### What can follow
+
+Blocking the empty flat and moving the cleanings of both flats (§10 step 6) by hand; door codes for the new flat; telling the booking platform.
+
+---
+
 ## 3. Can't sign in, and still gets help
 
 **Based on:** a guest who cannot sign in (Arbio's own process for a guest who can't get in starts with checking who they are). Not a situation in the data pack.

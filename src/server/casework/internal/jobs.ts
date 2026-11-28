@@ -1,7 +1,7 @@
 // Jobs: opening them, linking them to cases, and every change to them, under
 // the job rules in src/domain/jobs. A job's guest-visible lines reach the
 // guests of every case it serves.
-import type { DecisionOption, JobDraft, JobUpdate, Refusal } from '../../../domain/events/index.ts'
+import type { DecisionOption, JobChange, JobDraft, JobUpdate, Refusal } from '../../../domain/events/index.ts'
 import { caseStatus, type CaseStatus } from '../../../domain/cases/index.ts'
 import { answerByOwner, applyChange, dueAt, isClosed, openingStatus, updateByAgent, type AgentJobState, type ChangeResult, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
 import { queueUrgentJobAlert } from '../../dispatch/index.ts'
@@ -275,17 +275,22 @@ export type OnJobUpdate = (ctx: Ctx, caseId: string, update: { jobTitle: string;
 
 /** A job moves on, under the job rules. The cases it serves are worked out again, and their guests told what they need to know. */
 export async function jobChanged(ctx: Ctx<EventOf<'job.changed'>>, onUpdate: OnJobUpdate) {
+  return changeJob(ctx, ctx.event.jobId, ctx.event.change, onUpdate)
+}
+
+/** One change to a job by the event's sender, under the job rules (also the calendar's Relocate choosing the flat it held). */
+export async function changeJob(ctx: Ctx, jobId: string, change: JobChange, onUpdate: OnJobUpdate) {
   const { tx, event } = ctx
-  const job = await lockJob(tx, event.jobId)
-  if (!job) return refuse('not_found', `no job ${event.jobId}`)
+  const job = await lockJob(tx, jobId)
+  if (!job) return refuse('not_found', `no job ${jobId}`)
   const at = ctx.stamp()
-  const result = applyChange(job, event.change, event.actor, at.toISOString())
+  const result = applyChange(job, change, event.actor, at.toISOString())
   if (!result.ok) return refuse(result.refusal.code, result.refusal.reason)
-  await checkPeople(tx, job, event.change)
-  const moveChoice = job.kind === 'move' && event.change.kind === 'choose' ? event.change.optionId : null
+  await checkPeople(tx, job, change)
+  const moveChoice = job.kind === 'move' && change.kind === 'choose' ? change.optionId : null
   if (moveChoice) await checkMoveChoice(ctx, job, moveChoice, at)
   // A move job's choice becomes the guest's offer, written with the job's own line.
-  await applyToJob(ctx, job, result, at, { change: event.change }, onUpdate, moveChoice ? () => offerChosen(ctx, job, moveChoice, at) : undefined)
+  await applyToJob(ctx, job, result, at, { change }, onUpdate, moveChoice ? () => offerChosen(ctx, job, moveChoice, at) : undefined)
 }
 
 /** Is the job about one of this owner's flats (the unit it covers, or the unit of the stay it covers)? */
