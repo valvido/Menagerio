@@ -6,11 +6,10 @@ import { admin, DANIEL, event, LENA, query, SOPHIE } from '../../casework/__test
 import { createCasework } from '../../casework/index.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { doorTools } from '../../doors/index.ts'
-import { phrasebookLanguage } from '../../language/index.ts'
+import { phrasebookLanguage, SCRIPTED_PHRASES } from '../../language/index.ts'
 import { databaseLockStore, simulatedLocks, type DeviceReport } from '../../locks/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
-import { SCRIPTED_PHRASES } from '../../world/index.ts'
 import { createNight, type Night } from '../index.ts'
 
 // S02 at night: the lock dies, Daniel calls at 23:52 and asks for a person,
