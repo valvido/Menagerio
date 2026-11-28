@@ -79,14 +79,25 @@ function AdminShell() {
   )
 }
 
-/** Whether the server plays the world (WORLD=on): GET /api/world answers 404 when not. */
+/**
+ * Whether the server plays the world (WORLD=on): GET /api/world answers 404
+ * when not. A server that did not answer (still starting) is asked again a few times.
+ */
 function useWorldPlayer(): boolean {
   const [on, setOn] = useState(false)
   useEffect(() => {
     let live = true
-    void world.state().then((answer) => live && setOn(answer.ok))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const probe = async (triesLeft: number) => {
+      const answer = await world.state()
+      if (!live) return
+      if (answer.ok) return setOn(true)
+      if ((answer.error === 'unavailable' || answer.error === 'signed_out') && triesLeft > 0) timer = setTimeout(() => void probe(triesLeft - 1), 5_000)
+    }
+    void probe(5)
     return () => {
       live = false
+      clearTimeout(timer)
     }
   }, [])
   return on
