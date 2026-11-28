@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { AGENT_LEVELS, applyEdit, LEVELS, validate, type Edit } from '../../../../domain/workflows'
 import { mayEditWorkflows } from '../../../../domain/teams'
@@ -44,7 +44,11 @@ export function WorkflowScreen() {
   const [unsaved, setUnsaved] = useState<Unsaved | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // A description from "Build it" on the list: the builder chat sends it once; a reload must not send it again.
   const [ask] = useState(() => params.get('ask') ?? undefined)
+  useEffect(() => {
+    if (params.has('ask')) setParams({}, { replace: true })
+  }, [params, setParams])
 
   const workflow = currentWorkflow(versions.shown, unsaved)
   const latest = useRef(workflow)
@@ -215,10 +219,7 @@ export function WorkflowScreen() {
             <BuilderChat
               workflowId={id}
               proposal={proposal}
-              onProposal={(p) => {
-                setProposal(p)
-                if (ask && params.has('ask')) setParams({}, { replace: true })
-              }}
+              onProposal={setProposal}
               onAccept={(p) => apply(p.edits)}
               readOnly={!canEdit}
               ask={ask}
