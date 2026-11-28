@@ -140,6 +140,19 @@ describe('the options Central Ops gets', () => {
     expect(result.next === 'decide_again' && result.remaining[0].id).toBe(`move-${kanal.unitId}`)
   })
 
+  it.each([
+    ['a third flat Central Ops picked itself is offered too, in its place', 'third', true],
+    ['a flat that does not fit everyone is not, even when picked', 'small', false],
+  ])('%s', (_, pick, offered) => {
+    const balcony = flat('Lindenhof Balcony 21')
+    const kanal = flat('Kanalblick Loft', { buildingId: 'bld-kanal', propertyId: 'prp-kanal', bedrooms: 2 })
+    const third = flat('Hofgarten', { buildingId: 'bld-hof', propertyId: 'prp-hof', bedrooms: 3 })
+    const small = flat('Tiny', { maxOccupancy: 2 })
+    const include = pick === 'third' ? third.unitId : small.unitId
+    const options = prepareMoveOptions({ stay: ANNA, flats: [kanal, third, balcony, small], nights: { from: '2026-11-29', to: ANNA.departureDate }, today, include })
+    expect(options.map((o) => o.id)).toEqual([`move-${balcony.unitId}`, `move-${kanal.unitId}`, ...(offered ? [`move-${third.unitId}`] : []), 'hotel', 'refund'])
+  })
+
   it('with a flat free: the move first, at no cost, with the flat and the nights in the offer', () => {
     const balcony = flat('Lindenhof Balcony 21')
     const nights = { from: '2026-11-29', to: '2026-12-01' }
