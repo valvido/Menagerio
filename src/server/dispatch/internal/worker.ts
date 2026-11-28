@@ -90,7 +90,7 @@ export async function runOnce(deps: WorkerDeps, limit = 20): Promise<DispatchRun
                 ? { to: deps.demoSmsTo, text: `(for ${row.to_address}) ${row.body}` }
                 : { to: row.to_address, text: row.body },
             )
-          : deps.email.send({ to: row.to_address, subject: row.subject ?? 'Menagerio', body: row.body })
+          : deps.email.send({ to: row.to_address, subject: row.subject ?? 'Erio', body: row.body })
       await withTimeout(send, deps.sendTimeoutMs ?? SEND_TIMEOUT_MS)
     } catch (e) {
       error = e

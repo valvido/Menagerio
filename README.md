@@ -284,7 +284,7 @@ And the three layers of the brief:
 
 Every partner sits behind its own seam with a fake adapter. Without a key the server runs the fake, and the tests always do, so nothing in this repo needs a key to run. `scripts/smoke-partners.ts`, run by hand, tries the real Tavily, Vonage and ClickHouse. More per partner, with the side challenge each one belongs to: [documentation/partner-technologies.md](documentation/partner-technologies.md).
 
-**The model.** One request per decision with `@google/genai`: the context as JSON (the stay, the case, its jobs, the last 20 messages, the Playbook rules, the neighbours' open cases without their words), the tools as function declarations generated from their zod schemas, function calling forced, low thinking, temperature 0.3, a 30 second timeout. The screenshots and timings on this page were made with `gemini-4-neon`; set it with `GEMINI_MODEL`. If the call fails or times out, the scripted agent answers instead. The instructions and the call are in [gemini.ts](src/server/agent/internal/gemini.ts). No key is in the repository: every key is read from `.env` on the server, which git ignores.
+**The model.** One request per decision with `@google/genai`: the context as JSON (the stay, the case, its jobs, the last 20 messages, the Playbook rules, the neighbours' open cases without their words), the tools as function declarations generated from their zod schemas, function calling forced, low thinking, temperature 0.3, a 30 second timeout. The model is `gemini-4-neon` (Gemini 4), the default in [agent/index.ts](src/server/agent/index.ts); `GEMINI_MODEL` picks another. The screenshots and timings on this page were made with it. If the call fails or times out, the scripted agent answers instead. The instructions and the call are in [gemini.ts](src/server/agent/internal/gemini.ts). No key is in the repository: every key is read from `.env` on the server, which git ignores.
 
 ### Frameworks and tools
 
@@ -312,7 +312,7 @@ Everything goes through `/api`. Every call but `health`, `clock` and the schedul
 | `GET /api/voice-token` | A single-use pass for one Gradium socket, for a signed-in guest. Limited per reservation |
 | `GET /api/insights/overview` | The Overview's numbers from the event log, for admins |
 | `GET /api/timers/tick` | One pass of the background work, for a scheduler that sends `CRON_SECRET`. Mounted only when that is set |
-| `GET /api/clock` · `GET /api/health` | The server's time, and liveness |
+| `GET /api/clock` · `GET /api/health` | The server's time; liveness, and which adapter runs behind each partner seam (`adapters`: names only, never a key) |
 
 The events: `guest.said` · `staff.said` · `staff.tookOver` · `staff.handedBack` · `draft.sent` · `draft.dismissed` · `staff.resolved` · `job.opened` · `job.changed` · `device.reported` · `partner.reported` · `time.passed`. Their exact shapes, and the outcome's, are in [src/domain/events/](src/domain/events/). Reads do not go through the server: the web app reads Supabase directly, filtered by row-level security.
 
@@ -525,7 +525,7 @@ One Vercel project serves both halves:
 
 ### Check a Preview deploy first
 
-Every pushed branch gets a Preview URL. Before promoting to production, check there: `/api/health` answers `{"ok":true}`, a guest signs in with booking code and last name, a colleague signs in. Keep Deployment Protection on for previews.
+Every pushed branch gets a Preview URL. Before promoting to production, check there: `/api/health` answers `ok: true` and names the real adapters (`gemini:gemini-4-neon`, `tavily`, `clickhouse`, `vonage`, `gradium`), not the fakes, a guest signs in with booking code and last name, a colleague signs in. Keep Deployment Protection on for previews.
 
 `npx vercel build` builds the same output locally, after `vercel link` to the project. Its log shows a few `TS2339` errors: Vercel's own type check runs without strict null checks. They don't stop the build; `npm run typecheck` is the check that counts.
 

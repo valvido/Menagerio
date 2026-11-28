@@ -28,6 +28,7 @@ Uses function calling (the agent's actions are tools) and structured output (cas
 
 - Package: `@google/genai`
 - Key: `GEMINI_API_KEY`, from [Google AI Studio](https://aistudio.google.com)
+- Model: `gemini-4-neon` by default; `GEMINI_MODEL` picks another. `GET /api/health` names the model that runs
 - Side challenge: Best use of Gemini
 
 ## Gradium
@@ -96,7 +97,7 @@ It backs up what the code already does:
 
 - Secret keys only on the server; only `VITE_` variables reach the browser.
 - Row-level security on every table; guests only ever see their own guest-visible rows.
-- Staff sign in with 2FA; Property Management only sees its own city's jobs.
+- Property Management only sees its own city's jobs. (2FA for staff sign-in is not built yet.)
 
 - Setup: sign in at [aikido.dev](https://www.aikido.dev) with GitHub and connect the repo
 - Side challenge: Most Secure Build

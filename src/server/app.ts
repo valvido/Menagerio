@@ -78,7 +78,10 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
 
   const app = new Hono().basePath('/api')
 
-  app.get('/health', (c) => c.json({ ok: true }))
+  // Which adapter runs behind each partner seam: names only, never a key. A fake starts without an error,
+  // so this is how to see what a deploy really runs. It does not prove a call succeeds (Gemini falls back on errors).
+  const adapters = { agent: model.name, lookup: lookup.name, insights: eventLog.name, sms: dispatch.sms.name, voice: voice.name }
+  app.get('/health', (c) => c.json({ ok: true, adapters }))
   // The server's time, so screens count due times from it (a demo's clock is fixed and moved by the world player).
   app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !env.CLOCK_FIXED_AT }))
   app.route('/', sessionRoutes(sessions))

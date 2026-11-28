@@ -31,9 +31,9 @@ const shorten = (s: string, max: number) => (s.length <= max ? s : `${s.slice(0,
  */
 export function alertText(job: { id: string; title: string; place: string | null; dueAt: Date }): string {
   const place = job.place ? ` - ${shorten(smsSafe(job.place), 30)}` : ''
-  const fixed = `Menagerio: URGENT ${job.id} ${place} - due ${berlinTime(job.dueAt)}. Open the management app.`
+  const fixed = `Erio: URGENT ${job.id} ${place} - due ${berlinTime(job.dueAt)}. Open the management app.`
   const title = shorten(smsSafe(job.title), ALERT_MAX - fixed.length)
-  return `Menagerio: URGENT ${job.id} ${title}${place} - due ${berlinTime(job.dueAt)}. Open the management app.`
+  return `Erio: URGENT ${job.id} ${title}${place} - due ${berlinTime(job.dueAt)}. Open the management app.`
 }
 
 /** Leaves room for the "(for +4917012345678) " prefix within one 160-character SMS. */

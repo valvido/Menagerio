@@ -78,7 +78,7 @@ async function vonage() {
   const { sms, demoSmsTo } = dispatchFromEnv(env, () => {})
   const masked = demoSmsTo ? `${demoSmsTo.slice(0, 3)}…${demoSmsTo.slice(-4)}` : '-'
   try {
-    const id = await sms.send({ to: demoSmsTo!, text: 'Menagerio smoke check: the SMS adapter works.' })
+    const id = await sms.send({ to: demoSmsTo!, text: 'Erio smoke check: the SMS adapter works.' })
     report('vonage sms', sms.name === 'vonage', `one SMS sent to DEMO_SMS_TO (${masked}) via ${sms.name}, status 0, message id ${id ?? '-'}`)
   } catch (e) {
     report('vonage sms', false, `to ${masked}: ${message(e)}`)

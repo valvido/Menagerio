@@ -77,7 +77,7 @@ export function dispatchFromEnv(env: NodeJS.ProcessEnv = process.env, log: (line
   if (env.DEMO_SMS_TO && !demoSmsTo) throw new Error('DEMO_SMS_TO must be a phone number in E.164, e.g. +491701234567')
   const live = Boolean(env.VONAGE_API_KEY && env.VONAGE_API_SECRET && (demoSmsTo || env.VONAGE_REAL_RECIPIENTS === 'true'))
   const sms = live
-    ? vonageSms({ apiKey: env.VONAGE_API_KEY!, apiSecret: env.VONAGE_API_SECRET!, from: env.VONAGE_SMS_FROM || 'Menagerio' })
+    ? vonageSms({ apiKey: env.VONAGE_API_KEY!, apiSecret: env.VONAGE_API_SECRET!, from: env.VONAGE_SMS_FROM || 'Erio' })
     : outbox.sms
   return { sms, email: outbox.email, demoSmsTo }
 }

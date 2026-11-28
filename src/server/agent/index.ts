@@ -83,6 +83,6 @@ export type AgentModel = {
 /** The real Gemini model when GEMINI_API_KEY is set, the scripted one otherwise. */
 export function createAgentModel(env: NodeJS.ProcessEnv = process.env): AgentModel {
   return env.GEMINI_API_KEY
-    ? geminiModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.8-flash', fallback: scriptedModel })
+    ? geminiModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-4-neon', fallback: scriptedModel })
     : scriptedModel
 }
