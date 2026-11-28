@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
 import { Button, Display, Glass, Input, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
-import loginPhoto from './login-photo.jpg'
+import loginPhoto from './login-photo.webp'
 
 type Mode = 'guest' | 'team'
 
