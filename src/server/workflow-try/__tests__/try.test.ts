@@ -1,7 +1,8 @@
 import { afterAll, expect, it } from 'vitest'
 import { fromVersionColumns, type VersionColumns, type Workflow } from '../../../domain/workflows/index.ts'
-import { query } from '../../casework/__tests__/fixtures.ts'
+import { ANNA, AYLIN, DANIEL, query } from '../../casework/__tests__/fixtures.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
+import { rolledBack } from '../../postgres/testing.ts'
 import { tryWorkflow } from '../index.ts'
 
 // Try it: a workflow played against a scenario with the scripted agent and
@@ -65,3 +66,24 @@ it('a workflow whose trigger does not fit the scenario is not followed', async (
   const result = await tryWorkflow({ pg }, { scenario: 'S01', workflow: v1 })
   expect({ followed: result.followed, path: result.path }).toEqual({ followed: false, path: [] })
 })
+
+it('plays the scenario also while a real case of its guest waits in Needs you or a colleague holds it', () =>
+  rolledBack(pg, async (db) => {
+    await query(
+      db,
+      `insert into cases (id, reservation_resource_id, title, urgency, status, needs_you_reason, handover_note) values
+       ('C-990001', $1, 'Wants a person', 'medium', 'needs_you', 'guest_asked', 'The guest asked for a person'),
+       ('C-990002', $2, 'Noise', 'low', 'in_progress', null, null)`,
+      [DANIEL, ANNA],
+    )
+    await query(db, `update cases set taken_over_by_id = $1, taken_over_at = now() where id = 'C-990002'`, [AYLIN])
+    const daniel = await tryWorkflow({ pg: db }, { scenario: 'S02_lock_answers', workflow: await seeded(LOCKOUT_V1) })
+    expect(steps(daniel)).toEqual(['unlock:worked', 'guest_inside:worked', 'resolve:worked'])
+    const anna = await tryWorkflow({ pg: db }, { scenario: 'S01', workflow: await seeded(HEATING_V1) })
+    expect(anna.status).toBe('resolved')
+    // The real cases are as they were.
+    expect(await query(db, `select id, status::text, needs_you_reason, taken_over_by_id from cases where id in ('C-990001', 'C-990002') order by id`)).toEqual([
+      { id: 'C-990001', status: 'needs_you', needs_you_reason: 'guest_asked', taken_over_by_id: null },
+      { id: 'C-990002', status: 'in_progress', needs_you_reason: null, taken_over_by_id: AYLIN },
+    ])
+  }))

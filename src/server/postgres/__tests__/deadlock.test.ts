@@ -18,6 +18,16 @@ describe('a transaction ended by a deadlock runs again', () => {
     expect({ answer, runs }).toEqual({ answer: 'applied', runs: 2 })
   })
 
+  it('a transaction that waited past lock_timeout for a row another one holds runs again', async () => {
+    let runs = 0
+    const answer = await retryOnDeadlock(async () => {
+      runs += 1
+      if (runs === 1) throw Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
+      return 'applied'
+    })
+    expect({ answer, runs }).toEqual({ answer: 'applied', runs: 2 })
+  })
+
   it('any other error is not retried', async () => {
     let runs = 0
     const failing = retryOnDeadlock(async () => {

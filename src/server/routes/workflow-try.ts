@@ -39,7 +39,8 @@ const body = z.union([
  * guest read, and the workflow's validate issues (it is tried anyway).
  * Nothing it does is kept: the scenario runs in a rolled-back transaction.
  * 400 invalid (body, or a workflow that does not read) · 401 invalid_session
- * · 403 forbidden (not an admin) · 404 not_found (no such version).
+ * · 403 forbidden (not an admin) · 404 not_found (no such version)
+ * · 500 try_failed (the scenario failed to play; nothing was kept).
  */
 export function workflowTryRoutes(deps: { db: Db; pg: Pg; tryWorkflow: (input: { scenario: Scenario; workflow: Workflow }) => Promise<TryResult> }) {
   const app = new Hono()
@@ -66,7 +67,12 @@ export function workflowTryRoutes(deps: { db: Db; pg: Pg; tryWorkflow: (input: {
     }
     const workflow = fromVersionColumns(columns)
     if (!workflow.ok) return c.json({ error: 'invalid', issues: workflow.issues }, 400)
-    return c.json(await deps.tryWorkflow({ scenario: parsed.data.scenario, workflow: workflow.value }))
+    try {
+      return c.json(await deps.tryWorkflow({ scenario: parsed.data.scenario, workflow: workflow.value }))
+    } catch (error) {
+      console.error('workflow-try: the scenario failed', error)
+      return c.json({ error: 'try_failed', reason: 'The scenario could not be played. Nothing was changed; try again.' }, 500)
+    }
   })
 
   return app

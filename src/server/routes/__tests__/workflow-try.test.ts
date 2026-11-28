@@ -36,6 +36,7 @@ const app = new Hono().route(
     db: createServiceClient(),
     pg,
     tryWorkflow: async (input) => {
+      if (input.workflow.trigger.topic === 'boom') throw new Error('the database failed')
       tried.push(input)
       return { scenario: input.scenario, followed: true, status: 'resolved', path: [], waitingOn: null, guestSaw: [], caseStatus: 'resolved', issues: [] } satisfies TryResult
     },
@@ -67,4 +68,10 @@ it('tries a workflow sent as the canvas holds it; refuses one that does not read
   expect((await post({ scenario: 'S02', workflow: { ...workflow, level: 'reckless' } }, tokens.aylin)).status).toBe(400)
   expect((await post({ scenario: 'S09', versionId: LOCKOUT_V1 }, tokens.aylin)).status).toBe(400)
   expect((await post({ scenario: 'S02', versionId: '00000000-0000-4000-8000-000000000000' }, tokens.aylin)).status).toBe(404)
+})
+
+it('a scenario that fails to play answers a clear error, not a crash', async () => {
+  const workflow = tried.at(-1)!.workflow
+  const response = await post({ scenario: 'S02', workflow: { ...workflow, trigger: { ...workflow.trigger, topic: 'boom' } } }, tokens.aylin)
+  expect({ status: response.status, body: await response.json() }).toEqual({ status: 500, body: { error: 'try_failed', reason: expect.any(String) } })
 })

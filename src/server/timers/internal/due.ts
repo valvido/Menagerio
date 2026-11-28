@@ -7,8 +7,9 @@ export type OpenJob = {
   urgency: 'urgent' | 'high' | 'medium' | 'low'
   heldById: string | null
   dueAt: Date
-  createdAt: Date
-  /** The timers already sent for this job. */
+  /** When the team that has it now got it: when it opened, or its last hand-over to another team. */
+  handedAt: Date
+  /** The timers already sent for this job: past this due time, and "not taken" since handedAt. */
   sent: { due: boolean; waitOver: boolean }
 }
 
@@ -34,7 +35,7 @@ export const GUEST_WAIT_MS = 24 * 3_600_000
 
 /**
  * The timers that ran out at `now`, each once: a job past its due time, an
- * urgent or high job not taken within 15 minutes, a case waiting on the guest
+ * urgent or high job not taken within 15 minutes of reaching its team, a case waiting on the guest
  * for a day, an offer the guest did not answer by its time. Each has a key that names it exactly, so sending it twice is one event.
  */
 export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?: RunningRun[]; offers?: OpenOffer[]; now: Date }): Timer[] {
@@ -44,8 +45,8 @@ export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?:
     if (job.status === 'done' || job.status === 'cancelled') continue
     if (!job.sent.due && job.dueAt <= now) timers.push({ jobId: job.id, reason: 'due', key: `${job.id}:due:${job.dueAt.getTime()}` })
     const notTaken = !job.heldById && (job.urgency === 'urgent' || job.urgency === 'high') && job.status === 'to_do'
-    if (notTaken && !job.sent.waitOver && now.getTime() - job.createdAt.getTime() >= TAKE_WITHIN_MS) {
-      timers.push({ jobId: job.id, reason: 'wait_over', key: `${job.id}:not_taken` })
+    if (notTaken && !job.sent.waitOver && now.getTime() - job.handedAt.getTime() >= TAKE_WITHIN_MS) {
+      timers.push({ jobId: job.id, reason: 'wait_over', key: `${job.id}:not_taken:${job.handedAt.getTime()}` })
     }
   }
   for (const kase of input.cases) {

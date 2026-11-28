@@ -134,7 +134,10 @@ export async function tryWorkflow(deps: { pg: Pg }, input: { scenario: Scenario;
       await tx`
         update workflow_runs set status = 'stopped', finished_at = now(), current_step_id = null, waiting_until = null
         where status = 'running' and case_id in (select id from cases where reservation_resource_id = any(${guests}))`
-      await tx`update cases set status = 'resolved', resolved_at = now() where reservation_resource_id = any(${guests}) and status <> 'resolved'`
+      // Resolved, as a colleague closes a case: out of Needs you, and nobody holds the conversation.
+      await tx`
+        update cases set status = 'resolved', resolved_at = now(), needs_you_reason = null, taken_over_by_id = null, taken_over_at = null
+        where reservation_resource_id = any(${guests}) and status <> 'resolved'`
       return wf.id
     })
     const locks = simulatedLocks({ store: memoryLockStore(LOCKS), clock: fixedClock(at('18:30')) })

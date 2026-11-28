@@ -24,9 +24,11 @@ import type { AgentContext, ToolCall } from '../../agent/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import type { AgentWake } from './agent.ts'
 import { AGENT } from './context.ts'
-import { appendStep, endRun, everRan, insertRun, liveWorkflows, park, runningRun, stepOf, type LoadedRun } from './run-store.ts'
+import { appendStep, endRun, endRunningRun, everRan, insertRun, liveWorkflows, park, runningRun, stepOf, waitingOf, workDone, type LoadedRun } from './run-store.ts'
+
+export { runWaitingFor, waitingOf, type Waiting } from './run-store.ts'
 import { teamFor, type TeamRole } from './stay.ts'
-import { insertEvent } from './store.ts'
+import { insertEvent, type CaseRow } from './store.ts'
 import { gateFor, recordCall } from './control.ts'
 import { ensureCase, followRuleOnCase, handCaseToPerson, note, requestDone, runCalls, sayToGuest, tool, updateJobAsAgent, type Fetched, type StepResult, type Tool, type ToolCtx } from './tools.ts'
 
@@ -40,21 +42,6 @@ const isNight = (at: Date) => {
   return hour >= 23 || hour < 7
 }
 
-/** What the run's current step waits for, or null when it waits for nothing an event brings. */
-export type Waiting =
-  | { for: 'guest.said'; counts: string | null }
-  | { for: 'job.changed' | 'time' | 'device.reported' | 'partner.reported' | 'time.passed' }
-
-export function waitingOf(run: LoadedRun): Waiting | null {
-  const step = run.current_step_id ? stepOf(run.workflow, run.current_step_id) : undefined
-  if (!step) return null
-  if (step.type === 'ask_guest') return run.waiting_until ? { for: 'guest.said', counts: null } : null
-  if (step.type !== 'wait') return null
-  const kind = step.fields.for ?? 'time'
-  if (kind === 'guest.said') return { for: 'guest.said', counts: step.fields.what?.trim() || null }
-  return { for: kind }
-}
-
 /**
  * Whether the run's time is up at `at`: past its hand-over limit ('deadline'),
  * or past its step's waiting_until (a wait for a time ends worked, any other
@@ -64,7 +51,8 @@ export function dueOutcome(run: LoadedRun, at: Date): Outcome | 'deadline' | nul
   if (at >= minutesFrom(run.started_at, run.workflow.limits.handToPersonAfterMinutes)) return 'deadline'
   if (!run.waiting_until || at < run.waiting_until) return null
   const waiting = waitingOf(run)
-  return waiting?.for === 'time' ? 'worked' : 'timed_out'
+  // A wait for a time, or for the timer, is over when the time is: that is the step working.
+  return waiting?.for === 'time' || waiting?.for === 'time.passed' ? 'worked' : 'timed_out'
 }
 
 // ---- Starting a run --------------------------------------------------------------
@@ -72,11 +60,18 @@ export function dueOutcome(run: LoadedRun, at: Date): Outcome | 'deadline' | nul
 /** Which live workflows new cases may follow: all, none, or only one (Try it). */
 export type WorkflowChoice = 'live' | 'off' | { only: string }
 
-/** The live workflows a guest's new case may follow, for the agent to choose from. Empty when the case followed one already. */
-export async function candidatesFor(tx: Tx, caseId: string | null) {
-  if (caseId && (await everRan(tx, caseId))) return []
+/**
+ * The live workflows a guest's new case may follow, for the agent to choose
+ * from. Empty when the case followed one already, or a person has it (a
+ * colleague holds the conversation, or it waits in Needs you).
+ */
+export async function candidatesFor(tx: Tx, kase: CaseRow | null) {
+  if (kase && (personHas(kase) || (await everRan(tx, kase.id)))) return []
   return liveWorkflows(tx, 'guest.said')
 }
+
+/** A colleague holds the conversation, or the case waits in Needs you: no workflow starts or acts. */
+const personHas = (kase: Pick<CaseRow, 'status' | 'taken_over_by_id'>) => Boolean(kase.taken_over_by_id) || kase.status === 'needs_you'
 
 /** The agent's choice: this case follows the workflow, from its first step. */
 export const followWorkflowTool = tool({
@@ -84,12 +79,13 @@ export const followWorkflowTool = tool({
   description:
     'This case follows one of the live workflows in "workflows" (its id): call it after openCase, and nothing else. The workflow\'s steps do the rest; it starts at once.',
   parameters: z.object({ workflowId: z.uuid() }),
-  whileColleagueHolds: 'run',
+  whileColleagueHolds: 'suggest',
   endsDecision: true,
   async run(ctx, { workflowId }) {
     if (ctx.session.trigger.kind !== 'guest_message') return note(ctx, 'agent_tool_refused', 'A workflow starts only from a guest\'s message', { call: 'followWorkflow' })
     const kase = await ensureCase(ctx)
     if (!kase) return
+    if (personHas(kase)) return note(ctx, 'agent_tool_refused', 'A person has this case: no workflow starts', { call: 'followWorkflow', workflowId })
     if (await everRan(ctx.tx, kase.id)) return note(ctx, 'agent_tool_refused', 'This case followed a workflow already', { call: 'followWorkflow', workflowId })
     const run = await insertRun(ctx.tx, kase.id, workflowId, ctx.stamp())
     if (!run) return note(ctx, 'agent_tool_refused', 'No live workflow with this id', { call: 'followWorkflow', workflowId })
@@ -129,6 +125,8 @@ async function drive(ctx: ToolCtx, run: LoadedRun, first: Result | null) {
   const wf = run.workflow
   const kase = ctx.session.kase
   if (!kase) return
+  // A colleague holds the conversation: no step acts for them. The run stops, as when they took over.
+  if (kase.taken_over_by_id) return endRunningRun(ctx.tx, { caseId: kase.id, status: 'stopped', why: 'a colleague holds the conversation' }, ctx.stamp)
   ctx.session.run = { id: run.id, limits: wf.limits }
   let result = first
   let current: Step | null = result ? (stepOf(wf, result.stepId) ?? null) : (wf.steps.find((s) => s.id === wf.start) ?? null)
@@ -144,6 +142,11 @@ async function drive(ctx: ToolCtx, run: LoadedRun, first: Result | null) {
     }
     const spec = STEP_TYPES[current.type]
     if (current.type === 'wait') {
+      // The work it would wait for is done already (a step before closed the last job): no event will come.
+      if (current.fields.for === 'job.changed' && (await workDone(ctx.tx, run.case_id))) {
+        result = { stepId: current.id, outcome: 'worked', summary: 'Every job was done already' }
+        continue
+      }
       const minutes = current.fields.minutes ?? 60
       await park(ctx.tx, run.id, current.id, minutesFrom(ctx.session.now, minutes))
       return
@@ -342,7 +345,9 @@ export async function applyRun(ctx: ToolCtx, decision: RunDecision) {
   // What the run does not take (it moved on meanwhile, or the guest's message does not count) goes to the agent as usual.
   const freeAgent = () => {
     // A 'step' wake came after the event was handed to the run already: nothing more to answer.
-    if (wake.run.do !== 'step' && wake.trigger.kind !== 'workflow_timer') ctx.wakes.push({ trigger: wake.trigger, reservationId: wake.reservationId, caseId: wake.caseId, guestMessageId: wake.guestMessageId ?? null })
+    // A lock's or a partner's report already woke the agent beside the run (world.ts): not twice.
+    const agentWokenToo = wake.trigger.kind === 'workflow_timer' || wake.trigger.kind === 'device' || wake.trigger.kind === 'partner_report'
+    if (wake.run.do !== 'step' && !agentWokenToo) ctx.wakes.push({ trigger: wake.trigger, reservationId: wake.reservationId, caseId: wake.caseId, guestMessageId: wake.guestMessageId ?? null })
   }
   if (!run || run.id !== runId || (run.current_step_id ?? '') !== stepId) return freeAgent()
   if (wake.run.do === 'resume' && wake.run.outcome === 'deadline') {
@@ -378,15 +383,6 @@ export async function applyRun(ctx: ToolCtx, decision: RunDecision) {
       return drive(ctx, run, { stepId, outcome })
     }
   }
-}
-
-/** The run of `caseId` if it waits for this kind of event; the wake that hands the event to it. */
-export async function runWaitingFor(tx: Tx, caseId: string, kind: 'guest.said' | 'job.changed'): Promise<{ wake: NonNullable<AgentWake['run']> } | null> {
-  const run = await runningRun(tx, caseId)
-  const waiting = run && waitingOf(run)
-  if (!run || !waiting || waiting.for !== kind || !run.current_step_id) return null
-  const counts = waiting.for === 'guest.said' ? waiting.counts : null
-  return { wake: { runId: run.id, stepId: run.current_step_id, do: counts ? 'check' : 'resume', outcome: 'worked' } }
 }
 
 /** The run of `caseId` when its time is up at `at`: the wake that moves it on, and the step it was on. */

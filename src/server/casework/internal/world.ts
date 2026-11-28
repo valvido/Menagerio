@@ -5,6 +5,8 @@ import { berlinDate } from '../../../domain/time/index.ts'
 import { openLockJob, wakeAgent } from './agent.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
+import { openCasesOf } from './jobs.ts'
+import { resumeRunWaitingFor } from './run-store.ts'
 import { runDue } from './runtime.ts'
 import { loadStay } from './stay.ts'
 import { expireOffers } from './moves.ts'
@@ -30,6 +32,11 @@ export async function deviceReported(ctx: Ctx<EventOf<'device.reported'>>) {
 
   const stay = await loadStay(tx, lock.reservation_id)
   if (!stay || stay.departureDate < berlinDate(new Date(event.at))) return
+  // A workflow run of this stay waiting for a lock report moves on.
+  const trigger = { kind: 'device', lockName: lock.name, report: event.report, batteryLevel: lock.battery_level } as const
+  for (const kase of await tx<{ id: string }[]>`select id from cases where reservation_resource_id = ${stay.reservationId} and status <> 'resolved'`) {
+    await resumeRunWaitingFor(ctx, kase.id, 'device.reported', trigger)
+  }
   // While a job opened for this lock is open, every report goes on its timeline.
   const open = await openLockJob(tx, event.lockId)
   if (open) {
@@ -40,7 +47,7 @@ export async function deviceReported(ctx: Ctx<EventOf<'device.reported'>>) {
   // Only a dying battery needs the agent; a code used or a short outage does not.
   if (event.report !== 'battery_critical') return
   wakeAgent(ctx, {
-    trigger: { kind: 'device', lockName: lock.name, report: event.report, batteryLevel: lock.battery_level },
+    trigger,
     reservationId: stay.reservationId,
     caseId: null,
     lockId: event.lockId,
@@ -73,13 +80,13 @@ export async function partnerReported(ctx: Ctx<EventOf<'partner.reported'>>) {
   )
   if (event.jobId) ctx.out.changedJob(event.jobId)
   if (event.caseId) ctx.out.changedCase(event.caseId)
+  const trigger = { kind: 'partner_report', from: event.from, channel: event.channel, text: event.text, jobId: event.jobId ?? null } as const
   if (kase && kase.status !== 'resolved') {
-    wakeAgent(ctx, {
-      trigger: { kind: 'partner_report', from: event.from, channel: event.channel, text: event.text, jobId: event.jobId ?? null },
-      reservationId: kase.reservation_resource_id,
-      caseId: event.caseId!,
-    })
+    wakeAgent(ctx, { trigger, reservationId: kase.reservation_resource_id, caseId: event.caseId! })
   }
+  // A workflow run waiting for a partner's report moves on: the case's, or those of the cases the job serves.
+  const waiting = event.caseId ? [event.caseId] : event.jobId ? await openCasesOf(tx, event.jobId) : []
+  for (const caseId of waiting) await resumeRunWaitingFor(ctx, caseId, 'partner.reported', trigger)
 }
 
 /**

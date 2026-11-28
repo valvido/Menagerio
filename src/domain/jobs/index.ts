@@ -363,14 +363,24 @@ const because = (reason: string | undefined) => (reason ? `: ${reason}` : '')
  * - handTo: to another team; nobody holds it then, the new team takes it.
  * - urgency: raise or lower; the due time follows from the new urgency, from now.
  * - due: move the due time, never into the past.
- * - cancel: the work is no longer needed, with the reason.
+ * - cancel: the work is no longer needed, with the reason. Casework also
+ *   refuses it for a job that serves other open cases.
  * - close: work the agent finished itself (the guest fixed it with its help).
- *   Not a job a colleague holds (they finish it), one an outside company was
- *   dispatched to (done means checked), or one waiting for a decision or consent.
+ * - handTo, cancel and close are for work nobody has in hand yet: not a job a
+ *   colleague holds (they decide), one an outside company was dispatched to
+ *   (done means checked), or one waiting for a decision or consent. A job
+ *   waiting for the guest's answer may be cancelled: the guest's word ends it.
  * - link: serve one more case; the job itself does not change (casework checks the case).
  */
 export function updateByAgent(job: AgentJobState, update: JobUpdate, at: string): ChangeResult {
   if (isClosed(job.status)) return { ok: false, refusal: closedRefusal(job.status) }
+  // A job waiting for the guest's answer (a move offered to them) ends with the guest's word: the agent may cancel it.
+  const guestsCall = update.kind === 'cancel' && job.waitingFor === 'guest'
+  if ((update.kind === 'handTo' || update.kind === 'cancel' || update.kind === 'close') && !guestsCall) {
+    if (job.heldById) return refused('not_allowed', 'a colleague holds this job; they decide')
+    if (job.dispatchedToId) return refused('conflict', 'an outside company works on this job')
+    if (job.status === 'waiting') return refused('conflict', 'the job is waiting')
+  }
   switch (update.kind) {
     case 'handTo':
       if (update.teamId === job.handedToId) return refused('conflict', 'the job is already handed to this team')
@@ -403,9 +413,6 @@ export function updateByAgent(job: AgentJobState, update: JobUpdate, at: string)
         line: { kind: 'job_cancelled', summary: `Cancelled: ${update.reason}` },
       }
     case 'close':
-      if (job.heldById) return refused('not_allowed', 'a colleague holds this job; they finish it')
-      if (job.dispatchedToId) return refused('conflict', 'a dispatched job is done once Property Management has checked it')
-      if (job.status === 'waiting') return refused('conflict', 'the job is waiting')
       return {
         ok: true,
         patch: { status: 'done', waitingFor: null, outcome: 'fixed_on_site', report: update.report, reportedAt: at },
