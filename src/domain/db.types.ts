@@ -169,6 +169,7 @@ export type Database = {
           id: string
           rang_at: string
           reservation_resource_id: string
+          routed_to_id: string | null
           status: Database["public"]["Enums"]["call_status"]
           summary: string | null
         }
@@ -181,6 +182,7 @@ export type Database = {
           id?: string
           rang_at: string
           reservation_resource_id: string
+          routed_to_id?: string | null
           status?: Database["public"]["Enums"]["call_status"]
           summary?: string | null
         }
@@ -193,6 +195,7 @@ export type Database = {
           id?: string
           rang_at?: string
           reservation_resource_id?: string
+          routed_to_id?: string | null
           status?: Database["public"]["Enums"]["call_status"]
           summary?: string | null
         }
@@ -217,6 +220,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "reservations"
             referencedColumns: ["resource_id"]
+          },
+          {
+            foreignKeyName: "calls_routed_to_id_fkey"
+            columns: ["routed_to_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1177,6 +1187,97 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      shift_handover_cases: {
+        Row: {
+          case_id: string
+          confirmed_at: string | null
+          confirmed_by_id: string | null
+          handover_id: string
+          line: string
+          mark: string
+        }
+        Insert: {
+          case_id: string
+          confirmed_at?: string | null
+          confirmed_by_id?: string | null
+          handover_id: string
+          line: string
+          mark: string
+        }
+        Update: {
+          case_id?: string
+          confirmed_at?: string | null
+          confirmed_by_id?: string | null
+          handover_id?: string
+          line?: string
+          mark?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_handover_cases_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_handover_cases_confirmed_by_id_fkey"
+            columns: ["confirmed_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_handover_cases_handover_id_fkey"
+            columns: ["handover_id"]
+            isOneToOne: false
+            referencedRelation: "shift_handovers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shift_handovers: {
+        Row: {
+          from_id: string
+          handed_at: string
+          id: string
+          log: Json
+          shift_start: string
+          to_id: string
+        }
+        Insert: {
+          from_id: string
+          handed_at: string
+          id?: string
+          log?: Json
+          shift_start: string
+          to_id: string
+        }
+        Update: {
+          from_id?: string
+          handed_at?: string
+          id?: string
+          log?: Json
+          shift_start?: string
+          to_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shift_handovers_from_id_fkey"
+            columns: ["from_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_handovers_to_id_fkey"
+            columns: ["to_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       smart_locks: {
         Row: {
