@@ -1,7 +1,7 @@
 ---
 user-invocable: true
 name: write-ui-tests
-description: 'Decide whether a screen deserves a render test (usually it does not) and, if so, write one to three in the slow tier: a component rendered in a fake browser to prove a critical path reaches its module. Use before adding or proposing any test that renders a component.'
+description: 'Decide when a screen deserves a render test and write it in the slow tier: a component rendered in a fake browser to prove the parts fit together and stay reachable by keyboard and screen reader. Use before adding or proposing any test that renders a component.'
 ---
 
 # Write UI Tests
@@ -26,16 +26,15 @@ a plain function with a fast unit test (the `write-unit-tests` skill).
 | Does it look right? (spacing, colour, light and dark) | **Neither.** Check it by hand |
 | Does a whole journey work across the app? (start the app, build, run, see the result) | **End-to-end test** |
 
-**The default is no UI test.** A new screen or component does not need one.
-Write one only when the screen carries a path where a silent break would lose
-or change someone's work (sending a message, taking over a case, approving a
-workflow), or to reproduce a wiring bug.
+A UI test has to protect a path someone uses. Keep them few: a test for every
+component makes this tier as slow as the one it replaced.
 
-- **At most one file per screen, one to three journeys in it.** Not one test
-  per button, state or prop.
-- **Never for a component that only shows data.** Check it by hand.
-- **A bug's test goes in the screen's existing file,** never a new file.
-- If you are unsure whether a UI test is worth it, it is not.
+- **One file per screen, a handful of journeys per file.** A large screen, such
+  as the editor, may split by area: `editor.ui.test.tsx`,
+  `editor-steps.ui.test.tsx`.
+- **Regression tests do not count towards the handful.** A bug's test stays, and
+  goes in the file of the screen it happened on.
+- **A new file is only for a new area,** never for one more test or one more bug.
 
 ## 2. Say what you added
 
@@ -113,17 +112,30 @@ The real screen on the test host is the default. Only these two step away from i
 - **A component on its own:** only one that takes props and reaches no module.
   See `item-view.ui.test.tsx`.
 
-## 6. Where they live and how they run
+## 6. Prove the test can fail
 
-- Next to the screen, in `__tests__/`, named `*.ui.test.tsx`. The name is what
-  puts a test in the slow tier.
+Break the wiring it protects for a moment (stop passing the handler, swap a
+label), run it, see it red, restore. Once per file is enough.
+
+## 7. Where they live and how they run
+
+- Next to the screen, in `__tests__/`, named `*.ui.test.tsx`:
+  `packages/automations/ui/src/editor/__tests__/editor.ui.test.tsx`.
+  The name is what puts a test in the slow tier.
 - Config `vitest.config.ui.ts` picks up `*.ui.test.tsx` only, in jsdom.
-- While iterating, run only your file:
-  `npx vitest run --config vitest.config.ui.ts <file>`. Never in the quick check.
+  `vitest.config.packages.ts` excludes them and has no DOM, so a render test
+  in the wrong tier fails at once instead of slowing the quick check.
+- Run: `npm run test:ui`, or `npx vitest run --config vitest.config.ui.ts <file>`
+  while iterating.
+- CI: the slow-checks workflow runs them with the end-to-end smoke tests on
+  pull requests into `nightly` and `main`, and every night on `dev`. Never in
+  the quick PR check.
+- Fakes shared with unit tests come from the same `testing` packages.
 
-## 7. Report
+## 8. Report
 
-One line: which path is now protected, or that you added no UI test and why.
+Say which paths are now protected and how each was seen failing, not test
+counts.
 
 ## Never
 
