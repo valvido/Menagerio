@@ -4,6 +4,7 @@
 import type { DecisionOption, JobDraft } from '../../../domain/events/index.ts'
 import { caseStatus, type CaseStatus } from '../../../domain/cases/index.ts'
 import { applyChange, dueAt, openingStatus, type JobPatch, type JobState } from '../../../domain/jobs/index.ts'
+import { queueUrgentJobAlert } from '../../dispatch/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
@@ -50,6 +51,8 @@ export async function createJob(
     at,
   )
   await linkJob(ctx, jobId, input.caseIds)
+  // An urgent job texts the colleague on call, in this transaction (sent by the dispatch worker).
+  await queueUrgentJobAlert(tx, jobId, new Date(ctx.event.at))
   // Each guest reads it on their own request. Only the case the agent works on
   // may get the agent's own words; every other guest gets the fixed line.
   for (const caseId of input.caseIds) {

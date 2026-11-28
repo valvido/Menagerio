@@ -1,14 +1,18 @@
 import { serve } from '@hono/node-server'
 import { Hono } from 'hono'
 import { createAgentModel } from './agent/index.ts'
-import { createCasework } from './casework/index.ts'
+import { createCasework, type Casework } from './casework/index.ts'
 import { fixedClock, systemClock } from './clock/index.ts'
 import { doorTools } from './doors/index.ts'
 import { databaseLockStore, simulatedLocks } from './locks/index.ts'
+import { createDispatcher, dispatchFromEnv } from './dispatch/index.ts'
+import { createInsights, eventLogFromEnv } from './insights/index.ts'
+import { createLookup, webLookupTool } from './lookup/index.ts'
 import { createPg } from './postgres/index.ts'
 import { eventRoutes } from './routes/events.ts'
 import { createPlaybook } from './playbook/index.ts'
 import { playbookRoutes } from './routes/playbook.ts'
+import { insightsRoutes } from './routes/insights.ts'
 import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
 import { worldRoutes } from './routes/world.ts'
@@ -33,9 +37,23 @@ const pg = createPg()
 const sessions = createSessions({ db, clock })
 const model = createAgentModel()
 console.log(`agent: ${model.name}`)
+// Partners (package 9): web lookups, the event log for insights, texts to the colleague on call.
+const lookup = createLookup()
+const eventLog = eventLogFromEnv()
+const insights = createInsights({ pg, log: eventLog })
+const dispatch = dispatchFromEnv()
+const dispatcher = createDispatcher({ pg, ...dispatch, clock: systemClock, onError: (e) => console.error('dispatch:', e) })
+console.log(`partners: lookup ${lookup.name}, insights ${eventLog.name}, sms ${dispatch.sms.name}${dispatch.demoSmsTo ? ` (all SMS to ${dispatch.demoSmsTo})` : ''}`)
+const shipInsights = () => void insights.sync().catch((e) => console.error('insights:', e))
+const partnerTools = [webLookupTool(lookup)]
 // Locks: simulated over smart_locks until a real vendor's adapter replaces it.
 const locks = simulatedLocks({ store: databaseLockStore(pg), clock })
-const casework = createCasework({ pg, model, tools: [...doorTools({ locks })] })
+const handled = createCasework({ pg, model, tools: [...doorTools({ locks }), ...partnerTools] })
+// casework.handle resolves after its transaction commits: then ship the new timeline rows to insights.
+const casework: Casework = { handle: (event) => handled.handle(event).finally(shipInsights) }
+dispatcher.start()
+shipInsights()
+setInterval(shipInsights, 30_000)
 // Timers send time.passed into casework.
 const timers = createTimers({ pg, casework, clock })
 if (process.env.TIMERS !== 'off') timers.start()
@@ -52,6 +70,7 @@ app.route('/', eventRoutes({ sessions, casework, clock }))
 app.route('/', stayRoutes({ db, stay }))
 if (world) app.route('/', worldRoutes({ sessions, world }))
 app.route('/', playbookRoutes({ db, playbook }))
+app.route('/', insightsRoutes({ sessions, insights, clock, onError: (e) => console.error('insights:', e) }))
 
 const port = Number(process.env.PORT ?? 8787)
 

@@ -73,7 +73,7 @@ export function shorten(value: string, max = 80): string {
 }
 
 /** Records on the timeline what the agent wanted to do but did not, and why. */
-export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_refused', summary: string, data: Record<string, unknown>) {
+export async function note(ctx: ToolCtx, kind: 'agent_suggested' | 'agent_tool_refused' | 'web_lookup', summary: string, data: Record<string, unknown>) {
   const caseId = ctx.session.kase?.id
   if (!caseId) return
   await insertEvent(ctx.tx, { caseId, kind, actor: AGENT, visibility: 'internal', summary, data }, ctx.stamp())
