@@ -4,6 +4,7 @@ import { signOut } from '../../session'
 import { Avatar, Button, DeskLayout, Mono, PhoneLayout, Text, type NavEntry } from '../../ui'
 import { useManagement } from './data'
 import { decisionsFor } from './logic/jobs'
+import { DemoLauncher } from '../../demo'
 
 /** The field app on the phone (PMApp-*): a header with the team and who is signed in, tabs below. */
 export function FieldLayout({ header, children }: { header?: ReactNode; children: ReactNode }) {
@@ -55,7 +56,7 @@ export function ManagementDesk({ children }: { children: ReactNode }) {
     { to: '/management/team', label: 'Team', icon: 'team' },
   ]
   return (
-    <DeskLayout nav={nav} team={data.me.teamName} user={{ name: data.me.name, detail: 'Property Management' }}>
+    <DeskLayout nav={nav} team={data.me.teamName} user={{ name: data.me.name, detail: 'Property Management' }} tools={<DemoLauncher />}>
       <LoadProblem />
       {children}
     </DeskLayout>

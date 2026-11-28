@@ -12,11 +12,13 @@ export interface DeskLayoutProps {
   /** The team this desk belongs to, e.g. "Property Management · Berlin". */
   team?: string
   user?: LayoutUser
+  /** Small controls next to the theme switch, e.g. the Demo button. */
+  tools?: ReactNode
   children: ReactNode
 }
 
 /** The management app on desktop (as PM-Desk): a top bar with sections, the page below. */
-export function DeskLayout({ nav, team, user, children }: DeskLayoutProps) {
+export function DeskLayout({ nav, team, user, tools, children }: DeskLayoutProps) {
   return (
     <div className="ui-desk">
       <SkipLink />
@@ -46,6 +48,7 @@ export function DeskLayout({ nav, team, user, children }: DeskLayoutProps) {
               <Avatar name={user.name} />
             </>
           )}
+          {tools}
           <ThemeToggle />
         </span>
       </header>
