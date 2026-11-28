@@ -154,7 +154,7 @@ it.each([
     await query(
       pg,
       `insert into jobs (id, kind, title, scope, property_resource_id, handed_to_id, urgency, due_at, status, cancelled_at, cancel_reason)
-       select 'J-B', 'repair', 'Building check', 'multi_unit', b.resource_id, $1, 'medium', now(), $2::job_status, ${cancelledAt}, ${cancelledAt ? "'Not needed'" : 'null'}
+       select 'J-9001', 'repair', 'Building check', 'multi_unit', b.resource_id, $1, 'medium', now(), $2::job_status, ${cancelledAt}, ${cancelledAt ? "'Not needed'" : 'null'}
        from units u join properties b on b.pms_id = u.parent_pms_id where u.resource_id = $3`,
       [CENTRAL_OPS, status, BALCONY_21],
     )
