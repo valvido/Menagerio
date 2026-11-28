@@ -301,8 +301,14 @@ function changeLockBatteries(locks: Locks) {
           handedToId: team,
           urgency: arrivesSoon ? 'urgent' : 'high',
         },
-        caseIds: [],
-        data: { lockId: session.lockId },
+        // The guest's open case, if any: the night phone sees the job there, and the case is done only once it is.
+        // A case the guest opens later picks the job up (reservationId).
+        caseIds: (
+          await ctx.tx<{ id: string }[]>`
+            select id from cases where reservation_resource_id = ${stay.reservationId} and status <> 'resolved' order by updated_at desc limit 1`
+        ).map((c) => c.id),
+        tellGuest: false,
+        data: { lockId: session.lockId, reservationId: stay.reservationId },
         alertOnCall: false, // texted below, with the arrival time and to the holder
       })
       // Due when the guest arrives, not "at once": that is the time it must be done by.
