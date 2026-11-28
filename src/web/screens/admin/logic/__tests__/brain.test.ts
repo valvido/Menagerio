@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildBrain } from '../../../../../domain/playbook'
 import { IDS, note, repair, world } from '../../../../../domain/playbook/__tests__/world'
-import { layoutBrain, linksOf, litAround, ontologyOf, placeOptions, visible } from '../brain'
+import { layoutBrain, linksOf, litAround, ontologyOf, placeOptions, readsState, visible } from '../brain'
 
 const brain = () =>
   buildBrain(
@@ -111,5 +111,18 @@ describe('where the nodes sit', () => {
       everyNodePlaced: first.size === b.nodes.length && [...first.values()].every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
       overlapping: b.nodes.length - spots.size,
     }).toEqual({ same: true, everyNodePlaced: true, overlapping: 0 })
+  })
+})
+
+describe('when the brain can be built from the reads', () => {
+  const read = (table: string, loading = false, error: string | null = null) => ({ table, loading, error })
+
+  it.each([
+    ['the first load is still running', [read('units', true), read('knowledge')], false, { ready: false, error: null }],
+    ['every table has answered', [read('units'), read('knowledge')], false, { ready: true, error: null }],
+    ['a reload runs after the brain was built once: it stays', [read('units', true), read('knowledge')], true, { ready: true, error: null }],
+    ['one table failed: no brain from half the data, and the table is named', [read('units'), read('knowledge', false, 'relation "public.knowledge" does not exist')], true, { ready: false, error: 'knowledge: relation "public.knowledge" does not exist' }],
+  ])('%s', (_, reads, builtBefore, expected) => {
+    expect(readsState(reads, builtBefore)).toEqual(expected)
   })
 })

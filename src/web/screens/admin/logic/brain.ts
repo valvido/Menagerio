@@ -87,6 +87,19 @@ export function linksOf(brain: Brain, id: string): { rel: string; outgoing: bool
   return [...groups.values()]
 }
 
+/**
+ * Whether the brain can be built from the table reads, and what to tell the
+ * colleague if not. Before the first build every table must have answered.
+ * After it a reload (the tab came back, the connection came back) keeps the
+ * brain on screen. A failed read gives no brain at all: half the knowledge
+ * shown as "nothing to check" would be worse than an error.
+ */
+export function readsState(reads: readonly { table: string; loading: boolean; error: string | null }[], builtBefore: boolean): { ready: boolean; error: string | null } {
+  const failed = reads.find((r) => r.error)
+  if (failed) return { ready: false, error: `${failed.table}: ${failed.error}` }
+  return { ready: builtBefore || reads.every((r) => !r.loading), error: null }
+}
+
 export type OntologyClass = { id: ClassId; label: string; /** 0: the group itself, 1: a kind of it. */ depth: number; count: number }
 export type Ontology = {
   groups: { id: GroupId; label: string; shape: Shape; classes: OntologyClass[] }[]

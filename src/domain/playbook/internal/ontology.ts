@@ -72,7 +72,8 @@ export const RELATIONS = {
   about: { label: 'is about', from: ['knowledge'], to: ['place', 'equipment'] },
   on_topic: { label: 'is on', from: ['knowledge', 'equipment', 'guidance', 'partner'], to: ['topic'] },
   written_by: { label: 'written by', from: ['note'], to: ['person'] },
-  done_by: { label: 'done by', from: ['history'], to: ['person', 'partner'] },
+  /** Usually a colleague or an outside company, but a cleaning team or the owner does jobs too. */
+  done_by: { label: 'done by', from: ['history'], to: ['actor'] },
   sent_by: { label: 'sent by', from: ['notice'], to: ['actor'] },
   member_of: { label: 'works in', from: ['person'], to: ['team'] },
   serves: { label: 'works in', from: ['team', 'partner'], to: ['city'] },
