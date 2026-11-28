@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
 import { teamLabel } from '../../../domain/teams'
 import { signOut } from '../../session'
 import { AdminLayout, Button, Text, type NavEntry } from '../../ui'
 import './admin.css'
 import { CaseScreen } from './CaseScreen'
+import { DemoScreen } from './DemoScreen'
 import { AdminDataProvider } from './AdminDataProvider'
 import { useAdmin } from './data'
 import { casesForDesk, overviewCounts } from './logic/cases'
@@ -11,6 +13,7 @@ import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
 import { OverviewScreen } from './OverviewScreen'
 import { PlaybookScreen } from './PlaybookScreen'
 import { WorkByTeamScreen } from './WorkByTeamScreen'
+import { world } from './worldApi'
 
 /**
  * The admin dashboard, for Guest Communication and Guest Experience:
@@ -19,6 +22,7 @@ import { WorkByTeamScreen } from './WorkByTeamScreen'
  *   /admin/cases/:id    One case: conversation, timeline, jobs
  *   /admin/work         Work by team
  *   /admin/playbook     Playbook rules, learned rules to approve
+ *   /admin/demo         The demo control for the world player, only when the server has one (WORLD=on)
  */
 export function AdminScreen() {
   return (
@@ -35,6 +39,7 @@ function AdminShell() {
   const counts = overviewCounts(mine, me.personId, data.now)
   const openJobs = workByTeam(data.jobs, DEFAULT_FILTER, data.now).reduce((n, t) => n + t.open, 0)
   const team = data.people.get(me.teamId)
+  const demo = useWorldPlayer()
 
   const nav: NavEntry[] = [
     { to: '/admin', label: 'Overview', icon: 'overview', end: true },
@@ -43,6 +48,7 @@ function AdminShell() {
       : { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl' },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
     { to: '/admin/playbook', label: 'Playbook', icon: 'playbook' },
+    ...(demo ? [{ to: '/admin/demo', label: 'Demo', icon: 'clock' } as const] : []),
   ]
 
   return (
@@ -66,8 +72,22 @@ function AdminShell() {
         <Route path="cases/:id" element={<CaseScreen />} />
         <Route path="work" element={<WorkByTeamScreen />} />
         <Route path="playbook" element={<PlaybookScreen />} />
+        {demo && <Route path="demo" element={<DemoScreen />} />}
         <Route path="*" element={<OverviewScreen />} />
       </Routes>
     </AdminLayout>
   )
+}
+
+/** Whether the server plays the world (WORLD=on): GET /api/world answers 404 when not. */
+function useWorldPlayer(): boolean {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    let live = true
+    void world.state().then((answer) => live && setOn(answer.ok))
+    return () => {
+      live = false
+    }
+  }, [])
+  return on
 }
