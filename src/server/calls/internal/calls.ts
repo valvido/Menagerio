@@ -164,7 +164,7 @@ export function callsCore({ pg, casework, language, clock }: Deps) {
    * another colleague's call is refused. Casework decides who may talk to the
    * guest: when it refuses, no call is left behind.
    */
-  async function dial(by: Colleague, caseId: string): Promise<CallResult> {
+  async function dial(by: Colleague, caseId: string, attempt = 1): Promise<CallResult> {
     const kase = await read(async (tx) => {
       const [row] = await tx<{ id: string; reservation_resource_id: string | null; status: string; last_said: string | null }[]>`
         select c.id, c.reservation_resource_id, c.status::text as status,
@@ -193,8 +193,8 @@ export function callsCore({ pg, casework, language, clock }: Deps) {
       )
       return row ?? null
     })
-    // Someone else's call started meanwhile: answer or refuse as above.
-    if (!created) return dial(by, caseId)
+    // Someone else's call started meanwhile: answer or refuse as above (once; a second clash is a conflict).
+    if (!created) return attempt === 1 ? dial(by, caseId, 2) : refused('conflict', 'the call changed meanwhile, try again')
     const answered = await answer(by, created.id)
     // Casework refused (not Guest Communication…): the call never really started.
     if (!answered.ok) await read((tx) => tx`delete from calls where id = ${created.id} and status = 'ringing' and colleague_id is null`)

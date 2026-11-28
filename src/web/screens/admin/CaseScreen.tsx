@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError, send, type EventToSend } from '../../api'
 import { Attn, Avatar, Card, Display, Mono, Row, SegmentedToggle, Text } from '../../ui'
@@ -249,26 +249,31 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
 
 /**
  * The guest's messages in English, by timeline key, when she writes another
- * language (Admin-Ticket: "translated"). Asked once per set of messages; a
- * message the model could not translate shows as she wrote it.
+ * language (Admin-Ticket: "translated"). Each message is asked for once: a new
+ * message translates only itself. A message the model could not translate
+ * shows as she wrote it.
  */
 function useTranslations(messages: readonly MessageRow[], language: string | null): ReadonlyMap<string, string> {
-  const wanted = messagesToTranslate(messages, language)
-  const key = wanted.map((m) => m.id).join(',')
-  const [done, setDone] = useState<{ key: string; english: Map<string, string> }>({ key: '', english: new Map() })
+  const [english, setEnglish] = useState<ReadonlyMap<string, string>>(new Map())
+  // Messages already asked for (translated or not), so none is sent to the model twice.
+  const asked = useRef(new Set<string>())
+  const candidates = messagesToTranslate(messages, language)
+  const key = candidates.map((m) => m.id).join(',')
   useEffect(() => {
-    if (!key) return
-    let live = true
+    const wanted = candidates.filter((m) => !asked.current.has(m.id))
+    if (!wanted.length) return
+    for (const m of wanted) asked.current.add(m.id)
     void languageApi.translate(wanted.map((m) => m.body), 'en').then((answer) => {
-      if (!live || !answer.ok) return
+      if (!answer.ok) {
+        // Asked again when the next message comes.
+        for (const m of wanted) asked.current.delete(m.id)
+        return
+      }
       const byId = translatedById(wanted, answer.value.translations)
-      setDone({ key, english: new Map([...byId].map(([id, text]) => [`m-${id}`, text])) })
+      if (byId.size) setEnglish((before) => new Map([...before, ...[...byId].map(([id, text]) => [`m-${id}`, text] as const)]))
     })
-    return () => {
-      live = false
-    }
-    // `key` names exactly the messages in `wanted`.
+    // `key` names exactly the messages in `candidates`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  return done.english
+  return english
 }
