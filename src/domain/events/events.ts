@@ -26,7 +26,7 @@ import {
 // it acts inside casework, and what it does is part of the outcome.
 export const actorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('guest'), reservationId }),
-  z.strictObject({ kind: z.literal('colleague'), personId, teamId: personId, role: z.enum(['admin', 'management']) }),
+  z.strictObject({ kind: z.literal('colleague'), personId, teamId: personId, role: z.enum(['admin', 'management', 'central_ops', 'finops']) }),
   z.strictObject({ kind: z.literal('partner'), personId }), // an outside company: technician, cleaning partner
   z.strictObject({ kind: z.literal('system'), source: z.enum(['timer', 'lock', 'world']) }),
 ])

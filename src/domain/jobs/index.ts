@@ -123,7 +123,7 @@ const closedRefusal = (status: JobStatus): Refusal => ({ code: 'conflict', reaso
 
 const refused = (code: Refusal['code'], reason: string): ChangeResult => ({ ok: false, refusal: { code, reason } })
 
-type Who = { personId: string; teamId: string; role: 'admin' | 'management' } | null
+type Who = Pick<Extract<Actor, { kind: 'colleague' }>, 'personId' | 'teamId' | 'role'> | null
 
 const colleague = (actor: Actor): Who => (actor.kind === 'colleague' ? actor : null)
 
