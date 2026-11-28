@@ -1,7 +1,9 @@
 import { useMemo, type ReactNode } from 'react'
 import { useServerNow } from '../../api'
+import { emptyPlaceBook } from '../../../domain/places'
 import { adminDeskOf } from '../../../domain/teams'
 import { useLive, useLiveQuery, type Connection } from '../../live'
+import { loadPlaces } from '../../places'
 import { supabase, useSession } from '../../session'
 import { AdminContext, type AdminData, type Person, type Stay } from './data'
 
@@ -60,6 +62,7 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
     [cases.rows, jobs.rows, messages.rows],
   )
   const stays = useLiveQuery(`stays:${stayIds.join(',')}`, () => loadStays(stayIds), [], enabled)
+  const places = useLiveQuery('places', loadPlaces, [], enabled)
   // The server's time: in a demo the world player moves it, and due times follow.
   const now = useServerNow()
 
@@ -76,11 +79,14 @@ export function AdminDataProvider({ children }: { children: ReactNode }) {
       people: byId,
       teams: (people.value ?? []).filter((p) => p.type === 'Team').sort((a, b) => a.name.localeCompare(b.name)),
       stays: new Map((stays.value ?? []).map((s) => [s.id, s])),
+      places: places.value
+        ? { ...places.value, reservationUnits: new Map((stays.value ?? []).map((s) => [s.id, s.unitId])) }
+        : emptyPlaceBook,
       now,
       connection: worst([cases.connection, jobs.connection, caseJobs.connection, messages.connection]),
       loading: cases.loading || jobs.loading || people.loading,
     }
-  }, [staff, cases.rows, jobs.rows, caseJobs.rows, messages.rows, messages.connection, people.value, people.loading, stays.value, now, cases.connection, jobs.connection, caseJobs.connection, cases.loading, jobs.loading])
+  }, [staff, cases.rows, jobs.rows, caseJobs.rows, messages.rows, messages.connection, people.value, people.loading, stays.value, places.value, now, cases.connection, jobs.connection, caseJobs.connection, cases.loading, jobs.loading])
 
   if (!value) return null
   return <AdminContext.Provider value={value}>{children}</AdminContext.Provider>

@@ -2,7 +2,10 @@ import { useMemo, type ReactNode } from 'react'
 import { useServerNow } from '../../api'
 import { useLive, useLiveQuery, type Connection } from '../../live'
 import { supabase, useSession } from '../../session'
+import { whereIsJob, type PlaceBook } from '../../../domain/places'
+import { loadPlaces, type Places } from '../../places'
 import { ManagementContext, type ManagementData, type Person, type Place } from './data'
+import type { JobRow } from './logic/jobs'
 import { teamLabel } from './logic/labels'
 
 async function loadPeople(): Promise<Person[]> {
@@ -14,30 +17,25 @@ async function loadPeople(): Promise<Person[]> {
   return data.map((p) => ({ id: p.id, name: p.name, type: p.type, parentId: p.parent_id }))
 }
 
-type PlaceIds = { reservations: string[]; units: string[]; properties: string[] }
+/** The reservations jobs cover: their unit, and the guest and dates as the detail. */
+async function loadReservations(ids: string[]): Promise<{ id: string; unitId: string; detail: string }[]> {
+  if (ids.length === 0) return []
+  const { data, error } = await supabase
+    .from('reservations')
+    .select('resource_id, unit_resource_id, guest_full_name, arrival_date, departure_date')
+    .in('resource_id', ids)
+  if (error) throw new Error(error.message)
+  return data.map((r) => ({ id: r.resource_id, unitId: r.unit_resource_id, detail: `${r.guest_full_name} · ${r.arrival_date} to ${r.departure_date}` }))
+}
 
-async function loadPlaces(ids: PlaceIds): Promise<[string, Place][]> {
-  const out: [string, Place][] = []
-  if (ids.reservations.length) {
-    const { data, error } = await supabase
-      .from('reservations')
-      .select('resource_id, guest_full_name, arrival_date, departure_date, units(name)')
-      .in('resource_id', ids.reservations)
-    if (error) throw new Error(error.message)
-    for (const r of data) {
-      const unit = (r.units as { name: string } | null)?.name ?? r.resource_id
-      out.push([r.resource_id, { label: unit, detail: `${r.guest_full_name} · ${r.arrival_date} to ${r.departure_date}` }])
-    }
-  }
-  if (ids.units.length) {
-    const { data, error } = await supabase.from('units').select('resource_id, name').in('resource_id', ids.units)
-    if (error) throw new Error(error.message)
-    for (const u of data) out.push([u.resource_id, { label: u.name, detail: null }])
-  }
-  if (ids.properties.length) {
-    const { data, error } = await supabase.from('properties').select('resource_id, layer, id_reference').in('resource_id', ids.properties)
-    if (error) throw new Error(error.message)
-    for (const p of data) out.push([p.resource_id, { label: `${p.layer === 'building' ? 'Building' : 'Property'} ${p.id_reference}`, detail: 'several units' }])
+/** Where each job is, by the id of what it covers (src/domain/places). */
+function placesOf(jobs: readonly JobRow[], places: Places, stays: { id: string; unitId: string; detail: string }[]): Map<string, Place> {
+  const book: PlaceBook = { ...places, reservationUnits: new Map(stays.map((s) => [s.id, s.unitId])) }
+  const detail = new Map(stays.map((s) => [s.id, s.detail]))
+  const out = new Map<string, Place>()
+  for (const job of jobs) {
+    const id = job.reservation_resource_id ?? job.unit_resource_id ?? job.property_resource_id
+    if (id && !out.has(id)) out.set(id, { label: whereIsJob(job, book), detail: detail.get(id) ?? null })
   }
   return out
 }
@@ -67,15 +65,17 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
   const cases = useLive('cases', { enabled })
   const people = useLiveQuery('people', loadPeople, [], enabled)
 
-  const placeIds = useMemo<PlaceIds>(
-    () => ({
-      reservations: sortedIds(jobs.rows.map((j) => j.reservation_resource_id)),
-      units: sortedIds(jobs.rows.map((j) => j.unit_resource_id)),
-      properties: sortedIds(jobs.rows.map((j) => j.property_resource_id)),
-    }),
-    [jobs.rows],
-  )
-  const places = useLiveQuery(`places:${JSON.stringify(placeIds)}`, () => loadPlaces(placeIds), [], enabled)
+  const reservationIds = useMemo(() => sortedIds(jobs.rows.map((j) => j.reservation_resource_id)), [jobs.rows])
+  const reservations = useLiveQuery(`reservations:${reservationIds.join(',')}`, () => loadReservations(reservationIds), [], enabled)
+  const placeBook = useLiveQuery('places', loadPlaces, [], enabled)
+  const places = {
+    value: useMemo(
+      () => (placeBook.value && reservations.value ? placesOf(jobs.rows, placeBook.value, reservations.value) : null),
+      [jobs.rows, placeBook.value, reservations.value],
+    ),
+    error: placeBook.error ?? reservations.error,
+    reload: () => [placeBook, reservations].forEach((source) => source.reload()),
+  }
   // The server's time: in a demo the world player moves it, and due times follow.
   const now = useServerNow()
 
@@ -97,7 +97,7 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
       cases: new Map(cases.rows.map((c) => [c.id, c])),
       people: byId,
       colleagues: (people.value ?? []).filter((p) => p.type === 'Employee' && p.parentId === staff.teamId),
-      places: new Map(places.value ?? []),
+      places: places.value ?? new Map(),
       now,
       connection: worst([jobs.connection, members.connection, caseJobs.connection, cases.connection]),
       loading: jobs.loading || people.loading,

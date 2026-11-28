@@ -108,6 +108,8 @@ test.describe('2. The heating stops on a cold Saturday', () => {
       await sophie.goto('/management/team')
       const open = sophie.getByRole('region', { name: 'Not taken yet' })
       await expect(open).toContainText('Check the heating for the whole building')
+      // The building by name, not its id: Anna's and Camille's flats are in the Lindenhof back building.
+      await expect(open).toContainText('2 apartments in Lindenhof, back building')
       await open.getByRole('link', { name: /Open J-\d+: Check the heating for the whole building/ }).click()
       await sophie.getByRole('button', { name: 'Take this job' }).click()
       await sophie.getByRole('button', { name: 'I’m on the way' }).click()

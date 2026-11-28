@@ -19,18 +19,21 @@ function serviceDb() {
 
 export const PROPERTY_MANAGEMENT_BERLIN = '9b16942684b928b98f33f5f4'
 export const SOPHIE_WENDT = 'ee1603d1d91df0af67ac0065'
+export const JONAS_ALBRECHT = '8f743b3dd2a2a18bd68c8663'
 
 export type FieldJob = { jobId: string; title: string }
 
 /**
- * An urgent job for Property Management Berlin on a unit, handed to a
+ * An urgent job for Property Management Berlin on a unit (or on a whole
+ * building, multi-unit, when `buildingId` is given instead), handed to a
  * colleague who has not accepted it yet (held, no stage): it is on their
  * field route. Opened at `openedAt`, due at `dueAt`.
  */
 export async function seedFieldJob(input: {
   title: string
   details?: string
-  unitId: string
+  unitId?: string
+  buildingId?: string
   heldById: string
   openedAt: string
   dueAt: string
@@ -42,8 +45,9 @@ export async function seedFieldJob(input: {
       kind: 'check',
       title: input.title,
       details: input.details ?? null,
-      scope: 'unit',
-      unit_resource_id: input.unitId,
+      scope: input.buildingId ? 'multi_unit' : 'unit',
+      unit_resource_id: input.buildingId ? null : (input.unitId ?? null),
+      property_resource_id: input.buildingId ?? null,
       handed_to_id: PROPERTY_MANAGEMENT_BERLIN,
       held_by_id: input.heldById,
       urgency: 'urgent',

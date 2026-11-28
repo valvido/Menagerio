@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { isClosed } from '../../../domain/jobs'
+import { whereIsJob } from '../../../domain/places'
 import { teamLabel } from '../../../domain/teams'
 import { Avatar, Card, Chip, Display, JobStatusPill, Mono, Panel, Scope, scopeLabel, SegmentedToggle, Text } from '../../ui'
 import { useAdmin, type AdminData } from './data'
@@ -103,7 +104,12 @@ function JobCard({ job, caseId, data }: { job: JobRow; caseId: string | undefine
         </Mono>
       </div>
       <span style={{ fontWeight: 500, lineHeight: 1.3 }}>{job.title}</span>
-      <Scope scope={job.scope} />
+      <span className="adm-row-8 adm-wrap">
+        <Scope scope={job.scope} />
+        <Text size="sm" tone="sec">
+          {whereIsJob(job, data.places)}
+        </Text>
+      </span>
       <div className="adm-between adm-job-foot">
         <Text size="sm" className="adm-row-8">
           {holder ? (
