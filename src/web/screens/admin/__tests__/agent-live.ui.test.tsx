@@ -72,4 +72,38 @@ describe('the agent live view', () => {
     expect(sent).toEqual(['staff.tookOver'])
     expect({ takeOver: screen.queryByRole('button', { name: 'Take over' }), holder: screen.getByText('You are handling').tagName }).toEqual({ takeOver: null, holder: 'SPAN' })
   })
+
+  it('links Playbook Brain citations straight into the Brain view', () => {
+    const cited = anEvent({
+      id: 9,
+      case_id: 'C-2050',
+      occurred_at: '2026-11-28T23:47:01+01:00',
+      kind: 'knowledge_used',
+      summary: 'Checked Playbook Brain (Heating): WG: Wartungsarbeiten Heizung Vorderhaus',
+      data: {
+        topic: 'Heating',
+        sources: [{ id: 'email:e-42', title: 'WG: Wartungsarbeiten Heizung Vorderhaus', kind: 'Notice' }],
+      },
+    })
+    render(
+      <MemoryRouter>
+        <ThemeProvider storage={null}>
+          <AgentLiveView
+            c={CASE}
+            stay={undefined}
+            holderName={null}
+            actions={caseActions(CASE, { personId: AYLIN, desk: 'guest_communication' })}
+            steps={agentSteps({ caseId: CASE.id, messages: [STUCK], events: [cited], stay: undefined, jobs: [], teamName: () => 'PM' })}
+            conversation={caseTimeline([STUCK], [])}
+            busy={false}
+            error={null}
+            tabs={null}
+            onTakeOver={() => {}}
+          />
+        </ThemeProvider>
+      </MemoryRouter>,
+    )
+    const link = screen.getByRole('link', { name: 'WG: Wartungsarbeiten Heizung Vorderhaus' })
+    expect(link).toHaveAttribute('href', '/admin/playbook?view=brain&node=email%3Ae-42')
+  })
 })

@@ -2,6 +2,7 @@
 // agent's and colleagues' replies, agent drafts, and events. Pure, no React.
 // Words follow GLOSSARY.md: Visibility, Agent draft.
 import type { Tables } from '../../../../domain/db.types'
+import { citationsFromEventData, type PlaybookCitation } from '../../../../domain/playbook'
 
 export type MessageRow = Tables<'messages'>
 export type EventRow = Tables<'events'>
@@ -21,7 +22,7 @@ export type TimelineItem =
       /** This message is a colleague sending a draft, edited or as it was. */
       fromDraft: boolean
     }
-  | { type: 'event'; key: string; at: string; summary: string; internal: boolean; actor: EventRow['actor_kind'] }
+  | { type: 'event'; key: string; at: string; summary: string; internal: boolean; actor: EventRow['actor_kind']; citations?: PlaybookCitation[] }
 
 const authorOf = (m: MessageRow) => {
   switch (m.author_kind) {
@@ -55,15 +56,19 @@ export function caseTimeline(messages: readonly MessageRow[], events: readonly E
       order: 0,
     })),
     // The agent's own record of each call (agent_called) is for Agent control; the case shows what the call did.
-    ...events.filter((e) => e.kind !== 'agent_called').map((e) => ({
-      type: 'event' as const,
-      key: `e-${e.id}`,
-      at: e.occurred_at,
-      summary: e.summary,
-      internal: e.visibility === 'internal',
-      actor: e.actor_kind,
-      order: 1,
-    })),
+    ...events.filter((e) => e.kind !== 'agent_called').map((e) => {
+      const citations = e.kind === 'knowledge_used' ? citationsFromEventData(e.data) : []
+      return {
+        type: 'event' as const,
+        key: `e-${e.id}`,
+        at: e.occurred_at,
+        summary: e.summary,
+        internal: e.visibility === 'internal',
+        actor: e.actor_kind,
+        ...(citations.length ? { citations } : {}),
+        order: 1,
+      }
+    }),
   ]
   return items
     .sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime() || a.order - b.order || a.key.localeCompare(b.key))

@@ -33,4 +33,23 @@ describe('a case timeline', () => {
     ]
     expect([openDraft(drafts)?.id, openDraft(drafts.slice(2))]).toEqual(['d2', null])
   })
+
+  it('attaches Playbook Brain citations parsed from knowledge_used events', () => {
+    const used = anEvent({
+      id: 9,
+      occurred_at: '2026-11-28T17:01:00+01:00',
+      kind: 'knowledge_used',
+      summary: 'Checked Playbook Brain (Internet): Kanalblick 1.2 internet',
+      data: {
+        topic: 'Internet',
+        sources: [{ id: 'knowledge:kb-wifi', title: 'Kanalblick 1.2 internet', kind: 'Knowledge entry', needsChecking: true }],
+      },
+    })
+    const [entry] = caseTimeline([], [used])
+    expect(entry).toMatchObject({
+      type: 'event',
+      summary: 'Checked Playbook Brain (Internet): Kanalblick 1.2 internet',
+      citations: [{ id: 'knowledge:kb-wifi', title: 'Kanalblick 1.2 internet', kind: 'Knowledge entry', needsChecking: true }],
+    })
+  })
 })
