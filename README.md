@@ -115,7 +115,7 @@ One sign-in page sends each role to its own app. Everything updates live.
   </tr>
   <tr>
     <td><b>Your stay.</b> Signed in with booking code and last name. The door code appears at check-in time, not before.</td>
-    <td><b>Chat.</b> The agent answers in seconds. System lines show what was really done.</td>
+    <td><b>Chat.</b> The agent answers in seconds; three dots show it is writing, and the header says so when it takes longer. System lines show what was really done.</td>
     <td><b>Voice.</b> The same conversation, spoken. Typing and a person are one tap away.</td>
     <td><b>Requests.</b> What is open and what is done, in the guest's words. Never internal notes.</td>
   </tr>
@@ -231,7 +231,7 @@ An agent that opens doors and changes bookings has to be safe by construction, n
 - **The model proposes, casework checks.** Arguments are parsed, unknown tools are refused, and every refusal is written to the case timeline. See [agent.ts](src/server/casework/internal/agent.ts).
 - **Consent before money.** A late check-out or extra nights are booked only when an earlier message offered exactly that time and price. An offer and an accept in the same decision book nothing.
 - **Nothing is locked while the model thinks.** The model runs between two transactions. The second one reads the case again, so a colleague who took over meanwhile gets a draft instead of the guest getting a reply.
-- **Every event is handled once.** Events are recorded by sender and id. A retry gets the stored outcome and changes nothing. See [handle.ts](src/server/casework/internal/handle.ts).
+- **Every event is handled once.** Events are recorded by sender and id. A retry gets the stored outcome and changes nothing; a retry that arrives while the agent still thinks waits for that answer, so the model is asked once. See [handle.ts](src/server/casework/internal/handle.ts).
 - **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 19 tables, and the access rules are checked by SQL tests.
 - **It never goes silent.** If Gemini fails or takes longer than 30 seconds, a scripted agent answers. While a case waits for a person, the agent keeps answering the guest.
 - **Guest sign-in is limited.** Five failed attempts in 15 minutes lock it, and a wrong code never says which field was wrong.
