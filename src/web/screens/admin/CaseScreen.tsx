@@ -110,7 +110,8 @@ function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
   const jobs = data.jobs.filter((j) => jobIds.has(j.id))
   const guestLine = [...thread.events].reverse().find((e) => e.visibility === 'guest')?.guest_line
 
-  async function run(event: EventToSend) {
+  /** Sends one event; true when casework did it, false when it refused or the send failed. */
+  async function run(event: EventToSend): Promise<boolean> {
     setBusy(true)
     setError(null)
     try {
@@ -118,8 +119,10 @@ function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
       // Casework turned it down (e.g. someone else just changed the case): nothing changed.
       const refused = (outcome as { refused?: { reason: string } }).refused
       if (refused) setError(refused.reason)
+      return !refused
     } catch (e) {
       setError(e instanceof ApiError ? ERRORS[e.reason] : 'Something went wrong. Try again.')
+      return false
     } finally {
       setBusy(false)
     }
@@ -168,7 +171,7 @@ function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
           now={data.now}
           canOpenJob={actions.openJob}
           busy={busy}
-          onOpenJob={(job) => void run({ type: 'job.opened', caseIds: [c.id], job })}
+          onOpenJob={(job) => run({ type: 'job.opened', caseIds: [c.id], job })}
         />
         {guestLine && (
           <div className="adm-stack-8">

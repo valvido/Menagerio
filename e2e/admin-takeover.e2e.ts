@@ -7,7 +7,9 @@ import { seedNeedsYouCase } from './support/cases.ts'
 // (npm run db:reset), with the server's scripted agent.
 
 const PASSWORD = 'menagerio-demo' // local demo accounts only, see supabase/seed_app.sql
-const CAMILLE = 'rsv-02979f46a940' // Camille Moreau, Lindenhof Garden Flat 02, staying 26 Nov to 2 Dec
+// Sarah Whitfield, staying until 29 Nov. No unit test uses her stay, so the case
+// this test leaves behind can't change what casework's tests see.
+const SARAH = 'rsv-03585cf0370c'
 
 async function signInAsColleague(page: Page, email: string) {
   await page.goto('/login')
@@ -21,11 +23,12 @@ async function signInAsColleague(page: Page, email: string) {
 test.describe('Takeover', () => {
   test('Aylin takes over a case that needs her and sends the agent draft, edited', async ({ page }) => {
     const seeded = await seedNeedsYouCase({
-      reservationId: CAMILLE,
+      reservationId: SARAH,
       title: `No heating, guest asks for a person (${Date.now()})`,
       guestSaid: 'The radiators are cold since this morning. Can a real person help, please?',
       handoverNote: 'Reset failed twice. Guest asked for a person. Repair job not opened yet.',
-      draft: 'Hi Camille, a technician will come today. We will update you within 30 minutes.',
+      // Unique per run: the case shows the guest's whole thread, so an earlier run's text would match twice.
+      draft: `Hi Sarah, a technician will come today. We will update you within 30 minutes. (${Date.now()})`,
     })
 
     await test.step('Aylin signs in and sees the case in Needs you', async () => {

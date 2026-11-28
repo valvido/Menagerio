@@ -17,7 +17,8 @@ export type CaseJobsProps = {
   now: Date
   canOpenJob: boolean
   busy: boolean
-  onOpenJob(job: JobDraft): void
+  /** Resolves true when the job was opened; the form stays open (with what was typed) otherwise. */
+  onOpenJob(job: JobDraft): Promise<boolean>
 }
 
 export function CaseJobs({ jobs, people, teams, stay, now, canOpenJob, busy, onOpenJob }: CaseJobsProps) {
@@ -40,9 +41,8 @@ export function CaseJobs({ jobs, people, teams, stay, now, canOpenJob, busy, onO
           stay={stay}
           busy={busy}
           onCancel={() => setOpen(false)}
-          onSubmit={(job) => {
-            onOpenJob(job)
-            setOpen(false)
+          onSubmit={async (job) => {
+            if (await onOpenJob(job)) setOpen(false)
           }}
         />
       )}
@@ -91,7 +91,7 @@ const URGENCIES = [
   { value: 'low', label: 'Low · within 24 h' },
 ]
 
-function HandToTeamForm({ teams, stay, busy, onCancel, onSubmit }: { teams: Person[]; stay: Stay; busy: boolean; onCancel(): void; onSubmit(job: JobDraft): void }) {
+function HandToTeamForm({ teams, stay, busy, onCancel, onSubmit }: { teams: Person[]; stay: Stay; busy: boolean; onCancel(): void; onSubmit(job: JobDraft): Promise<void> | void }) {
   const teamOptions = teams.map((t) => ({ value: t.id, label: teamLabel(t.name) }))
   const [title, setTitle] = useState('')
   const [teamId, setTeamId] = useState(teamOptions[0]?.value ?? '')
