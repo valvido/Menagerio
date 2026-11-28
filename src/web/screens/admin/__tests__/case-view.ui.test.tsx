@@ -98,10 +98,15 @@ describe('a case', () => {
     expect(within(thread).getByText(/^Guest · /)).toBeInTheDocument()
   })
 
-  it('while Lena talks to the guest, Aylin can read but not answer or take over', () => {
-    renderCase({ ...NEEDS_YOU, status: 'in_progress', needs_you_reason: null, taken_over_by_id: LENA, taken_over_at: '2026-11-28T17:10:00+01:00' })
+  it('while Lena talks to the guest, Aylin cannot answer until she takes it over from her', async () => {
+    const user = userEvent.setup()
+    const sent: Sent[] = []
+    renderCase({ ...NEEDS_YOU, status: 'in_progress', needs_you_reason: null, taken_over_by_id: LENA, taken_over_at: '2026-11-28T17:10:00+01:00' }, sent)
     expect(screen.getByRole('status')).toHaveTextContent('Lena Hartmann is talking to the guest.')
-    expect(screen.queryByRole('button', { name: 'Take over' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Take over from Lena Hartmann' }))
+    expect(sent).toEqual([{ type: 'staff.tookOver' }])
+    expect(screen.getByLabelText('Agent draft')).toBeInTheDocument()
   })
 })

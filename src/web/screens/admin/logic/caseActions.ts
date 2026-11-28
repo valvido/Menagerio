@@ -34,8 +34,9 @@ export function heldBy(c: Pick<CaseRow, 'taken_over_by_id'>, me: string): HeldBy
  *   waiting for exactly that).
  * - Once you took over: reply, send or dismiss the agent's drafts, hand back
  *   to the agent.
- * - While another colleague holds it: read only, so two people never answer
- *   the same guest at once. Opening jobs stays possible.
+ * - While another colleague holds it: no answering, so two people never
+ *   answer the same guest at once; take it over from them first (a shift
+ *   ends, someone is away). Opening jobs stays possible.
  */
 export function caseActions(c: Pick<CaseRow, 'status' | 'taken_over_by_id'>, me: { personId: string; desk: AdminDesk | null }): CaseActions {
   const held = heldBy(c, me.personId)
@@ -47,6 +48,6 @@ export function caseActions(c: Pick<CaseRow, 'status' | 'taken_over_by_id'>, me:
     case 'me':
       return { heldBy: held, takeOver: false, handBack: true, reply: true, answerDraft: true, openJob: true }
     case 'colleague':
-      return { heldBy: held, ...NOTHING, openJob: true }
+      return { heldBy: held, ...NOTHING, takeOver: true, openJob: true }
   }
 }

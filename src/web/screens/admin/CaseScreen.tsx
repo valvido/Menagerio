@@ -114,7 +114,10 @@ function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
     setBusy(true)
     setError(null)
     try {
-      await send(event)
+      const outcome = await send(event)
+      // Casework turned it down (e.g. someone else just changed the case): nothing changed.
+      const refused = (outcome as { refused?: { reason: string } }).refused
+      if (refused) setError(refused.reason)
     } catch (e) {
       setError(e instanceof ApiError ? ERRORS[e.reason] : 'Something went wrong. Try again.')
     } finally {

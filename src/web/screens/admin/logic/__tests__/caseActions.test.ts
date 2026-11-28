@@ -17,7 +17,12 @@ describe('what a colleague may do on a case', () => {
       GC,
       may('me', { handBack: true, reply: true, answerDraft: true, openJob: true }),
     ],
-    ['a case Lena took over: read only, so two people never answer one guest', { status: 'in_progress', taken_over_by_id: LENA }, GC, may('colleague', { openJob: true })],
+    [
+      'a case Lena took over: no answering, so two people never answer one guest, but Aylin may take it over from her',
+      { status: 'in_progress', taken_over_by_id: LENA },
+      GC,
+      may('colleague', { takeOver: true, openJob: true }),
+    ],
     ['a resolved case: read only', { status: 'resolved', taken_over_by_id: AYLIN }, GC, may('me', {})],
     ['Guest Experience never talks to the guest, but hands work to teams', { status: 'needs_you', taken_over_by_id: null }, GX, may('agent', { openJob: true })],
     ['someone at no desk may do nothing', { status: 'in_progress', taken_over_by_id: null }, { personId: AYLIN, desk: null }, may('agent', {})],

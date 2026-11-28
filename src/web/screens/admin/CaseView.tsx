@@ -50,7 +50,7 @@ export function CaseView(props: CaseViewProps) {
         <UrgencyPill urgency={c.urgency} />
         {actions.takeOver && (
           <Button variant="primary" size="sm" disabled={props.busy} onClick={props.onTakeOver}>
-            Take over
+            {actions.heldBy === 'colleague' ? `Take over from ${holderName ?? 'a colleague'}` : 'Take over'}
           </Button>
         )}
         {actions.handBack && (
