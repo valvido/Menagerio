@@ -14,7 +14,8 @@ import type { World } from '../world/index.ts'
  * POST /world/play            { until: '23:46' | ISO time, situation? }
  *                             → { played: Played[], state }        plays every row up to `until`
  *                               ('HH:MM' is Saturday 28 Nov in Berlin; give an ISO time for Sunday or Monday)
- * POST /world/reset           → { state }   nothing played, locks as before, clock at the snapshot
+ * POST /world/reset           → { state }   a clean day: cases, jobs, messages, events, rules and locks as seeded,
+ *                                           nothing played, clock at the snapshot
  *
  * 401 { error: 'invalid_session' }   no, a forged or an expired token
  * 403 { error: 'forbidden' }         not an admin
