@@ -6,7 +6,7 @@ import { rolledBack } from '../../postgres/testing.ts'
 import { createTimers } from '../../timers/index.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { createCasework, type Casework } from '../index.ts'
-import { ANNA, CAMILLE, event, GUEST_EXPERIENCE, guest, needsYouReasonOf, query, said } from './fixtures.ts'
+import { ANNA, CAMILLE, event, GUEST_EXPERIENCE, guest, guestExperience, needsYouReasonOf, PRIYA, query, said } from './fixtures.ts'
 
 // S01 13:30 "book us a hotel for tonight" and 17:10 "move to another
 // apartment or money back", through casework.handle with the scripted agent,
@@ -102,6 +102,14 @@ it('S01: a hotel for tonight, then the rest of the stay: one option at a time, t
     // Felix marks the hotel booked: Anna is told.
     const booked = await casework.handle(event(felix, { type: 'job.changed', jobId: hotelJob, change: { kind: 'stage', stage: 'done' } }, at('18:00')))
     expect(booked.replies.map((r) => r.text)).toEqual(['Your hotel is booked.'])
+
+    // Priya takes it and marks the refund sent: it reaches FinOps once, keyed to the job.
+    await casework.handle(event(guestExperience(), { type: 'job.changed', jobId: restJob, change: { kind: 'take' } }, at('17:50')))
+    const sent = await casework.handle(event(guestExperience(), { type: 'job.changed', jobId: restJob, change: { kind: 'stage', stage: 'done' } }, at('17:55')))
+    expect(sent.refused).toBeUndefined()
+    expect(await query(pg, `select kind::text, status::text, amount_eur::float as amount, case_id, requested_by_id from money_items where job_id = $1`, [restJob])).toEqual([
+      { kind: 'refund', status: 'open', amount: 236, case_id: caseId, requested_by_id: PRIYA },
+    ])
 
     // Guest Communication follows it on the case timeline.
     const timeline = await query<{ kind: string }>(pg, `select kind from events where case_id = $1 and visibility = 'internal' and kind like 'offer_%' order by occurred_at, id`, [caseId])

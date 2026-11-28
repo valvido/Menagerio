@@ -21,6 +21,7 @@ export const jobOutcome = sameAs<DbEnum<'job_outcome'>>()(['fixed_on_site', 'nee
 export const needsYouReason = sameAs<DbEnum<'needs_you_reason'>>()(['guest_asked', 'agent_unsure', 'rule', 'unverified_contact', 'agent_off'])
 export const agentLevel = sameAs<DbEnum<'agent_level'>>()(['fast', 'balanced', 'careful'])
 export const toolMode = sameAs<DbEnum<'agent_tool_mode'>>()(['on', 'ask', 'off'])
+export const compensationReason = sameAs<DbEnum<'compensation_reason'>>()(['promise_not_kept', 'left_flat', 'asks_back', 'after_fix'])
 export const agentSwitch = z.enum(['all', 'guest_chat', 'voice', 'tickets', 'workflows'])
 
 // Ids, in the formats the database uses.

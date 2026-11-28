@@ -6,6 +6,7 @@ import {
   agentSwitch,
   buildingOrPropertyId,
   caseId,
+  compensationReason,
   date,
   eventId,
   heldActionId,
@@ -157,6 +158,22 @@ export const moneyRequestSchema = z.discriminatedUnion('kind', [
   }),
 ])
 
+/**
+ * A guest asks for compensation above what the agent may offer: the case goes
+ * to the Guest Experience desk with what the decision rests on (GX-Desk).
+ */
+export const compensationAskSchema = z.strictObject({
+  reason: compensationReason, // promise not kept, left the flat, asks something back, decide after the fix
+  asks: text.max(300), // what they ask, in a few words: "40% back"
+  askedPercent: z.number().positive().max(100).optional(),
+  askedEur: z.number().positive().max(100_000).optional(),
+  problem: text.max(200), // "No heat"
+  coreFunction: z.boolean(), // heating, hot water, a bed, a way in
+  nightsAffected: z.number().int().min(0).max(365),
+  fixedAt: time.optional(), // when it was fixed; none: not yet
+  ourMiss: text.max(300).optional(), // "No follow-up"
+})
+
 const atLeastOne = (keys: string[]) => (value: Record<string, unknown>) => keys.some((key) => value[key] !== undefined)
 
 /**
@@ -196,6 +213,10 @@ const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
     z.strictObject({ ...meta, type: z.literal('owner.answered'), jobId, answer: ownerAnswerSchema, signedAs: text.max(200) }),
     /** Guest Experience hands FinOps a refund, or Property Management a deposit claim. */
     z.strictObject({ ...meta, type: z.literal('money.requested'), item: moneyRequestSchema }),
+    /** Guest Communication hands a guest's compensation request to Guest Experience (the agent does it with a tool). */
+    z.strictObject({ ...meta, type: z.literal('compensation.asked'), caseId, ask: compensationAskSchema }),
+    /** Guest Experience (at weekends Guest Communication, within its limits) decides: one option, and the message the guest gets. */
+    z.strictObject({ ...meta, type: z.literal('compensation.decided'), requestId: z.uuid(), optionId: z.enum(['nights', 'asked', 'voucher']), message: text.max(2000) }),
     /** FinOps closes a money thing: paid, charged, claimed or invoiced. */
     z.strictObject({ ...meta, type: z.literal('money.done'), itemId: moneyItemId, note: text.max(500).optional() }),
     /** A smart lock reports a problem or a code being used. */

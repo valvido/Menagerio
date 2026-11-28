@@ -35,6 +35,7 @@ import { NOT_CURRENT_STATES } from '../../sessions/index.ts'
 import { wakeAgent } from './agent.ts'
 import { AGENT, actorRow, type Ctx, type EventOf } from './context.ts'
 import { createJob, lockJob, openCasesOf, refreshCase } from './jobs.ts'
+import { requestMoney } from './money.ts'
 import { refuse } from './outcome.ts'
 import { teamFor } from './stay.ts'
 import { insertEvent, lockCase, lockReservation, type CaseRow } from './store.ts'
@@ -354,6 +355,21 @@ export async function guestAnswered(ctx: Ctx<EventOf<'guest.answered'>>) {
   ctx.out.changedJob(job.id)
   await refreshCase(ctx, kase.id)
   wakeAgent(ctx, { trigger: { kind: 'job_update', jobTitle: job.title, guestLine: result.guestLine, allJobsDone: false }, reservationId: kase.reservation_resource_id, caseId: kase.id })
+}
+
+/**
+ * A move job closed with the guest's yes to a refund (Guest Experience's
+ * "Refund sent"): the refund goes to FinOps, keyed to the job, so it is paid
+ * once. Nothing when the job's accepted offer is not a refund.
+ */
+export async function refundToFinOps(ctx: Ctx, jobId: string) {
+  const [offer] = await ctx.tx<{ amount: number | null; case_id: string; reservation_resource_id: string; title: string }[]>`
+    select o.amount_eur::float8 as amount, o.case_id, c.reservation_resource_id, o.title
+    from offers o join cases c on c.id = o.case_id
+    where o.job_id = ${jobId} and o.kind = 'refund' and o.status = 'accepted'
+    order by o.answered_at desc limit 1`
+  if (!offer?.amount) return
+  await requestMoney(ctx, { kind: 'refund', reservationId: offer.reservation_resource_id, amountEur: offer.amount, reason: offer.title, caseId: offer.case_id, jobId }, actorRow(ctx.event.actor))
 }
 
 /**
