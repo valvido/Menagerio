@@ -5,7 +5,9 @@ import { fixedClock, systemClock } from './clock/index.ts'
 import { createPg } from './postgres/index.ts'
 import { eventRoutes } from './routes/events.ts'
 import { sessionRoutes } from './routes/session.ts'
+import { stayRoutes } from './routes/stay.ts'
 import { createSessions } from './sessions/index.ts'
+import { createStay } from './stay/index.ts'
 import { createServiceClient } from './supabase/index.ts'
 
 // Composition root: builds adapters, wires modules, maps routes to them.
@@ -22,12 +24,14 @@ const db = createServiceClient()
 const pg = createPg()
 const sessions = createSessions({ db, clock })
 const casework = createCasework({ pg })
+const stay = createStay({ db, clock })
 
 const app = new Hono().basePath('/api')
 
 app.get('/health', (c) => c.json({ ok: true }))
 app.route('/', sessionRoutes(sessions))
 app.route('/', eventRoutes({ sessions, casework, clock }))
+app.route('/', stayRoutes({ db, stay }))
 
 const port = Number(process.env.PORT ?? 8787)
 
