@@ -1,0 +1,21 @@
+/* Layout of the Guest Experience desk (GX-Desk). Looks come from the ui kit. */
+.gx-desk { display: flex; flex-direction: column; gap: 24px; padding: clamp(16px, 3vw, 28px); }
+.gx-stack-4 { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gx-stack-8 { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gx-row-8 { display: flex; align-items: center; gap: 8px; }
+.gx-wrap { flex-wrap: wrap; }
+.gx-between { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.gx-split { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.gx-side { flex: 1 1 260px; max-width: 320px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.gx-item { border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 4px; text-decoration: none; }
+.gx-main { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.gx-aside { flex: 1 1 260px; max-width: 360px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.gx-facts { padding: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
+.gx-facts p { margin: 0; }
+.gx-table-wrap { padding: 0; overflow-x: auto; }
+.gx-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.gx-table th, .gx-table td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--divider); vertical-align: middle; }
+.gx-table thead th { font-family: var(--font-mono); font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.gx-table tbody th { font-weight: 500; }
+.gx-table tbody tr:last-child > * { border-bottom: 0; }
+.gx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

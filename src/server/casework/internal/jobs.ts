@@ -10,7 +10,7 @@ import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
 import { draftFromCase } from './draft.ts'
 import { endRunningRun, resumeRunWaitingFor } from './run-store.ts'
-import { checkMoveChoice, offerChosen, withdrawOffers } from './moves.ts'
+import { checkMoveChoice, offerChosen, refundToFinOps, withdrawOffers } from './moves.ts'
 import { insertEvent, type ActorRow } from './store.ts'
 
 const OPENED_LINE: Record<JobDraft['kind'], string> = {
@@ -291,6 +291,8 @@ export async function changeJob(ctx: Ctx, jobId: string, change: JobChange, onUp
   if (moveChoice) await checkMoveChoice(ctx, job, moveChoice, at)
   // A move job's choice becomes the guest's offer, written with the job's own line.
   await applyToJob(ctx, job, result, at, { change }, onUpdate, moveChoice ? () => offerChosen(ctx, job, moveChoice, at) : undefined)
+  // Guest Experience's "Refund sent" on a move job: the refund the guest said yes to goes to FinOps.
+  if (job.kind === 'move' && result.patch.status === 'done') await refundToFinOps(ctx, job.id)
 }
 
 /** Is the job about one of this owner's flats (the unit it covers, or the unit of the stay it covers)? */

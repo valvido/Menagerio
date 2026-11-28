@@ -25,6 +25,8 @@ import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
 import { openCaseCount } from './logic/tracker'
 import { movesFor } from '../moves/moves'
 import { MovesScreen } from './MovesScreen'
+import { GxDeskScreen } from '../gx/GxDeskScreen'
+import { isWeekend } from '../../../domain/compensation'
 import { OverviewScreen } from './OverviewScreen'
 import { PlaybookScreen } from './PlaybookScreen'
 import { WorkByTeamScreen } from './WorkByTeamScreen'
@@ -40,6 +42,7 @@ import { useRun } from './useRun'
  *   /admin/cases/all    Cases tracker: every case by stage, board or list
  *   /admin/cases/:id    One case: conversation, timeline, jobs
  *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
+ *   /admin/compensation(/:requestId), /refunds, /reviews  Guest Experience desk: compensation decisions (package 18; Guest Communication at weekends)
  *   /admin/moves/:id?   Moves: Guest Experience sends the refunds guests said yes to (Central Ops decides in /central-ops/moves)
  *   /admin/work(/:teamId)  Work by team, or one team's column (the sidebar's Teams)
  *   /admin/workflows    Workflows: the list, the agent's drafts to approve
@@ -83,6 +86,14 @@ function AdminShell() {
       ? { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl', except: [TRACKER] }
       : { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open, except: [TRACKER] },
     { to: TRACKER, label: me.desk === 'guest_experience' ? 'All cases' : 'Cases', icon: 'cases', count: openCaseCount(data.cases) },
+    // Guest Experience decides compensation; at weekends Guest Communication does, within its limits.
+    ...(me.desk === 'guest_experience' || (me.desk === 'guest_communication' && isWeekend(data.now))
+      ? [
+          { to: '/admin/compensation', label: 'Compensation', icon: 'flag' } as const,
+          { to: '/admin/refunds', label: 'Refunds', icon: 'check' } as const,
+          { to: '/admin/reviews', label: 'Reviews', icon: 'clock' } as const,
+        ]
+      : []),
     ...(me.desk === 'guest_experience' ? [{ to: '/admin/moves', label: 'Moves', icon: 'forward', count: movesFor(data.jobs, me.teamId).length } as const] : []),
     { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs, end: true },
@@ -137,6 +148,10 @@ function AdminShell() {
         <Route path="cases/:id" element={<CaseScreen />} />
         <Route path="conversations" element={<ConversationsScreen />} />
         <Route path="conversations/:reservationId" element={<ConversationsScreen />} />
+        <Route path="compensation" element={<GxDeskScreen tab="compensation" />} />
+        <Route path="compensation/:requestId" element={<GxDeskScreen tab="compensation" />} />
+        <Route path="refunds" element={<GxDeskScreen tab="refunds" />} />
+        <Route path="reviews" element={<GxDeskScreen tab="reviews" />} />
         <Route path="moves" element={<MovesScreen />} />
         <Route path="moves/:jobId" element={<MovesScreen />} />
         <Route path="work" element={<WorkByTeamScreen />} />

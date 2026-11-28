@@ -28,6 +28,8 @@ const RAISED_BY: Record<EventType, readonly string[]> = {
   'owner.answered': ['owner'],
   'money.requested': ['admin', 'management'],
   'money.done': ['finops'],
+  'compensation.asked': ['admin'],
+  'compensation.decided': ['admin'],
   'device.reported': ['system'],
   'partner.reported': ['partner', 'system'],
   'time.passed': ['system'],

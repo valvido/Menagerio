@@ -635,6 +635,120 @@ export type Database = {
           },
         ]
       }
+      compensation_requests: {
+        Row: {
+          amount_eur: number | null
+          asked_by_id: string | null
+          asked_by_kind: Database["public"]["Enums"]["actor_kind"]
+          asked_eur: number | null
+          asked_percent: number | null
+          asks: string
+          case_id: string
+          core_function: boolean
+          created_at: string
+          decided_at: string | null
+          decided_by_id: string | null
+          fixed_at: string | null
+          id: string
+          kind: Database["public"]["Enums"]["compensation_kind"] | null
+          message: string | null
+          money_item_id: string | null
+          nights_affected: number
+          option_id: string | null
+          our_miss: string | null
+          problem: string
+          reason: Database["public"]["Enums"]["compensation_reason"]
+          reservation_resource_id: string
+          status: Database["public"]["Enums"]["compensation_status"]
+        }
+        Insert: {
+          amount_eur?: number | null
+          asked_by_id?: string | null
+          asked_by_kind: Database["public"]["Enums"]["actor_kind"]
+          asked_eur?: number | null
+          asked_percent?: number | null
+          asks: string
+          case_id: string
+          core_function: boolean
+          created_at?: string
+          decided_at?: string | null
+          decided_by_id?: string | null
+          fixed_at?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["compensation_kind"] | null
+          message?: string | null
+          money_item_id?: string | null
+          nights_affected: number
+          option_id?: string | null
+          our_miss?: string | null
+          problem: string
+          reason: Database["public"]["Enums"]["compensation_reason"]
+          reservation_resource_id: string
+          status?: Database["public"]["Enums"]["compensation_status"]
+        }
+        Update: {
+          amount_eur?: number | null
+          asked_by_id?: string | null
+          asked_by_kind?: Database["public"]["Enums"]["actor_kind"]
+          asked_eur?: number | null
+          asked_percent?: number | null
+          asks?: string
+          case_id?: string
+          core_function?: boolean
+          created_at?: string
+          decided_at?: string | null
+          decided_by_id?: string | null
+          fixed_at?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["compensation_kind"] | null
+          message?: string | null
+          money_item_id?: string | null
+          nights_affected?: number
+          option_id?: string | null
+          our_miss?: string | null
+          problem?: string
+          reason?: Database["public"]["Enums"]["compensation_reason"]
+          reservation_resource_id?: string
+          status?: Database["public"]["Enums"]["compensation_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compensation_requests_asked_by_id_fkey"
+            columns: ["asked_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compensation_requests_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compensation_requests_decided_by_id_fkey"
+            columns: ["decided_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compensation_requests_money_item_id_fkey"
+            columns: ["money_item_id"]
+            isOneToOne: false
+            referencedRelation: "money_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compensation_requests_reservation_resource_id_fkey"
+            columns: ["reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["resource_id"]
+          },
+        ]
+      }
       conversations: {
         Row: {
           doc: Json
@@ -2028,6 +2142,13 @@ export type Database = {
         | "back_on"
       call_status: "ringing" | "live" | "ended"
       case_status: "needs_you" | "in_progress" | "waiting_on_guest" | "resolved"
+      compensation_kind: "refund" | "voucher"
+      compensation_reason:
+        | "promise_not_kept"
+        | "left_flat"
+        | "asks_back"
+        | "after_fix"
+      compensation_status: "waiting" | "decided"
       draft_status: "open" | "sent" | "dismissed"
       held_action_status: "held" | "approved" | "dismissed"
       job_kind: "repair" | "check" | "cleaning" | "bring_item" | "move"
@@ -2220,6 +2341,14 @@ export const Constants = {
       ],
       call_status: ["ringing", "live", "ended"],
       case_status: ["needs_you", "in_progress", "waiting_on_guest", "resolved"],
+      compensation_kind: ["refund", "voucher"],
+      compensation_reason: [
+        "promise_not_kept",
+        "left_flat",
+        "asks_back",
+        "after_fix",
+      ],
+      compensation_status: ["waiting", "decided"],
       draft_status: ["open", "sent", "dismissed"],
       held_action_status: ["held", "approved", "dismissed"],
       job_kind: ["repair", "check", "cleaning", "bring_item", "move"],
