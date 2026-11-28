@@ -24,10 +24,9 @@ const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -
  */
 export function SegmentedToggle<T extends string>({ label, options, value, onChange, size = 'md', className }: SegmentedToggleProps<T>) {
   const refs = useRef<Array<HTMLButtonElement | null>>([])
-  const chosen = Math.max(
-    0,
-    options.findIndex((o) => o.value === value),
-  )
+  const chosen = options.findIndex((o) => o.value === value)
+  // With no option chosen yet, the first one is still reachable by Tab.
+  const tabStop = Math.max(0, chosen)
 
   function choose(index: number) {
     refs.current[index]?.focus()
@@ -37,7 +36,7 @@ export function SegmentedToggle<T extends string>({ label, options, value, onCha
   function onKeyDown(event: KeyboardEvent) {
     const last = options.length - 1
     let next: number | undefined
-    if (event.key in STEP) next = (chosen + STEP[event.key] + options.length) % options.length
+    if (Object.hasOwn(STEP, event.key)) next = (tabStop + STEP[event.key] + options.length) % options.length
     else if (event.key === 'Home') next = 0
     else if (event.key === 'End') next = last
     if (next === undefined) return
@@ -58,7 +57,7 @@ export function SegmentedToggle<T extends string>({ label, options, value, onCha
             type="button"
             role="radio"
             aria-checked={on}
-            tabIndex={on ? 0 : -1}
+            tabIndex={i === tabStop ? 0 : -1}
             className={on ? 'on' : undefined}
             onClick={() => choose(i)}
           >
