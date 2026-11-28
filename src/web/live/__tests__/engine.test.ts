@@ -142,6 +142,17 @@ describe('keeping rows live', () => {
     expect(last().error).toBeNull()
   })
 
+  it('changes that arrive during a reload that fails are kept on top of the rows from before', async () => {
+    const { t, live, last, ids } = startRows()
+    t.loads[0].resolve([A])
+    await settle()
+    live.reload()
+    t.change(upsert(B))
+    t.loads[1].reject(new Error('Failed to fetch'))
+    await settle()
+    expect({ ids: ids(), error: last().error }).toEqual({ ids: ['a', 'b'], error: 'Failed to fetch' })
+  })
+
   it('after stopping it unsubscribes and reports nothing more, not even a load still running', async () => {
     const { t, live, states } = startRows()
     live.stop()

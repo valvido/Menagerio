@@ -13,7 +13,7 @@ const OUTCOME: CaseOutcome = {
 
 const SAID = { type: 'guest.said', reservationId: 'rsv-198d6c3f0eda', text: 'The door won’t open', channel: 'chat' } as const
 
-type Answer = Response | 'network-error'
+type Answer = Response | 'network-error' | 'stall'
 type Call = { url: string; method?: string; authorization?: string; body: Record<string, unknown> }
 
 /** A server that answers each request with the next answer in line, and records what it got. */
@@ -30,6 +30,10 @@ function setup(answers: Answer[], overrides: Partial<ApiDeps> = {}) {
         body: JSON.parse(String(init.body)),
       })
       const answer = answers.shift()
+      if (answer === 'stall') {
+        // A server that never answers: only the request's signal ends the wait.
+        return new Promise<Response>((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)))
+      }
       if (!answer || answer === 'network-error') throw new TypeError('Failed to fetch')
       return answer
     },
@@ -71,6 +75,12 @@ describe('sending an event', () => {
     const { send, calls, waits } = setup(['network-error', json(503, {}), json(200, OUTCOME)])
     await expect(send(SAID)).resolves.toEqual(OUTCOME)
     expect({ ids: calls.map((c) => c.body.id), waits }).toEqual({ ids: ['evt-1', 'evt-1', 'evt-1'], waits: [10, 20] })
+  })
+
+  it('gives up an attempt that stalls past the timeout and retries it with the same event id', async () => {
+    const { send, calls } = setup(['stall', json(200, OUTCOME)], { timeoutMs: 5 })
+    await expect(send(SAID)).resolves.toEqual(OUTCOME)
+    expect(calls.map((c) => c.body.id)).toEqual(['evt-1', 'evt-1'])
   })
 
   it('gives up as unavailable after the last retry', async () => {

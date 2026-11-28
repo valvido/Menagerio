@@ -48,6 +48,7 @@ export type Live<V> = {
  * - Changes that arrive while a load runs are held and applied on top of its
  *   answer, so nothing between the select and the subscription is lost.
  * - Only the newest load counts; an older answer arriving late is ignored.
+ * - A failed load keeps the value from before, with the held changes applied.
  */
 export function createLive<V, C>(transport: Transport<V, C>, apply: Apply<V, C>): Live<V> {
   let state: LiveState<V> = { value: undefined, loading: true, connection: 'connecting', error: null }
@@ -83,8 +84,19 @@ export function createLive<V, C>(transport: Transport<V, C>, apply: Apply<V, C>)
       },
       (error: unknown) => {
         if (stopped || mine !== generation) return
+        const pending = held ?? []
         held = null
-        set({ loading: false, error: error instanceof Error ? error.message : String(error) })
+        // Keep what arrived meanwhile on top of the value from before, so a
+        // failed reload does not lose changes that were already sent.
+        let value = state.value
+        if (value !== undefined) {
+          for (const change of pending) {
+            const next = apply(value, change)
+            if (next === 'reload') break // only a load can bring it current; the error says so
+            value = next
+          }
+        }
+        set({ value, loading: false, error: error instanceof Error ? error.message : String(error) })
       },
     )
   }

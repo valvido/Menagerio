@@ -43,9 +43,12 @@ export type ApiDeps = {
   wait: (ms: number) => Promise<void>
   /** Delays before each retry; its length is the number of retries. */
   retryDelaysMs?: readonly number[]
+  /** How long one attempt may take before it is given up and retried (casework may call the model). */
+  timeoutMs?: number
 }
 
 const DEFAULT_RETRY_DELAYS_MS = [300, 1000]
+const DEFAULT_TIMEOUT_MS = 30_000
 
 const reasonFor = (status: number): ApiErrorReason | 'retry' => {
   if (status === 400 || status === 422) return 'invalid'
@@ -69,10 +72,12 @@ async function issuesOf(res: Response): Promise<string[]> {
 /**
  * Builds `send`: posts one event to POST /api/events with the session's
  * bearer token and answers with casework's outcome. Network errors and server
- * errors are retried with the same event id, so the event is handled once.
+ * errors, and attempts that take longer than the timeout, are retried with the
+ * same event id, so the event is handled once.
  */
 export function createApi(deps: ApiDeps) {
   const delays = deps.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS
+  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
 
   return async function send(event: EventToSend, options: SendOptions = {}): Promise<CaseOutcome> {
     const body = JSON.stringify({ ...event, id: options.id ?? deps.newId() })
@@ -89,6 +94,8 @@ export function createApi(deps: ApiDeps) {
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
           body,
+          // A stalled attempt is given up like a network error and retried with the same id.
+          signal: AbortSignal.timeout(timeoutMs),
         })
       } catch {
         lastStatus = null
