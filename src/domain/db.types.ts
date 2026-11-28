@@ -435,6 +435,8 @@ export type Database = {
       jobs: {
         Row: {
           booked_for: string | null
+          cancel_reason: string | null
+          cancelled_at: string | null
           checked_at: string | null
           checked_by_id: string | null
           created_at: string
@@ -469,6 +471,8 @@ export type Database = {
         }
         Insert: {
           booked_for?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
           checked_at?: string | null
           checked_by_id?: string | null
           created_at?: string
@@ -503,6 +507,8 @@ export type Database = {
         }
         Update: {
           booked_for?: string | null
+          cancel_reason?: string | null
+          cancelled_at?: string | null
           checked_at?: string | null
           checked_by_id?: string | null
           created_at?: string
@@ -1230,7 +1236,7 @@ export type Database = {
         | "needs_move"
       job_scope: "reservation" | "unit" | "multi_unit"
       job_stage: "accepted" | "en_route" | "on_site" | "in_progress" | "done"
-      job_status: "to_do" | "in_progress" | "waiting" | "done"
+      job_status: "to_do" | "in_progress" | "waiting" | "done" | "cancelled"
       job_waiting_for:
         | "decision"
         | "owner_consent"
@@ -1407,7 +1413,7 @@ export const Constants = {
       ],
       job_scope: ["reservation", "unit", "multi_unit"],
       job_stage: ["accepted", "en_route", "on_site", "in_progress", "done"],
-      job_status: ["to_do", "in_progress", "waiting", "done"],
+      job_status: ["to_do", "in_progress", "waiting", "done", "cancelled"],
       job_waiting_for: [
         "decision",
         "owner_consent",
