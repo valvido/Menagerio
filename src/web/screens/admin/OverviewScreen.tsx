@@ -1,6 +1,7 @@
 import { teamLabel } from '../../../domain/teams'
 import { ButtonLink, Card, CaseStatusPill, Display, Inverse, Mono, Panel, Pill, Row, Tag, Text, TextLink, UrgencyPill } from '../../ui'
 import { useAdmin, type AdminData } from './data'
+import { InsightStats } from './InsightStats'
 import { caseDueAt, casesForDesk, casesInProgress, needsYouQueue, overviewCounts, type CaseRow } from './logic/cases'
 import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
 import { NEEDS_YOU_REASON } from './logic/labels'
@@ -80,6 +81,8 @@ export function OverviewScreen() {
           </Text>
         </Card>
       </section>
+
+      <InsightStats />
 
       <div className="adm-split">
         <div className="adm-wide">
