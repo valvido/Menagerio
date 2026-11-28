@@ -118,4 +118,10 @@ describe('POST /session/guest', () => {
       later: 200,
     })
   })
+
+  it('wrong tries sent all at once still count against the limit', async () => {
+    build({ maxFailures: 2, windowMs: 60_000 })
+    const answers = await Promise.all([1, 2, 3, 4].map(() => post({ ...DANIEL, lastName: 'Wrong' })))
+    expect(answers.map((a) => a.status).sort()).toEqual([404, 404, 429, 429])
+  })
 })

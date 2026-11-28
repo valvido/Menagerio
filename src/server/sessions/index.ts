@@ -32,7 +32,7 @@ export type Sessions = {
   signInGuest(input: GuestSignInInput): Promise<GuestSignIn>
 }
 
-/** Five wrong tries per anonymous session per 15 minutes. */
+/** Five tries per anonymous session per 15 minutes; a success starts afresh. */
 export const DEFAULT_LIMITS: AttemptLimits = { maxFailures: 5, windowMs: 15 * 60_000 }
 
 export function createSessions(deps: { db: Db; clock: Clock; limits?: AttemptLimits }): Sessions {
@@ -46,7 +46,7 @@ export function createSessions(deps: { db: Db; clock: Clock; limits?: AttemptLim
       if (tokenError || !user || !user.is_anonymous) return { ok: false, reason: 'invalid_session' }
 
       // Per anonymous session; Supabase limits how many of those one address can open.
-      const retryAfterMs = attempts.retryAfterMs(user.id)
+      const retryAfterMs = attempts.begin(user.id)
       if (retryAfterMs > 0) return { ok: false, reason: 'too_many_attempts', retryAfterMs }
 
       const now = clock.now()
@@ -58,15 +58,13 @@ export function createSessions(deps: { db: Db; clock: Clock; limits?: AttemptLim
       if (error) throw new Error(`reading reservations failed: ${error.message}`)
 
       const reservationId = findGuestReservation(reservations, { bookingCode, lastName }, now)
-      if (!reservationId) {
-        attempts.fail(user.id)
-        return { ok: false, reason: 'not_found' }
-      }
+      if (!reservationId) return { ok: false, reason: 'not_found' }
 
       const { error: updateError } = await db.auth.admin.updateUserById(user.id, {
         app_metadata: { role: 'guest', reservation_id: reservationId },
       })
       if (updateError) throw new Error(`upgrading the guest session failed: ${updateError.message}`)
+      attempts.succeeded(user.id)
       return { ok: true, reservationId }
     },
   }
