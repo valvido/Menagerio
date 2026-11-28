@@ -79,6 +79,121 @@ export type Database = {
           },
         ]
       }
+      case_jobs: {
+        Row: {
+          case_id: string
+          created_at: string
+          job_id: string
+        }
+        Insert: {
+          case_id: string
+          created_at?: string
+          job_id: string
+        }
+        Update: {
+          case_id?: string
+          created_at?: string
+          job_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "case_jobs_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_jobs_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cases: {
+        Row: {
+          created_at: string
+          guest_confirmed_at: string | null
+          guest_title: string | null
+          handover_note: string | null
+          id: string
+          needs_you_reason:
+            | Database["public"]["Enums"]["needs_you_reason"]
+            | null
+          reservation_resource_id: string | null
+          resolved_at: string | null
+          rule_id: string | null
+          status: Database["public"]["Enums"]["case_status"]
+          taken_over_at: string | null
+          taken_over_by_id: string | null
+          title: string
+          updated_at: string
+          urgency: Database["public"]["Enums"]["urgency"]
+        }
+        Insert: {
+          created_at?: string
+          guest_confirmed_at?: string | null
+          guest_title?: string | null
+          handover_note?: string | null
+          id?: string
+          needs_you_reason?:
+            | Database["public"]["Enums"]["needs_you_reason"]
+            | null
+          reservation_resource_id?: string | null
+          resolved_at?: string | null
+          rule_id?: string | null
+          status?: Database["public"]["Enums"]["case_status"]
+          taken_over_at?: string | null
+          taken_over_by_id?: string | null
+          title: string
+          updated_at?: string
+          urgency: Database["public"]["Enums"]["urgency"]
+        }
+        Update: {
+          created_at?: string
+          guest_confirmed_at?: string | null
+          guest_title?: string | null
+          handover_note?: string | null
+          id?: string
+          needs_you_reason?:
+            | Database["public"]["Enums"]["needs_you_reason"]
+            | null
+          reservation_resource_id?: string | null
+          resolved_at?: string | null
+          rule_id?: string | null
+          status?: Database["public"]["Enums"]["case_status"]
+          taken_over_at?: string | null
+          taken_over_by_id?: string | null
+          title?: string
+          updated_at?: string
+          urgency?: Database["public"]["Enums"]["urgency"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cases_reservation_resource_id_fkey"
+            columns: ["reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["resource_id"]
+          },
+          {
+            foreignKeyName: "cases_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "rules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cases_taken_over_by_id_fkey"
+            columns: ["taken_over_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cleaning_and_repairs: {
         Row: {
           department: string
@@ -183,6 +298,285 @@ export type Database = {
         }
         Relationships: []
       }
+      events: {
+        Row: {
+          actor_kind: Database["public"]["Enums"]["actor_kind"]
+          actor_person_id: string | null
+          case_id: string | null
+          data: Json
+          guest_line: string | null
+          id: number
+          job_id: string | null
+          kind: string
+          occurred_at: string
+          rule_id: string | null
+          summary: string
+          visibility: Database["public"]["Enums"]["visibility"]
+          why: string | null
+        }
+        Insert: {
+          actor_kind: Database["public"]["Enums"]["actor_kind"]
+          actor_person_id?: string | null
+          case_id?: string | null
+          data?: Json
+          guest_line?: string | null
+          id?: never
+          job_id?: string | null
+          kind: string
+          occurred_at?: string
+          rule_id?: string | null
+          summary: string
+          visibility?: Database["public"]["Enums"]["visibility"]
+          why?: string | null
+        }
+        Update: {
+          actor_kind?: Database["public"]["Enums"]["actor_kind"]
+          actor_person_id?: string | null
+          case_id?: string | null
+          data?: Json
+          guest_line?: string | null
+          id?: never
+          job_id?: string | null
+          kind?: string
+          occurred_at?: string
+          rule_id?: string | null
+          summary?: string
+          visibility?: Database["public"]["Enums"]["visibility"]
+          why?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_actor_person_id_fkey"
+            columns: ["actor_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_members: {
+        Row: {
+          created_at: string
+          job_id: string
+          person_id: string
+        }
+        Insert: {
+          created_at?: string
+          job_id: string
+          person_id: string
+        }
+        Update: {
+          created_at?: string
+          job_id?: string
+          person_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_members_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_members_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      jobs: {
+        Row: {
+          booked_for: string | null
+          checked_at: string | null
+          checked_by_id: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by_id: string | null
+          decision: string | null
+          decision_options: Json | null
+          details: string | null
+          dispatched_to_id: string | null
+          due_at: string
+          follows_job_id: string | null
+          handed_to_id: string
+          held_by_id: string | null
+          id: string
+          kind: Database["public"]["Enums"]["job_kind"]
+          outcome: Database["public"]["Enums"]["job_outcome"] | null
+          owner_consent: Database["public"]["Enums"]["owner_consent"] | null
+          owner_consent_at: string | null
+          planned_for: string | null
+          property_resource_id: string | null
+          report: string | null
+          reported_at: string | null
+          reservation_resource_id: string | null
+          scope: Database["public"]["Enums"]["job_scope"]
+          stage: Database["public"]["Enums"]["job_stage"] | null
+          status: Database["public"]["Enums"]["job_status"]
+          title: string
+          unit_resource_id: string | null
+          updated_at: string
+          urgency: Database["public"]["Enums"]["urgency"]
+          waiting_for: Database["public"]["Enums"]["job_waiting_for"] | null
+        }
+        Insert: {
+          booked_for?: string | null
+          checked_at?: string | null
+          checked_by_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by_id?: string | null
+          decision?: string | null
+          decision_options?: Json | null
+          details?: string | null
+          dispatched_to_id?: string | null
+          due_at: string
+          follows_job_id?: string | null
+          handed_to_id: string
+          held_by_id?: string | null
+          id?: string
+          kind: Database["public"]["Enums"]["job_kind"]
+          outcome?: Database["public"]["Enums"]["job_outcome"] | null
+          owner_consent?: Database["public"]["Enums"]["owner_consent"] | null
+          owner_consent_at?: string | null
+          planned_for?: string | null
+          property_resource_id?: string | null
+          report?: string | null
+          reported_at?: string | null
+          reservation_resource_id?: string | null
+          scope: Database["public"]["Enums"]["job_scope"]
+          stage?: Database["public"]["Enums"]["job_stage"] | null
+          status?: Database["public"]["Enums"]["job_status"]
+          title: string
+          unit_resource_id?: string | null
+          updated_at?: string
+          urgency: Database["public"]["Enums"]["urgency"]
+          waiting_for?: Database["public"]["Enums"]["job_waiting_for"] | null
+        }
+        Update: {
+          booked_for?: string | null
+          checked_at?: string | null
+          checked_by_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by_id?: string | null
+          decision?: string | null
+          decision_options?: Json | null
+          details?: string | null
+          dispatched_to_id?: string | null
+          due_at?: string
+          follows_job_id?: string | null
+          handed_to_id?: string
+          held_by_id?: string | null
+          id?: string
+          kind?: Database["public"]["Enums"]["job_kind"]
+          outcome?: Database["public"]["Enums"]["job_outcome"] | null
+          owner_consent?: Database["public"]["Enums"]["owner_consent"] | null
+          owner_consent_at?: string | null
+          planned_for?: string | null
+          property_resource_id?: string | null
+          report?: string | null
+          reported_at?: string | null
+          reservation_resource_id?: string | null
+          scope?: Database["public"]["Enums"]["job_scope"]
+          stage?: Database["public"]["Enums"]["job_stage"] | null
+          status?: Database["public"]["Enums"]["job_status"]
+          title?: string
+          unit_resource_id?: string | null
+          updated_at?: string
+          urgency?: Database["public"]["Enums"]["urgency"]
+          waiting_for?: Database["public"]["Enums"]["job_waiting_for"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jobs_checked_by_id_fkey"
+            columns: ["checked_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobs_decided_by_id_fkey"
+            columns: ["decided_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobs_dispatched_to_id_fkey"
+            columns: ["dispatched_to_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobs_follows_job_id_fkey"
+            columns: ["follows_job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobs_handed_to_id_fkey"
+            columns: ["handed_to_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobs_held_by_id_fkey"
+            columns: ["held_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "jobs_property_resource_id_fkey"
+            columns: ["property_resource_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["resource_id"]
+          },
+          {
+            foreignKeyName: "jobs_reservation_resource_id_fkey"
+            columns: ["reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["resource_id"]
+          },
+          {
+            foreignKeyName: "jobs_unit_resource_id_fkey"
+            columns: ["unit_resource_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["resource_id"]
+          },
+        ]
+      }
       knowledge: {
         Row: {
           ai_eligible: boolean
@@ -206,6 +600,156 @@ export type Database = {
           title?: string
         }
         Relationships: []
+      }
+      messages: {
+        Row: {
+          author_kind: Database["public"]["Enums"]["actor_kind"]
+          author_name: string | null
+          author_person_id: string | null
+          body: string
+          case_id: string | null
+          channel: Database["public"]["Enums"]["message_channel"]
+          created_at: string
+          draft_id: string | null
+          draft_status: Database["public"]["Enums"]["draft_status"] | null
+          id: string
+          reservation_resource_id: string
+          visibility: Database["public"]["Enums"]["visibility"]
+        }
+        Insert: {
+          author_kind: Database["public"]["Enums"]["actor_kind"]
+          author_name?: string | null
+          author_person_id?: string | null
+          body: string
+          case_id?: string | null
+          channel?: Database["public"]["Enums"]["message_channel"]
+          created_at?: string
+          draft_id?: string | null
+          draft_status?: Database["public"]["Enums"]["draft_status"] | null
+          id?: string
+          reservation_resource_id: string
+          visibility?: Database["public"]["Enums"]["visibility"]
+        }
+        Update: {
+          author_kind?: Database["public"]["Enums"]["actor_kind"]
+          author_name?: string | null
+          author_person_id?: string | null
+          body?: string
+          case_id?: string | null
+          channel?: Database["public"]["Enums"]["message_channel"]
+          created_at?: string
+          draft_id?: string | null
+          draft_status?: Database["public"]["Enums"]["draft_status"] | null
+          id?: string
+          reservation_resource_id?: string
+          visibility?: Database["public"]["Enums"]["visibility"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_author_person_id_fkey"
+            columns: ["author_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_case_id_reservation_resource_id_fkey"
+            columns: ["case_id", "reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id", "reservation_resource_id"]
+          },
+          {
+            foreignKeyName: "messages_draft_id_fkey"
+            columns: ["draft_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_reservation_resource_id_fkey"
+            columns: ["reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["resource_id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          attempts: number
+          body: string
+          case_id: string | null
+          channel: Database["public"]["Enums"]["notification_channel"]
+          created_at: string
+          dedupe_key: string | null
+          id: string
+          job_id: string | null
+          last_error: string | null
+          sent_at: string | null
+          status: Database["public"]["Enums"]["notification_status"]
+          subject: string | null
+          to_address: string
+          to_person_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          body: string
+          case_id?: string | null
+          channel: Database["public"]["Enums"]["notification_channel"]
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          job_id?: string | null
+          last_error?: string | null
+          sent_at?: string | null
+          status?: Database["public"]["Enums"]["notification_status"]
+          subject?: string | null
+          to_address: string
+          to_person_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          body?: string
+          case_id?: string | null
+          channel?: Database["public"]["Enums"]["notification_channel"]
+          created_at?: string
+          dedupe_key?: string | null
+          id?: string
+          job_id?: string | null
+          last_error?: string | null
+          sent_at?: string | null
+          status?: Database["public"]["Enums"]["notification_status"]
+          subject?: string | null
+          to_address?: string
+          to_person_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_to_person_id_fkey"
+            columns: ["to_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       people: {
         Row: {
@@ -330,6 +874,51 @@ export type Database = {
           },
         ]
       }
+      rules: {
+        Row: {
+          agent_does: string
+          applies_when: string
+          category: Database["public"]["Enums"]["rule_category"]
+          created_at: string
+          hand_to_person: string | null
+          id: string
+          source: Database["public"]["Enums"]["rule_source"]
+          status: Database["public"]["Enums"]["rule_status"]
+          tell_guest: string | null
+          times_used: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          agent_does: string
+          applies_when: string
+          category: Database["public"]["Enums"]["rule_category"]
+          created_at?: string
+          hand_to_person?: string | null
+          id?: string
+          source?: Database["public"]["Enums"]["rule_source"]
+          status?: Database["public"]["Enums"]["rule_status"]
+          tell_guest?: string | null
+          times_used?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          agent_does?: string
+          applies_when?: string
+          category?: Database["public"]["Enums"]["rule_category"]
+          created_at?: string
+          hand_to_person?: string | null
+          id?: string
+          source?: Database["public"]["Enums"]["rule_source"]
+          status?: Database["public"]["Enums"]["rule_status"]
+          tell_guest?: string | null
+          times_used?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       smart_locks: {
         Row: {
           battery_level: number | null
@@ -397,10 +986,57 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      guest_requests: {
+        Args: never
+        Returns: {
+          created_at: string
+          guest_confirmed_at: string
+          guest_title: string
+          id: string
+          resolved_at: string
+          status: Database["public"]["Enums"]["case_status"]
+        }[]
+      }
     }
     Enums: {
-      [_ in never]: never
+      actor_kind: "guest" | "agent" | "colleague" | "partner" | "system"
+      case_status: "needs_you" | "in_progress" | "waiting_on_guest" | "resolved"
+      draft_status: "open" | "sent" | "dismissed"
+      job_kind: "repair" | "check" | "cleaning" | "bring_item"
+      job_outcome:
+        | "fixed_on_site"
+        | "needs_technician"
+        | "needs_owner_ok"
+        | "needs_move"
+      job_scope: "reservation" | "unit" | "multi_unit"
+      job_stage: "accepted" | "en_route" | "on_site" | "in_progress" | "done"
+      job_status: "to_do" | "in_progress" | "waiting" | "done"
+      job_waiting_for:
+        | "decision"
+        | "owner_consent"
+        | "parts"
+        | "building_management"
+      message_channel: "chat" | "voice" | "phone" | "sms" | "email"
+      needs_you_reason:
+        | "guest_asked"
+        | "agent_unsure"
+        | "rule"
+        | "unverified_contact"
+      notification_channel: "sms" | "email"
+      notification_status: "pending" | "sent" | "failed"
+      owner_consent: "asked" | "given" | "refused"
+      rule_category:
+        | "access"
+        | "building"
+        | "cleaning"
+        | "compensation"
+        | "move"
+        | "repair"
+        | "stay"
+      rule_source: "written" | "learned"
+      rule_status: "active" | "draft" | "waiting_for_approval"
+      urgency: "urgent" | "high" | "medium" | "low"
+      visibility: "guest" | "internal"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -530,7 +1166,50 @@ export const Constants = {
     Enums: {},
   },
   public: {
-    Enums: {},
+    Enums: {
+      actor_kind: ["guest", "agent", "colleague", "partner", "system"],
+      case_status: ["needs_you", "in_progress", "waiting_on_guest", "resolved"],
+      draft_status: ["open", "sent", "dismissed"],
+      job_kind: ["repair", "check", "cleaning", "bring_item"],
+      job_outcome: [
+        "fixed_on_site",
+        "needs_technician",
+        "needs_owner_ok",
+        "needs_move",
+      ],
+      job_scope: ["reservation", "unit", "multi_unit"],
+      job_stage: ["accepted", "en_route", "on_site", "in_progress", "done"],
+      job_status: ["to_do", "in_progress", "waiting", "done"],
+      job_waiting_for: [
+        "decision",
+        "owner_consent",
+        "parts",
+        "building_management",
+      ],
+      message_channel: ["chat", "voice", "phone", "sms", "email"],
+      needs_you_reason: [
+        "guest_asked",
+        "agent_unsure",
+        "rule",
+        "unverified_contact",
+      ],
+      notification_channel: ["sms", "email"],
+      notification_status: ["pending", "sent", "failed"],
+      owner_consent: ["asked", "given", "refused"],
+      rule_category: [
+        "access",
+        "building",
+        "cleaning",
+        "compensation",
+        "move",
+        "repair",
+        "stay",
+      ],
+      rule_source: ["written", "learned"],
+      rule_status: ["active", "draft", "waiting_for_approval"],
+      urgency: ["urgent", "high", "medium", "low"],
+      visibility: ["guest", "internal"],
+    },
   },
 } as const
 
