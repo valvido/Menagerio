@@ -32,6 +32,7 @@ export const buildingOrPropertyId = z.string().regex(/^(bld|prp)-[0-9a-f]+$/, 'a
 export const personId = z.string().regex(/^[0-9a-f]{24}$/, 'a person id from people')
 export const messageId = z.uuid()
 export const heldActionId = z.uuid()
+export const moneyItemId = z.string().regex(/^M-[0-9]+$/, 'a money item id, like M-1001')
 export const lockId = z.string().min(1).max(100)
 /** The same format as handled_events.id in the database. */
 export const eventId = z.string().regex(/^[A-Za-z0-9._:-]{1,200}$/, 'an event id: letters, digits and . _ : -')

@@ -16,6 +16,7 @@ import {
   jobWaitingFor,
   lockId,
   messageId,
+  moneyItemId,
   ownerConsent,
   personId,
   reservationId,
@@ -127,6 +128,34 @@ export const ownerAnswerSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('call') }),
 ])
 
+/**
+ * Money FinOps pays out or claims, handed over by another desk: a refund
+ * Guest Experience approved, or a deposit claim for damage after a stay (the
+ * cleaning report: what broke, the photos, the quote). Becomes one row in
+ * money_items, open on the FinOps desk until FinOps marks it done.
+ * Payments and company invoices are not requested: they follow the bookings.
+ */
+export const moneyRequestSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('refund'),
+    reservationId, // the guest who gets the money back
+    amountEur: z.number().positive().max(100_000),
+    reason: text.max(500), // "2 nights, heating off"
+    caseId: caseId.optional(), // the case it settles
+    jobId: jobId.optional(), // the job it came from: one refund per job
+  }),
+  z.strictObject({
+    kind: z.literal('deposit_claim'),
+    reservationId, // the guest who stayed
+    amountEur: z.number().positive().max(100_000), // the quote
+    reason: text.max(500), // "2 broken glasses, wine stain on the sofa"
+    details: text.optional(),
+    photoPaths: z.array(z.string().trim().min(1).max(500)).max(20).default([]),
+    caseId: caseId.optional(),
+    jobId: jobId.optional(), // the cleaning job whose report found it
+  }),
+])
+
 const atLeastOne = (keys: string[]) => (value: Record<string, unknown>) => keys.some((key) => value[key] !== undefined)
 
 /**
@@ -164,6 +193,10 @@ const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
     z.strictObject({ ...meta, type: z.literal('move.held'), reservationId, unitId, reason: z.enum(['double_booking', 'flat_unusable']), message: text.max(1000) }),
     /** A flat's owner answers a consent request on a job, signed with their name. */
     z.strictObject({ ...meta, type: z.literal('owner.answered'), jobId, answer: ownerAnswerSchema, signedAs: text.max(200) }),
+    /** Guest Experience hands FinOps a refund, or Property Management a deposit claim. */
+    z.strictObject({ ...meta, type: z.literal('money.requested'), item: moneyRequestSchema }),
+    /** FinOps closes a money thing: paid, charged, claimed or invoiced. */
+    z.strictObject({ ...meta, type: z.literal('money.done'), itemId: moneyItemId, note: text.max(500).optional() }),
     /** A smart lock reports a problem or a code being used. */
     z.strictObject({
       ...meta,

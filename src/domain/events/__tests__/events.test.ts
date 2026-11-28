@@ -22,6 +22,10 @@ const partnerCall = { id: 'e5', type: 'partner.reported', jobId: 'J-5120', from:
 const lock = { id: 'e6', type: 'device.reported', lockId: 'lock-1', report: 'battery_critical' }
 const ownerChoose = { id: 'e9', type: 'owner.answered', jobId: 'J-5120', answer: { kind: 'choose', optionId: 'monday', inWriting: true }, signedAs: 'Frau Weiß' }
 const ownerCall = { id: 'e10', type: 'owner.answered', jobId: 'J-5120', answer: { kind: 'call' }, signedAs: 'Frau Weiß' }
+const finops: Actor = { kind: 'colleague', personId: 'b70a98b6b1274b9dba32e5ec', teamId: 'b21db76907404416e650f22c', role: 'finops' }
+const refund = { id: 'e11', type: 'money.requested', item: { kind: 'refund', reservationId: ANNA, amountEur: 236, reason: '2 nights, heating off', caseId: 'C-2040' } }
+const claim = { id: 'e12', type: 'money.requested', item: { kind: 'deposit_claim', reservationId: ANNA, amountEur: 120, reason: 'Wine stain on the sofa', photoPaths: ['cleaning/J-5130/sofa.jpg'] } }
+const paid = { id: 'e13', type: 'money.done', itemId: 'M-1001' }
 const openJob = (job: object, extra: object = {}) => ({
   id: 'e7',
   type: 'job.opened',
@@ -63,6 +67,11 @@ describe('parseEvent', () => {
     ['an owner answer without a name', { ...ownerChoose, signedAs: '  ' }],
     ['an owner answer with a name too long to be one', { ...ownerChoose, signedAs: 'x'.repeat(201) }],
     ['an owner answer that is neither a choice nor a call', { ...ownerChoose, answer: { kind: 'refuse' } }],
+    ['a refund of nothing', { ...refund, item: { ...refund.item, amountEur: 0 } }],
+    ['a refund without a reason', { ...refund, item: { ...refund.item, reason: ' ' } }],
+    ['a refund with photos', { ...refund, item: { ...refund.item, photoPaths: ['a.jpg'] } }],
+    ['a payment requested by hand: payments follow the bookings', { ...refund, item: { ...refund.item, kind: 'payment' } }],
+    ['a money item id in the wrong format', { ...paid, itemId: '1001' }],
   ])('rejects %s as invalid', (_, body) => {
     expect(reasonOf(body, admin)).toBe('invalid')
   })
@@ -83,6 +92,11 @@ describe('parseEvent', () => {
     ['an owner moving a job', take, owner],
     ['an owner recording their own consent as Property Management would', { ...take, change: { kind: 'ownerConsent', consent: 'given' } }, owner],
     ['an owner writing to the guest', said, owner],
+    ['FinOps approving its own refund', refund, finops],
+    ['a guest asking for their own refund', refund, guest],
+    ['Guest Experience marking a refund paid', paid, admin],
+    ['Property Management marking a claim done', paid, management],
+    ['FinOps writing to the guest', { id: 'e8', type: 'staff.said', caseId: 'C-2040', text: 'Hi' }, finops],
   ])('forbids %s', (_, body, actor) => {
     expect(reasonOf(body, actor)).toBe('forbidden')
   })
@@ -99,6 +113,9 @@ describe('parseEvent', () => {
     ['the owner chooses an option in writing', ownerChoose, owner],
     ['the owner asks for a call first', ownerCall, owner],
     ['Property Management asks the owner', { ...take, change: { kind: 'askOwner' } }, management],
+    ['Guest Experience hands FinOps a refund', refund, admin],
+    ['Property Management hands FinOps a deposit claim', claim, management],
+    ['FinOps marks a refund paid', paid, finops],
   ])('accepts: %s', (_, body, actor) => {
     expect(reasonOf(body, actor)).toBe('ok')
   })
