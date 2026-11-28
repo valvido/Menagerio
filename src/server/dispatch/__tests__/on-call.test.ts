@@ -70,7 +70,7 @@ describe('when the office is closed', () => {
 describe('the alert text', () => {
   it('names the job, the place and the due time in Berlin, in plain ASCII', () => {
     expect(alertText({ id: 'J-5120', title: 'Heating technician for Lindenhof Loft 31', place: 'Lindenhof Loft 31', dueAt: new Date('2026-11-28T09:00:00Z') })).toBe(
-      'Menagerio: URGENT J-5120 Heating technician for Lindenhof Loft 31 - Lindenhof Loft 31 - due 10:00. Open the management app.',
+      'Erio: URGENT J-5120 Heating technician for Lindenhof Loft 31 - Lindenhof Loft 31 - due 10:00. Open the management app.',
     )
   })
 
