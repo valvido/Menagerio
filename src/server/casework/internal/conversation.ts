@@ -1,5 +1,6 @@
 // The conversation between the guest, the agent and Guest Communication:
 // guest messages, takeovers, hand-backs, agent drafts and closing a case.
+import { adminDeskOf, mayTalkToGuests } from '../../../domain/teams/index.ts'
 import { berlinDate } from '../../clock/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { wakeAgent } from './agent.ts'
@@ -47,11 +48,19 @@ export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
 
 /** The case an event names, locked; refused when it does not exist or, unless allowed, is resolved. */
 async function openCase(ctx: Ctx<{ caseId: string } & EventOf<'staff.said' | 'staff.tookOver' | 'staff.handedBack' | 'draft.sent' | 'draft.dismissed' | 'staff.resolved'>>) {
+  await mustTalkToGuests(ctx)
   const kase = await lockCase(ctx.tx, ctx.event.caseId)
   if (!kase) return refuse('not_found', `no case ${ctx.event.caseId}`)
   if (kase.status === 'resolved') return refuse('conflict', 'the case is resolved')
   ctx.out.changedCase(kase.id)
   return kase
+}
+
+/** Only Guest Communication talks to the guest (GLOSSARY: it stays responsible for the guest); Guest Experience and Property Management are refused. */
+async function mustTalkToGuests(ctx: Ctx) {
+  const colleague = colleagueOf(ctx)
+  const [team] = await ctx.tx<{ name: string }[]>`select name from people where id = ${colleague.teamId} and type = 'Team'`
+  if (!mayTalkToGuests(adminDeskOf(team?.name))) refuse('not_allowed', 'only Guest Communication talks to the guest')
 }
 
 const colleagueOf = (ctx: Ctx) => {

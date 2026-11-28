@@ -1,4 +1,4 @@
-# Menagerio
+# Menagerio :)
 
 Guest problems handled end to end: a bot that solves them, a copilot for the person who takes over, and tickets that keep themselves up to date.
 
@@ -64,7 +64,8 @@ src/
 │  ├─ workflows/    validate and run workflow graphs
 │  └─ events/       event and outcome types
 ├─ server/          Hono server, holds all secret keys
-│  ├─ main.ts       wires everything together
+│  ├─ app.ts        wires everything together (composition root)
+│  ├─ main.ts       starts it locally and reads .env
 │  ├─ routes/       thin HTTP routes that turn requests into events
 │  ├─ casework/     the core: handle(event) → outcome
 │  ├─ model/        Gemini (+ scripted fake for tests)
@@ -82,6 +83,9 @@ supabase/
 └─ seed.sql         generated from data/, not in git
 scripts/
 └─ build-seed.ts    turns data/ into supabase/seed.sql
+api/
+└─ index.ts         the server as a Vercel Function (see Deploy to Vercel)
+vercel.json         Vercel build and routing
 data/               Arbio's data pack, not in git (get it from the team)
 ```
 
@@ -161,6 +165,54 @@ supabase login
 supabase link --project-ref <project-ref>   # ask the team for the ref
 ```
 
+## Deploy to Vercel
+
+One Vercel project serves both halves:
+
+| What | How it runs |
+|---|---|
+| Web app | `npm run build` builds it into `dist/`, served as static files |
+| Server | `api/index.ts` runs the same Hono app as `npm run dev`, as one Vercel Function, in Dublin (`dub1`) next to the online Supabase |
+| Routing | `vercel.json`: `/api/*` goes to the function, every other path to the web app |
+
+`src/server/app.ts` builds the app and its timers; `src/server/main.ts` reads `.env`, starts the timers and serves it locally; on Vercel the variables come from the project settings and Supabase's `pg_cron` calls the background pass (see Background work).
+
+### Before the first deploy
+
+1. **The online Supabase is ready:** migrations pushed (`supabase db push`), auth settings pushed (`supabase config push`, including the access token hook), Arbio's data loaded. Never load `supabase/seed_app.sql` there: its demo accounts share a known password. Create the staff accounts online with their own passwords.
+2. **Import the repo** in Vercel (Add New → Project → `valvido/Menagerio`). `vercel.json` sets the framework, build and output. Set the Node.js version to 24.x in Project Settings.
+3. **Add the environment variables** in Project Settings → Environment Variables. Use the online project's values, never the local ones, and mark every secret as Sensitive:
+
+| Variable | Value | Environments |
+|---|---|---|
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | online project, from its Supabase dashboard. Built into the web app, so public by design | Production, Preview |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | online project | Production, Preview |
+| `DATABASE_URL` | the online project's **transaction pooler** connection string (port 6543, `pooler.supabase.com`); casework detects it and turns off prepared statements | Production, Preview |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GRADIUM_API_KEY`, `TAVILY_API_KEY`, `CLICKHOUSE_*`, `VONAGE_*` | the partner keys | Production (and Preview if previews should use them) |
+| `CLOCK_FIXED_AT` | optional, e.g. `2026-11-28T10:00:00+01:00` on demo day so the snapshot's reservations stay current | Production |
+| `CRON_SECRET` | a long random string (`openssl rand -hex 32`); turns on `GET /api/timers/tick` for the scheduler, see Background work | Production |
+
+`PORT`, `TIMERS` and `WORLD` are not needed: leave `WORLD` off on Vercel, its clock lives in one instance only. A change to a `VITE_` variable needs a new deploy.
+
+### Check a Preview deploy first
+
+Every pushed branch gets a Preview URL. Before promoting to production, check there: `/api/health` answers `{"ok":true}`, a guest signs in with booking code and last name, a colleague signs in. Keep Deployment Protection on for previews.
+
+`npx vercel build` builds the same output locally, after `vercel link` to the project. Its log shows a few `TS2339` errors: Vercel's own type check runs without strict null checks. They don't stop the build; `npm run typecheck` is the check that counts.
+
+### Background work: scheduled by Supabase
+
+A Vercel Function runs per request: nothing keeps running between requests, so the loops `npm run dev` runs on intervals (timers for jobs past their due time, urgent jobs nobody took and guests waiting too long; the SMS dispatcher; the insights sync to ClickHouse) don't run on their own. With `CRON_SECRET` set, `GET /api/timers/tick` runs one pass of all three when called with `Authorization: Bearer <CRON_SECRET>`.
+
+The online Supabase calls it every 30 seconds: the `scheduled_tick` migration sets up a `pg_cron` job that calls it through `pg_net`. Where to call and the secret live in Vault, not in the repo; until both are set the job does nothing (so it is quiet locally). Turn it on once, in the online project's SQL editor:
+
+```sql
+select vault.create_secret('https://<deployment>/api/timers/tick', 'tick_url');
+select vault.create_secret('<the CRON_SECRET from Vercel>', 'cron_secret');
+```
+
+Check it: `select * from cron.job_run_details order by start_time desc limit 5;` for the runs and `select status_code, content from net._http_response order by created desc limit 5;` for the answers (`200`; `401` means the secret differs from Vercel's).
+
 ## Working day to day
 
 After `git pull`:
@@ -183,6 +235,7 @@ When you're done, `supabase stop` shuts the database down and keeps your data. `
 | `VONAGE_API_KEY`, `VONAGE_API_SECRET` | Vonage dashboard |
 | `CLOCK_FIXED_AT` | Optional. An ISO time that freezes the server's clock, e.g. `2026-11-28T10:00:00+01:00` (the snapshot) for a demo |
 | `WORLD` | Optional. `on` mounts the world player (`POST /api/world/next`, `/play`, `/reset`, admin only), which plays the S01 and S02 events into the database and moves the clock. For a demo with `CLOCK_FIXED_AT`; off otherwise (404) |
+| `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler that sends `Authorization: Bearer <CRON_SECRET>`; locally the server ticks the timers itself |
 
 Only variables starting with `VITE_` reach the browser. Every other key stays on the server.
 

@@ -1,18 +1,9 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import { useServerNow } from '../../api'
 import { useLive, useLiveQuery, type Connection } from '../../live'
 import { supabase, useSession } from '../../session'
 import { ManagementContext, type ManagementData, type Person, type Place } from './data'
 import { teamLabel } from './logic/labels'
-
-/** The time, moving on every 30 seconds, so due times and overdue jobs stay right. */
-function useNow(everyMs = 30_000) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), everyMs)
-    return () => clearInterval(timer)
-  }, [everyMs])
-  return now
-}
 
 async function loadPeople(): Promise<Person[]> {
   const { data, error } = await supabase
@@ -70,7 +61,7 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
 
   const jobs = useLive('jobs', { order: { column: 'due_at' }, enabled })
   const members = useLive('job_members', { key: (m) => `${m.job_id}:${m.person_id}`, enabled })
-  // case_jobs is not in the Realtime publication: load the links again whenever a job or a case changes
+  // Load the links again whenever a job or a case changes (also correct now that case_jobs is published)
   // (opening a job for a case writes both), so a job's cases appear while the app is open.
   const caseJobs = useLiveQuery('case-jobs', loadCaseJobs, [{ table: 'jobs' }, { table: 'cases' }], enabled)
   const cases = useLive('cases', { enabled })
@@ -85,7 +76,8 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
     [jobs.rows],
   )
   const places = useLiveQuery(`places:${JSON.stringify(placeIds)}`, () => loadPlaces(placeIds), [], enabled)
-  const now = useNow()
+  // The server's time: in a demo the world player moves it, and due times follow.
+  const now = useServerNow()
 
   const value = useMemo<ManagementData | null>(() => {
     if (!staff) return null

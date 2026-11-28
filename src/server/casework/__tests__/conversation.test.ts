@@ -4,7 +4,7 @@ import { scriptedModel } from '../../agent/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { createCasework, type Casework } from '../index.ts'
-import { admin, ANNA, AYLIN, CAMILLE, event, LENA, PAST_GUEST, query, said, openDrafts } from './fixtures.ts'
+import { admin, guestExperience, ANNA, AYLIN, CAMILLE, event, LENA, PAST_GUEST, query, said, openDrafts } from './fixtures.ts'
 
 // The conversation between guest, agent and Guest Communication, through
 // casework.handle against the local database. Each test rolls back.
@@ -164,6 +164,18 @@ describe('a guest writes', () => {
   )
 
   it(
+    'each new guest message while the case waits for a person leaves one open draft, the latest, not a pile of them',
+    scenario(async (casework, pg) => {
+      const caseId = await annaOpens(casework)
+      await needsYou(pg, caseId)
+      await casework.handle(said(ANNA, 'Hello?'))
+      await casework.handle(said(ANNA, 'Our son has a runny nose now. Can you book us a hotel for tonight?'))
+      const drafts = await query<{ draft_status: string }>(pg, `select draft_status::text from messages where case_id = $1 and draft_status is not null order by created_at`, [caseId])
+      expect(drafts.map((d) => d.draft_status)).toEqual(['dismissed', 'open'])
+    }),
+  )
+
+  it(
     'a message after the case was resolved opens a new case',
     scenario(async (casework) => {
       const caseId = await annaOpens(casework)
@@ -242,6 +254,22 @@ describe('Guest Communication takes over', () => {
       const caseId = await annaOpens(casework)
       await casework.handle(event(admin(), { type: 'staff.resolved', caseId, reason: 'Guest left' }))
       expect((await casework.handle(event(admin(), { type: 'staff.tookOver', caseId }))).refused?.code).toBe('conflict')
+    }),
+  )
+  it(
+    'only Guest Communication talks to the guest: Guest Experience cannot take over, reply or send a draft',
+    scenario(async (casework, pg) => {
+      const caseId = await annaOpens(casework)
+      await needsYou(pg, caseId)
+      for (const body of [
+        { type: 'staff.tookOver', caseId },
+        { type: 'staff.said', caseId, text: 'Hello from Guest Experience' },
+        { type: 'staff.handedBack', caseId },
+      ]) {
+        const e = event(guestExperience(), body)
+        expect(await casework.handle(e)).toEqual({ ...empty(e.id), refused: { code: 'not_allowed', reason: expect.any(String) } })
+      }
+      expect((await caseRow(pg, caseId)).taken_over_by_id).toBeNull()
     }),
   )
 })

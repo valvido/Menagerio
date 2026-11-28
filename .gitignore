@@ -46,3 +46,6 @@ playwright-report/
 blob-report/
 playwright/.cache/
 playwright/.auth/
+
+# Vercel CLI (project link and local builds)
+.vercel
