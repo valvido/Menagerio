@@ -3,9 +3,11 @@
 -- private.reset_demo_day() returns Menagerio's own data to the seeded state:
 -- cases, jobs and everything hanging off them, messages, events, handled
 -- events, notifications, calls, workflow runs, the Playbook (rules with their times
--- used, learned rules, workflows and their versions) and the simulated locks'
--- state in smart_locks. Arbio's other mirrored tables and the sign-in accounts
--- stay as they are.
+-- used, learned rules, workflows and their versions), the simulated locks'
+-- state in smart_locks, and what a stay change (late check-out, extension)
+-- writes into Arbio's mirror: reservations' departure and extras, access codes'
+-- end, departure cleanings' date. Arbio's other mirrored data and the sign-in
+-- accounts stay as they are.
 --
 -- Guards, all three needed:
 --   - only service_role may call it (the server; the web app never can);
@@ -24,7 +26,7 @@
 -- not have gets its default, a column dropped since is ignored.
 
 create table private.demo_seed (
-  table_name text not null check (table_name in ('rules', 'workflows', 'workflow_versions', 'smart_locks')),
+  table_name text not null check (table_name in ('rules', 'workflows', 'workflow_versions', 'smart_locks', 'reservations', 'access_codes', 'cleaning_and_repairs')),
   doc        jsonb not null
 );
 alter table private.demo_seed enable row level security;
@@ -41,6 +43,13 @@ as $$
   insert into private.demo_seed select 'workflow_versions', to_jsonb(v) from public.workflow_versions v;
   insert into private.demo_seed select 'smart_locks', jsonb_build_object('resource_id', l.resource_id, 'status', l.status, 'battery_level', l.battery_level, 'doc', l.doc)
   from public.smart_locks l;
+  -- What src/server/stay-changes writes when a guest stays longer or leaves later.
+  insert into private.demo_seed select 'reservations', jsonb_build_object('resource_id', r.resource_id, 'departure_date', r.departure_date, 'doc', r.doc)
+  from public.reservations r;
+  insert into private.demo_seed select 'access_codes', jsonb_build_object('resource_id', a.resource_id, 'valid_until', a.valid_until, 'doc', a.doc)
+  from public.access_codes a;
+  insert into private.demo_seed select 'cleaning_and_repairs', jsonb_build_object('job_id', c.job_id, 'scheduled_date', c.scheduled_date, 'doc', c.doc)
+  from public.cleaning_and_repairs c;
 $$;
 revoke execute on function private.take_demo_seed() from public, anon, authenticated, service_role;
 
@@ -112,6 +121,23 @@ begin
   set status = s.doc ->> 'status', battery_level = (s.doc ->> 'battery_level')::int, doc = s.doc -> 'doc'
   from private.demo_seed s
   where s.table_name = 'smart_locks' and s.doc ->> 'resource_id' = l.resource_id;
+
+  -- Stay changes undone. Only the rows that changed are written, so Realtime is not flooded.
+  update public.reservations r
+  set departure_date = (s.doc ->> 'departure_date')::date, doc = s.doc -> 'doc'
+  from private.demo_seed s
+  where s.table_name = 'reservations' and s.doc ->> 'resource_id' = r.resource_id
+    and (r.departure_date, r.doc) is distinct from ((s.doc ->> 'departure_date')::date, s.doc -> 'doc');
+  update public.access_codes a
+  set valid_until = (s.doc ->> 'valid_until')::timestamptz, doc = s.doc -> 'doc'
+  from private.demo_seed s
+  where s.table_name = 'access_codes' and s.doc ->> 'resource_id' = a.resource_id
+    and (a.valid_until, a.doc) is distinct from ((s.doc ->> 'valid_until')::timestamptz, s.doc -> 'doc');
+  update public.cleaning_and_repairs c
+  set scheduled_date = (s.doc ->> 'scheduled_date')::date, doc = s.doc -> 'doc'
+  from private.demo_seed s
+  where s.table_name = 'cleaning_and_repairs' and (s.doc ->> 'job_id')::bigint = c.job_id
+    and (c.scheduled_date, c.doc) is distinct from ((s.doc ->> 'scheduled_date')::date, s.doc -> 'doc');
 end;
 $$;
 

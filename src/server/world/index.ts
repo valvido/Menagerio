@@ -7,7 +7,8 @@
 // row's time, so the demo's evening happens at the evening's time.
 //
 // Each row is one event id (`world:<row id>`), so casework handles it once:
-// playing it again after a reset changes nothing.
+// playing it twice in one day changes nothing. A reset forgets which events
+// were handled, so after one the day plays again.
 import type { CaseEvent, CaseOutcome } from '../../domain/events/index.ts'
 import type { Casework } from '../casework/index.ts'
 import { SNAPSHOT, type Clock } from '../clock/index.ts'

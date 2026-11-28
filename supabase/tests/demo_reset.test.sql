@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(20);
+select plan(23);
 
 create function pg_temp.as_server() returns void language sql as $$
   select set_config('request.jwt.claims', '{"role": "service_role"}', true);
@@ -47,6 +47,14 @@ select id, 2, '{}', '{}' from workflows where name = 'Guest can''t get in';
 insert into workflow_runs (case_id, workflow_id, version_id)
 select (select id from day where key = 'case'), w.id, w.live_version_id from workflows w where w.name = 'Renamed while playing';
 update smart_locks set battery_level = 2, status = 'offline' where resource_id = (select resource_id from smart_locks order by resource_id limit 1);
+-- A late check-out, as src/server/stay-changes writes it.
+update reservations set departure_date = departure_date + 1,
+  doc = jsonb_set(doc, '{pricing,extras}', coalesce(doc #> '{pricing,extras}', '[]'::jsonb) || '[{"name": "Late check-out"}]', true)
+where resource_id = 'rsv-3eeb36b503f1';
+update access_codes set valid_until = valid_until + interval '1 day', doc = doc || '{"validUntil": "later"}'
+where resource_id = (select resource_id from access_codes order by resource_id limit 1);
+update cleaning_and_repairs set scheduled_date = scheduled_date + 1, doc = doc || '{"scheduledTime": "16:00"}'
+where job_id = (select job_id from cleaning_and_repairs order by job_id limit 1);
 
 -- Who may reset --------------------------------------------------------------------
 
@@ -97,6 +105,12 @@ select bag_eq('select to_jsonb(v) from workflow_versions v', $$select doc from p
   'their versions as seeded, without the draft made while playing');
 select bag_eq('select jsonb_build_object(''resource_id'', resource_id, ''status'', status, ''battery_level'', battery_level, ''doc'', doc) from smart_locks',
               $$select doc from private.demo_seed where table_name = 'smart_locks'$$, 'the locks as seeded');
+select bag_eq('select jsonb_build_object(''resource_id'', resource_id, ''departure_date'', departure_date, ''doc'', doc) from reservations',
+              $$select doc from private.demo_seed where table_name = 'reservations'$$, 'stays as seeded: a late check-out is undone, extras too');
+select bag_eq('select jsonb_build_object(''resource_id'', resource_id, ''valid_until'', valid_until, ''doc'', doc) from access_codes',
+              $$select doc from private.demo_seed where table_name = 'access_codes'$$, 'door codes end as seeded');
+select bag_eq('select jsonb_build_object(''job_id'', job_id, ''scheduled_date'', scheduled_date, ''doc'', doc) from cleaning_and_repairs',
+              $$select doc from private.demo_seed where table_name = 'cleaning_and_repairs'$$, 'departure cleanings on their seeded day');
 with c as (insert into cases (reservation_resource_id, title, guest_title, urgency) values ('rsv-3eeb36b503f1', 'x', 'x', 'low') returning id)
 select is((select id from c), 'C-2040', 'case numbers start again at C-2040');
 insert into events (case_id, kind, summary, actor_kind, visibility, guest_line) values ('C-2040', 'case_opened', 'We got your request.', 'agent', 'guest', 'We got your request.');
