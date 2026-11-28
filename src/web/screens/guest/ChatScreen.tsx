@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import type { LiveRows, Row } from '../../live'
-import { Bubble, Button, ButtonLink, Icon, Input, Orb, PhoneLayout, SysLine, Text, type NavEntry } from '../../ui'
+import { Bubble, Button, ButtonLink, Icon, Input, Orb, PhoneLayout, SysLine, Text, TypingBubble, type NavEntry } from '../../ui'
 import { voice } from '../../voice'
 import { agentThinking, AGENT_NAME, chatItems, newPending, type EventRow, type Pending } from './chat'
 import type { Outbox } from './outbox'
@@ -18,6 +18,23 @@ type Props = {
 }
 
 /** What the quick requests on Your stay start the chat with. */
+/** After this long the header says the agent is still on it, so a slow answer does not look like a dead chat. */
+const SLOW_MS = 15_000
+
+/** True once `on` has stayed true for `ms`; false again as soon as it turns false. */
+function useLongerThan(on: boolean, ms: number): boolean {
+  const [long, setLong] = useState(false)
+  useEffect(() => {
+    if (!on) return
+    const timer = setTimeout(() => setLong(true), ms)
+    return () => {
+      clearTimeout(timer)
+      setLong(false)
+    }
+  }, [on, ms])
+  return on && long
+}
+
 const ASK: Record<string, string> = {
   extend: 'I’d like to extend my stay. Is that possible?',
   'late-checkout': 'Could I check out later on my last day?',
@@ -31,7 +48,8 @@ export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
   const endRef = useRef<HTMLDivElement>(null)
 
   const items = chatItems(messages.rows, events, pending)
-  const thinking = agentThinking(pending)
+  const thinking = agentThinking(messages.rows, pending)
+  const slow = useLongerThan(thinking, SLOW_MS)
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' })
@@ -55,7 +73,7 @@ export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
           <span style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontWeight: 500 }}>{AGENT_NAME}</span>
             <Text size="xs" tone="muted">
-              {thinking ? 'Thinking…' : 'Replies in seconds · any language'}
+              {slow ? 'Still working on it…' : thinking ? 'Thinking…' : 'Replies in seconds · any language'}
             </Text>
           </span>
           <ButtonLink to="/stay/chat?ask=person" size="sm" onClick={() => setDraft(ASK.person)}>
@@ -132,8 +150,9 @@ export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
             </div>
           ),
         )}
+        {thinking && <TypingBubble />}
         <span className="ui-vh" role="status">
-          {thinking ? `${AGENT_NAME} is writing` : ''}
+          {slow ? `${AGENT_NAME} is still working on it` : thinking ? `${AGENT_NAME} is writing` : ''}
         </span>
         <div ref={endRef} />
       </div>

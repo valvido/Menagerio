@@ -1,6 +1,6 @@
 // casework.handle(event): every change to a case goes through here. Words
 // follow GLOSSARY.md; the event and outcome types live in src/domain/events.
-import { outcomeForSender, type CaseEvent, type CaseOutcome } from '../../domain/events/index.ts'
+import { actorKey, outcomeForSender, type CaseEvent, type CaseOutcome } from '../../domain/events/index.ts'
 import type { AgentModel } from '../agent/index.ts'
 import type { Pg } from '../postgres/index.ts'
 import { handleEvent } from './internal/handle.ts'
@@ -59,7 +59,21 @@ export type Casework = {
 export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]; workflows?: WorkflowChoice }): Casework {
   const agent = { model: deps.model, tools: [...CORE_TOOLS, followWorkflowTool, findAnotherPlace, ...(deps.tools ?? [])], workflows: deps.workflows }
   const stamps = createStamps()
+  // Events this server is handling now. A sender that gives up waiting and sends the same event
+  // again (the guest app does after a timeout) waits for that answer: the model thinks once.
+  const inFlight = new Map<string, Promise<CaseOutcome>>()
   return {
-    handle: async (event) => outcomeForSender(await handleEvent(deps.pg, { ...agent, stamps }, event), event.actor),
+    handle: async (event) => {
+      const key = `${actorKey(event.actor)}\u0000${event.id}`
+      const running = inFlight.get(key)
+      if (running) return outcomeForSender({ ...(await running), repeated: true }, event.actor)
+      const handled = handleEvent(deps.pg, { ...agent, stamps }, event)
+      inFlight.set(key, handled)
+      try {
+        return outcomeForSender(await handled, event.actor)
+      } finally {
+        inFlight.delete(key)
+      }
+    },
   }
 }

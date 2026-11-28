@@ -254,6 +254,39 @@ describe('the model thinks with no transaction open', () => {
       })
     }),
   )
+
+  it(
+    'a guest app that gives up and sends the same message again while the agent still thinks waits for that answer instead of asking the model twice',
+    scenario(scriptedModel, async (_, pg) => {
+      let calls = 0
+      let release!: () => void
+      const thinking = new Promise<void>((resolve) => (release = resolve))
+      let started!: () => void
+      const asked = new Promise<void>((resolve) => (started = resolve))
+      const slow: AgentModel = {
+        name: 'slow',
+        decide: async () => {
+          calls += 1
+          started()
+          await thinking
+          return [call('openCase', { title: 'Noise', guestTitle: 'Noise', urgency: 'low' }), call('reply', { text: 'We are on it.' })]
+        },
+      }
+      const casework = createCasework({ pg, model: slow })
+      const e = said(ANNA, 'The neighbours are loud.')
+      const first = casework.handle(e)
+      await asked
+      const retried = casework.handle(e)
+      release()
+      const [a, b] = await Promise.all([first, retried])
+      expect({ first: a.replies.map((r) => r.text), retried: b.replies.map((r) => r.text), repeated: b.repeated, modelCalls: calls }).toEqual({
+        first: ['We are on it.'],
+        retried: ['We are on it.'],
+        repeated: true,
+        modelCalls: 1,
+      })
+    }),
+  )
 })
 
 describe('the agent cannot decide for the guest', () => {
