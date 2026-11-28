@@ -15,12 +15,16 @@ import { insertEvent, type ActorRow } from './store.ts'
  *
  * `by` is who approved or asked for it (Priya in Guest Experience, a Property
  * Management colleague, or the agent). Refuses (rolling the event back) when
- * the reservation, case or job does not exist, the case is another guest's, or
- * the job already has one of this kind.
+ * the reservation, case or job does not exist, the case is another guest's,
+ * the job is not about this stay, a refund would give back more than the guest
+ * paid, or the job already has one of this kind.
  */
 export async function requestMoney(ctx: Ctx, request: MoneyRequest, by: ActorRow): Promise<string> {
   const { tx } = ctx
-  const [stay] = await tx`select 1 from reservations where resource_id = ${request.reservationId}`
+  // Locked, so two refunds for one stay are counted one after the other.
+  const [stay] = await tx<{ unit_resource_id: string; paid: string }[]>`
+    select unit_resource_id, coalesce((doc ->> 'totalPaid')::numeric, 0) as paid
+    from reservations where resource_id = ${request.reservationId} for no key update`
   if (!stay) return refuse('not_found', `no reservation ${request.reservationId}`)
   if (request.caseId) {
     const [kase] = await tx<{ reservation_resource_id: string }[]>`select reservation_resource_id from cases where id = ${request.caseId}`
@@ -28,8 +32,23 @@ export async function requestMoney(ctx: Ctx, request: MoneyRequest, by: ActorRow
     if (kase.reservation_resource_id !== request.reservationId) return refuse('not_allowed', `case ${request.caseId} is another guest's`)
   }
   if (request.jobId) {
-    const [job] = await tx`select 1 from jobs where id = ${request.jobId}`
+    const [job] = await tx<{ serves: boolean }[]>`
+      select j.reservation_resource_id = ${request.reservationId}
+          or j.unit_resource_id = ${stay.unit_resource_id}
+          or exists (select 1 from case_jobs cj join cases c on c.id = cj.case_id
+                     where cj.job_id = j.id and c.reservation_resource_id = ${request.reservationId}) as serves
+      from jobs j where j.id = ${request.jobId}`
     if (!job) return refuse('not_found', `no job ${request.jobId}`)
+    if (!job.serves) return refuse('not_allowed', `job ${request.jobId} is not about this stay`)
+  }
+  if (request.kind === 'refund') {
+    // Never more back than the guest paid, counting the refunds already handed to FinOps.
+    const [{ refunded }] = await tx<{ refunded: string }[]>`
+      select coalesce(sum(amount_eur), 0) as refunded from money_items
+      where kind = 'refund' and reservation_resource_id = ${request.reservationId}`
+    if (Number(refunded) + request.amountEur > Number(stay.paid)) {
+      return refuse('not_allowed', `the guest paid ${stay.paid} €, ${refunded} € of it is already refunded`)
+    }
   }
 
   const at = ctx.stamp()

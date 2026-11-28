@@ -93,12 +93,30 @@ describe('a refund for FinOps', () => {
     ['a case that does not exist', async () => refund({ caseId: 'C-1' }), 'not_found'],
     ['a job that does not exist', async () => refund({ jobId: 'J-1' }), 'not_found'],
     ['a reservation that does not exist', async () => refund({ reservationId: 'rsv-000000000000' }), 'not_found'],
+    ['more than the guest paid', async (caseId: string) => refund({ caseId, amountEur: 100_000 }), 'not_allowed'],
   ])('is refused for %s, and nothing reaches FinOps', (_, body, code) =>
     rolledBack(root, async (pg) => {
       const { casework, caseId } = await annasCase(pg)
       const before = await query(pg, `select count(*)::int as n from money_items`)
       const outcome = await casework.handle(event(guestExperience(), await body(caseId), at('12:00')))
       expect({ code: outcome.refused?.code, items: await query(pg, `select count(*)::int as n from money_items`) }).toEqual({ code, items: before })
+    }))
+
+  it('a second refund may not take the total above what the guest paid', () =>
+    rolledBack(root, async (pg) => {
+      const { casework, caseId } = await annasCase(pg)
+      const [{ paid }] = await query<{ paid: number }>(pg, `select (doc ->> 'totalPaid')::float as paid from reservations where resource_id = $1`, [ANNA])
+      const first = await casework.handle(event(guestExperience(), refund({ caseId, amountEur: paid - 10 }), at('12:00')))
+      const second = await casework.handle(event(guestExperience(), refund({ caseId, amountEur: 20 }), at('12:01')))
+      const third = await casework.handle(event(guestExperience(), refund({ caseId, amountEur: 10 }), at('12:02')))
+      expect([first.refused?.code, second.refused?.code, third.refused?.code]).toEqual([undefined, 'not_allowed', undefined])
+    }))
+
+  it('a refund names a job only if the job is about that stay', () =>
+    rolledBack(root, async (pg) => {
+      const { casework, jobId } = await annasCase(pg)
+      const outcome = await casework.handle(event(guestExperience(), refund({ reservationId: CAMILLE, jobId }), at('12:00')))
+      expect(outcome.refused?.code).toBe('not_allowed')
     }))
 
   it('Property Management may hand over a deposit claim, but not a refund', () =>
