@@ -9,6 +9,8 @@
 // played before starts from a fresh database (npm run db:reset).
 // Prints its progress as `autopilot:{…}` lines (src/domain/autopilot).
 import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { parseDemoRun, type DemoScenario } from '../../src/domain/autopilot/index.ts'
 import { SCENES } from './scenes.ts'
@@ -70,11 +72,60 @@ async function resetWorld() {
   if (!res.ok) throw new Error(`Resetting the world failed: ${res.status} ${await res.text()}`)
 }
 
+/**
+ * The shared-stack lock: every worktree on this machine uses one local
+ * Supabase, so db:reset, e2e and a demo run take turns. Held from the start of
+ * the run until the scenario is played (or the run stops). Null outside a git checkout.
+ */
+function stackLock(): string | null {
+  try {
+    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim()
+    return join(resolve(common), 'menagerio-stack.lock')
+  } catch {
+    return null
+  }
+}
+const LOCK = stackLock()
+let holdingLock = false
+
+async function takeLock() {
+  if (!LOCK) return
+  let told = false
+  for (;;) {
+    try {
+      mkdirSync(LOCK)
+      writeFileSync(join(LOCK, 'owner'), `demo autopilot ${run!.scenario} ${new Date().toString()}\n`)
+      holdingLock = true
+      return
+    } catch {
+      if (!told) {
+        let owner = 'another session'
+        try {
+          owner = readFileSync(join(LOCK, 'owner'), 'utf8').trim()
+        } catch {
+          // The owner file is written just after the folder.
+        }
+        report({ kind: 'step', who: null, text: `Waiting for the shared database: in use by ${owner}` })
+        told = true
+      }
+      await new Promise((r) => setTimeout(r, 5_000))
+    }
+  }
+}
+
+/** Removes the lock, only if this run took it. */
+function releaseLock() {
+  if (!holdingLock || !LOCK) return
+  holdingLock = false
+  rmSync(LOCK, { recursive: true, force: true })
+}
+
 const stage = new Stage(run, origin)
 let stopping = false
 const stop = async () => {
   if (stopping) return
   stopping = true
+  releaseLock()
   await stage.close()
   process.exit(0)
 }
@@ -83,6 +134,7 @@ process.on('SIGINT', () => void stop())
 
 try {
   report({ kind: 'phase', phase: 'preparing' })
+  await takeLock()
   if (await playedBefore(run.scenario)) {
     report({ kind: 'step', who: null, text: `${run.scenario} was played before: starting from a fresh database (about a minute)` })
     resetDatabase()
@@ -94,12 +146,14 @@ try {
   await SCENES[run.scenario](stage)
   report({ kind: 'step', who: null, text: 'The scenario is played. Close the windows, or press Stop, when you are done looking.' })
   report({ kind: 'phase', phase: 'done' })
+  releaseLock()
   // The windows stay open to look around; the run ends when they are closed.
   if (process.env.AUTOPILOT_HEADLESS !== '1') await stage.whenClosed()
   await stop()
 } catch (e) {
   const message = e instanceof Error ? e.message.split('\n')[0] : String(e)
   report({ kind: 'failed', error: message })
+  releaseLock()
   console.error(e)
   // Leave the windows open on the failed step, so it can be seen what went wrong.
   if (process.env.AUTOPILOT_HEADLESS === '1') await stage.screenshots('autopilot-failed')
