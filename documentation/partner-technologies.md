@@ -4,14 +4,14 @@ The Big Berlin Hack partner technologies Menagerio uses, what each one does for 
 
 | Partner | What it does in Menagerio | Code | Status |
 |---|---|---|---|
-| [Google Gemini](#google-gemini) | The agent's brain: understands the guest, follows the playbook, opens cases and jobs, writes replies | `src/server/model/` | Core |
-| [Gradium](#gradium) | The agent's voice: guests talk to it out loud and hear it answer | `src/web/voice/` | First after the main path |
-| [Vonage](#vonage) | 2FA for staff sign-in; texts urgent jobs to Property Management on call | `src/server/dispatch/` | Core |
-| [Tavily](#tavily) | Looks things up on the web: appliance manuals, emergency services nearby | `src/server/lookup/` | Core |
-| [ClickHouse](#clickhouse) | Keeps every event for the numbers on the admin dashboard | `src/server/insights/` | Core |
+| [Google Gemini](#google-gemini) | The agent's brain: understands the guest, follows the playbook, opens cases and jobs, writes replies | `src/server/agent/` | Built (#13, #18, #26, #31) |
+| [Gradium](#gradium) | The agent's voice: guests talk to it out loud and hear it answer | `src/server/voice/`, `src/web/voice/` | Built (#29, #34) |
+| [Vonage](#vonage) | 2FA for staff sign-in; texts urgent jobs to Property Management on call | `src/server/dispatch/` | SMS built (#21); 2FA to do |
+| [Tavily](#tavily) | Looks things up on the web: appliance manuals, emergency services nearby | `src/server/lookup/` | Built (#21) |
+| [ClickHouse](#clickhouse) | Keeps every event for the numbers on the admin dashboard | `src/server/insights/` | Built (#21) |
 | [Aikido](#aikido) | Scans the repo for security problems | GitHub | Set up once |
 
-Every partner sits behind its own module, so the rest of the code never calls a vendor SDK directly. Each module has a fake for tests and for a demo without network.
+Every partner sits behind its own module, so the rest of the code never calls a vendor SDK directly. Each module has a fake for tests and for a demo without network: without a key the server uses the fake, and the e2e tests always do. `scripts/smoke-partners.ts`, run by hand, tries the real Tavily, Vonage and ClickHouse with the keys from `.env` and never prints them.
 
 ## Google Gemini
 
@@ -24,7 +24,7 @@ Every partner sits behind its own module, so the rest of the code never calls a 
 - **Hand over to a person.** Write the handover note and an agent draft for Guest Communication.
 - **Learn.** Propose a new rule from cases that keep coming back, for Guest Communication to approve.
 
-Uses function calling (the agent's actions are tools) and structured output (cases, jobs and rules come back as typed JSON).
+Uses function calling (the agent's actions are tools) and structured output (cases, jobs and rules come back as typed JSON). One request per decision, with low thinking and a 30 s timeout. Without a key, or on any Gemini error, a scripted agent decides instead, so a guest message is never lost. Before the app's first message, the agent also reads the last 10 messages the guest wrote on the booking channel.
 
 - Package: `@google/genai`
 - Key: `GEMINI_API_KEY`, from [Google AI Studio](https://aistudio.google.com)
@@ -40,7 +40,9 @@ Uses function calling (the agent's actions are tools) and structured output (cas
 - **Where.** A microphone button on the guest chat, and the voice screen from the sign-in page ("Can't get in? Talk to us now").
 - **Later.** Live assist: transcribing a call between a guest and Guest Communication, one stream per speaker, so the agent can suggest what to say. A phone number guests can call would connect through Vonage.
 
-The browser talks to Gradium directly with a single-use token from our server, so the API key never reaches the browser.
+The browser talks to Gradium directly with a single-use token from our server (`GET /api/voice-token`, guests only, at most 60 per booking in 10 minutes), so the API key never reaches the browser. The token lives about 4 s, so it is fetched right before each connection. Speech to text takes 24 kHz 16-bit mono audio in 80 ms chunks; text to speech returns 48 kHz. Long replies are cut after the last sentence that fits before they are spoken.
+
+Built so far: the voice screen at `/stay/voice`, a "Talk to Arbio" mic on Your stay and "Talk instead" in the chat. If there is no mic, no key or the connection drops, the guest types instead; after a dropped connection they can talk again. Not built yet: the sign-in page's "Can't get in? Talk to us now", and live assist.
 
 - No JavaScript SDK: a small WebSocket client in `src/web/voice/`
 - Key: `GRADIUM_API_KEY`
@@ -50,8 +52,8 @@ The browser talks to Gradium directly with a single-use token from our server, s
 
 **Securing staff sign-in, and reaching the person on call.**
 
-- **2FA for staff.** Guest Communication and Property Management see door codes, guest details and owners' decisions. After the password, Vonage Verify sends a code by SMS.
-- **Urgent alerts.** When an urgent job lands with Property Management at night or at the weekend, Vonage texts the colleague on call, so nobody has to watch the screen.
+- **2FA for staff** (not built yet). Guest Communication and Property Management see door codes, guest details and owners' decisions. After the password, Vonage Verify sends a code by SMS.
+- **Urgent alerts** (built). When an urgent job lands with Property Management at night or at the weekend, casework queues an SMS to the colleague on call in the same transaction as the job, and a dispatch worker sends it through Vonage, with retries. For the demo, `DEMO_SMS_TO` sends every SMS to our own phone; the data's numbers get texts only with `VONAGE_REAL_RECIPIENTS` set.
 - **Later: phone calls.** A number guests can call, with the audio passed to Gradium.
 
 - Package: `@vonage/server-sdk`
@@ -66,7 +68,7 @@ The browser talks to Gradium directly with a single-use token from our server, s
 - **Help nearby.** An emergency locksmith or pharmacy close to the apartment, at night or at weekends.
 - **Local information** for guests: transport, opening hours, events.
 
-The agent cites where a fact came from, and never treats a web result as a playbook rule.
+The agent cites where a fact came from, and never treats a web result as a playbook rule. It is the agent's `webLookup` tool: the guest's personal data is taken out of the query, and each lookup is written on the case's timeline.
 
 - Package: `@tavily/core`
 - Key: `TAVILY_API_KEY` (credits after hackathon check-in)
@@ -80,7 +82,7 @@ The agent cites where a fact came from, and never treats a web result as a playb
 - **Patterns.** Units with the same problem again and again, time to fix per team, which rules the agent uses most.
 - **Learned rules.** Cases that keep coming back are where the agent proposes new rules.
 
-Postgres (Supabase) stays the record of what is true now; ClickHouse holds the history for analysis.
+Postgres (Supabase) stays the record of what is true now; ClickHouse holds the history for analysis. The server ships new events after every change to a case and every 30 s; the Overview reads three numbers from `GET /api/insights/overview` (handled by the agent today, first reply, time to fix). Without keys, an in-memory log stands in.
 
 - Package: `@clickhouse/client`
 - Keys: `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, from a ClickHouse Cloud service
@@ -101,4 +103,4 @@ It backs up what the code already does:
 
 ## Not a partner, but part of the stack
 
-Supabase (database, sign-in, live updates), React and Vite (web app), Hono on Node.js (server), React Flow (workflow canvas). See [README.md](../README.md).
+Supabase (database, sign-in, live updates, and `pg_cron` for the background pass online), React and Vite (web app), Hono on Node.js (server), Vercel (hosts the web app and runs the server as one Function), React Flow (workflow canvas, planned). See [README.md](../README.md).

@@ -247,7 +247,7 @@ type CaseOutcome = {
 <div class="wrap"><table>
 <tr><th>Role</th><th>Who</th><th>Core screens</th><th>Later</th></tr>
 <tr><td><span class="tag brand">guest</span></td><td>Guest of a current reservation</td><td>Login, Your stay, Chat, Request status</td><td>Voice (Gradium)</td></tr>
-<tr><td><span class="tag brand">admin</span></td><td>Guest Communication, Guest Experience</td><td>Overview, Case, Work by team, Playbook</td><td>Live call assist, Workflow canvas, Night phone, Guest Experience desk</td></tr>
+<tr><td><span class="tag brand">admin</span></td><td>Guest Communication, Guest Experience</td><td>Overview, Case, Work by team, Playbook (workflows: canvas, builder chat, versions, runs)</td><td>Live call assist, Night phone, Guest Experience desk</td></tr>
 <tr><td><span class="tag brand">management</span></td><td>Property Management Berlin and Vienna</td><td>Decisions (PM-Desk), My jobs, Team board, Job tracker, Job report</td><td></td></tr>
 <tr><td><span class="tag">no account</span></td><td>Technicians, cleaning partners, owners, building management, Central Ops, FinOps</td><td></td><td>Contacted by email later</td></tr>
 </table></div>
@@ -263,9 +263,12 @@ type CaseOutcome = {
 <div class="wrap"><table>
 <tr><th>#</th><th>Migration</th><th>Contents</th><th>Status</th></tr>
 <tr><td>1</td><td><code>arbio_data</code></td><td>Mirror of Arbio's data pack; full record in <code>doc</code>, joinable fields as columns</td><td>done</td></tr>
-<tr><td>2</td><td>sign-in</td><td>Access token hook, anonymous sign-ins, staff accounts in <code>seed_app.sql</code></td><td>in progress</td></tr>
-<tr><td>3</td><td><code>app_foundation</code></td><td>cases, jobs, case_jobs, messages, events, rules, notifications queue; RLS; grants; Realtime publication</td><td>to do</td></tr>
-<tr><td>4</td><td>later</td><td>workflow graphs, unverified contacts</td><td>later</td></tr>
+<tr><td>2</td><td>sign-in</td><td>Access token hook, anonymous sign-ins, staff accounts in <code>seed_app.sql</code></td><td>done, inside <code>app_foundation</code></td></tr>
+<tr><td>3</td><td><code>app_foundation</code></td><td>cases, jobs, case_jobs, messages, events, rules, notifications queue; RLS; grants; Realtime publication</td><td>done</td></tr>
+<tr><td>4</td><td><code>handled_events</code></td><td>Idempotent event handling; new tables give <code>anon</code> and <code>authenticated</code> nothing by default</td><td>done</td></tr>
+<tr><td>5</td><td><code>realtime_case_jobs_and_rules</code></td><td><code>case_jobs</code> and <code>rules</code> in the Realtime publication</td><td>done</td></tr>
+<tr><td>6</td><td><code>scheduled_tick</code></td><td><code>pg_cron</code> calls <code>GET /api/timers/tick</code> every 30 s through <code>pg_net</code></td><td>done</td></tr>
+<tr><td>7</td><td>later</td><td>workflow graphs, unverified contacts</td><td>later</td></tr>
 </table></div>
 <div class="wrap"><table>
 <tr><th>Our table</th><th>Key fields</th></tr>
@@ -283,29 +286,39 @@ type CaseOutcome = {
 <h2 id="build">4. Build plan</h2>
 <div class="wrap"><table>
 <tr><th>#</th><th>Package</th><th>Delivers</th><th>Needs</th><th>Status</th></tr>
-<tr><td>1</td><td><b>Sign-in</b></td><td>Accounts, roles, login, routing, <code>sessions</code></td><td></td><td>in progress</td></tr>
-<tr><td>2</td><td><b>Core data</b></td><td>Migration 3, RLS, Realtime, rule seeds</td><td>1</td><td>to do</td></tr>
-<tr><td>3</td><td><b>UI kit</b></td><td><code>src/web/ui</code> and layouts</td><td>design/</td><td>to do</td></tr>
-<tr><td>4</td><td><b>Casework and agent</b></td><td><code>src/domain</code>, <code>casework</code>, model seam (Gemini + scripted), routes, scenario tests</td><td>2</td><td>to do</td></tr>
-<tr><td>5</td><td><b>Guest app</b></td><td>Your stay, Chat, Request status; <code>live</code>, <code>api</code></td><td>2, 3, 4</td><td>to do</td></tr>
-<tr><td>6</td><td><b>Admin dashboard</b></td><td>Overview, Case, Work by team, Playbook</td><td>2, 3, 4</td><td>to do</td></tr>
-<tr><td>7</td><td><b>Management app</b></td><td>Decisions, My jobs, Team board, Job tracker, Job report</td><td>2, 3, 4</td><td>to do</td></tr>
-<tr><td>8</td><td><b>Doors and the outside world</b></td><td><code>doors</code>, simulated locks, <code>world</code> player, <code>timers</code></td><td>4</td><td>to do</td></tr>
-<tr><td>9</td><td><b>Partners</b></td><td>Tavily, ClickHouse, Vonage + dispatch worker, Gradium voice</td><td>4, 5, 6</td><td>to do</td></tr>
-<tr><td>10</td><td><b>Deploy</b></td><td>Online Supabase, hosted server + web, keys</td><td>2, then every merge</td><td>to do</td></tr>
+<tr><td>1</td><td><b>Sign-in</b></td><td>Accounts, roles, login, routing, <code>sessions</code></td><td></td><td>done</td></tr>
+<tr><td>2</td><td><b>Core data</b></td><td>Migration 3, RLS, Realtime, rule seeds</td><td>1</td><td>done</td></tr>
+<tr><td>3</td><td><b>UI kit</b></td><td><code>src/web/ui</code> and layouts</td><td>design/</td><td>done</td></tr>
+<tr><td>4</td><td><b>Casework and agent</b></td><td><code>src/domain</code>, <code>casework</code>, model seam (Gemini + scripted), routes, scenario tests</td><td>2</td><td>done</td></tr>
+<tr><td>5</td><td><b>Guest app</b></td><td>Your stay, Chat, Request status; <code>live</code>, <code>api</code></td><td>2, 3, 4</td><td>done</td></tr>
+<tr><td>6</td><td><b>Admin dashboard</b></td><td>Overview, Case, Work by team, Playbook</td><td>2, 3, 4</td><td>done</td></tr>
+<tr><td>7</td><td><b>Management app</b></td><td>Decisions, My jobs, Team board, Job tracker, Job report</td><td>2, 3, 4</td><td>done</td></tr>
+<tr><td>8</td><td><b>Doors and the outside world</b></td><td><code>doors</code>, simulated locks, <code>world</code> player, <code>timers</code></td><td>4</td><td>done</td></tr>
+<tr><td>9</td><td><b>Partners</b></td><td>Tavily, ClickHouse, Vonage + dispatch worker, Gradium voice</td><td>4, 5, 6</td><td>done, except Vonage 2FA</td></tr>
+<tr><td>10</td><td><b>Deploy</b></td><td>Online Supabase, hosted server + web, keys</td><td>2, then every merge</td><td>done (Vercel, Supabase <code>pg_cron</code>)</td></tr>
+<tr><td>11</td><td><b>The agent manages tickets</b></td><td><code>updateJob</code> tool: other team, urgency, due time, cancel (new <code>cancelled</code> status), close, link to a case; timers escalate jobs nobody took or that are overdue</td><td>4, 8</td><td>to do</td></tr>
+<tr><td>12</td><td><b>Workflows</b></td><td>12a engine (<code>src/domain/workflows</code>) and runtime in <code>casework</code>; 12b canvas, builder chat, try it, versions. See <a href="#workflows">Workflows</a></td><td>4, 6, 8, 11</td><td>to do</td></tr>
 </table></div>
 <div class="wrap"><table>
 <tr><th>Phase</th><th>Lane 1</th><th>Lane 2</th><th>Lane 3</th><th>People</th></tr>
 <tr><td><b>A</b> · ~2 h</td><td>1 Sign-in</td><td>3 UI kit</td><td>2 Core data</td><td>Aikido, Gemini key, link online Supabase</td></tr>
 <tr><td><b>B</b> · ~4 h</td><td>4 Casework and agent</td><td>5 Guest app</td><td>6 Admin dashboard</td><td>Review and merge</td></tr>
-<tr><td><b>C</b> · ~3 h</td><td>8 Doors and outside world</td><td>7 Management app</td><td>9 Tavily, ClickHouse, Vonage</td><td>Run S01 and S02 end to end</td></tr>
-<tr><td><b>D</b> · ~2 h</td><td>9 Gradium voice</td><td>10 Deploy</td><td>Fixes</td><td>Rehearse</td></tr>
+<tr><td><b>C</b> · ~3 h</td><td>8 Doors and outside world, then 11 tickets</td><td>7 Management app</td><td>9 Tavily, ClickHouse, Vonage</td><td>Run S01 and S02 end to end</td></tr>
+<tr><td><b>D</b> · ~4 h</td><td>12a Workflow engine and runtime</td><td>12b Builder chat and canvas</td><td>9 Gradium voice, then 10 Deploy</td><td>Write S01 and S02 workflows in the canvas; rehearse</td></tr>
 </table></div>
 <ul>
 <li><b>One branch per agent</b> in its own git worktree; merge into <code>main</code> when a package passes its checks.</li>
 <li><b>Contracts first:</b> package 4 merges <code>src/domain/events</code> early; package 2's tables are the other contract.</li>
 <li><b>Folder ownership:</b> UI kit owns <code>src/web/ui</code>; each app owns <code>src/web/screens/&lt;role&gt;</code>; casework owns <code>src/server</code> modules and <code>src/domain</code>; core data owns its migration.</li>
 <li><b>Done means:</b> <code>db:reset</code>, <code>typecheck</code>, <code>lint</code>, <code>test</code> pass; tests cross the module's interface; it works in <code>npm run dev</code>; the agent reports decisions and open points.</li>
+</ul>
+
+<h3 id="workflows">Workflows</h3>
+<p>What Arbio's team writes so the agent knows what to do: n8n-style, but every step is casework (unlock a door, open a ticket for a team, tell the guest). Modelled on the pandaos automations packages: a pure graph engine, a step catalog, a builder chat that edits only through the same edits a person makes, drafts and versions, and runs. The full design is in <code>implementation-plan.md</code>, section <i>Workflows</i>.</p>
+<ul>
+<li><b>A workflow:</b> when it applies (trigger + condition), steps joined by outcomes (<code>worked</code>, <code>failed</code>, <code>timed out</code>), an <b>agent level</b> (<code>fast</code>, <code>balanced</code>, <code>careful</code>: Gemini model and thinking level), limits code enforces, and versions.</li>
+<li><b>12a engine and runtime:</b> <code>validate</code>, <code>applyEdit</code>, <code>diff</code>, <code>summary</code>, <code>next(step, outcome)</code>; tables <code>workflows</code>, <code>workflow_versions</code>, <code>workflow_runs</code>; casework holds the current step, runs plain steps without the model and gives agent steps only their own tools. When no workflow fits, the agent works freely and drafts one for approval.</li>
+<li><b>12b builder:</b> canvas of steps and outcomes, a chat beside it that turns a description into edits shown as a diff, <i>Try it</i> against S01 and S02 with the simulated world, publish, roll back, approve.</li>
 </ul>
 
 <!-- ============================== GAPS ============================== -->
