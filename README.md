@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/hero.jpg" alt="Erio. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, three screens in glass frames: the guest's chat where the agent books a late check-out, Guest Communication's view of a case that needs a colleague, and the job tracker of an urgent heating repair. Layer 1: solved without a person. Layer 2: help for whoever takes over. Layer 3: jobs that keep themselves current" width="100%">
+<img src="docs/images/hero.jpg" alt="Erio. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, three screens in glass frames: the guest's chat where the agent books a late check-out, Guest Communication's view of a case that needs a colleague, and the job tracker of an urgent heating repair. Layer 1: solved without a person. Layer 2: help for whoever takes over. Layer 3: jobs that keep themselves current. Powered by Google Gemini 4 Neon, Gradium, Tavily, Vonage and ClickHouse, on Supabase, React, Vite, Hono, TypeScript and Vercel, built with Claude Code" width="100%">
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-ddf299)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
