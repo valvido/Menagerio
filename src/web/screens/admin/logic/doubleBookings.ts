@@ -78,3 +78,16 @@ export function upcomingDoubleBookings(
     }
   })
 }
+
+/** "4–6 Dec", or "30 Nov–2 Dec" across a month. */
+export function nightsRange(from: string, to: string): string {
+  const [a, b] = [shortDay(from), shortDay(to)]
+  const [dayA, monthA] = a.split(' ')
+  return monthA === b.split(' ')[1] ? `${dayA}–${b}` : `${a}–${b}`
+}
+
+/** The banner's sentence: who both paid, who moves, and by when Central Ops must hold a replacement. */
+export function doubleBookingLine(a: DoubleBookingAlert): string {
+  const both = a.bookings.map((b) => `${b.guestName} (${b.channelLabel})`).join(' and ')
+  return `${both} both paid. ${a.movesGuestName} moves. The check-in guide goes out ${shortDay(a.guideDay)}, so Central Ops must hold a replacement first.`
+}
