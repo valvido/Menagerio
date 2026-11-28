@@ -1,17 +1,18 @@
 // The scripted agent: keyword rules that play Arbio's demo situations (S01
-// heating, S02 lock battery) sensibly without a model. Used in tests, and
+// heating, S02 lock battery and the door that won't open) sensibly without a model. Used in tests, and
 // whenever no GEMINI_API_KEY is set, so the app works end to end without one.
 import { atBerlin, berlinDate } from '../../../domain/time/index.ts'
-import type { AgentContext, AgentModel, ToolCall } from '../index.ts'
+import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
 
 const call = (name: string, args: Record<string, unknown> = {}): ToolCall => ({ name, args })
 const reply = (text: string) => call('reply', { text })
 
 const WANTS_PERSON = /\b(a person|a human|real person|someone real|talk to (someone|somebody|a)|speak to (someone|somebody|a)|call me|manager|mensch|mitarbeiter)\b/i
-const CONFIRMS = /\b(works again|working again|warm again|is fixed|it works|all good now|problem solved|funktioniert wieder)\b/i
+const CONFIRMS = /\b(works again|working again|warm again|is fixed|it works|all good now|problem solved|funktioniert wieder|i'?m inside|i am inside|i'?m in now|i am in now|got in)\b/i
 const HEATING = /\b(heat|heating|heater|radiator|boiler|hot water|cold shower|freezing|f\.?28|heizung|kalt)\b/i
 const CHILD = /\b(child|son|daughter|baby|kid|toddler|kind|sohn|tochter)\b/i
 const DOOR = /\b(door|lock|keypad|code|locked out|can't get in|cannot get in|key box|tür|schloss)\b/i
+const KEY_BOX = /\b(key ?box|the box|backup key|schlüssel)/i
 const WIFI = /\b(wifi|wi-fi|wlan|internet|router)\b/i
 const NO_RULE = /\b(dog|pet|cat|travel cot|baby cot|crib|high chair|parking|garage|bike)\b/i
 
@@ -107,11 +108,34 @@ function handToPerson(context: AgentContext): ToolCall[] {
   ]
 }
 
-function guestMessage(context: AgentContext, text: string): ToolCall[] {
+const has = (tools: ToolSpec[], name: string) => tools.some((t) => t.name === name)
+
+/**
+ * The guest cannot get in: open the door remotely; if its lock does not
+ * answer, unlockDoor goes on to the backup key or a person (Arbio's process 6).
+ * The door tools tell the guest how it went; their rules decide what is allowed.
+ */
+function door(context: AgentContext, text: string): ToolCall[] {
+  const which = /\b(gate|courtyard|hoftor|tor)\b/i.test(text)
+    ? 'gate'
+    : /\b(house door|building door|front door|front building|haustür|hauseingang)\b/i.test(text)
+      ? 'house_door'
+      : 'apartment_door'
+  // "I found the box in the bike room. Which code?": the key was already offered.
+  if (context.case && KEY_BOX.test(text)) return [call('giveBackupKey')]
+  return [
+    call('openCase', { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' }),
+    ...(ruleId(context, /locked out/i) ? [call('followRule', { ruleId: ruleId(context, /locked out/i) })] : []),
+    call('unlockDoor', { door: which }),
+  ]
+}
+
+function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): ToolCall[] {
   const name = firstName(context)
   if (WANTS_PERSON.test(text)) return handToPerson(context)
   if (CONFIRMS.test(text) && context.case) return [call('guestConfirmed'), reply(`That is good to hear, ${name}. Thank you for letting us know!`)]
   if (HEATING.test(text)) return heating(context, text)
+  if (DOOR.test(text) && has(tools, 'unlockDoor')) return door(context, text)
   if (DOOR.test(text)) {
     return [
       call('openCase', { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' }),
@@ -149,16 +173,17 @@ function guestMessage(context: AgentContext, text: string): ToolCall[] {
 
 export const scriptedModel: AgentModel = {
   name: 'scripted',
-  async decide(context) {
+  async decide(context, tools) {
     const trigger = context.trigger
     switch (trigger.kind) {
       case 'guest_message':
-        return guestMessage(context, trigger.text)
+        return guestMessage(context, trigger.text, tools)
       case 'job_update':
         if (trigger.allJobsDone) return [reply(`${trigger.guestLine ?? 'Everything is done.'} Is everything working again?`)]
         return trigger.guestLine ? [reply(trigger.guestLine)] : []
       case 'device':
         if (trigger.report !== 'battery_critical' || !context.stay) return []
+        if (has(tools, 'changeLockBatteries')) return [call('changeLockBatteries')]
         return [
           call('openJob', {
             kind: 'repair',

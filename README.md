@@ -182,6 +182,7 @@ When you're done, `supabase stop` shuts the database down and keeps your data. `
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD` | ClickHouse Cloud service |
 | `VONAGE_API_KEY`, `VONAGE_API_SECRET` | Vonage dashboard |
 | `CLOCK_FIXED_AT` | Optional. An ISO time that freezes the server's clock, e.g. `2026-11-28T10:00:00+01:00` (the snapshot) for a demo |
+| `WORLD` | Optional. `on` mounts the world player (`POST /api/world/next`, `/play`, `/reset`, admin only), which plays the S01 and S02 events into the database and moves the clock. For a demo with `CLOCK_FIXED_AT`; off otherwise (404) |
 
 Only variables starting with `VITE_` reach the browser. Every other key stays on the server.
 
