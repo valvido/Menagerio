@@ -32,7 +32,11 @@ export type CaseOutcome = {
 /**
  * What the sender of an event may see of its outcome. Drafts and handovers
  * are for colleagues: a guest gets only what was said to them, what changed
- * and whether the event was refused.
+ * and whether the event was refused. A flat's owner gets no guest's words
+ * either: only what changed and whether the event was refused.
  */
-export const outcomeForSender = (outcome: CaseOutcome, sender: Actor): CaseOutcome =>
-  sender.kind === 'guest' ? { ...outcome, drafts: [], handedToPerson: [] } : outcome
+export function outcomeForSender(outcome: CaseOutcome, sender: Actor): CaseOutcome {
+  if (sender.kind === 'guest') return { ...outcome, drafts: [], handedToPerson: [] }
+  if (sender.kind === 'owner') return { ...outcome, replies: [], drafts: [], handedToPerson: [] }
+  return outcome
+}

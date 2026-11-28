@@ -3,7 +3,7 @@
 import type { Tx } from '../../postgres/index.ts'
 import { NOT_CURRENT_STATES } from '../../sessions/index.ts'
 
-export type ActorRow = { kind: 'guest' | 'agent' | 'colleague' | 'partner' | 'system'; personId?: string }
+export type ActorRow = { kind: 'guest' | 'agent' | 'colleague' | 'partner' | 'owner' | 'system'; personId?: string }
 
 export type CaseRow = {
   id: string

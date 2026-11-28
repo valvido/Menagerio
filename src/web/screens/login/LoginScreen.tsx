@@ -48,25 +48,25 @@ export function LoginScreen() {
   const copy = COPY[mode]
   return (
     <div className="login">
-      <main className="login-main">
-        {/* The photo, blurred and tinted behind the form (design: .backdrop + .backdrop-tint). */}
-        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-          <div
-            style={{
-              position: 'absolute',
-              inset: '-10%',
-              backgroundImage: `url(${loginPhoto})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              filter: 'blur(70px) saturate(130%)',
-              opacity: 0.9,
-            }}
-          />
-        </div>
+      {/* The photo, blurred and tinted behind the whole page, so the frame around the photo matches the form side (design: .backdrop + .backdrop-tint). */}
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
         <div
-          aria-hidden="true"
-          style={{ position: 'absolute', inset: 0, background: 'var(--background)', opacity: theme === 'dark' ? 0.72 : 0.9 }}
+          style={{
+            position: 'absolute',
+            inset: '-10%',
+            backgroundImage: `url(${loginPhoto})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            filter: 'blur(70px) saturate(130%)',
+            opacity: 0.9,
+          }}
         />
+      </div>
+      <div
+        aria-hidden="true"
+        style={{ position: 'absolute', inset: 0, background: 'var(--background)', opacity: theme === 'dark' ? 0.72 : 0.9 }}
+      />
+      <main className="login-main">
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span className="disp" style={{ fontSize: 32, letterSpacing: '-0.04em' }}>
             Arbio

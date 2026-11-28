@@ -1,4 +1,4 @@
-import { guestSignInError, sessionFromAccessToken, type GuestSignInError } from '../claims.ts'
+import { guestSignInError, sessionFromAccessToken, signsInWithEmail, type GuestSignInError } from '../claims.ts'
 import { supabase } from './client.ts'
 
 export type GuestSignInResult = { ok: true } | { ok: false; error: GuestSignInError }
@@ -49,16 +49,16 @@ export type StaffSignInError = 'invalid_credentials' | 'no_access' | 'failed'
 export type StaffSignInResult = { ok: true } | { ok: false; error: StaffSignInError }
 
 /**
- * Signs a colleague in with their Arbio email and password. An account the
- * access token hook gives no staff role (not in people, or not in a team that
- * uses Menagerio) is signed out again.
+ * Signs a colleague (or a flat's owner) in with their email and password. An
+ * account the access token hook gives no role (not in people, or not in a team
+ * that uses Menagerio) is signed out again.
  */
 export async function signInStaff(email: string, password: string): Promise<StaffSignInResult> {
   try {
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) return { ok: false, error: error.status === 400 ? 'invalid_credentials' : 'failed' }
     const role = sessionFromAccessToken(data.session.access_token).role
-    if (role !== 'admin' && role !== 'management') {
+    if (!signsInWithEmail(role)) {
       await supabase.auth.signOut({ scope: 'local' })
       return { ok: false, error: 'no_access' }
     }

@@ -35,6 +35,7 @@ export function jobState(row: JobRow): JobState {
     decisionOptions: decisionOptionsOf(row),
     decision: row.decision,
     ownerConsent: row.owner_consent,
+    ownerChoice: row.owner_choice,
     reportedAt: row.reported_at,
     checkedAt: row.checked_at,
   }

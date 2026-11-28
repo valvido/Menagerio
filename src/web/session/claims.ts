@@ -1,16 +1,23 @@
 // Pure decisions about who is signed in and where they belong. No React, no I/O.
 
-export type Role = 'guest' | 'admin' | 'management'
+export type Role = 'guest' | 'admin' | 'management' | 'central_ops' | 'finops' | 'owner'
+
+/** Roles of Arbio colleagues, who sign in with their work email; each comes from their team. */
+export type ColleagueRole = 'admin' | 'management' | 'central_ops' | 'finops'
+const COLLEAGUE_ROLES: readonly unknown[] = ['admin', 'management', 'central_ops', 'finops'] satisfies ColleagueRole[]
 
 /**
  * Who is signed in, read from the access token's claims, which the access
  * token hook fills: staff get role, person_id and team_id from their team in
- * people; guests get role and reservation_id once the server has checked
- * their booking code and last name.
+ * people; an owner gets role and person_id from their Owner record in people;
+ * guests get role and reservation_id once the server has checked their
+ * booking code and last name.
  */
 export type Session =
   | { role: 'guest'; userId: string; reservationId: string }
-  | { role: 'admin' | 'management'; userId: string; personId: string; teamId: string; email: string | null }
+  | { role: ColleagueRole; userId: string; personId: string; teamId: string; email: string | null }
+  /** A flat's owner; personId is their Owner record in people. They have no team. */
+  | { role: 'owner'; userId: string; personId: string; email: string | null }
   /** Signed in without a role: an anonymous session before the guest check, or an account not in people. */
   | { role: null; userId: string }
 
@@ -44,17 +51,38 @@ export function sessionFromAccessToken(accessToken: string): Session {
     const reservationId = text(meta.reservation_id)
     if (reservationId) return { role, userId, reservationId }
   }
-  if (role === 'admin' || role === 'management') {
+  if (isColleagueRole(role)) {
     const personId = text(meta.person_id)
     const teamId = text(meta.team_id)
     if (personId && teamId) return { role, userId, personId, teamId, email: claims.email ?? null }
   }
+  if (role === 'owner') {
+    const personId = text(meta.person_id)
+    if (personId) return { role, userId, personId, email: claims.email ?? null }
+  }
   return { role: null, userId }
 }
 
-const HOMES: Record<Role, string> = { guest: '/stay', admin: '/admin', management: '/management' }
+/** Whether a role is one an Arbio colleague signs in with (not a guest, not an owner). */
+export function isColleagueRole(role: unknown): role is ColleagueRole {
+  return COLLEAGUE_ROLES.includes(role)
+}
 
-/** Each role's home: guest /stay, admin /admin, management /management. */
+/** Who signs in with email and password: colleagues and owners. */
+export function signsInWithEmail(role: Role | null): boolean {
+  return role !== null && role !== 'guest'
+}
+
+const HOMES: Record<Role, string> = {
+  guest: '/stay',
+  admin: '/admin',
+  management: '/management',
+  central_ops: '/central-ops',
+  finops: '/finops',
+  owner: '/owner',
+}
+
+/** Each role's home: guest /stay, admin /admin, management /management, central_ops /central-ops, finops /finops, owner /owner. */
 export function homeFor(role: Role): string {
   return HOMES[role]
 }

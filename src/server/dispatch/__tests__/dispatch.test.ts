@@ -39,7 +39,8 @@ describe('casework queues a text to the colleague on call for an urgent job', ()
   it('a job that is not urgent queues nothing', () =>
     rolledBack(root, async (pg) => {
       // Daniel, not Anna: Anna already wrote on the booking channel that her son is two, which makes her heating urgent.
-      const outcome = await createCasework({ pg, model: scriptedModel }).handle(said(DANIEL, 'The heating is off.', '2026-11-28T10:20:00+01:00'))
+      // Without workflows: the heating workflow would walk Daniel through the reset first, before any job.
+      const outcome = await createCasework({ pg, model: scriptedModel, workflows: 'off' }).handle(said(DANIEL, 'The heating is off.', '2026-11-28T10:20:00+01:00'))
       expect({ jobs: outcome.changed.jobs.length, alerts: await alertsFor(pg, outcome.changed.jobs) }).toEqual({ jobs: 1, alerts: [] })
     }))
 

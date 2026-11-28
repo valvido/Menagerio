@@ -169,4 +169,11 @@ export function toVersionColumns(workflow: Workflow): VersionColumns {
 }
 
 /** One finished step of a run, as workflow_runs.steps stores it. */
-export type RunStep = { stepId: string; outcome: Outcome; at: string; summary?: string }
+export type RunStep = {
+  stepId: string
+  outcome: Outcome
+  at: string
+  summary?: string
+  /** The job an open_job step opened, for a later update_job step. */
+  jobId?: string
+}

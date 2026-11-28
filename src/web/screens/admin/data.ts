@@ -3,8 +3,10 @@
 // useAdmin(); the case screen adds its own conversation (useCaseThread).
 // AdminDataProvider.tsx loads it.
 import { createContext, useContext } from 'react'
+import type { PlaceBook } from '../../../domain/places'
 import type { AdminDesk } from '../../../domain/teams'
 import { useLive, type Connection } from '../../live'
+import type { CallRow } from './logic/calls'
 import type { CaseJobRow, CaseRow, JobRow } from './logic/cases'
 import type { Building } from './logic/tracker'
 import type { EventRow, MessageRow } from './logic/timeline'
@@ -36,6 +38,10 @@ export type AdminData = {
   stays: Map<string, Stay>
   /** Every building, named after its property (Lindenhof), for the Cases tracker. */
   buildings: Building[]
+  /** Every property, building and unit, and the unit of each stay: to say where a job is. */
+  places: PlaceBook
+  /** Calls not over yet, and the ones that ended (Live assist). */
+  calls: CallRow[]
   now: Date
   connection: Connection
   loading: boolean

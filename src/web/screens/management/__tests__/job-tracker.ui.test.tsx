@@ -14,7 +14,7 @@ import { JobReportView } from '../JobReportView'
 import { JobTrackerView } from '../JobTrackerView'
 import { actorOf, allowedFor, jobState, type JobRow, type Me } from '../logic/jobs'
 import { failureOf } from '../logic/labels'
-import { aJob, JONAS, SOPHIE, TEAM } from '../logic/__tests__/rows'
+import { aJob, at, JONAS, KOWALCZYK, SOPHIE, TEAM } from '../logic/__tests__/rows'
 
 const ME: Me = { personId: SOPHIE, teamId: TEAM }
 const NOW = '2026-11-28T19:00:00+01:00'
@@ -147,6 +147,30 @@ describe('the job tracker', () => {
     await user.click(screen.getByRole('button', { name: 'I’m on the way' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('Only the colleague who holds the job can do this.')
+  })
+})
+
+describe('the job tracker of a teammate’s job', () => {
+  it('lets Sophie check a repair Jonas holds once the technician reported, and nothing else', async () => {
+    const user = userEvent.setup()
+    const sent: JobChange[] = []
+    const repair = aJob({ kind: 'repair', held_by_id: JONAS, stage: 'accepted', status: 'in_progress', dispatched_to_id: KOWALCZYK, reported_at: at('18:00') })
+    renderJob(repair, 'tracker', sent)
+
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Checked: the work is done'])
+    expect(screen.queryByRole('link', { name: 'Write job report' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Progress' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Checked: the work is done' }))
+    expect(sent).toEqual([{ kind: 'check' }])
+  })
+
+  it('shows Sophie a visit Jonas holds without a button to change it', () => {
+    renderJob(aJob({ held_by_id: JONAS, stage: 'en_route', status: 'in_progress' }))
+
+    expect(screen.getByText('Jonas Albrecht')).toBeVisible()
+    expect(screen.queryAllByRole('button')).toEqual([])
+    expect(screen.queryByRole('link', { name: 'Write job report' })).toBeNull()
   })
 })
 

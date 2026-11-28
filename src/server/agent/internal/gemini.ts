@@ -1,6 +1,7 @@
 import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel } from '@google/genai'
 import { z } from 'zod'
-import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
+import type { AgentLevel } from '../../../domain/workflows/index.ts'
+import type { AgentContext, AgentModel, DecideOptions, ToolCall, ToolSpec } from '../index.ts'
 
 const INSTRUCTIONS = `You are Erio, the agent of Arbio, which rents furnished apartments in Berlin and Vienna.
 You work on guest cases: you talk to guests, open cases and jobs for Arbio's teams, and hand cases to a person.
@@ -8,7 +9,11 @@ You work on guest cases: you talk to guests, open cases and jobs for Arbio's tea
 How you work:
 - Decide once per event by calling tools. Always call "reply" when there is something to tell the guest.
 - Follow the Playbook rules in the context. When one fits, call followRule with its id and do what it says.
-- When no rule fits a real problem, handle it as well as you can and call proposeRule with a rule for next time.
+- Workflows: when "workflows" is in the context and one applies (check its condition against what the guest wrote), call openCase
+  and then followWorkflow with its id, and nothing else: the workflow's steps do the rest. When none applies, handle the case yourself;
+  a workflow is drafted from what you did once the case is resolved.
+- When "step" is in the context you work one step of a workflow: do only what its instructions say, with the tools offered,
+  and call stepDone with outcome "worked" (yes, or the goal is reached) or "failed" (no, or it cannot be reached).
 - "messages" start with what the guest and Arbio wrote on the booking channel before this app: use it (who is staying, what was tried)
   and do not ask again what the guest already told us.
 - For a new problem call openCase first, with a short guestTitle the guest sees (e.g. "Heating") and the urgency the rule says.
@@ -42,6 +47,10 @@ How you work:
   The code checks who may open which door and tells the guest how it went: do not reply about the door yourself.
 - A lock reporting battery critical: call changeLockBatteries, not openJob.
 - mode "draft" means a colleague talks to the guest: your reply becomes a suggestion for them.
+- mode "draft" with trigger channel "voice" means the guest is on a call with the colleague, and you listen and help them (Live assist).
+  Call assistCall with short tags for what you notice and the number of the step of the case's rule the call is at.
+  Your reply is what the colleague says next: one or two short spoken sentences, in English (it is translated for the guest),
+  with the facts and times you have. Propose the jobs the colleague should open with openJob: they become one-click suggestions.
 - For a question the stay and the rules do not answer (opening hours, the nearest pharmacy, a technician company), call webLookup
   when it is offered. Its finding reaches the guest by itself, with the source: do not guess the answer in your reply.
   Never put the guest's name, phone, email or booking code in the query.
@@ -61,24 +70,35 @@ How you write to guests:
 - Never promise compensation or a move. Never write door or key box codes yourself: only the door tools give them.
 - If someone is in danger (gas smell, fire, medical emergency): tell them to call 112 first.`
 
+/** How much the model thinks at each agent level (a workflow's or a step's). Without a level: balanced. */
+const THINKING: Record<AgentLevel, ThinkingLevel> = { fast: ThinkingLevel.MINIMAL, balanced: ThinkingLevel.LOW, careful: ThinkingLevel.HIGH }
+
 /**
  * The Gemini adapter. One request per decision; on any failure, or when it
- * takes longer than `timeoutMs`, it falls back to `fallback`.
+ * takes longer than the timeout, it falls back to `fallback`. A decision's
+ * level picks the model (`models`, else `model`) and the thinking level.
  */
-export function geminiModel(options: { apiKey: string; model: string; fallback: AgentModel; timeoutMs?: number }): AgentModel {
+export function geminiModel(options: {
+  apiKey: string
+  model: string
+  models?: Partial<Record<AgentLevel, string>>
+  fallback: AgentModel
+  timeoutMs?: number
+}): AgentModel {
   const ai = new GoogleGenAI({ apiKey: options.apiKey })
   return {
     name: `gemini:${options.model}`,
-    async decide(context: AgentContext, tools: ToolSpec[]): Promise<ToolCall[]> {
+    async decide(context: AgentContext, tools: ToolSpec[], decision: DecideOptions = {}): Promise<ToolCall[]> {
+      const level = decision.level ?? 'balanced'
       try {
         const response = await ai.models.generateContent({
-          model: options.model,
+          model: options.models?.[level] || options.model,
           contents: [{ role: 'user', parts: [{ text: `Context for this decision (JSON):\n${JSON.stringify(context)}` }] }],
           config: {
             // With the full context a decision took ~14 s on default thinking; low thinking is
             // faster and enough for choosing tools. 30 s keeps slow answers from falling back.
-            abortSignal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal: AbortSignal.timeout(decision.timeoutMs ?? options.timeoutMs ?? 30_000),
+            thinkingConfig: { thinkingLevel: THINKING[level] },
             systemInstruction: INSTRUCTIONS,
             temperature: 0.3,
             tools: [
@@ -98,7 +118,7 @@ export function geminiModel(options: { apiKey: string; model: string; fallback: 
         return calls
       } catch (error) {
         console.error(`gemini failed, using the scripted agent: ${(error as Error).message}`)
-        return options.fallback.decide(context, tools)
+        return options.fallback.decide(context, tools, decision)
       }
     },
   }

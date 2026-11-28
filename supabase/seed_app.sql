@@ -4,10 +4,12 @@
 -- Rows that point at Arbio's data are guarded, so this file also runs when
 -- data/ is missing and the Arbio tables are empty.
 
--- Staff demo accounts ------------------------------------------------------------
+-- Demo accounts: staff and one owner --------------------------------------------
 --
 -- Local development only. Shared password: menagerio-demo
 -- Never seed these into an online project: anyone could sign in as staff.
+-- The owner, Frau Weiß, signs in with her company's email, as the hook finds
+-- owners by the email on their record in people.
 -- No role here: the access token hook (app_foundation migration) finds each
 -- email in people at sign-in and sets role, person_id and team_id. Without
 -- data/ loaded, these accounts sign in with no role.
@@ -32,7 +34,11 @@ from (values
   ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a04'::uuid, 'marek.nowak@arbio.example',      'Marek Nowak'),      -- Guest Communication, night phone → admin
   ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a05'::uuid, 'jonas.albrecht@arbio.example',   'Jonas Albrecht'),   -- Property Management Berlin → management
   ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a06'::uuid, 'sophie.wendt@arbio.example',     'Sophie Wendt'),     -- Property Management Berlin, on call → management
-  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a07'::uuid, 'katharina.gruber@arbio.example', 'Katharina Gruber')  -- Property Management Vienna → management
+  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a07'::uuid, 'katharina.gruber@arbio.example', 'Katharina Gruber'), -- Property Management Vienna → management
+  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a08'::uuid, 'felix.brandt@arbio.example',     'Felix Brandt'),     -- Central Ops → central_ops
+  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a09'::uuid, 'nadia.rossi@arbio.example',      'Nadia Rossi'),      -- FinOps → finops
+  -- Owner of the four Lindenhof flats; the email is on Lindenhof Grundbesitz GmbH in people → owner
+  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a0a'::uuid, 'kontakt@lindenhof-grundbesitz.example', 'Frau Weiß')
 ) as s (id, email, name);
 
 insert into auth.identities (user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
@@ -40,7 +46,7 @@ select u.id, u.id::text, 'email',
   jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false),
   now(), now(), now()
 from auth.users u
-where u.email like '%@arbio.example';
+where u.id::text like '5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a%';
 
 -- The playbook ------------------------------------------------------------------
 --
@@ -192,7 +198,8 @@ from (values
   }
 }
 $workflow$),
-  -- S01, heating: the reset first, then a repair job Property Management decides on, until it is checked.
+  -- S01, heating: the reset unless the guest tried it already, then a repair job Property Management decides on,
+  -- until every job is done and the guest says it works again.
   ('8a0c1f3e-5b1d-4c2a-9f00-000000000102', '8a0c1f3e-5b1d-4c2a-9f00-000000000002', 'From the rule "No heating or hot water in the unit"', $workflow$
 {
   "trigger": { "event": "guest.said", "topic": "heating, hot water", "condition": "The heating or the hot water is off in the guest's unit, or the boiler shows an error code." },
@@ -200,8 +207,11 @@ $workflow$),
   "time_budget_seconds": 30,
   "limits": { "unlocksPerStay": 0, "maxCompensationEur": 0, "handToPersonAfterMinutes": 1440 },
   "graph": {
-    "start": "reset",
+    "start": "tried_reset",
     "steps": [
+      { "id": "tried_reset", "type": "branch", "title": "Reset tried already?",
+        "fields": { "condition": "The guest already tried the boiler reset, or the heating failed again after a reset." },
+        "next": { "worked": "repair_job", "failed": "reset" } },
       { "id": "reset", "type": "tell_guest", "title": "Walk through the reset",
         "fields": { "message": "Please hold the boiler's reset button for 5 seconds, wait two minutes, then feel the radiators. Does the heating come back?" },
         "next": { "worked": "reset_answer" } },
@@ -216,8 +226,14 @@ $workflow$),
                     "tools": ["openJob", "offerDecision", "reply"] },
         "next": { "worked": "repair_checked", "failed": "hand_over" } },
       { "id": "repair_checked", "type": "wait", "title": "Repair checked",
-        "fields": { "for": "job.changed", "what": "Property Management checked the technician's repair", "minutes": 1440 },
-        "next": { "worked": "resolve", "timed_out": "hand_over" } },
+        "fields": { "for": "job.changed", "what": "every job for this case is done, the repair checked by Property Management", "minutes": 1440 },
+        "next": { "worked": "ask_warm", "timed_out": "hand_over" } },
+      { "id": "ask_warm", "type": "ask_guest", "title": "Ask if it is warm",
+        "fields": { "question": "The repair is done. Is everything working again?", "waitMinutes": 720 },
+        "next": { "worked": "fixed", "timed_out": "hand_over" } },
+      { "id": "fixed", "type": "branch", "title": "Fixed?",
+        "fields": { "condition": "The guest says the heating and hot water work again." },
+        "next": { "worked": "resolve", "failed": "hand_over" } },
       { "id": "hand_over", "type": "hand_to_person", "title": "Hand to a person",
         "fields": { "reason": "rule", "note": "what was tried, which jobs are open, who is staying" }, "next": {} },
       { "id": "resolve", "type": "resolve_case", "title": "Resolve the case",

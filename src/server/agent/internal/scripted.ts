@@ -7,10 +7,15 @@ import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
 const call = (name: string, args: Record<string, unknown> = {}): ToolCall => ({ name, args })
 const reply = (text: string) => call('reply', { text })
 
-const WANTS_PERSON = /\b(a person|a human|real person|someone real|talk to (someone|somebody|a)|speak to (someone|somebody|a)|call me|manager|mensch|mitarbeiter)\b/i
+const WANTS_PERSON = /\b(a person|a human|real person|someone real|talk to (someone|somebody|a)|speak to (someone|somebody|a)|call me|manager|mensch|mitarbeiter)\b|porozmawiać z|prawdziw\p{L}* osob/iu
 const CONFIRMS = /\b(works again|working again|warm again|is fixed|it works|all good now|problem solved|funktioniert wieder|i'?m inside|i am inside|i'?m in now|i am in now|got in)\b/i
-const HEATING = /\b(heat|heating|heater|radiator|boiler|hot water|cold shower|freezing|f\.?28|heizung|kalt)\b/i
-const CHILD = /\b(child|son|daughter|baby|kid|toddler|kind|sohn|tochter)\b/i
+const HEATING = /\b(heat|heating|heater|radiator|boiler|hot water|cold shower|freezing|f\.?28|heizung|kalt)\b|ogrzewani|zimno|kaloryfer/iu
+const CHILD = /\b(child|son|daughter|baby|kid|toddler|kind|sohn|tochter|syn|dziecko|córka)\b/iu
+/** Live assist: on a call the guest says one room stays cold, or the heater is not enough. */
+const COLD_ROOM = /\b(bedroom|heater only|one heater|second heater|schlafzimmer)\b|sypialni|grzejnik/iu
+const AGAIN = /\b(again|came back|wieder|znowu|ponownie)\b/iu
+const FRUSTRATED = /\b(honestly|just want|still|really|ehrlich|immer noch)\b|szczerze|nadal|naprawdę|\?\?|!!/iu
+const GOODBYE = /\b(thank you|thanks|goodbye|bye|danke|tschüss)\b|dziękuję|do widzenia/iu
 const DOOR = /\b(door|lock|keypad|code|locked out|can't get in|cannot get in|key box|tür|schloss)\b/i
 const KEY_BOX = /\b(key ?box|the box|backup key|schlüssel)/i
 const WIFI = /\b(wifi|wi-fi|wlan|internet|router)\b/i
@@ -67,13 +72,27 @@ function heating(context: AgentContext, text: string): ToolCall[] {
       ),
     ]
   }
-  const urgent = CHILD.test(text) || context.messages.some((m) => m.from === 'guest' && CHILD.test(m.text))
+  const urgent = isUrgent(context, text)
+  const opened = call('openCase', { title: `No heating in ${stay.unitName}`, guestTitle: 'Heating', urgency: urgent ? 'urgent' : 'high' })
+  const workflow = workflowFor(context, /heating|hot water/i)
+  if (workflow) return [opened, call('followWorkflow', { workflowId: workflow })]
+  return [opened, ...(ruleId(context, /heating/i) ? [call('followRule', { ruleId: ruleId(context, /heating/i) })] : []), ...heatingRepair(context, text)]
+}
+
+const isUrgent = (context: AgentContext, text: string) => CHILD.test(text) || context.messages.some((m) => m.from === 'guest' && CHILD.test(m.text))
+
+/** The live workflow whose topic or condition is about this, if the context offers one. */
+const workflowFor = (context: AgentContext, about: RegExp) => context.workflows?.find((w) => about.test(`${w.topic} ${w.condition}`))?.id
+
+/** A repair job for a heating technician, with today's and Monday's offers for Property Management, and the guest told. */
+function heatingRepair(context: AgentContext, text: string): ToolCall[] {
+  const stay = context.stay!
+  const name = firstName(context)
+  const urgent = isUrgent(context, text)
   const heatingTechnician = context.partners.find((p) => /heating/i.test(p.description))
   const now = new Date(context.now)
   const today = berlinDate(now)
   return [
-    call('openCase', { title: `No heating in ${stay.unitName}`, guestTitle: 'Heating', urgency: urgent ? 'urgent' : 'high' }),
-    ...(ruleId(context, /heating/i) ? [call('followRule', { ruleId: ruleId(context, /heating/i) })] : []),
     call('openJob', {
       kind: 'repair',
       title: `Heating technician for ${stay.unitName}`,
@@ -179,6 +198,8 @@ function door(context: AgentContext, text: string): ToolCall[] {
       : 'apartment_door'
   // "I found the box in the bike room. Which code?": the key was already offered.
   if (context.case && KEY_BOX.test(text)) return [call('giveBackupKey')]
+  const workflow = workflowFor(context, /access|locked out|get in|door|lock/i)
+  if (workflow) return [call('openCase', { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' }), call('followWorkflow', { workflowId: workflow })]
   return [
     call('openCase', { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' }),
     ...(ruleId(context, /locked out/i) ? [call('followRule', { ruleId: ruleId(context, /locked out/i) })] : []),
@@ -186,8 +207,60 @@ function door(context: AgentContext, text: string): ToolCall[] {
   ]
 }
 
+const berlinTime = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+
+/**
+ * Live assist: the guest is on a call with a colleague. The agent does not
+ * talk to the guest; it notes what it noticed and which step of the rule the
+ * case is on, proposes jobs for the colleague to open, and drafts one or two
+ * sentences in English for the colleague to say.
+ */
+function callAssist(context: AgentContext, text: string): ToolCall[] {
+  const name = firstName(context)
+  const said = context.messages.filter((m) => m.from === 'guest').map((m) => m.text)
+  const heatingCase = HEATING.test(text) || HEATING.test(context.case?.title ?? '')
+  const tags = [
+    ...(heatingCase ? ['Heating failure'] : []),
+    ...(said.some((m) => CHILD.test(m)) || CHILD.test(text) ? ['Small child on site'] : []),
+    ...(said.some((m) => HEATING.test(m) && AGAIN.test(m)) ? ['Repeat issue'] : []),
+    ...(FRUSTRATED.test(text) ? ['Frustrated'] : []),
+  ]
+  const rule = context.rules.find((r) => r.id === context.case?.ruleId)
+  const step = !rule ? undefined : COLD_ROOM.test(text) ? 6 : CHILD.test(text) ? 1 : context.jobs.length ? 5 : 2
+  const booked = context.jobs.find((j) => j.bookedFor && j.status !== 'done')
+  const heaterOpen = context.jobs.some((j) => j.kind === 'bring_item' && j.status !== 'done')
+  const proposeHeater = heatingCase && COLD_ROOM.test(text) && !heaterOpen && context.stay
+  const news = GOODBYE.test(text) && !FRUSTRATED.test(text)
+    ? `Thank you, ${name}. I will write the technician's time in the app as soon as I have it, and you can always call us again.`
+    : booked
+      ? `Yes, ${name}: the technician is booked for ${berlinTime(booked.bookedFor!)} today, and we keep you posted until it is warm again.`
+      : context.jobs.length
+        ? `Yes, ${name}: a heating technician is being booked right now, and I will tell you the time within 30 minutes.`
+        : `I am sorry, ${name}. Let me check what we can do right now.`
+  return [
+    call('assistCall', { tags, ...(step ? { step } : {}) }),
+    ...(proposeHeater
+      ? [
+          call('openJob', {
+            kind: 'bring_item',
+            title: `Bring a second electric heater to ${context.stay!.unitName}`,
+            details: 'The guest says one room stays cold with the spare heater. A small child is staying.',
+            scope: 'reservation',
+            team: 'property_management',
+            urgency: 'high',
+            guestLine: 'A colleague brings a second heater.',
+          }),
+        ]
+      : []),
+    reply(proposeHeater ? `${news} I am also sending a colleague with a second heater for the bedroom.` : news),
+  ]
+}
+
 function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): ToolCall[] {
   const name = firstName(context)
+  if (context.mode === 'draft' && context.trigger.kind === 'guest_message' && context.trigger.channel === 'voice' && has(tools, 'assistCall')) {
+    return callAssist(context, text)
+  }
   if (WANTS_PERSON.test(text)) return handToPerson(context)
   const change = stayChange(context, text, tools)
   if (change) return change
@@ -232,15 +305,7 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
     return [
       ...(context.case ? [] : [call('openCase', { title: `Guest asks about a ${topic}`, guestTitle: 'Your question', urgency: 'low' })]),
       reply('Good question. I am checking this with a colleague and will get back to you here.'),
-      call('proposeRule', {
-        category: 'stay',
-        title: `Guest asks about a ${topic}`,
-        appliesWhen: `The guest asks whether a ${topic} is possible or available.`,
-        agentDoes: `1. Check the unit's and the building's rules for a ${topic}.\n2. If allowed, say so and how; if it costs extra, send a payment link.\n3. If the sources disagree, hand to a person.`,
-        tellGuest: 'Say clearly what is possible and what it costs, before the guest relies on it.',
-        handToPerson: 'The sources disagree, or the guest asks for an exception.',
-      }),
-      call('handToPerson', { reason: 'agent_unsure', note: `The guest asks about a ${topic}. No rule covers it; a learned rule is proposed.` }),
+      call('handToPerson', { reason: 'agent_unsure', note: `The guest asks about a ${topic}. No rule or workflow covers it.` }),
     ]
   }
   return [reply(context.case ? `Thank you, ${name}. I added this to your request.` : `Hello ${name}! How can I help with your stay?`)]
@@ -295,11 +360,51 @@ function jobTimer(context: AgentContext, trigger: Extract<AgentContext['trigger'
   return [call('updateJob', { jobId: job.id, change: 'urgency', urgency: 'urgent', reason })]
 }
 
+/** The guest's latest message, or what they wrote before on the booking channel. */
+const lastGuestText = (context: AgentContext) => [...context.messages].reverse().find((m) => m.from === 'guest')?.text ?? ''
+
+const RESET_TRIED = /\b(reset|again|f\.?\d{2}|error)\b/i
+
+/**
+ * Whether a plain-language condition holds, as far as keywords can tell: the
+ * scripted agent's stand-in for the model's judgement on a branch or a wait.
+ * Deterministic, for the conditions of the seeded workflows and ones like them.
+ */
+function holds(condition: string, context: AgentContext): boolean {
+  const last = lastGuestText(context)
+  if (/\b(whether|answers?|replies|writes back)\b/i.test(condition)) return true
+  if (/\b(inside|got in|gets in)\b/i.test(condition)) return CONFIRMS.test(last)
+  if (/\b(works? again|warm again|fixed|working)\b/i.test(condition)) return CONFIRMS.test(last)
+  if (/\breset\b/i.test(condition)) return context.messages.some((m) => m.from === 'guest' && RESET_TRIED.test(m.text))
+  return false
+}
+
+/** One workflow step: only that step's tools, and stepDone to say how it went. */
+function workflowStep(context: AgentContext, step: NonNullable<AgentContext['step']>, tools: ToolSpec[]): ToolCall[] {
+  const done = (worked: boolean) => call('stepDone', { outcome: worked ? 'worked' : 'failed' })
+  switch (step.kind) {
+    case 'ask_guest':
+      return [reply(step.instructions)]
+    case 'branch':
+    case 'check_wait':
+      return [done(holds(step.instructions, context))]
+    case 'agent_decides': {
+      const goal = step.instructions
+      const calls = HEATING.test(goal) && context.stay ? heatingRepair(context, lastGuestText(context)) : []
+      const allowed = calls.filter((c) => has(tools, c.name))
+      return [...allowed, done(allowed.length > 0)]
+    }
+  }
+}
+
 export const scriptedModel: AgentModel = {
   name: 'scripted',
   async decide(context, tools) {
     const trigger = context.trigger
+    if (context.step) return workflowStep(context, context.step, tools)
     switch (trigger.kind) {
+      case 'workflow_timer':
+        return []
       case 'guest_message':
         return guestMessage(context, trigger.text, tools)
       case 'job_update':

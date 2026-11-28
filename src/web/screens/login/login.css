@@ -5,6 +5,7 @@
   height: 100dvh;
   display: flex;
   overflow: hidden;
+  position: relative;
 }
 
 .login-main {

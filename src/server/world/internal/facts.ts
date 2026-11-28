@@ -43,6 +43,10 @@ export function databaseFacts(pg: Pg): WorldFacts {
           )
           return condition === 'owner_asked' ? job.owner_consent !== null : job.booked_for !== null && berlinDate(job.booked_for) === berlinDate(at)
         }
+        case 'call_live': {
+          const rows = await read<unknown[]>((tx) => tx`select 1 from calls where reservation_resource_id = ${about.reservationId} and status = 'live'`)
+          return rows.length > 0
+        }
         case 'backup_key_given':
         case 'guest_got_in':
         case 'guest_still_stuck': {
