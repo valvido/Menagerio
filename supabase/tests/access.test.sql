@@ -220,12 +220,13 @@ select results_eq($$
   select u.email::text,
          private.custom_access_token_hook(jsonb_build_object('user_id', u.id,
            'claims', jsonb_build_object('app_metadata', '{}'::jsonb))) -> 'claims' -> 'app_metadata' ->> 'role'
-  from auth.users u where u.email like '%@arbio.example' order by u.email$$,
-  $$values ('aylin.demir@arbio.example'::text, 'admin'::text), ('jonas.albrecht@arbio.example', 'management'),
-           ('katharina.gruber@arbio.example', 'management'), ('lena.hartmann@arbio.example', 'admin'),
-           ('marek.nowak@arbio.example', 'admin'), ('priya.menon@arbio.example', 'admin'),
-           ('sophie.wendt@arbio.example', 'management')$$,
-  'hook: each of the 7 staff accounts gets admin or management from its team');
+  from auth.users u where u.id::text like '5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a%' order by u.email$$,
+  $$values ('aylin.demir@arbio.example'::text, 'admin'::text), ('felix.brandt@arbio.example', 'central_ops'),
+           ('jonas.albrecht@arbio.example', 'management'), ('katharina.gruber@arbio.example', 'management'),
+           ('kontakt@lindenhof-grundbesitz.example', 'owner'), ('lena.hartmann@arbio.example', 'admin'),
+           ('marek.nowak@arbio.example', 'admin'), ('nadia.rossi@arbio.example', 'finops'),
+           ('priya.menon@arbio.example', 'admin'), ('sophie.wendt@arbio.example', 'management')$$,
+  'hook: each of the 10 demo accounts gets its role from its team, or as an owner');
 select is(
   private.custom_access_token_hook(jsonb_build_object('user_id', '5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a06',
     'claims', jsonb_build_object('app_metadata', '{"role": "admin", "reservation_id": "rsv-198d6c3f0eda"}'::jsonb)))

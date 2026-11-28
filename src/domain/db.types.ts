@@ -1324,6 +1324,16 @@ export type Database = {
           status: Database["public"]["Enums"]["case_status"]
         }[]
       }
+      owner_flats: {
+        Args: never
+        Returns: {
+          bedrooms: number
+          listing_id: string
+          max_guests: number
+          name: string
+          unit_id: string
+        }[]
+      }
     }
     Enums: {
       actor_kind: "guest" | "agent" | "colleague" | "partner" | "system"

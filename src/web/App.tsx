@@ -1,12 +1,16 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AdminScreen } from './screens/admin/AdminScreen'
+import { CentralOpsScreen } from './screens/central-ops/CentralOpsScreen'
+import { FinOpsScreen } from './screens/finops/FinOpsScreen'
 import { StayScreen } from './screens/guest/StayScreen'
 import { LoginScreen } from './screens/login/LoginScreen'
 import { ManagementScreen } from './screens/management/ManagementScreen'
+import { OwnerScreen } from './screens/owner/OwnerScreen'
 import { homeFor, RequireRole, SessionProvider, useSession } from './session'
 
 // Routes: /login for everyone; each role's app under its home. The role
-// packages fill their app under /stay/*, /admin/* and /management/*.
+// packages fill their app under /stay/*, /admin/*, /management/*,
+// /central-ops/*, /finops/* and /owner/*.
 export default function App() {
   return (
     <SessionProvider>
@@ -16,6 +20,9 @@ export default function App() {
           <Route path="/stay/*" element={<RequireRole role="guest"><StayScreen /></RequireRole>} />
           <Route path="/admin/*" element={<RequireRole role="admin"><AdminScreen /></RequireRole>} />
           <Route path="/management/*" element={<RequireRole role="management"><ManagementScreen /></RequireRole>} />
+          <Route path="/central-ops/*" element={<RequireRole role="central_ops"><CentralOpsScreen /></RequireRole>} />
+          <Route path="/finops/*" element={<RequireRole role="finops"><FinOpsScreen /></RequireRole>} />
+          <Route path="/owner/*" element={<RequireRole role="owner"><OwnerScreen /></RequireRole>} />
           <Route path="*" element={<ToHome />} />
         </Routes>
       </BrowserRouter>
