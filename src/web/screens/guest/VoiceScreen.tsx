@@ -4,7 +4,7 @@ import { Bubble, Button, ButtonLink, Display, Icon, Input, Orb, PhoneLayout, Sys
 import type { Voice } from '../../voice'
 import { agentThinking, AGENT_NAME, chatItems, newPending, type EventRow, type Pending } from './chat'
 import type { Outbox } from './outbox'
-import { callReducer, initialCall, orbFor, wantsMic, type CallState, type FallbackReason, type OrbLook } from './voice-call'
+import { callReducer, canTalkAgain, initialCall, orbFor, wantsMic, type CallState, type FallbackReason, type OrbLook } from './voice-call'
 
 type Props = {
   messages: LiveRows<Row<'messages'>>
@@ -166,7 +166,7 @@ export function VoiceScreen({ messages, events, outbox, pending, voice }: Props)
                 />
                 <Button type="submit" variant="primary" icon={<Icon name="forward" />} label="Send" disabled={!draft.trim()} style={{ borderRadius: '50%', width: 44, height: 44 }} />
               </form>
-              {call.fallback === 'chosen' && (
+              {canTalkAgain(call) && (
                 <Button variant="ghost" size="sm" icon={<Icon name="mic" />} onClick={() => dispatch({ type: 'talkInstead' })}>
                   Talk instead
                 </Button>

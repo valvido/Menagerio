@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import type { LiveRows, Row } from '../../live'
 import { Bubble, Button, ButtonLink, Icon, Input, Orb, PhoneLayout, SysLine, Text, type NavEntry } from '../../ui'
+import { voice } from '../../voice'
 import { agentThinking, AGENT_NAME, chatItems, newPending, type EventRow, type Pending } from './chat'
 import type { Outbox } from './outbox'
 import { timeLabel } from './stay'
@@ -77,7 +78,7 @@ export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
           {draft.trim() ? (
             <Button type="submit" variant="primary" icon={<Icon name="forward" />} label="Send" style={{ borderRadius: '50%', width: 44, height: 44 }} />
           ) : (
-            <ButtonLink to="/stay/voice" variant="primary" icon={<Icon name="mic" />} label="Talk instead" style={{ borderRadius: '50%', width: 44, height: 44 }} />
+            <ButtonLink to="/stay/voice" variant="primary" icon={<Icon name="mic" />} label="Talk instead" onClick={() => voice.prepare()} style={{ borderRadius: '50%', width: 44, height: 44 }} />
           )}
         </form>
       }

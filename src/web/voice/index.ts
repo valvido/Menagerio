@@ -26,6 +26,7 @@ async function getPass(): Promise<VoicePass> {
   }
   if (res.ok) return (await res.json()) as VoicePass
   if (res.status === 401 || res.status === 403) throw new VoiceError('signed_out')
+  // 429 (too many passes lately) and 503 voice_unavailable: unavailable for now, the guest may try again.
   const body = (await res.json().catch(() => ({}))) as { error?: string }
   throw new VoiceError(body.error === 'voice_off' ? 'off' : 'unavailable')
 }

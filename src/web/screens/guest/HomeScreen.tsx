@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { signOut } from '../../session'
+import { voice } from '../../voice'
 import { Attn, Button, Card, Display, Icon, Inverse, Mono, Orb, PhoneLayout, TagBrand, Text, type NavEntry } from '../../ui'
 import type { EventRow } from './chat'
 import type { StayState } from './data'
@@ -233,6 +234,8 @@ function TalkToArbio() {
       <Link
         to="/stay/voice"
         aria-label="Talk to Arbio"
+        // Wakes the speaker on this tap, so the browser lets the first reply play.
+        onClick={() => voice.prepare()}
         style={{ width: 48, height: 48, borderRadius: 16, background: '#2F2F2F', color: 'inherit', display: 'grid', placeItems: 'center', flex: 'none' }}
       >
         <Icon name="mic" />

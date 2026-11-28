@@ -99,10 +99,12 @@ describe('falling back to typing', () => {
     expect({ mode: s.mode, mic: wantsMic(s) }).toEqual({ mode: 'typed', mic: false })
   })
 
-  it('a guest who chose to type can talk again; one without a mic cannot', () => {
+  it('a guest who chose to type, or whose connection dropped, can talk again; without a mic or a key, not', () => {
     const chose = play([{ type: 'typeInstead' }, { type: 'talkInstead' }], listening)
+    const dropped = play([{ type: 'fellBack', reason: 'unavailable' }, { type: 'talkInstead' }], listening)
     const noMic = play([{ type: 'fellBack', reason: 'no_mic' }, { type: 'talkInstead' }], listening)
-    expect([wantsMic(chose), wantsMic(noMic)]).toEqual([true, false])
+    const off = play([{ type: 'fellBack', reason: 'off' }, { type: 'talkInstead' }], listening)
+    expect([wantsMic(chose), [wantsMic(dropped), dropped.canSpeak], wantsMic(noMic), wantsMic(off)]).toEqual([true, [true, true], false, false])
   })
 
   it('when speaking fails the conversation goes on in silence', () => {
