@@ -59,8 +59,15 @@ export async function ensureCase(
     ctx.stamp(),
   )
   if (session.guestMessageId) await ctx.tx`update messages set case_id = ${id} where id = ${session.guestMessageId}`
+  // Work the agent opened for this stay before the guest had a case (S02: the lock batteries, 18:30) joins it.
+  const forThisStay = await ctx.tx<{ id: string }[]>`
+    select j.id from jobs j
+    where j.status <> 'done' and not exists (select 1 from case_jobs cj where cj.job_id = j.id)
+      and exists (select 1 from events e where e.job_id = j.id and e.kind = 'job_opened' and e.data ->> 'reservationId' = ${session.stay.reservationId})
+    order by j.created_at`
   await insertEvent(ctx.tx, { caseId: id, kind: 'case_opened', actor: AGENT, visibility: 'guest', guestLine: 'We got your request.' }, ctx.stamp())
   await insertEvent(ctx.tx, { caseId: id, kind: 'case_opened', actor: AGENT, visibility: 'internal', summary: `Opened: ${title}` }, ctx.stamp())
+  for (const job of forThisStay) await linkJob(ctx, job.id, [id])
   ctx.out.changedCase(id)
   session.kase = { id, reservation_resource_id: session.stay.reservationId, status: 'in_progress', taken_over_by_id: null, needs_you_reason: null, handover_note: null }
   return session.kase
@@ -295,7 +302,10 @@ export const handCaseToPerson = (ctx: ToolCtx, args: { reason: 'guest_asked' | '
   handToPerson.run(ctx, args as never)
 
 /** Opens a job as the agent, for the cases given, and answers its id. */
-export const openJobAsAgent = (ctx: ToolCtx, input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown> }) =>
+export const openJobAsAgent = (
+  ctx: ToolCtx,
+  input: { draft: JobDraft; caseIds: string[]; guestLine?: { caseId: string; text: string }; tellGuest?: boolean; data?: Record<string, unknown> },
+) =>
   createJob(ctx, { ...input, actor: AGENT })
 
 /** The agent's own tools. Door tools come from package 8. */

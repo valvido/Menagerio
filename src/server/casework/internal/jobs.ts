@@ -23,7 +23,15 @@ const OPENED_LINE: Record<JobDraft['kind'], string> = {
  */
 export async function createJob(
   ctx: Ctx,
-  input: { draft: JobDraft; caseIds: string[]; actor: ActorRow; guestLine?: { caseId: string; text: string }; data?: Record<string, unknown> },
+  input: {
+    draft: JobDraft
+    caseIds: string[]
+    actor: ActorRow
+    guestLine?: { caseId: string; text: string }
+    /** False: the guests are not told the job was opened (e.g. lock batteries changed before they arrive). */
+    tellGuest?: boolean
+    data?: Record<string, unknown>
+  },
 ): Promise<string> {
   const { tx, stamp } = ctx
   const { draft } = input
@@ -52,7 +60,7 @@ export async function createJob(
   await linkJob(ctx, jobId, input.caseIds)
   // Each guest reads it on their own request. Only the case the agent works on
   // may get the agent's own words; every other guest gets the fixed line.
-  for (const caseId of input.caseIds) {
+  for (const caseId of input.tellGuest === false ? [] : input.caseIds) {
     const guestLine = input.guestLine?.caseId === caseId ? input.guestLine.text : OPENED_LINE[draft.kind]
     await insertEvent(tx, { caseId, jobId, kind: 'job_opened', actor: input.actor, visibility: 'guest', guestLine }, stamp())
   }

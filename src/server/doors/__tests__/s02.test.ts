@@ -83,6 +83,26 @@ describe('18:30, the lock reports battery critical', () => {
   )
 
   it(
+    "when Daniel already has an open case, the batteries job joins it at once, and he is not told",
+    s02(async ({ pg, casework, locks }) => {
+      // His case is written straight in: a guest message would take the reservation's lock before the lock's,
+      // the reverse of the other S02 tests running in parallel against the same database.
+      const [{ id: caseId }] = await query<{ id: string }>(
+        pg,
+        `insert into cases (reservation_resource_id, title, guest_title, urgency) values ($1, 'Parking tonight', 'Parking', 'low') returning id`,
+        [DANIEL],
+      )
+      await locks.play(APARTMENT_LOCK, 'battery_critical')
+      const battery = await casework.handle(lockReport('battery_critical', '18:30'))
+      expect({
+        replies: battery.replies,
+        jobs: (await jobsOfCase(pg, caseId)).map((j) => j.title),
+        guestLines: await query(pg, `select guest_line from events where case_id = $1 and visibility = 'guest' and job_id is not null`, [caseId]),
+      }).toEqual({ replies: [], jobs: ['Change lock batteries (5%) · Lindenhof Studio 11'], guestLines: [] })
+    }),
+  )
+
+  it(
     'later reports of the same lock go on that job instead of opening another',
     s02(async ({ pg, casework, locks }) => {
       await locks.play(APARTMENT_LOCK, 'battery_critical')
@@ -123,7 +143,9 @@ describe('23:47, Daniel is stuck at the apartment door', () => {
         { kind: 'backup_key_given', data: { door: 'apartment_door', conflictingCodes: ['1937'] } },
         { kind: 'night_phone_told', data: {} },
       ])
+      // The batteries job opened at 18:30 joins Daniel's case: the night phone sees it on his case, and the case is done only once it is.
       expect(await jobsOfCase(pg, caseId)).toEqual([
+        { title: 'Change lock batteries (5%) · Lindenhof Studio 11', kind: 'repair', handed_to_id: PM_BERLIN, urgency: 'urgent', status: 'to_do' },
         { title: 'Backup key must go back · Lindenhof Studio 11', kind: 'check', handed_to_id: PM_BERLIN, urgency: 'low', status: 'to_do' },
       ])
       expect((await smsTo(pg, MAREK)).map((s) => s.to_address)).toEqual(['+493023125192'])
@@ -138,7 +160,8 @@ describe('23:47, Daniel is stuck at the apartment door', () => {
       const first = await casework.handle(said(DANIEL, STUCK, at('23:47')))
       const again = await casework.handle(said(DANIEL, 'I found the box in the bike room. Which code?', at('00:15', '29')))
       expect(again.replies.map((r) => r.text.includes('2580'))).toEqual([true])
-      expect({ jobs: (await jobsOfCase(pg, first.changed.cases[0])).length, sms: (await smsTo(pg, MAREK)).length }).toEqual({ jobs: 1, sms: 1 })
+      const jobs = (await jobsOfCase(pg, first.changed.cases[0])).map((j) => j.title)
+      expect({ backupKeyJobs: jobs.filter((t) => t.startsWith('Backup key')).length, sms: (await smsTo(pg, MAREK)).length }).toEqual({ backupKeyJobs: 1, sms: 1 })
     }),
   )
 })
