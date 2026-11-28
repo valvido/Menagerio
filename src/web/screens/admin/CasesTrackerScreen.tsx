@@ -294,7 +294,7 @@ function Owner({ c, names }: { c: TrackedCase; names: Names }) {
 function Tickets({ tickets, names }: { tickets: Ticket[]; names: Names }) {
   if (tickets.length === 0) return null
   return (
-    <ul className="adm-plain adm-row-8 adm-wrap" aria-label="Jobs">
+    <ul className="adm-plain adm-row-8 adm-wrap adm-tickets" aria-label="Jobs">
       {tickets.map((t) => {
         const look = jobStatusLook(t.status, { overdue: t.overdue })
         return (
