@@ -144,6 +144,24 @@ it('a flat another guest holds for the same nights is never offered twice', () =
     expect(await one(pg, `select count(*)::int as n from offers where job_id = $1`, [jobId])).toEqual({ n: 0 })
   }))
 
+it.each([
+  ['an open building job keeps its flats out', 'to_do', null, false],
+  ['a cancelled building job does not', 'cancelled', 'now()', true],
+])('a problem in the building: %s', (_, status, cancelledAt, offered) =>
+  rolledBack(root, async (pg) => {
+    const casework = createCasework({ pg, model: scriptedModel })
+    // A building job on Lindenhof Balcony 21's building.
+    await query(
+      pg,
+      `insert into jobs (id, kind, title, scope, property_resource_id, handed_to_id, urgency, due_at, status, cancelled_at, cancel_reason)
+       select 'J-B', 'repair', 'Building check', 'multi_unit', b.resource_id, $1, 'medium', now(), $2::job_status, ${cancelledAt}, ${cancelledAt ? "'Not needed'" : 'null'}
+       from units u join properties b on b.pms_id = u.parent_pms_id where u.resource_id = $3`,
+      [CENTRAL_OPS, status, BALCONY_21],
+    )
+    const asked = await casework.handle(said(ANNA, 'We want to move to another apartment or get money back.', '2026-11-29T09:00:00+01:00'))
+    expect((await optionIds(pg, asked.changed.jobs[0])).includes(MOVE_BALCONY)).toBe(offered)
+  }))
+
 it('an option whose first night has passed is not offered', () =>
   rolledBack(root, async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })

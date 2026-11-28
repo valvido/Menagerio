@@ -67,7 +67,7 @@ async function freeFlats(tx: Tx, stay: StayRow, nights: Nights): Promise<FreeFla
   return tx<FreeFlat[]>`
     select u.resource_id as "unitId", u.name as "unitName", b.resource_id as "buildingId", p.resource_id as "propertyId",
            coalesce((u.doc ->> 'maxOccupancy')::int, 0) as "maxOccupancy", coalesce((u.doc ->> 'bedrooms')::int, 0) as bedrooms,
-           exists (select 1 from jobs j where j.scope = 'multi_unit' and j.status <> 'done' and j.property_resource_id in (b.resource_id, p.resource_id)) as "buildingProblem"
+           exists (select 1 from jobs j where j.scope = 'multi_unit' and j.status not in ('done', 'cancelled') and j.property_resource_id in (b.resource_id, p.resource_id)) as "buildingProblem"
     from units u
     left join properties b on b.pms_id = u.parent_pms_id
     left join properties p on p.pms_id = split_part(u.parent_pms_id, '.', 1) || '.' || split_part(u.parent_pms_id, '.', 2)
