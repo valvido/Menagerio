@@ -121,6 +121,13 @@ One sign-in page sends each role to its own app. Everything updates live.
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td width="25%"><img src="docs/screenshots/guest-help.png" alt="Can't get in?: the agent asks for last name and booking code, then for a phone number, and passes the request to the team"></td>
+    <td><b>Can't get in?</b> From the sign-in page, without signing in. The agent asks what is wrong, the last name and the booking code. When they check out, the guest is signed in and lands in their chat with the agent already on it: it can open jobs and unlock doors as for anyone. When they don't, the guest leaves a phone or email and the case goes to <i>Needs you</i> as an unverified contact. Either way Guest Communication sees <i>Couldn't sign in</i> on the case, with why: no such code, the code is under another name, or the stay is over.</td>
+  </tr>
+</table>
+
 ### Admin dashboard, for Guest Communication
 
 <table>
@@ -138,7 +145,7 @@ One sign-in page sends each role to its own app. Everything updates live.
   </tr>
   <tr>
     <td><b>Playbook.</b> The rules the agent follows, how often each was used, and learned rules waiting for approval.</td>
-    <td><b>Sign in.</b> Guests with booking code and last name, colleagues with their work email. The role comes from the team.</td>
+    <td><b>Sign in.</b> Guests with booking code and last name, colleagues with their work email. The role comes from the team. <i>Can't get in?</i> opens the agent without signing in.</td>
   </tr>
 </table>
 
@@ -228,6 +235,7 @@ An agent that opens doors and changes bookings has to be safe by construction, n
 - **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 19 tables, and the access rules are checked by SQL tests.
 - **It never goes silent.** If Gemini fails or takes longer than 30 seconds, a scripted agent answers. While a case waits for a person, the agent keeps answering the guest.
 - **Guest sign-in is limited.** Five failed attempts in 15 minutes lock it, and a wrong code never says which field was wrong.
+- **Can't sign in is not a back door.** The *Can't get in?* chat checks booking code and last name exactly like the form, under the same limit. Someone who does not check out goes to a person as an unverified contact and never gets door codes; why their sign-in failed is shown only to Guest Communication, so the chat never tells whether a booking code exists.
 - **Nothing personal leaves for the web.** A lookup's query is scrubbed in code, and a web finding is never treated as a Playbook rule.
 - **No key in the browser, no text to a stranger.** Voice uses single-use passes, so the Gradium key stays on the server. SMS reach real phones only with `DEMO_SMS_TO` or `VONAGE_REAL_RECIPIENTS=true`: the data pack's numbers are invented.
 
@@ -306,6 +314,7 @@ Everything goes through `/api`. Every call but `health`, `clock` and the schedul
 |---|---|
 | `POST /api/events` | The one write path. Takes one event and answers its outcome: replies, drafts, what changed. A retried id answers the stored outcome. `refused` says why nothing changed |
 | `POST /api/session/guest` | Guest sign-in with booking code and last name. Five failed tries in 15 minutes answer 429 |
+| `POST /api/help` | The *Can't get in?* chat, with an anonymous session: checks booking code and last name (signs the guest in on a match, same limit as sign-in), or with a phone or email hands the request to a person. Answers `signed_in` or `handed_to_person` |
 | `GET /api/stay` | The signed-in guest's own stay: dates, door codes from check-in time, wifi, check-in steps |
 | `POST /api/rules/:id/approve` · `/reject` | Guest Communication decides a learned Playbook rule |
 | `GET /api/world` · `POST /api/world/next` · `/play` · `/reset` | The world player, admin only, and only with `WORLD=on` |
@@ -315,7 +324,7 @@ Everything goes through `/api`. Every call but `health`, `clock` and the schedul
 | `GET /api/timers/tick` | One pass of the background work, for a scheduler that sends `CRON_SECRET`. Mounted only when that is set |
 | `GET /api/clock` · `GET /api/health` | The server's time; liveness, and which adapter runs behind each partner seam (`adapters`: names only, never a key) |
 
-The events: `guest.said` · `staff.said` · `staff.tookOver` · `staff.handedBack` · `draft.sent` · `draft.dismissed` · `staff.resolved` · `job.opened` · `job.changed` · `device.reported` · `partner.reported` · `time.passed`. Their exact shapes, and the outcome's, are in [src/domain/events/](src/domain/events/). Reads do not go through the server: the web app reads Supabase directly, filtered by row-level security.
+The events: `guest.said` · `staff.said` · `staff.tookOver` · `staff.handedBack` · `draft.sent` · `draft.dismissed` · `staff.resolved` · `job.opened` · `job.changed` · `device.reported` · `partner.reported` · `time.passed` · `help.requested` (raised by the server only). Their exact shapes, and the outcome's, are in [src/domain/events/](src/domain/events/). Reads do not go through the server: the web app reads Supabase directly, filtered by row-level security.
 
 ## Project layout
 
@@ -561,6 +570,7 @@ Honest, as of 28 November 2026.
 | Built and tested | Not built yet |
 |---|---|
 | Sign-in for guests and staff, roles from Arbio's teams | 2FA for staff sign-in (Vonage Verify) |
+| *Can't get in?*: help without signing in, verified or handed to a person, flagged for Guest Communication | A voice call from the sign-in page, and linking an unverified contact to a booking once verified |
 | Guest app: Your stay, chat, voice, request status | A payment provider: extras are recorded as unpaid, no link is sent |
 | The agent, with the 14 tools above and the scripted fallback | Email: the cleaning partner's notice and the payment link go to a fake outbox |
 | Playbook rules, and learned rules with approval | Live call assist, and the workflow canvas |

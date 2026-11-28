@@ -6,7 +6,7 @@
 //   briefFor(brain, { placeId })   what matters for a decision at one place, on one topic
 //
 // The ontology (CLASSES, RELATIONS, TOPICS) says which kinds of things exist
-// and how they may be linked; buildBrain refuses a link it does not allow.
+// and how they may be linked; buildBrain leaves out a link it does not allow.
 // Nothing here shows a door or key box code. See "24 · Playbook: company
 // knowledge" in documentation/implementation-plan.md.
 

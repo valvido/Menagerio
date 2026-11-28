@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { afterSignIn, signInGuest, signInStaff, useSession, type GuestSignInError, type StaffSignInError } from '../../session'
-import { Button, Display, Glass, Input, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
+import { Button, Display, Glass, Input, Orb, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
 import { DemoAutopilot } from './DemoAutopilot'
 import loginPhoto from './login-photo.webp'
 import './login.css'
@@ -49,25 +49,25 @@ export function LoginScreen() {
   const copy = COPY[mode]
   return (
     <div className="login">
-      <main className="login-main">
-        {/* The photo, blurred and tinted behind the form (design: .backdrop + .backdrop-tint). */}
-        <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
-          <div
-            style={{
-              position: 'absolute',
-              inset: '-10%',
-              backgroundImage: `url(${loginPhoto})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              filter: 'blur(70px) saturate(130%)',
-              opacity: 0.9,
-            }}
-          />
-        </div>
+      {/* The photo, blurred and tinted behind the whole page, so the frame around the photo matches the form side (design: .backdrop + .backdrop-tint). */}
+      <div aria-hidden="true" style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
         <div
-          aria-hidden="true"
-          style={{ position: 'absolute', inset: 0, background: 'var(--background)', opacity: theme === 'dark' ? 0.72 : 0.9 }}
+          style={{
+            position: 'absolute',
+            inset: '-10%',
+            backgroundImage: `url(${loginPhoto})`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            filter: 'blur(70px) saturate(130%)',
+            opacity: 0.9,
+          }}
         />
+      </div>
+      <div
+        aria-hidden="true"
+        style={{ position: 'absolute', inset: 0, background: 'var(--background)', opacity: theme === 'dark' ? 0.72 : 0.9 }}
+      />
+      <main className="login-main">
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span className="disp" style={{ fontSize: 32, letterSpacing: '-0.04em' }}>
             Arbio
@@ -100,6 +100,18 @@ export function LoginScreen() {
             />
             {mode === 'guest' ? <GuestForm /> : <TeamForm />}
           </Glass>
+
+          {mode === 'guest' && (
+            <Glass to="/help" className="login-help">
+              <Orb state="listen" size={40} />
+              <span style={{ display: 'flex', flexDirection: 'column' }}>
+                <span style={{ fontSize: 15, fontWeight: 500 }}>Can’t get in? Talk to us now</span>
+                <Text size="sm" tone="sec">
+                  No booking code needed · 24/7
+                </Text>
+              </span>
+            </Glass>
+          )}
         </div>
 
         <Text size="xs" tone="sec" style={{ position: 'relative' }}>

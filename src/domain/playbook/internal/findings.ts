@@ -11,7 +11,7 @@
 //                      more than one episode
 import type { BrainEdge, BrainNode, Finding } from './model.ts'
 import { TOPICS, isA, type TopicId } from './ontology.ts'
-import { day } from './text.ts'
+import { day, isAfter } from './text.ts'
 import { walk } from './walk.ts'
 
 /** A value a source states about a place. Compared across sources; a code is never shown. */
@@ -71,7 +71,7 @@ export function findingsOf(graph: { nodes: Iterable<BrainNode>; edges: BrainEdge
     if (note.class !== 'note' || !note.at || !note.topics[0]) continue
     const places = at.placesOf(note.id)
     const newer = newerKinds
-      .filter((n) => n.topics[0] === note.topics[0] && n.at! > note.at! && at.placesOf(n.id).some((p) => places.includes(p)))
+      .filter((n) => n.topics[0] === note.topics[0] && isAfter(n.at!, note.at!) && at.placesOf(n.id).some((p) => places.includes(p)))
       .sort((a, b) => b.at!.localeCompare(a.at!))
     if (newer.length === 0) continue
     const place = at.placesOf(newer[0].id).find((p) => places.includes(p))!
@@ -123,7 +123,8 @@ export function findingsOf(graph: { nodes: Iterable<BrainNode>; edges: BrainEdge
     const place = at.node(placeId)
     if (place?.class !== 'unit') continue
     const said = group.filter((n) => RETURNED.test(n.text))
-    const jobDays = group.filter((n) => n.class === 'history' && n.at).map((n) => n.at!).sort()
+    // Only work that was done counts as an episode: a job planned for next month is the same problem, not a new one.
+    const jobDays = group.filter((n) => n.class === 'history' && n.at && n.status === 'finished').map((n) => n.at!).sort()
     const episodes = jobDays.filter((d, i) => i === 0 || daysBetween(d, jobDays[i - 1]) > EPISODE_GAP_DAYS).length
     if (said.length === 0 && episodes < 2) continue
     const jobs = group.filter((n) => n.class === 'history')

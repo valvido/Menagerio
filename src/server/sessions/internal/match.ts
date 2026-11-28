@@ -87,3 +87,35 @@ export function findGuestReservation(
     .sort((a, b) => a.departure_date.localeCompare(b.departure_date))
   return matches[0]?.resource_id ?? null
 }
+
+/** Why a booking code and last name do not sign in, for Guest Communication. Never shown to the person who typed them. */
+export type SignInDiagnosis =
+  | { check: 'matches'; reservationId: string }
+  | { check: 'no_booking_code' | 'code_not_found' }
+  | { check: 'name_differs' | 'stay_not_current'; reservationId: string }
+
+/**
+ * Checks a booking code and last name against every reservation with that
+ * code, current or not: a current match, then a current booking under another
+ * last name, then a booking whose stay is not current (cancelled, expired, a
+ * no-show, or over). Of several bookings the one that ends last wins.
+ */
+export function diagnoseSignIn(
+  reservations: readonly ReservationForSignIn[],
+  input: { bookingCode?: string; lastName?: string },
+  now: Date,
+): SignInDiagnosis {
+  const code = normalizeBookingCode(input.bookingCode ?? '')
+  if (!code) return { check: 'no_booking_code' }
+  const today = berlinDate(now)
+  const name = normalizeLastName(input.lastName ?? '')
+  const withCode = reservations
+    .filter((r) => normalizeBookingCode(r.channel_reservation_id) === code)
+    .sort((a, b) => b.departure_date.localeCompare(a.departure_date))
+  const current = withCode.filter((r) => isCurrent(r, today))
+  const match = name ? findGuestReservation(current, { bookingCode: code, lastName: name }, now) : null
+  if (match) return { check: 'matches', reservationId: match }
+  if (current[0]) return { check: 'name_differs', reservationId: current[0].resource_id }
+  if (withCode[0]) return { check: 'stay_not_current', reservationId: withCode[0].resource_id }
+  return { check: 'code_not_found' }
+}

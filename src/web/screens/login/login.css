@@ -5,6 +5,7 @@
   height: 100dvh;
   display: flex;
   overflow: hidden;
+  position: relative;
 }
 
 .login-main {
@@ -101,4 +102,16 @@
   .login .login-heading {
     font-size: clamp(30px, 6vh, 40px);
   }
+}
+
+/* "Can't get in? Talk to us now": the way to a person without signing in (design: the pill under the form). */
+.login .login-help {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 20px 8px 8px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: inherit;
 }

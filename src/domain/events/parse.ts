@@ -27,6 +27,7 @@ const RAISED_BY: Record<EventType, readonly string[]> = {
   'device.reported': ['system'],
   'partner.reported': ['partner', 'system'],
   'time.passed': ['system'],
+  'help.requested': ['system'],
 }
 
 const senderOf = (actor: Actor) => (actor.kind === 'colleague' ? actor.role : actor.kind)

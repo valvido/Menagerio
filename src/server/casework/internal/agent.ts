@@ -15,7 +15,7 @@ import { loadStay, partnersIn } from './stay.ts'
 import { insertEvent, lockCase, lockOpenCase, lockReservation, type CaseRow } from './store.ts'
 import { withCaseOpening, type Planned } from './opening.ts'
 import { applyRun, candidatesFor, type WorkflowChoice } from './runtime.ts'
-import { CORE_TOOLS, runCalls, type AgentSession, type Fetched, type Tool, type ToolCtx } from './tools.ts'
+import { CORE_TOOLS, ensureCase, runCalls, type AgentSession, type Fetched, type Tool, type ToolCtx } from './tools.ts'
 
 /**
  * What woke the agent, stored with the event until the agent has acted.
@@ -38,6 +38,12 @@ export type AgentWake = {
    *           past its hand-over limit)
    */
   run?: { runId: string; stepId: string; do: 'step' | 'check' | 'resume'; outcome?: Outcome | 'deadline' }
+  /**
+   * The guest could not sign in and was verified in the "Can't get in?" chat:
+   * recorded on their case once the agent acted, so the case is the one the
+   * agent opened (with its urgency and jobs), or one opened for it if the agent did not.
+   */
+  signInTrouble?: { summary: string; why: string; data: Record<string, unknown> }
 }
 
 /** Asks for the agent once this event's transaction has committed. */
@@ -276,6 +282,14 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
     const planned =
       !kase && wake.trigger.kind === 'guest_message' ? await withCaseOpening(tx, proposed, wake.trigger.text, CORE_TOOL_NAMES) : proposed
     await runCalls(toolCtx, planned.map((p) => p.call), decision.tools ?? ctx.agent.tools, planned.map((p) => p.fetched))
+  }
+  if (wake.signInTrouble) {
+    const flagged = await ensureCase(toolCtx)
+    if (flagged) {
+      const { summary, why, data } = wake.signInTrouble
+      await insertEvent(tx, { caseId: flagged.id, kind: 'sign_in_trouble', actor: { kind: 'system' }, visibility: 'internal', summary, why, data }, ctx.stamp())
+      ctx.out.changedCase(flagged.id)
+    }
   }
   if (session.kase) await refreshCase(ctx, session.kase.id)
 }

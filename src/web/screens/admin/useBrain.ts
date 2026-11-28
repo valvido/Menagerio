@@ -1,7 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { Tables } from '../../../domain/db.types'
 import { buildBrain, type Brain } from '../../../domain/playbook'
 import { useLive } from '../../live'
+import { readsState } from './logic/brain'
 
 const byResource = (row: { resource_id?: string }) => String(row.resource_id)
 const byJob = (row: { job_id?: number }) => String(row.job_id)
@@ -9,7 +10,9 @@ const byJob = (row: { job_id?: number }) => String(row.job_id)
 /**
  * The Playbook's brain, built in the browser from the rows a colleague may
  * read (row-level security: staff only) with the same pure function the
- * server uses. Null while the rows load, or when building failed.
+ * server uses. Null while the rows load for the first time, and when a table
+ * could not be read or building failed (`error` says which). A later reload
+ * keeps the brain that is on screen.
  */
 export function useBrain(rules: Tables<'rules'>[]): { brain: Brain | null; loading: boolean; error: string | null } {
   const properties = useLive('properties', { key: byResource })
@@ -19,12 +22,22 @@ export function useBrain(rules: Tables<'rules'>[]): { brain: Brain | null; loadi
   const plan = useLive('cleaning_and_repairs', { key: byJob })
   const emails = useLive('emails')
   const workflows = useLive('workflows')
-  const reads = [properties, units, people, knowledge, plan, emails, workflows]
-  const loading = reads.some((r) => r.loading)
-  const readError = reads.find((r) => r.error)?.error ?? null
+  const reads = [
+    { table: 'properties', ...properties },
+    { table: 'units', ...units },
+    { table: 'people', ...people },
+    { table: 'knowledge', ...knowledge },
+    { table: 'cleaning_and_repairs', ...plan },
+    { table: 'emails', ...emails },
+    { table: 'workflows', ...workflows },
+  ]
+  const [builtBefore, setBuiltBefore] = useState(false)
+  const { ready, error: readError } = readsState(reads, builtBefore)
+  // Remembered during render, not in an effect: the next render already knows.
+  if (ready && !builtBefore) setBuiltBefore(true)
 
   const built = useMemo(() => {
-    if (loading) return { brain: null, error: null }
+    if (!ready) return { brain: null, error: null }
     try {
       const brain = buildBrain({
         properties: properties.rows,
@@ -40,7 +53,7 @@ export function useBrain(rules: Tables<'rules'>[]): { brain: Brain | null; loadi
     } catch (error) {
       return { brain: null, error: error instanceof Error ? error.message : String(error) }
     }
-  }, [loading, properties.rows, units.rows, people.rows, knowledge.rows, plan.rows, emails.rows, workflows.rows, rules])
+  }, [ready, properties.rows, units.rows, people.rows, knowledge.rows, plan.rows, emails.rows, workflows.rows, rules])
 
-  return { brain: built.brain, loading, error: readError ?? built.error }
+  return { brain: built.brain, loading: !ready && !readError, error: readError ?? built.error }
 }
