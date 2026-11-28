@@ -4,10 +4,12 @@
 -- Rows that point at Arbio's data are guarded, so this file also runs when
 -- data/ is missing and the Arbio tables are empty.
 
--- Staff demo accounts ------------------------------------------------------------
+-- Demo accounts: staff and one owner --------------------------------------------
 --
 -- Local development only. Shared password: menagerio-demo
 -- Never seed these into an online project: anyone could sign in as staff.
+-- The owner, Frau Weiß, signs in with her company's email, as the hook finds
+-- owners by the email on their record in people.
 -- No role here: the access token hook (app_foundation migration) finds each
 -- email in people at sign-in and sets role, person_id and team_id. Without
 -- data/ loaded, these accounts sign in with no role.
@@ -32,7 +34,11 @@ from (values
   ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a04'::uuid, 'marek.nowak@arbio.example',      'Marek Nowak'),      -- Guest Communication, night phone → admin
   ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a05'::uuid, 'jonas.albrecht@arbio.example',   'Jonas Albrecht'),   -- Property Management Berlin → management
   ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a06'::uuid, 'sophie.wendt@arbio.example',     'Sophie Wendt'),     -- Property Management Berlin, on call → management
-  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a07'::uuid, 'katharina.gruber@arbio.example', 'Katharina Gruber')  -- Property Management Vienna → management
+  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a07'::uuid, 'katharina.gruber@arbio.example', 'Katharina Gruber'), -- Property Management Vienna → management
+  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a08'::uuid, 'felix.brandt@arbio.example',     'Felix Brandt'),     -- Central Ops → central_ops
+  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a09'::uuid, 'nadia.rossi@arbio.example',      'Nadia Rossi'),      -- FinOps → finops
+  -- Owner of the four Lindenhof flats; the email is on Lindenhof Grundbesitz GmbH in people → owner
+  ('5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a0a'::uuid, 'kontakt@lindenhof-grundbesitz.example', 'Frau Weiß')
 ) as s (id, email, name);
 
 insert into auth.identities (user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
@@ -40,7 +46,7 @@ select u.id, u.id::text, 'email',
   jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true, 'phone_verified', false),
   now(), now(), now()
 from auth.users u
-where u.email like '%@arbio.example';
+where u.id::text like '5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a%';
 
 -- The playbook ------------------------------------------------------------------
 --
