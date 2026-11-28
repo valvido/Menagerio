@@ -72,18 +72,25 @@ it('Robert says yes: his booking moves to Kanalblick Loft, and the double bookin
     expect({ after, clashes: clashes.n }).toEqual({ after: { unit_resource_id: KANALBLICK_LOFT, listing: 'Kanalblick Loft' }, clashes: 0 })
   }))
 
-it('a flat booked since it was held is never moved into: Robert says yes, and his booking stays put for Central Ops to sort out', () =>
+it('a flat booked since it was held is never moved into: Robert is told it is gone, Central Ops chooses again, and a person takes the case', () =>
   rolledBack(root, async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })
     const held = await hold(casework, KANALBLICK_LOFT)
-    const offer = await one<{ id: string; case_id: string }>(pg, `select id::text, case_id from offers where job_id = $1`, [held.changed.jobs[0]])
+    const [jobId] = held.changed.jobs
+    const offer = await one<{ id: string; case_id: string }>(pg, `select id::text, case_id from offers where job_id = $1`, [jobId])
     // Meanwhile Tim Krüger's stay on Kanalblick Loft was moved forward into Robert's nights.
     await query(pg, `update reservations set arrival_date = '2026-12-05' where resource_id = 'rsv-92fda622ad05'`)
     await casework.handle(event(guest(ROBERT), { type: 'guest.answered', caseId: offer.case_id, offerId: offer.id, answer: 'yes' }, '2026-11-28T15:20:00+01:00'))
-    const notMoved = await one<{ n: number }>(pg, `select count(*)::int as n from events where case_id = $1 and kind = 'booking_not_moved'`, [offer.case_id])
-    expect({ unit: await one(pg, `select unit_resource_id from reservations where resource_id = $1`, [ROBERT]), flagged: notMoved.n }).toEqual({
+    expect({
+      unit: await one(pg, `select unit_resource_id from reservations where resource_id = $1`, [ROBERT]),
+      offer: await one(pg, `select status from offers where id = $1::uuid`, [offer.id]),
+      job: await one(pg, `select status, waiting_for from jobs where id = $1`, [jobId]),
+      kase: await one(pg, `select status from cases where id = $1`, [offer.case_id]),
+    }).toEqual({
       unit: { unit_resource_id: WORK_AND_STAY },
-      flagged: 1,
+      offer: { status: 'withdrawn' },
+      job: { status: 'waiting', waiting_for: 'decision' },
+      kase: { status: 'needs_you' },
     })
   }))
 

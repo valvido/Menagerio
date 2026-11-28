@@ -305,6 +305,20 @@ export async function guestAnswered(ctx: Ctx<EventOf<'guest.answered'>>) {
   // Only while the job still waits for this answer: not once it was cancelled, closed or decided otherwise.
   if (job.status !== 'waiting' || job.waitingFor !== 'guest' || job.decision !== offer.option_id) return refuse('conflict', 'this option is no longer on offer')
 
+  // A yes to a flat that was booked since it was held (a stay extended into those nights): never a new
+  // double booking. The offer is withdrawn, Central Ops chooses again, and a person tells the guest.
+  if (event.answer === 'yes' && offer.kind === 'move' && !(await flatStillFree(tx, offer.id, kase.reservation_resource_id))) {
+    await tx`update offers set status = 'withdrawn' where id = ${offer.id}`
+    await decideAgain(tx, job.id)
+    await insertEvent(tx, { caseId: kase.id, jobId: job.id, kind: 'offer_withdrawn', actor: AGENT, visibility: 'internal', summary: `The guest said yes to ${offer.title}, but the flat was booked for some of those nights since. Nothing was moved; choose another option.`, data: { offerId: offer.id } }, ctx.stamp())
+    await insertEvent(tx, { caseId: kase.id, kind: 'offer_withdrawn', actor: AGENT, visibility: 'guest', guestLine: FLAT_GONE_LINE }, ctx.stamp())
+    await toPerson(ctx, kase, `The guest said yes to "${offer.title}", but that flat was booked meanwhile. Nothing was moved. Tell the guest; Central Ops chooses another option.`)
+    ctx.out.changedCase(kase.id)
+    ctx.out.changedJob(job.id)
+    await refreshCase(ctx, kase.id)
+    return
+  }
+
   const result = afterAnswer({ options: job.decisionOptions ?? [], declined: await declinedOn(tx, job.id), offer: { optionId: offer.option_id, kind: offer.kind }, answer: event.answer })
   const stamp = ctx.stamp()
   await tx`update offers set status = ${event.answer === 'yes' ? 'accepted' : 'declined'}, answered_at = ${stamp} where id = ${offer.id}`
@@ -374,14 +388,24 @@ async function moveBooking(ctx: Ctx, caseId: string, jobId: string, offerId: str
     returning u.name as unit_name`
   if (moved) {
     await insertEvent(ctx.tx, { caseId, jobId, kind: 'booking_moved', actor: AGENT, visibility: 'internal', summary: `Moved the booking to ${moved.unit_name}. Send the new check-in details and set the cleanings of both flats.` }, ctx.stamp())
-    return
   }
-  const [whole] = await ctx.tx`
-    select 1 from offers o join cases c on c.id = o.case_id join reservations r on r.resource_id = c.reservation_resource_id
-    where o.id = ${offerId}::uuid and o.nights_from <= r.arrival_date and o.nights_to = r.departure_date`
-  if (whole) {
-    await insertEvent(ctx.tx, { caseId, jobId, kind: 'booking_not_moved', actor: AGENT, visibility: 'internal', summary: 'The booking was not moved: the held flat was booked for some of those nights since. Find the guest another place before telling them anything more.' }, ctx.stamp())
-  }
+}
+
+/** Said to the guest who says yes to a flat that was booked meanwhile. */
+const FLAT_GONE_LINE = 'We are sorry: that apartment is no longer free for your dates, so nothing was changed. We will come back to you with another option.'
+
+/** Is the offer's flat still free of other bookings for its nights? Locks the flat, as checkMoveChoice does. */
+async function flatStillFree(tx: Tx, offerId: string, ownReservationId: string | null): Promise<boolean> {
+  const [offer] = await tx<{ unit: string | null; from: string; to: string }[]>`
+    select unit_resource_id as unit, nights_from::text as from, nights_to::text as to from offers where id = ${offerId}::uuid`
+  if (!offer?.unit) return true
+  await tx`select pg_advisory_xact_lock(hashtext(${'flat:' + offer.unit}))`
+  const [taken] = await tx`
+    select 1 from reservations r where r.unit_resource_id = ${offer.unit} and r.resource_id is distinct from ${ownReservationId}
+      and r.lifecycle_state <> all(${NOT_CURRENT_STATES as unknown as string[]})
+      and r.arrival_date < ${offer.to}::date and r.departure_date > ${offer.from}::date
+    limit 1`
+  return !taken
 }
 
 /**
