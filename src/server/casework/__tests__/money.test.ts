@@ -38,7 +38,7 @@ const item = async (pg: Pg, id: string) =>
     )
   )[0]
 
-const lastItemId = async (pg: Pg) => (await query<{ id: string }>(pg, `select id from money_items order by created_at desc, id desc limit 1`))[0]?.id
+const lastItemId = async (pg: Pg) => (await query<{ id: string }>(pg, `select id from money_items order by substring(id from 3)::int desc limit 1`))[0]?.id
 const timeline = (pg: Pg, caseId: string) =>
   query<{ kind: string; summary: string; visibility: string }>(
     pg,

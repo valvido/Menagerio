@@ -996,6 +996,105 @@ export type Database = {
           },
         ]
       }
+      money_items: {
+        Row: {
+          amount_eur: number
+          case_id: string | null
+          company: string | null
+          created_at: string
+          details: string | null
+          done_at: string | null
+          done_by_id: string | null
+          done_note: string | null
+          due_on: string | null
+          id: string
+          job_id: string | null
+          kind: Database["public"]["Enums"]["money_kind"]
+          photo_paths: string[]
+          reason: string
+          requested_by_id: string | null
+          reservation_resource_id: string
+          source_key: string | null
+          status: Database["public"]["Enums"]["money_status"]
+        }
+        Insert: {
+          amount_eur: number
+          case_id?: string | null
+          company?: string | null
+          created_at?: string
+          details?: string | null
+          done_at?: string | null
+          done_by_id?: string | null
+          done_note?: string | null
+          due_on?: string | null
+          id?: string
+          job_id?: string | null
+          kind: Database["public"]["Enums"]["money_kind"]
+          photo_paths?: string[]
+          reason: string
+          requested_by_id?: string | null
+          reservation_resource_id: string
+          source_key?: string | null
+          status?: Database["public"]["Enums"]["money_status"]
+        }
+        Update: {
+          amount_eur?: number
+          case_id?: string | null
+          company?: string | null
+          created_at?: string
+          details?: string | null
+          done_at?: string | null
+          done_by_id?: string | null
+          done_note?: string | null
+          due_on?: string | null
+          id?: string
+          job_id?: string | null
+          kind?: Database["public"]["Enums"]["money_kind"]
+          photo_paths?: string[]
+          reason?: string
+          requested_by_id?: string | null
+          reservation_resource_id?: string
+          source_key?: string | null
+          status?: Database["public"]["Enums"]["money_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "money_items_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "money_items_done_by_id_fkey"
+            columns: ["done_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "money_items_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "money_items_requested_by_id_fkey"
+            columns: ["requested_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "money_items_reservation_resource_id_fkey"
+            columns: ["reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["resource_id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           attempts: number
@@ -1785,6 +1884,8 @@ export type Database = {
         | "building_management"
         | "guest"
       message_channel: "chat" | "voice" | "phone" | "sms" | "email"
+      money_kind: "payment" | "refund" | "deposit_claim" | "invoice"
+      money_status: "open" | "done"
       needs_you_reason:
         | "guest_asked"
         | "agent_unsure"
@@ -1970,6 +2071,8 @@ export const Constants = {
         "guest",
       ],
       message_channel: ["chat", "voice", "phone", "sms", "email"],
+      money_kind: ["payment", "refund", "deposit_claim", "invoice"],
+      money_status: ["open", "done"],
       needs_you_reason: [
         "guest_asked",
         "agent_unsure",
