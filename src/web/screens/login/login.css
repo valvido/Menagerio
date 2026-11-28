@@ -49,10 +49,10 @@
   gap: clamp(10px, 1.6vh, 16px);
 }
 
+/* The photo fills its side edge to edge. An inset, rounded photo left a frame of page background
+   around it, which showed as a dark box at night. */
 .login-photo {
   flex: 999 1 520px;
-  margin: 12px;
-  border-radius: 20px;
   padding: 32px;
   display: flex;
   align-items: flex-end;
