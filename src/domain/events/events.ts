@@ -37,7 +37,8 @@ export const actorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('colleague'), personId, teamId: personId, role: z.enum(['admin', 'management', 'central_ops', 'finops']) }),
   z.strictObject({ kind: z.literal('partner'), personId }), // an outside company: technician, cleaning partner
   z.strictObject({ kind: z.literal('owner'), personId }), // a flat's owner (people.type 'Owner'), in the owner app
-  z.strictObject({ kind: z.literal('system'), source: z.enum(['timer', 'lock', 'world', 'helpdesk']) }),
+  // building: the building management's reply form (package 22)
+  z.strictObject({ kind: z.literal('system'), source: z.enum(['timer', 'lock', 'world', 'helpdesk', 'building']) }),
 ])
 
 /**

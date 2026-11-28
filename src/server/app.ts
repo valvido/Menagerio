@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { createAgentModel } from './agent/index.ts'
+import { buildingEmailFromEnv, buildingTools, createBuilding } from './building/index.ts'
 import { createCalls } from './calls/index.ts'
 import { agentToolCatalog, createCasework, type Casework } from './casework/index.ts'
 import { fixedClock, systemClock } from './clock/index.ts'
@@ -14,6 +15,7 @@ import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
 import { agentRoutes } from './routes/agents.ts'
+import { buildingRoutes } from './routes/building.ts'
 import { callRoutes } from './routes/calls.ts'
 import { languageRoutes } from './routes/language.ts'
 import { eventRoutes } from './routes/events.ts'
@@ -85,7 +87,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const partnerTools = [webLookupTool(lookup, { secrets: stayCodes(pg) })]
   // Locks: simulated over smart_locks until a real vendor's adapter replaces it.
   const locks = simulatedLocks({ store: databaseLockStore(pg), clock })
-  const agentTools = [...doorTools({ locks }), ...stayChangeTools(), ...partnerTools]
+  const agentTools = [...doorTools({ locks }), ...stayChangeTools(), ...partnerTools, ...buildingTools()]
   const handled = createCasework({ pg, model, tools: agentTools })
   // casework.handle resolves after its transaction commits: then ship the new timeline rows to insights.
   const inner: Casework = { handle: (event) => handled.handle(event).finally(shipInsights) }
@@ -97,6 +99,9 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const casework: Casework = { handle: night.handle }
   // Timers send time.passed into casework. Built here, started by whoever runs the app.
   const timers = createTimers({ pg, casework, clock })
+  // Building management (package 22): the emergency email (Resend, or the fake outbox) and the reply form.
+  const buildingEmail = buildingEmailFromEnv(env)
+  const building = createBuilding({ pg, email: buildingEmail.sender, showReplyLink: buildingEmail.fake, casework, clock })
   // "Can't get in?" on the sign-in page: help for someone who cannot sign in.
   const helpdesk = createHelpdesk({ sessions, casework, clock })
   const stay = createStay({ db, clock })
@@ -124,7 +129,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
 
   // Which adapter runs behind each partner seam: names only, never a key. A fake starts without an error,
   // so this is how to see what a deploy really runs. It does not prove a call succeeds (Gemini falls back on errors).
-  const adapters = { agent: model.name, lookup: lookup.name, insights: eventLog.name, sms: dispatch.sms.name, voice: voice.name, secondFactor: secondFactor.name }
+  const adapters = { agent: model.name, lookup: lookup.name, insights: eventLog.name, sms: dispatch.sms.name, email: buildingEmail.sender.name, voice: voice.name, secondFactor: secondFactor.name }
   app.get('/health', (c) => c.json({ ok: true, adapters }))
   // The server's time, so screens count due times from it (fixed with CLOCK_FIXED_AT for a demo).
   app.get('/clock', (c) => c.json({ now: clock.now().toISOString(), moving: !env.CLOCK_FIXED_AT }))
@@ -138,6 +143,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // The case page: the agent's draft shorter, warmer or in the guest's language; the guest's messages in English.
   app.route('/', languageRoutes({ sessions, language }))
   app.route('/', nightRoutes({ sessions, night }))
+  app.route('/', buildingRoutes({ sessions, building, appUrl: env.APP_URL || null, limiterClock: systemClock }))
   // Try a workflow on a scenario before publishing it (package 12a; the Playbook canvas calls it).
   app.route('/', workflowTryRoutes({ db, pg, tryWorkflow: (input) => tryWorkflow({ pg }, input) }))
   app.route('/', playbookRoutes({ db, playbook }))
