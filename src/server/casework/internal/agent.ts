@@ -260,7 +260,8 @@ export async function apply(ctx: Ctx, decision: AgentDecision) {
       continue
     }
     if (colleagueHolds && tool.whileColleagueHolds === 'suggest') {
-      await note(toolCtx, 'agent_suggested', `Agent suggests: ${call.name}`, { call: call.name, args: args.data as Record<string, unknown> })
+      const more = tool.suggest ? await tool.suggest(toolCtx, args.data as never) : {}
+      await note(toolCtx, 'agent_suggested', `Agent suggests: ${call.name}`, { call: call.name, args: args.data as Record<string, unknown>, ...more })
       continue
     }
     await tool.run(toolCtx, args.data as never, decision.fetched?.[i])

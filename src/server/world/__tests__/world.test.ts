@@ -148,5 +148,5 @@ it('reset: nothing played, the locks as they were, the clock back at the snapsho
     upcoming: state.upcoming.length,
     clock: clock.now(),
     lock: await locks.status(STUDIO_11_LOCK),
-  }).toEqual({ played: 0, upcoming: 16, clock: SNAPSHOT, lock: expect.objectContaining({ reachable: true, battery: 9 }) })
+  }).toEqual({ played: 0, upcoming: 20, clock: SNAPSHOT, lock: expect.objectContaining({ reachable: true, battery: 9 }) })
 })

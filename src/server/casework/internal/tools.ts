@@ -47,6 +47,12 @@ export type Tool<A = never> = {
    * the error it threw, reaches `run` as `fetched`; later calls get none.
    */
   fetch?(args: A, context: AgentContext): Promise<unknown>
+  /**
+   * While a colleague holds the conversation and the tool only suggests: more
+   * for the suggestion on the timeline than the call's arguments, e.g. the job
+   * ready to open with one click (Live assist, package 15).
+   */
+  suggest?(ctx: ToolCtx, args: A): Promise<Record<string, unknown>>
   run(ctx: ToolCtx, args: A, fetched?: Fetched): Promise<void>
 }
 
@@ -202,24 +208,56 @@ async function casesInBuilding(tx: Tx, stay: Stay, ids: string[]) {
   return rows.map((r) => r.id)
 }
 
+type OpenJobArgs = z.infer<typeof openJobArgs>
+
+/** The job an openJob call asks for, with the cases it serves: the agent's case and the other guests' cases in the building. */
+async function jobFor(ctx: ToolCtx, args: OpenJobArgs, kase: CaseRow | null, stay: Stay): Promise<{ draft: JobDraft; caseIds: string[]; others: string[] }> {
+  const { session } = ctx
+  const others = await casesInBuilding(ctx.tx, stay, (args.alsoForCaseIds ?? []).filter((id) => id !== kase?.id))
+  const caseIds = [...(kase ? [kase.id] : []), ...others]
+  const scope = args.scope === 'building' && stay.buildingId ? 'multi_unit' : args.scope === 'reservation' ? 'reservation' : args.scope === 'building' ? 'unit' : args.scope
+  const dispatchedToId = args.dispatchedToId && session.partnerIds.includes(args.dispatchedToId) ? args.dispatchedToId : undefined
+  const draft: JobDraft = {
+    kind: args.kind,
+    title: args.title,
+    details: args.details,
+    target:
+      scope === 'multi_unit'
+        ? { scope, propertyId: stay.buildingId! }
+        : scope === 'reservation'
+          ? { scope, reservationId: stay.reservationId }
+          : { scope: 'unit', unitId: stay.unitId },
+    handedToId: await teamFor(ctx.tx, stay.city, args.team as TeamRole),
+    urgency: args.urgency,
+    dispatchedToId,
+    decisionOptions: args.decisionOptions,
+  }
+  return { draft, caseIds, others }
+}
+
 const openJob = tool({
   name: 'openJob',
   description:
     'Open a job for the team that does the work. For a problem in several units of one building use scope "building"; an open building job of the same kind is linked instead of opening a second one.',
   parameters: openJobArgs,
   whileColleagueHolds: 'suggest',
+  async suggest(ctx, args) {
+    // The job as a colleague can open it (a job.opened event), for the case they hold.
+    const stay = ctx.session.stay
+    if (!stay) return {}
+    const { draft, caseIds } = await jobFor(ctx, args, ctx.session.kase, stay)
+    return { job: draft, caseIds }
+  },
   async run(ctx, args) {
     const { session } = ctx
     const stay = session.stay
     if (!stay) return
     const kase = session.trigger.kind === 'guest_message' ? await ensureCase(ctx) : session.kase
-    const others = await casesInBuilding(ctx.tx, stay, (args.alsoForCaseIds ?? []).filter((id) => id !== kase?.id))
-    const caseIds = [...(kase ? [kase.id] : []), ...others]
-    const scope = args.scope === 'building' && stay.buildingId ? 'multi_unit' : args.scope === 'reservation' ? 'reservation' : args.scope === 'building' ? 'unit' : args.scope
+    const { draft, caseIds, others } = await jobFor(ctx, args, kase, stay)
     // The agent's guestLine is for its own guest only, on their own request.
     const guestLine = kase && args.guestLine ? { caseId: kase.id, text: args.guestLine } : undefined
 
-    if (scope === 'multi_unit') {
+    if (draft.target.scope === 'multi_unit') {
       // One open building job per kind, also when two guests report at the same moment.
       await ctx.tx`select pg_advisory_xact_lock(hashtext(${`building-job:${stay.buildingId}:${args.kind}`}))`
       const [open] = await ctx.tx<{ id: string }[]>`
@@ -232,22 +270,6 @@ const openJob = tool({
         for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
         return
       }
-    }
-    const dispatchedToId = args.dispatchedToId && session.partnerIds.includes(args.dispatchedToId) ? args.dispatchedToId : undefined
-    const draft: JobDraft = {
-      kind: args.kind,
-      title: args.title,
-      details: args.details,
-      target:
-        scope === 'multi_unit'
-          ? { scope, propertyId: stay.buildingId! }
-          : scope === 'reservation'
-            ? { scope, reservationId: stay.reservationId }
-            : { scope: 'unit', unitId: stay.unitId },
-      handedToId: await teamFor(ctx.tx, stay.city, args.team as TeamRole),
-      urgency: args.urgency,
-      dispatchedToId,
-      decisionOptions: args.decisionOptions,
     }
     await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine, data: session.lockId ? { lockId: session.lockId } : undefined })
     // Other guests' cases now have open work too. A case another event holds right now works its status out itself.
@@ -420,6 +442,29 @@ const guestConfirmed = tool({
   },
 })
 
+const assistCall = tool({
+  name: 'assistCall',
+  description:
+    'Only in mode "draft" while the guest talks to the colleague by voice (a call): what you notice, as short tags the colleague sees ' +
+    '(e.g. "Heating failure", "Small child on site", "Repeat issue", "Frustrated"), and the number of the step of the Playbook rule the case is on now.',
+  parameters: z.object({
+    tags: z.array(z.string().trim().min(1).max(40)).max(6),
+    step: z.number().int().min(1).max(30).optional().describe('The step of the rule this case follows, counted from 1'),
+  }),
+  whileColleagueHolds: 'run',
+  async run(ctx, { tags, step }) {
+    const kase = ctx.session.kase
+    // For the colleague on the call only: while the agent talks to the guest there is nobody to assist.
+    if (!kase || ctx.session.mode !== 'draft') return
+    await insertEvent(
+      ctx.tx,
+      { caseId: kase.id, kind: 'copilot_noted', actor: AGENT, visibility: 'internal', summary: tags.length ? `Copilot noticed: ${tags.join(', ')}` : 'Copilot listened', data: { tags, ...(step ? { step } : {}) } },
+      ctx.stamp(),
+    )
+    ctx.out.changedCase(kase.id)
+  },
+})
+
 // For tools added from outside casework (package 8's door tools): the agent's
 // own ways to talk to the guest, hand to a person and open a job, so they stay
 // the same whichever tool uses them.
@@ -465,4 +510,4 @@ export const openJobAsAgent = async (
 }
 
 /** The agent's own tools. Door tools come from package 8. */
-export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, offerDecision, updateJobTool, handToPerson, proposeRule, guestConfirmed]
+export const CORE_TOOLS: Tool[] = [reply, openCase, followRule, openJob, offerDecision, updateJobTool, handToPerson, proposeRule, guestConfirmed, assistCall]

@@ -7,10 +7,15 @@ import type { AgentContext, AgentModel, ToolCall, ToolSpec } from '../index.ts'
 const call = (name: string, args: Record<string, unknown> = {}): ToolCall => ({ name, args })
 const reply = (text: string) => call('reply', { text })
 
-const WANTS_PERSON = /\b(a person|a human|real person|someone real|talk to (someone|somebody|a)|speak to (someone|somebody|a)|call me|manager|mensch|mitarbeiter)\b/i
+const WANTS_PERSON = /\b(a person|a human|real person|someone real|talk to (someone|somebody|a)|speak to (someone|somebody|a)|call me|manager|mensch|mitarbeiter)\b|porozmawiać z|prawdziw\p{L}* osob/iu
 const CONFIRMS = /\b(works again|working again|warm again|is fixed|it works|all good now|problem solved|funktioniert wieder|i'?m inside|i am inside|i'?m in now|i am in now|got in)\b/i
-const HEATING = /\b(heat|heating|heater|radiator|boiler|hot water|cold shower|freezing|f\.?28|heizung|kalt)\b/i
-const CHILD = /\b(child|son|daughter|baby|kid|toddler|kind|sohn|tochter)\b/i
+const HEATING = /\b(heat|heating|heater|radiator|boiler|hot water|cold shower|freezing|f\.?28|heizung|kalt)\b|ogrzewani|zimno|kaloryfer/iu
+const CHILD = /\b(child|son|daughter|baby|kid|toddler|kind|sohn|tochter|syn|dziecko|córka)\b/iu
+/** Live assist: on a call the guest says one room stays cold, or the heater is not enough. */
+const COLD_ROOM = /\b(bedroom|heater only|one heater|second heater|schlafzimmer)\b|sypialni|grzejnik/iu
+const AGAIN = /\b(again|came back|wieder|znowu|ponownie)\b/iu
+const FRUSTRATED = /\b(honestly|just want|still|really|ehrlich|immer noch)\b|szczerze|nadal|naprawdę|\?\?|!!/iu
+const GOODBYE = /\b(thank you|thanks|goodbye|bye|danke|tschüss)\b|dziękuję|do widzenia/iu
 const DOOR = /\b(door|lock|keypad|code|locked out|can't get in|cannot get in|key box|tür|schloss)\b/i
 const KEY_BOX = /\b(key ?box|the box|backup key|schlüssel)/i
 const WIFI = /\b(wifi|wi-fi|wlan|internet|router)\b/i
@@ -186,8 +191,60 @@ function door(context: AgentContext, text: string): ToolCall[] {
   ]
 }
 
+const berlinTime = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+
+/**
+ * Live assist: the guest is on a call with a colleague. The agent does not
+ * talk to the guest; it notes what it noticed and which step of the rule the
+ * case is on, proposes jobs for the colleague to open, and drafts one or two
+ * sentences in English for the colleague to say.
+ */
+function callAssist(context: AgentContext, text: string): ToolCall[] {
+  const name = firstName(context)
+  const said = context.messages.filter((m) => m.from === 'guest').map((m) => m.text)
+  const heatingCase = HEATING.test(text) || HEATING.test(context.case?.title ?? '')
+  const tags = [
+    ...(heatingCase ? ['Heating failure'] : []),
+    ...(said.some((m) => CHILD.test(m)) || CHILD.test(text) ? ['Small child on site'] : []),
+    ...(said.some((m) => HEATING.test(m) && AGAIN.test(m)) ? ['Repeat issue'] : []),
+    ...(FRUSTRATED.test(text) ? ['Frustrated'] : []),
+  ]
+  const rule = context.rules.find((r) => r.id === context.case?.ruleId)
+  const step = !rule ? undefined : COLD_ROOM.test(text) ? 6 : CHILD.test(text) ? 1 : context.jobs.length ? 5 : 2
+  const booked = context.jobs.find((j) => j.bookedFor && j.status !== 'done')
+  const heaterOpen = context.jobs.some((j) => j.kind === 'bring_item' && j.status !== 'done')
+  const proposeHeater = heatingCase && COLD_ROOM.test(text) && !heaterOpen && context.stay
+  const news = GOODBYE.test(text) && !FRUSTRATED.test(text)
+    ? `Thank you, ${name}. I will write the technician's time in the app as soon as I have it, and you can always call us again.`
+    : booked
+      ? `Yes, ${name}: the technician is booked for ${berlinTime(booked.bookedFor!)} today, and we keep you posted until it is warm again.`
+      : context.jobs.length
+        ? `Yes, ${name}: a heating technician is being booked right now, and I will tell you the time within 30 minutes.`
+        : `I am sorry, ${name}. Let me check what we can do right now.`
+  return [
+    call('assistCall', { tags, ...(step ? { step } : {}) }),
+    ...(proposeHeater
+      ? [
+          call('openJob', {
+            kind: 'bring_item',
+            title: `Bring a second electric heater to ${context.stay!.unitName}`,
+            details: 'The guest says one room stays cold with the spare heater. A small child is staying.',
+            scope: 'reservation',
+            team: 'property_management',
+            urgency: 'high',
+            guestLine: 'A colleague brings a second heater.',
+          }),
+        ]
+      : []),
+    reply(proposeHeater ? `${news} I am also sending a colleague with a second heater for the bedroom.` : news),
+  ]
+}
+
 function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): ToolCall[] {
   const name = firstName(context)
+  if (context.mode === 'draft' && context.trigger.kind === 'guest_message' && context.trigger.channel === 'voice' && has(tools, 'assistCall')) {
+    return callAssist(context, text)
+  }
   if (WANTS_PERSON.test(text)) return handToPerson(context)
   const change = stayChange(context, text, tools)
   if (change) return change

@@ -18,10 +18,13 @@ export type Condition =
   | 'guest_got_in'
   /** Nobody helped the guest yet: no door opened, no backup key. */
   | 'guest_still_stuck'
+  /** A colleague answered the guest's call (Live assist) and it is not over. */
+  | 'call_live'
 
 export type Happening =
   | { kind: 'device'; lockId: string; report: 'battery_critical' | 'code_used' | 'unreachable' }
-  | { kind: 'guest'; reservationId: string; text: string }
+  /** A guest writes in the app, or talks by voice (Talk to Arbio, or a call with a colleague). */
+  | { kind: 'guest'; reservationId: string; text: string; channel?: 'chat' | 'voice' }
   | {
       kind: 'partner'
       personId: string
@@ -43,6 +46,24 @@ const LINDENHOF_GATE = 'sml-66f47d830895'
 const FRONT_BUILDING_DOOR = 'sml-32265bcdf9fd'
 
 /** Berlin time on the snapshot weekend: Sat 28 or Sun 29 Nov, or Mon 30 Nov. */
+/**
+ * Anna's call in S01 (Live assist, package 15): she talks Polish. Each line
+ * with its English, so the demo translates without a model too (the
+ * phrasebook in src/server/language).
+ */
+export const ANNA_CALL = {
+  asks: { said: 'Halo? Chciałabym porozmawiać z kimś z obsługi, z prawdziwą osobą.', english: 'Hello? I would like to talk to someone from your team, a real person.' },
+  cold: {
+    said: 'Ogrzewanie nadal nie działa, a nasz syn ma katar. W sypialni pod dachem jest bardzo zimno, grzejnik grzeje tylko salon.',
+    english: 'The heating still does not work and our son has a runny nose. The bedroom under the roof is very cold, the heater only warms the living room.',
+  },
+  coming: { said: 'Szczerze mówiąc, chcę tylko wiedzieć, że ktoś naprawdę przyjedzie.', english: 'Honestly, I just want to know that someone is really coming.' },
+  thanks: { said: 'Dobrze, dziękuję. Do widzenia.', english: 'All right, thank you. Goodbye.' },
+} as const
+
+/** Anna's call as phrases for the language seam's phrasebook. */
+export const SCRIPTED_PHRASES = Object.values(ANNA_CALL).map((line) => ({ language: 'pl', ...line }))
+
 const sat = (time: string) => `2026-11-28T${time}:00+01:00`
 const sun = (time: string) => `2026-11-29T${time}:00+01:00`
 const mon = (time: string) => `2026-11-30T${time}:00+01:00`
@@ -81,6 +102,11 @@ export const SCRIPT: WorldRow[] = [
     },
   },
   { id: 'S01-1330-anna', situation: 'S01', at: sat('13:30'), what: 'Anna: can you book a hotel?', happen: { kind: 'guest', reservationId: ANNA, text: 'Our son has a runny nose now. Can you book us a hotel for tonight? We would pay later if you do not.' } },
+  // Anna calls (Talk to Arbio) and asks for a person: the call rings in Live assist. Answer it there, then play her next lines.
+  { id: 'S01-1405-anna-calls', situation: 'S01', at: sat('14:05'), what: 'Anna calls and asks for a person', happen: { kind: 'guest', reservationId: ANNA, text: ANNA_CALL.asks.said, channel: 'voice' } },
+  { id: 'S01-1406-anna-call', situation: 'S01', at: sat('14:06'), what: 'Anna on the call: the bedroom is very cold', onlyIf: 'call_live', happen: { kind: 'guest', reservationId: ANNA, text: ANNA_CALL.cold.said, channel: 'voice' } },
+  { id: 'S01-1407-anna-call', situation: 'S01', at: sat('14:07'), what: 'Anna on the call: is someone really coming?', onlyIf: 'call_live', happen: { kind: 'guest', reservationId: ANNA, text: ANNA_CALL.coming.said, channel: 'voice' } },
+  { id: 'S01-1409-anna-call', situation: 'S01', at: sat('14:09'), what: 'Anna on the call: thank you, goodbye', onlyIf: 'call_live', happen: { kind: 'guest', reservationId: ANNA, text: ANNA_CALL.thanks.said, channel: 'voice' } },
   {
     id: 'S01-1645-technician',
     situation: 'S01',

@@ -1,14 +1,17 @@
 import { Hono } from 'hono'
 import { createAgentModel } from './agent/index.ts'
+import { createCalls } from './calls/index.ts'
 import { createCasework, type Casework } from './casework/index.ts'
 import { fixedClock, systemClock } from './clock/index.ts'
 import { createDispatcher, dispatchFromEnv } from './dispatch/index.ts'
 import { doorTools } from './doors/index.ts'
 import { createInsights, eventLogFromEnv } from './insights/index.ts'
 import { databaseLockStore, simulatedLocks } from './locks/index.ts'
+import { createLanguage } from './language/index.ts'
 import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
+import { callRoutes } from './routes/calls.ts'
 import { eventRoutes } from './routes/events.ts'
 import { insightsRoutes } from './routes/insights.ts'
 import { playbookRoutes } from './routes/playbook.ts'
@@ -23,7 +26,7 @@ import { stayChangeTools } from './stay-changes/index.ts'
 import { createServiceClient } from './supabase/index.ts'
 import { createTimers } from './timers/index.ts'
 import { createVoice } from './voice/index.ts'
-import { createWorld, databaseFacts } from './world/index.ts'
+import { createWorld, databaseFacts, SCRIPTED_PHRASES } from './world/index.ts'
 
 /**
  * Composition root: builds adapters, wires modules, maps routes to them.
@@ -54,7 +57,11 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const locks = simulatedLocks({ store: databaseLockStore(pg), clock })
   const handled = createCasework({ pg, model, tools: [...doorTools({ locks }), ...stayChangeTools(), ...partnerTools] })
   // casework.handle resolves after its transaction commits: then ship the new timeline rows to insights.
-  const casework: Casework = { handle: (event) => handled.handle(event).finally(shipInsights) }
+  const inner: Casework = { handle: (event) => handled.handle(event).finally(shipInsights) }
+  // Live assist (package 15): a guest's voice turns ring a call and fill its transcript; Gemini translates, else a phrasebook.
+  const language = createLanguage(env, SCRIPTED_PHRASES)
+  const calls = createCalls({ pg, casework: inner, language, clock })
+  const casework: Casework = { handle: calls.handle }
   // Timers send time.passed into casework. Built here, started by whoever runs the app.
   const timers = createTimers({ pg, casework, clock })
   // The world player plays Arbio's situations into the real database: only for a demo or e2e (WORLD=on, with CLOCK_FIXED_AT).
@@ -63,7 +70,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const playbook = createPlaybook({ db })
   // Voice: Gradium with GRADIUM_API_KEY, otherwise off (the guest app falls back to typing).
   const voice = createVoice(env)
-  console.log(`voice: ${voice.name}`)
+  console.log(`voice: ${voice.name}, language: ${language.name}`)
 
   /** One pass of every background job: what a long-running server does on its intervals. */
   async function tick() {
@@ -88,6 +95,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', eventRoutes({ sessions, casework, clock }))
   app.route('/', stayRoutes({ db, stay }))
   app.route('/', voiceRoutes({ sessions, voice, clock }))
+  app.route('/', callRoutes({ sessions, calls }))
   if (world) app.route('/', worldRoutes({ sessions, world }))
   app.route('/', playbookRoutes({ db, playbook }))
   app.route('/', insightsRoutes({ sessions, insights, clock, onError: (e) => console.error('insights:', e) }))

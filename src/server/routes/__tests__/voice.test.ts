@@ -12,6 +12,7 @@ const ACTORS: Record<string, Actor> = {
   guestAgain: { kind: 'guest', reservationId: 'rsv-1' }, // the same booking, signed in again
   otherGuest: { kind: 'guest', reservationId: 'rsv-2' },
   staff: { kind: 'colleague', personId: 'p-1', teamId: 't-1', role: 'admin' },
+  management: { kind: 'colleague', personId: 'p-2', teamId: 't-2', role: 'management' },
 }
 const sessions = { actorFor: async (token: string) => ACTORS[token] ?? null }
 
@@ -36,9 +37,13 @@ describe('GET /voice-token', () => {
   it.each([
     ['no token', null, 401, 'invalid_session'],
     ['an unknown token', 'forged', 401, 'invalid_session'],
-    ['a colleague', 'staff', 403, 'forbidden'],
+    ['a Property Management colleague', 'management', 403, 'forbidden'],
   ])('%s gets no pass', async (_, token, status, error) => {
     expect(await get(token)).toMatchObject({ status, body: { error } })
+  })
+
+  it('an admin gets a pass, to talk to a guest on a call', async () => {
+    expect(await get('staff')).toEqual({ status: 200, body: PASS, cache: 'no-store', retryAfter: null })
   })
 
   it('without a key the guest is told voice is off, so the app offers typing', async () => {
