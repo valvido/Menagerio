@@ -539,9 +539,18 @@ One Vercel project serves both halves:
 
 `PORT` and `TIMERS` are not needed. A change to a `VITE_` variable needs a new deploy.
 
+### Deploy by hand
+
+Pushing to GitHub deploys nothing: `vercel.json` sets `"git": { "deploymentEnabled": false }`, so no branch, including `main`, builds on push. Deploy from your machine after `vercel link`:
+
+```sh
+npx vercel           # Preview deploy of the current folder
+npx vercel --prod    # Production deploy
+```
+
 ### Check a Preview deploy first
 
-Every pushed branch gets a Preview URL. Before promoting to production, check there: `/api/health` answers `ok: true` and names the real adapters (`gemini:gemini-4-neon`, `tavily`, `clickhouse`, `vonage`, `gradium`), not the fakes, a guest signs in with booking code and last name, a colleague signs in. Keep Deployment Protection on for previews.
+Run `npx vercel` for a Preview URL. Before promoting to production, check there: `/api/health` answers `ok: true` and names the real adapters (`gemini:gemini-4-neon`, `tavily`, `clickhouse`, `vonage`, `gradium`), not the fakes, a guest signs in with booking code and last name, a colleague signs in. Keep Deployment Protection on for previews.
 
 `npx vercel build` builds the same output locally, after `vercel link` to the project. Its log shows a few `TS2339` errors: Vercel's own type check runs without strict null checks. They don't stop the build; `npm run typecheck` is the check that counts.
 
