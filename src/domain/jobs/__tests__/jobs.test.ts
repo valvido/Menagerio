@@ -329,6 +329,35 @@ describe("the flat's owner chooses in writing (S01: the boiler in Loft 31)", () 
       replace: 'in_progress',
     })
   })
+
+  it('Property Management recording "Owner agreed" after choosing a scheduled option books the technician and tells the guest when', () => {
+    const emergency = { id: 'emergency', label: 'Today 16:00, emergency surcharge', costEur: 450, when: '2026-11-28T16:00:00+01:00', needsOwnerConsent: true }
+    const waiting = asked({ decisionOptions: [emergency, ...BOILER], decision: 'emergency', heldById: JONAS })
+    expect(applyChange(waiting, { kind: 'ownerConsent', consent: 'given' }, jonas, AT)).toEqual({
+      ok: true,
+      patch: {
+        ownerConsent: 'given',
+        ownerConsentAt: AT,
+        status: 'in_progress',
+        waitingFor: null,
+        bookedFor: '2026-11-28T16:00:00+01:00',
+      },
+      line: {
+        kind: 'owner_consent_given',
+        summary: 'The owner agreed in writing',
+        guestLine: 'A technician comes today at 16:00.',
+      },
+    })
+  })
+
+  it('Property Management recording "Owner agreed" after choosing an unscheduled option starts the job without setting bookedFor', () => {
+    const waiting = asked({ decision: 'replace', heldById: JONAS })
+    expect(applyChange(waiting, { kind: 'ownerConsent', consent: 'given' }, jonas, AT)).toEqual({
+      ok: true,
+      patch: { ownerConsent: 'given', ownerConsentAt: AT, status: 'in_progress', waitingFor: null },
+      line: { kind: 'owner_consent_given', summary: 'The owner agreed in writing' },
+    })
+  })
 })
 
 describe('a move job: Central Ops chooses, the guest answers', () => {

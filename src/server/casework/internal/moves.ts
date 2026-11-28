@@ -19,6 +19,7 @@ import {
   EXPIRED_LINE,
   mayAnswer,
   mayOffer,
+  moveRequestReply,
   nightCount,
   nightsToCover,
   prepareMoveOptions,
@@ -166,14 +167,7 @@ export const findAnotherPlace = tool({
     await insertEvent(ctx.tx, { caseId: kase.id, jobId, kind: 'move_requested', actor: AGENT, visibility: 'internal', summary: `Asked Central Ops for another place to stay: ${options.map((o) => o.label).join('; ')}`, why: args.why }, ctx.stamp())
     ctx.out.changedCase(kase.id)
 
-    const when = tonight && nightCount(nights) === 1 ? 'for tonight' : tonight ? 'from tonight until you leave' : `from ${nights.from === today ? 'today' : 'the next night'} until you leave`
-    const flat = options.some((o) => o.id === 'move')
-    await sayToGuest(
-      ctx,
-      `I am sorry, ${firstName(stay.guestName)}. I asked our team for another place for you to stay ${when}. ${
-        flat ? 'There may be a free Arbio apartment for you.' : 'No other Arbio apartment is free, so we are looking at a hotel nearby.'
-      } You will get one option on your request and decide yes or no; nothing changes until you say yes. I will write to you as soon as it is there.`,
-    )
+    await sayToGuest(ctx, moveRequestReply({ guestName: stay.guestName, nights, today, options }))
   },
 })
 

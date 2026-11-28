@@ -125,14 +125,16 @@ export async function timePassed(ctx: Ctx<EventOf<'time.passed'>>) {
   }
   const [kase] = await tx<{ status: string; reservation_resource_id: string }[]>`select status, reservation_resource_id from cases where id = ${event.caseId!}`
   if (!kase) return refuse('not_found', `no case ${event.caseId}`)
-  // An offer that ran out: no answer is not a yes.
-  if ((await expireOffers(ctx, event.caseId!, new Date(event.at))) > 0) return
+  const at = new Date(event.at)
+  // An offer that ran out: no answer is not a yes. Do not return early before runDue:
+  // a workflow run's deadline/wait timer on the same case must still fire on the same tick.
+  const expired = await expireOffers(ctx, event.caseId!, at)
   // A workflow run's wait ran out, or the run is past its hand-over limit: the run moves on.
-  const due = kase.status === 'resolved' ? null : await runDue(tx, event.caseId!, new Date(event.at))
+  const due = kase.status === 'resolved' ? null : await runDue(tx, event.caseId!, at)
   if (due) {
     wakeAgent(ctx, { trigger: { kind: 'workflow_timer', stepTitle: due.stepTitle }, reservationId: kase.reservation_resource_id, caseId: event.caseId!, run: due.wake })
-    return
   }
+  if (expired > 0 || due) return
   if (kase.status !== 'waiting_on_guest') return
   await insertEvent(tx, { caseId: event.caseId!, kind: 'wait_over', actor: actorRow(event.actor), visibility: 'internal', summary: 'The wait is over' }, ctx.stamp())
   ctx.out.changedCase(event.caseId!)

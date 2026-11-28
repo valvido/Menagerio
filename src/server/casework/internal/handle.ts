@@ -19,8 +19,8 @@ import { deviceReported, partnerReported, timePassed } from './world.ts'
 
 type Agent = { model: AgentModel; tools: Tool[]; stamps: (at: string) => Stamp; workflows?: WorkflowChoice }
 
-/** The outcome as handled_events stores it: with the agent's wakes until it has acted on them. */
-type Stored = CaseOutcome & { agentPending?: AgentWake[] }
+/** The outcome as handled_events stores it: with the agent's wakes and round until finished. */
+type Stored = CaseOutcome & { agentPending?: AgentWake[]; agentRound?: number }
 
 /**
  * A job serving a case moved on: the agent tells that case's guest (or drafts
@@ -147,8 +147,9 @@ function merged(first: CaseOutcome, then: CaseOutcome): CaseOutcome {
   }
 }
 
-const withoutPending = ({ agentPending, ...outcome }: Stored): CaseOutcome => {
+const withoutPending = ({ agentPending, agentRound, ...outcome }: Stored): CaseOutcome => {
   void agentPending
+  void agentRound
   return outcome
 }
 
@@ -182,7 +183,7 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
     let stored: Stored
     try {
       await tx.savepoint((sp) => run({ tx: sp, event, out, stamp: agent.stamps(event.at), agent, wakes }))
-      stored = wakes.length ? { ...out.build(), agentPending: wakes } : out.build()
+      stored = wakes.length ? { ...out.build(), agentPending: wakes, agentRound: 0 } : out.build()
     } catch (error) {
       if (!(error instanceof Refused)) throw error
       stored = { ...outcomeFor(event.id).build(), refused: error.refusal }
@@ -192,33 +193,41 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
   }))
 
   let pending = recorded.stored.agentPending ?? []
+  let expectedRound = recorded.stored.agentRound ?? 0
   if (!pending.length) return { ...withoutPending(recorded.stored), repeated: recorded.repeated }
 
   // The model decides with no transaction open: nothing is locked while it thinks. A decision may
   // ask for the model again (a workflow reached a step the model works): up to MAX_ROUNDS rounds.
+  // Each round persists any follow-up wakes and its round counter so a retry after a failure
+  // between rounds resumes cleanly without stranding the workflow or applying twice.
   let outcome: CaseOutcome = withoutPending(recorded.stored)
-  for (let round = 0; pending.length && round < MAX_ROUNDS; round++) {
+  while (pending.length && expectedRound < MAX_ROUNDS) {
     const decisions: AgentDecision[] = []
     for (const wake of pending) {
       const decision = await decide(pg, agent, wake, new Date(event.at))
       if (decision) decisions.push(decision)
     }
-    const first = round === 0
+    const round = expectedRound
     const result = await retryOnDeadlock(() => pg.transaction(async (tx) => {
       const [row] = await tx<{ outcome: Stored }[]>`
         select outcome from handled_events where actor = ${actor} and id = ${event.id} for update`
-      // Another copy of this event applied the agent's calls first.
-      if (first && !row.outcome.agentPending?.length) return { outcome: withoutPending(row.outcome), next: [], repeated: true }
+      // Another copy of this event already applied this round or finished every pending wake.
+      if (!row.outcome.agentPending?.length || (row.outcome.agentRound ?? 0) !== round) {
+        return { outcome: withoutPending(row.outcome), next: [], repeated: true }
+      }
       const out = outcomeFor(event.id)
       const ctx: Ctx = { tx, event, out, stamp: agent.stamps(event.at), agent, wakes: [] }
       for (const decision of decisions) await tx.savepoint((sp) => apply({ ...ctx, tx: sp }, decision))
       const after = merged(withoutPending(row.outcome), out.build())
-      await tx`update handled_events set outcome = ${tx.json(after as never)} where actor = ${actor} and id = ${event.id}`
-      return { outcome: after, next: ctx.wakes, repeated: false }
+      const nextWakes = round + 1 < MAX_ROUNDS ? ctx.wakes : []
+      const nextStored: Stored = nextWakes.length ? { ...after, agentPending: nextWakes, agentRound: round + 1 } : after
+      await tx`update handled_events set outcome = ${tx.json(nextStored as never)} where actor = ${actor} and id = ${event.id}`
+      return { outcome: after, next: nextWakes, repeated: false }
     }))
     if (result.repeated) return { ...result.outcome, repeated: true }
     outcome = result.outcome
     pending = result.next
+    expectedRound = round + 1
   }
   return { ...outcome, repeated: recorded.repeated }
 }
