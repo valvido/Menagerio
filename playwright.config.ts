@@ -7,6 +7,7 @@ const API_PORT = '8790'
 const NO_PARTNERS = Object.fromEntries(
   ['GEMINI_API_KEY', 'TAVILY_API_KEY', 'VONAGE_API_KEY', 'VONAGE_API_SECRET', 'GRADIUM_API_KEY', 'CLICKHOUSE_URL', 'CLICKHOUSE_USER', 'CLICKHOUSE_PASSWORD'].map((key) => [key, '']),
 )
+const WORLD_SCENARIOS = '**/s02-*.e2e.ts'
 
 // End-to-end tests live in e2e/ and are named *.e2e.ts so Vitest
 // (which picks up *.test.ts / *.spec.ts) never runs them.
@@ -21,7 +22,11 @@ export default defineConfig({
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'on-first-retry',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: WORLD_SCENARIOS },
+    // Scenarios played by the world player move the server's clock: they run after the others, one at a time.
+    { name: 'world', use: { ...devices['Desktop Chrome'] }, testMatch: WORLD_SCENARIOS, dependencies: ['chromium'], fullyParallel: false },
+  ],
   webServer: {
     command: 'npm run dev',
     url: `http://localhost:${WEB_PORT}`,
@@ -33,6 +38,8 @@ export default defineConfig({
       // E2E runs on the fakes: the scripted agent instead of Gemini, and no real
       // web lookups, SMS, voice or ClickHouse writes. Empty values win over .env.
       ...NO_PARTNERS,
+      // The world player's routes (scenarios played by it, e.g. S02).
+      WORLD: 'on',
     },
     reuseExistingServer: false,
   },
