@@ -1,0 +1,153 @@
+import type { CSSProperties } from 'react'
+import { useParams } from 'react-router'
+import { Attn, ButtonLink, Card, Display, Icon, Mono, PhoneLayout, Pill, TagBrand, Text, type NavEntry } from '../../ui'
+import { eventsOf, latestLine, requestStatus, requestSteps, sortRequests, type RequestEvent, type RequestRow, type RequestStep } from './requests'
+import { dayLabel, timeLabel } from './stay'
+
+type Props = { tabs: NavEntry[]; requests: RequestRow[]; events: RequestEvent[]; loading: boolean }
+
+const column: CSSProperties = { display: 'flex', flexDirection: 'column' }
+
+/** All the guest's requests, open ones first. With one open request, its status opens straight away. */
+export function RequestsScreen({ tabs, requests, events, loading }: Props) {
+  const sorted = sortRequests(requests)
+  return (
+    <PhoneLayout tabs={tabs}>
+      <div style={{ padding: 16, ...column, gap: 16 }}>
+        <Display size={32} as="h1">
+          Your requests
+        </Display>
+        {loading ? (
+          <Text tone="muted" role="status">
+            Loading…
+          </Text>
+        ) : sorted.length === 0 ? (
+          <Card style={{ padding: 20, ...column, gap: 12, alignItems: 'flex-start' }}>
+            <Text>Nothing open. If something isn’t right in the apartment, tell us in the chat and you can follow it here.</Text>
+            <ButtonLink to="/stay/chat?ask=issue" variant="primary">
+              Report an issue
+            </ButtonLink>
+          </Card>
+        ) : (
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, ...column, gap: 8 }}>
+            {sorted.map((r) => {
+              const status = requestStatus(r.status)
+              return (
+                <li key={r.id}>
+                  <Card to={`/stay/requests/${r.id}`} style={{ padding: 16, ...column, gap: 6 }}>
+                    <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <Mono size="sm" className="muted">
+                        Request {r.id}
+                      </Mono>
+                      <Pill tone={status.tone}>{status.label}</Pill>
+                    </span>
+                    <span style={{ fontWeight: 500 }}>{r.guest_title ?? 'Your request'}</span>
+                    <Text size="sm" tone="sec">
+                      {latestLine(r, eventsOf(r, requests, events))}
+                    </Text>
+                  </Card>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    </PhoneLayout>
+  )
+}
+
+/** One request's status: where it stands, and every update since the guest told us. */
+export function RequestScreen({ tabs, requests, events, loading }: Props) {
+  const { caseId } = useParams()
+  const request = requests.find((r) => r.id === caseId)
+
+  const header = (
+    <div style={{ padding: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <ButtonLink to="/stay/requests" icon={<Icon name="back" />} label="All requests" style={{ borderRadius: '50%' }} />
+      <Mono size="sm" className="muted">
+        Request {caseId}
+      </Mono>
+      <span style={{ width: 40 }} />
+    </div>
+  )
+
+  if (!request) {
+    return (
+      <PhoneLayout tabs={tabs} header={header}>
+        <div style={{ padding: 16 }}>
+          <Text tone="muted" role="status">
+            {loading ? 'Loading…' : 'We couldn’t find this request.'}
+          </Text>
+        </div>
+      </PhoneLayout>
+    )
+  }
+
+  const own = eventsOf(request, requests, events)
+  const steps = requestSteps(request, own)
+  const status = requestStatus(request.status)
+  const now = steps.find((s) => s.state === 'now')
+
+  return (
+    <PhoneLayout tabs={tabs} header={header}>
+      <div style={{ padding: '0 16px 16px', ...column, gap: 16, flex: 1 }}>
+        <Attn style={{ padding: 20, ...column, gap: 8 }}>
+          <TagBrand style={{ alignSelf: 'flex-start' }}>{status.label}</TagBrand>
+          <Display size={32} as="h1">
+            {request.guest_title ?? 'Your request'}
+          </Display>
+          <Text size="sm" tone="sec">
+            {request.status === 'resolved'
+              ? `Done ${dayLabel(request.resolved_at)}, ${timeLabel(request.resolved_at)}`
+              : (now?.title ?? latestLine(request, own))}
+          </Text>
+        </Attn>
+
+        <ol aria-label="Updates" style={{ listStyle: 'none', margin: 0, padding: '4px 4px 0', ...column }}>
+          {steps.map((s, i) => (
+            <Step key={`${s.title}-${i}`} step={s} last={i === steps.length - 1} />
+          ))}
+        </ol>
+
+        <div style={{ marginTop: 'auto', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+          <ButtonLink to="/stay/chat" variant="ghost">
+            Back to chat
+          </ButtonLink>
+          <ButtonLink to="/stay/chat?ask=person" variant="ghost">
+            Talk to a person
+          </ButtonLink>
+        </div>
+      </div>
+    </PhoneLayout>
+  )
+}
+
+function Step({ step, last }: { step: RequestStep; last: boolean }) {
+  const fill = step.state === 'done' ? 'var(--text-default)' : step.state === 'now' ? 'var(--color-brand)' : 'transparent'
+  const ring = step.state === 'todo' ? 'var(--text-muted)' : 'var(--text-default)'
+  return (
+    <li
+      aria-current={step.state === 'now' ? 'step' : undefined}
+      style={{ display: 'grid', gridTemplateColumns: '24px 1fr auto', gap: 12, minHeight: 52 }}
+    >
+      <span aria-hidden="true" style={{ ...column, alignItems: 'center' }}>
+        <span style={{ width: 16, height: 16, borderRadius: '50%', marginTop: 2, background: fill, boxShadow: `inset 0 0 0 1.5px ${ring}` }} />
+        {!last && <span style={{ flex: 1, width: 1.5, background: step.state === 'done' ? 'var(--text-default)' : 'var(--divider)', margin: '4px 0' }} />}
+      </span>
+      <span style={{ ...column, paddingBottom: 12 }}>
+        <span style={{ fontWeight: step.state === 'now' ? 500 : 400, color: step.state === 'todo' ? 'var(--text-muted)' : undefined }}>
+          {step.title}
+          {step.state === 'todo' && <span className="ui-vh"> (still to come)</span>}
+        </span>
+        {step.detail && (
+          <Text size="xs" tone="muted">
+            {step.detail}
+          </Text>
+        )}
+      </span>
+      <Text size="xs" tone="muted">
+        {step.state === 'now' ? 'now' : step.at ? timeLabel(step.at) : ''}
+      </Text>
+    </li>
+  )
+}

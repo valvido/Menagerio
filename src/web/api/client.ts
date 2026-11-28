@@ -1,6 +1,7 @@
 // Sending events to the server: the only way a screen changes anything.
 // Pure of React and Supabase; index.ts binds it to the signed-in session.
 import type { CaseEvent, CaseOutcome } from '../../domain/events'
+import type { GuestStay } from '../../domain/stay.ts'
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
@@ -111,3 +112,22 @@ export function createApi(deps: ApiDeps) {
 }
 
 export type Send = ReturnType<typeof createApi>
+
+/**
+ * Builds `getStay`: the signed-in guest's stay from GET /api/stay, a
+ * guest-safe copy of Arbio's records (codes only while they are valid).
+ */
+export function createStayReader(deps: Pick<ApiDeps, 'fetch' | 'accessToken'>) {
+  return async function getStay(): Promise<GuestStay> {
+    const token = await deps.accessToken()
+    if (!token) throw new ApiError('signed_out', null)
+    let res: Response
+    try {
+      res = await deps.fetch('/api/stay', { headers: { authorization: `Bearer ${token}` } })
+    } catch {
+      throw new ApiError('unavailable', null)
+    }
+    if (res.ok) return (await res.json()) as GuestStay
+    throw new ApiError(res.status === 401 ? 'signed_out' : 'unavailable', res.status, await issuesOf(res))
+  }
+}
