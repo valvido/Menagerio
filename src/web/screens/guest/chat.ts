@@ -5,7 +5,8 @@ import type { Database } from '../../../domain/db.types.ts'
 
 type Tables = Database['public']['Tables']
 export type MessageRow = Pick<Tables['messages']['Row'], 'id' | 'author_kind' | 'author_name' | 'body' | 'created_at' | 'visibility'>
-export type EventRow = Pick<Tables['events']['Row'], 'id' | 'guest_line' | 'occurred_at' | 'visibility'>
+/** kind: which step it was, e.g. door_unlock when the agent opened a door (package 17). */
+export type EventRow = Pick<Tables['events']['Row'], 'id' | 'guest_line' | 'occurred_at' | 'visibility'> & { kind?: string }
 
 /** A message the guest sent from this screen that the chat has not shown yet. */
 export type Pending = {
@@ -23,7 +24,26 @@ export type Pending = {
 export type ChatItem =
   | { kind: 'message'; id: string; from: 'guest' | 'agent' | 'human'; author: string; text: string; at: string }
   | { kind: 'line'; id: string; text: string; at: string }
+  /** The agent opened a door, or gave the backup key: a card in the chat (design/screens/Demo-Chat). */
+  | { kind: 'door'; id: string; text: string; at: string; how: 'remote' | 'backup_key' }
   | { kind: 'pending'; id: string; text: string; state: Pending['state'] }
+
+/** The guest-visible events that are a door opening for the guest. */
+const DOOR_EVENTS: Record<string, 'remote' | 'backup_key'> = { door_unlock: 'remote', backup_key_given: 'backup_key' }
+
+/** The quick replies after the agent opened the door or gave the backup key. */
+export const INSIDE_REPLIES = ['Yes, I’m in', 'Still locked', 'Talk to a person'] as const
+
+/**
+ * Whether the chat offers the quick replies "Yes, I'm in" and "Still locked":
+ * the agent opened a door or gave the backup key, and the guest has not
+ * written since.
+ */
+export function asksIfInside(items: readonly ChatItem[]): boolean {
+  const door = items.findLastIndex((i) => i.kind === 'door')
+  if (door < 0) return false
+  return !items.slice(door + 1).some((i) => i.kind === 'pending' || (i.kind === 'message' && i.from === 'guest'))
+}
 
 /** The agent's name as guests see it. */
 export const AGENT_NAME = 'Arbio'
@@ -59,10 +79,14 @@ export function chatItems(messages: readonly MessageRow[], events: readonly Even
       .map((m) => ({ kind: 'message' as const, id: m.id, ...fromOf(m), text: m.body, at: m.created_at })),
     ...events
       .filter((e) => e.visibility === 'guest' && e.guest_line)
-      .map((e) => ({ kind: 'line' as const, id: `event-${e.id}`, text: e.guest_line!, at: e.occurred_at })),
+      .map((e) =>
+        e.kind && DOOR_EVENTS[e.kind]
+          ? { kind: 'door' as const, id: `event-${e.id}`, text: e.guest_line!, at: e.occurred_at, how: DOOR_EVENTS[e.kind] }
+          : { kind: 'line' as const, id: `event-${e.id}`, text: e.guest_line!, at: e.occurred_at },
+      ),
   ]
   // At the same moment: messages before lines, and the guest before the answer.
-  const rank = (i: ChatItem) => (i.kind === 'message' ? (i.from === 'guest' ? 0 : 1) : 2)
+  const rank = (i: ChatItem) => (i.kind === 'message' ? (i.from === 'guest' ? 0 : 1) : i.kind === 'door' ? 1 : 2)
   timed.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || rank(a) - rank(b))
 
   const waiting = stillPending(messages, pending)

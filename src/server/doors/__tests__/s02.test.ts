@@ -3,10 +3,11 @@ import { scriptedModel } from '../../agent/index.ts'
 import { createCasework, type Casework } from '../../casework/index.ts'
 import { DANIEL, event, management, PM_BERLIN, query, said, SOPHIE } from '../../casework/__tests__/fixtures.ts'
 import { fixedClock } from '../../clock/index.ts'
+import { createTimers } from '../../timers/index.ts'
 import { memoryLockStore, simulatedLocks, type LockRecord, type SimulatedLocks } from '../../locks/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
-import { doorTools, REMOTE_OPENINGS_PER_STAY } from '../index.ts'
+import { doorTools, INSIDE_WAIT_MS, REMOTE_OPENINGS_PER_STAY } from '../index.ts'
 
 // S02, a late arrival at the studio, through casework.handle with the
 // scripted agent and the door tools, against the local database (rolled back).
@@ -17,6 +18,7 @@ afterAll(() => root.end())
 
 const APARTMENT_LOCK = 'sml-a8eb8ee4c426'
 const GATE_LOCK = 'sml-66f47d830895'
+const HOUSE_LOCK = 'sml-32265bcdf9fd'
 const MAREK = '17f8847be6bf83c9f64c669a'
 const STUDIO_11 = 'unt-04d1cfc2733a'
 const LOCKS: LockRecord[] = [
@@ -206,8 +208,8 @@ describe('when the lock still answers', () => {
       expect({
         jobs: await jobsOfCase(pg, caseId),
         battery: (await locks.status(APARTMENT_LOCK))?.battery,
-        kinds: (await timeline(pg, caseId)).map((e) => e.kind).filter((k) => k !== 'case_opened' && k !== 'rule_followed'),
-      }).toEqual({ jobs: [], battery: 8, kinds: ['agent_called', 'agent_called', 'door_unlock', 'agent_called'] })
+        kinds: (await timeline(pg, caseId)).map((e) => e.kind).filter((k) => k !== 'case_opened' && k !== 'rule_followed' && k !== 'agent_called'),
+      }).toEqual({ jobs: [], battery: 8, kinds: ['lock_checked', 'rule_checked', 'door_unlock', 'agent_waiting'] })
     }),
   )
 
@@ -302,6 +304,184 @@ describe('when no way in is left', () => {
       const outcome = await casework.handle(said(DANIEL, STUCK, at('23:47')))
       const [kase] = await query(pg, `select status from cases where id = $1`, [outcome.changed.cases[0]])
       expect({ kase, codeGiven: outcome.replies.some((r) => r.text.includes('2580')) }).toEqual({ kase: { status: 'needs_you' }, codeGiven: false })
+    }),
+  )
+})
+
+// Package 17: what the agent's live view shows, as the agent records it while it works.
+describe('the agent records each step for the live view', () => {
+  /**
+   * The agent on its own, without a workflow (a workflow's wait step has its own
+   * timer). The locks' clock stands at `time`, so the lock confirms an opening then.
+   */
+  const evening = (fn: (world: World & { clock: ReturnType<typeof fixedClock> }) => Promise<void>, time = '23:47') => () =>
+    rolledBack(root, async (pg) => {
+      const clock = fixedClock(at(time))
+      const locks = simulatedLocks({ store: memoryLockStore(LOCKS), clock })
+      await fn({ casework: createCasework({ pg, model: scriptedModel, tools: doorTools({ locks }), workflows: 'off' }), pg, locks, clock })
+    })
+  const codeUsed = (lockId: string, time: string) =>
+    event({ kind: 'system', source: 'lock' }, { type: 'device.reported', lockId, report: 'code_used', codeOf: DANIEL }, at(time))
+  /** Daniel opens the gate at 23:41 and the house door at 23:44 with his code. */
+  async function arrives({ casework, locks }: World) {
+    await locks.play(GATE_LOCK, 'code_used')
+    await casework.handle(codeUsed(GATE_LOCK, '23:41'))
+    await locks.play(HOUSE_LOCK, 'code_used')
+    await casework.handle(codeUsed(HOUSE_LOCK, '23:44'))
+  }
+  const steps = (pg: Pg, caseId: string) =>
+    query<{ kind: string; summary: string }>(
+      pg,
+      `select kind, summary from events where case_id = $1 and visibility = 'internal' and kind in ('lock_checked', 'rule_checked', 'door_unlock', 'backup_key_given', 'agent_waiting') order by occurred_at, id`,
+      [caseId],
+    )
+  const lockLog = (pg: Pg) =>
+    query<{ lock_id: string; report: string }>(pg, `select lock_id, report from lock_log where reservation_resource_id = $1 order by occurred_at, id`, [DANIEL])
+
+  it(
+    'the door opens: the lock data, the rule check, the opening confirmed by the lock, and the wait for "I\'m in", and the lock log has his arrival',
+    evening(async (world) => {
+      const { pg, casework } = world
+      await arrives(world)
+      const outcome = await casework.handle(said(DANIEL, STUCK, at('23:47')))
+      const caseId = outcome.changed.cases[0]
+      const [opened] = await query<{ data: Record<string, unknown> }>(pg, `select data from events where case_id = $1 and kind = 'door_unlock' and visibility = 'internal'`, [caseId])
+      const [waiting] = await query<{ data: Record<string, unknown> }>(pg, `select data from events where case_id = $1 and kind = 'agent_waiting'`, [caseId])
+      expect({ steps: await steps(pg, caseId), confirmedAt: opened.data.confirmedAt, waiting: waiting.data, log: await lockLog(pg) }).toEqual({
+        steps: [
+          { kind: 'lock_checked', summary: 'Courtyard gate ✓ 23:41 · House door ✓ 23:44 · Apartment door: online, no code used yet, battery 9%' },
+          { kind: 'rule_checked', summary: 'Remote unlock allowed: signed-in guest of this booking, active booking, check-in window, a door of this stay, 1st unlock this stay' },
+          { kind: 'door_unlock', summary: 'Opened the apartment door remotely' },
+          { kind: 'agent_waiting', summary: 'Waiting for the guest to confirm “I’m in” · escalate to the night phone (Marek Nowak) after 3 min' },
+        ],
+        confirmedAt: new Date(at('23:47')).toISOString(),
+        waiting: {
+          for: 'guest_inside',
+          escalateAt: new Date(new Date(at('23:47')).getTime() + INSIDE_WAIT_MS).toISOString(),
+          escalateTo: { personId: MAREK, name: 'Marek Nowak', sms: '+493023125192' },
+        },
+        log: [
+          { lock_id: GATE_LOCK, report: 'code_used' },
+          { lock_id: HOUSE_LOCK, report: 'code_used' },
+          { lock_id: APARTMENT_LOCK, report: 'opened_remotely' },
+        ],
+      })
+    }),
+  )
+
+  it(
+    'the lock is dead: the failed opening, then the rule check for the backup key, and the wait once he has the code',
+    evening(async (world) => {
+      const { pg, casework } = world
+      await batteryDies(world)
+      const outcome = await casework.handle(said(DANIEL, STUCK, at('23:47')))
+      const caseId = outcome.changed.cases[0]
+      expect({ steps: (await steps(pg, caseId)).map((s) => (s.kind === 'agent_waiting' ? s.kind : s.summary)), log: (await lockLog(pg)).map((l) => l.report) }).toEqual({
+        steps: [
+          'Courtyard gate: online, no code used yet · House door: online, no code used yet · Apartment door: not reachable 23:46, battery 0%',
+          'Remote unlock allowed: signed-in guest of this booking, active booking, check-in window, a door of this stay, 1st unlock this stay',
+          'Could not open the apartment door remotely: the lock does not answer',
+          'Backup key allowed: signed-in guest of this booking, active booking, check-in window, the lock failed, key box code on file',
+          'Gave the guest the key box code for the backup key (A key box is in the bike room of the courtyard (left side).)',
+          'agent_waiting',
+        ],
+        log: ['battery_critical', 'unreachable', 'remote_failed'],
+      })
+    }, '18:30'),
+  )
+
+  it(
+    'a workflow\'s wait has its own timer: casework does not escalate it after 3 minutes',
+    evening(async ({ pg, casework, clock }) => {
+      const [{ id: caseId }] = await query<{ id: string }>(
+        pg,
+        `insert into cases (reservation_resource_id, title, guest_title, urgency) values ($1, 'Cannot get in', 'Getting in', 'urgent') returning id`,
+        [DANIEL],
+      )
+      await query(pg, `insert into events (case_id, kind, summary, actor_kind, data, occurred_at) values ($1, 'agent_waiting', 'Waiting until the guest says they are inside', 'agent', $2, $3)`, [
+        caseId,
+        { for: 'workflow_wait', escalateAt: new Date(at('23:50')).toISOString() },
+        new Date(at('23:47')),
+      ])
+      clock.set(at('23:55'))
+      await createTimers({ pg, casework, clock }).tick()
+      expect((await timeline(pg, caseId)).filter((e) => e.kind === 'wait_escalated').length).toBe(0)
+    }),
+  )
+
+  it(
+    'before check-in the rule check says why the door stays shut, and the agent waits for nothing',
+    evening(async ({ pg, casework }) => {
+      const outcome = await casework.handle(said(DANIEL, STUCK, at('10:30')))
+      expect((await steps(pg, outcome.changed.cases[0])).map((s) => s.summary).slice(1)).toEqual([
+        'Remote unlock not allowed: before check-in',
+        'Did not open the apartment door remotely: it is before check-in time',
+      ])
+    }),
+  )
+
+  it(
+    'Daniel says he is in: his case notes it, nobody is called, and the batteries job stays open',
+    evening(async (world) => {
+      const { pg, casework, clock } = world
+      await world.locks.play(APARTMENT_LOCK, 'battery_critical')
+      await casework.handle(lockReport('battery_critical', '18:30'))
+      const stuck = await casework.handle(said(DANIEL, STUCK, at('23:47')))
+      const caseId = stuck.changed.cases[0]
+      const inside = await casework.handle(said(DANIEL, 'Yes, I’m in', at('23:48')))
+      clock.set(at('23:55'))
+      await createTimers({ pg, casework, clock }).tick()
+      const [kase] = await query(pg, `select status, guest_confirmed_at is not null as confirmed from cases where id = $1`, [caseId])
+      expect({
+        reply: inside.replies.map((r) => r.text.includes('battery')),
+        kase,
+        escalated: (await timeline(pg, caseId)).filter((e) => e.kind === 'wait_escalated').length,
+        sms: (await smsTo(pg, MAREK)).length,
+        jobs: (await jobsOfCase(pg, caseId)).map((j) => j.status),
+      }).toEqual({ reply: [true], kase: { status: 'in_progress', confirmed: true }, escalated: 0, sms: 0, jobs: ['to_do'] })
+    }),
+  )
+
+  it(
+    '"Yes, I\'m in the staircase" is no "I\'m in": the case does not count him as inside',
+    evening(async ({ pg, casework }) => {
+      const caseId = (await casework.handle(said(DANIEL, STUCK, at('23:47')))).changed.cases[0]
+      await casework.handle(said(DANIEL, 'Yes, I’m in the staircase, the door is still locked.', at('23:48')))
+      expect((await timeline(pg, caseId)).filter((e) => e.kind === 'guest_confirmed').length).toBe(0)
+    }),
+  )
+
+  it(
+    'no word from Daniel three minutes after the door opened: the case goes to the night phone, once',
+    evening(async (world) => {
+      const { pg, casework, clock } = world
+      const caseId = (await casework.handle(said(DANIEL, STUCK, at('23:47')))).changed.cases[0]
+      const timers = createTimers({ pg, casework, clock })
+      clock.set(at('23:49'))
+      await timers.tick()
+      const early = (await query<{ status: string }>(pg, `select status from cases where id = $1`, [caseId]))[0].status
+      clock.set(at('23:51'))
+      await timers.tick()
+      await timers.tick()
+      const [kase] = await query(pg, `select status, needs_you_reason from cases where id = $1`, [caseId])
+      expect({
+        early,
+        kase,
+        escalated: (await timeline(pg, caseId)).filter((e) => e.kind === 'wait_escalated').length,
+        sms: (await smsTo(pg, MAREK)).map((s) => s.to_address),
+      }).toEqual({ early: 'in_progress', kase: { status: 'needs_you', needs_you_reason: 'rule' }, escalated: 1, sms: ['+493023125192'] })
+    }),
+  )
+
+  it(
+    'Daniel writes again before the three minutes are over: the agent answers him, and nobody is called',
+    evening(async (world) => {
+      const { pg, casework, clock } = world
+      const caseId = (await casework.handle(said(DANIEL, STUCK, at('23:47')))).changed.cases[0]
+      await casework.handle(said(DANIEL, 'Thanks, one moment, my suitcase is stuck.', at('23:49')))
+      clock.set(at('23:55'))
+      await createTimers({ pg, casework, clock }).tick()
+      expect((await timeline(pg, caseId)).filter((e) => e.kind === 'wait_escalated').length).toBe(0)
     }),
   )
 })

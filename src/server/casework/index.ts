@@ -29,6 +29,7 @@ export { teamFor, type Stay } from './internal/stay.ts'
 export { requestMoney } from './internal/money.ts'
 export type { WorkflowChoice } from './internal/runtime.ts'
 export { insertEvent as addToTimeline, type ActorRow } from './internal/store.ts'
+export { runOutWaits } from './internal/waits.ts'
 
 export type Casework = {
   /**

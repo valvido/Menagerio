@@ -20,7 +20,21 @@ import {
 } from '../../casework/index.ts'
 import type { Locks } from '../../locks/index.ts'
 import type { Tx } from '../../postgres/index.ts'
-import { decideBackupKey, decideUnlock, nightPhoneColleague, onCallColleague, REMOTE_OPENINGS_PER_STAY, smsNumber, type DoorName, type DoorRefusal } from './rules.ts'
+import { lockLine, waitLine, type DoorLocks, type LockReport } from './live.ts'
+import {
+  backupKeyChecks,
+  decideBackupKey,
+  decideUnlock,
+  nightPhoneColleague,
+  onCallColleague,
+  REMOTE_OPENINGS_PER_STAY,
+  ruleCheckLine,
+  smsNumber,
+  unlockChecks,
+  type DoorName,
+  type DoorRefusal,
+  type RuleCheck,
+} from './rules.ts'
 import { colleaguesOf, guestCommunicationTeam, loadStayDoors, openingsThisStay, type StayDoors } from './stay-doors.ts'
 
 const AGENT: ActorRow = { kind: 'agent' }
@@ -97,6 +111,76 @@ async function noWayIn(ctx: ToolCtx, stay: StayDoors, why: string) {
   })
 }
 
+/** Escalate to the night phone when the guest has not said they are inside this long after the door opened or they got the key. */
+export const INSIDE_WAIT_MS = 3 * 60_000
+
+/** One line in the lock log (supabase/migrations/*_lock_log.sql). */
+async function logLock(tx: Tx, row: { lockId: string; reservationId: string; report: Extract<LockReport, 'opened_remotely' | 'remote_failed'>; battery: number | null; at: Date }) {
+  await tx`
+    insert into lock_log (lock_id, reservation_resource_id, report, battery, occurred_at)
+    values (${row.lockId}, ${row.reservationId}, ${row.report}, ${row.battery}, ${row.at})`
+}
+
+/**
+ * The lock data the agent looked at before it acted, on the case's timeline:
+ * each door of the stay, what its lock last reported for this stay, and
+ * whether it answers now (package 17, the agent's live view).
+ */
+async function recordLockData(ctx: ToolCtx, locks: Locks, stay: StayDoors, caseId: string) {
+  const log = await ctx.tx<{ lock_id: string; report: LockReport; at: Date }[]>`
+    select distinct on (lock_id) lock_id, report, occurred_at as at from lock_log
+    where reservation_resource_id = ${stay.reservationId} and lock_id = any(${stay.doors.map((d) => d.lockId).filter((id): id is string => Boolean(id))})
+    order by lock_id, occurred_at desc, id desc`
+  const doors: DoorLocks = []
+  for (const d of stay.doors) {
+    const status = d.lockId ? await locks.status(d.lockId) : null
+    const last = log.find((l) => l.lock_id === d.lockId)
+    doors.push({
+      door: d.door,
+      lockId: d.lockId,
+      kind: status?.kind ?? null,
+      reachable: status?.reachable ?? null,
+      battery: status?.battery ?? null,
+      last: last ? { report: last.report, at: last.at.toISOString() } : null,
+    })
+  }
+  await addToTimeline(ctx.tx, { caseId, kind: 'lock_checked', actor: AGENT, visibility: 'internal', summary: lockLine(doors), data: { doors } }, ctx.stamp())
+}
+
+/** The rule check, on the case's timeline: every condition and whether it held. */
+async function recordRuleCheck(ctx: ToolCtx, caseId: string, action: 'unlock' | 'backup_key', door: DoorName, checks: RuleCheck[]) {
+  const allowed = checks.every((c) => c.ok)
+  await addToTimeline(
+    ctx.tx,
+    { caseId, kind: 'rule_checked', actor: AGENT, visibility: 'internal', summary: ruleCheckLine(action === 'unlock' ? 'Remote unlock' : 'Backup key', checks), data: { action, door, allowed, checks } },
+    ctx.stamp(),
+  )
+}
+
+/**
+ * What the agent waits for now, on the case's timeline: the guest to say they
+ * are inside, or after INSIDE_WAIT_MS the night phone takes over (timers send
+ * time.passed, casework hands the case to a person and texts the night phone).
+ */
+async function waitForGuestInside(ctx: ToolCtx, caseId: string) {
+  const team = await guestCommunicationTeam(ctx.tx)
+  const nightPhone = team ? nightPhoneColleague(await colleaguesOf(ctx.tx, team)) : null
+  const escalateAt = new Date(ctx.session.now.getTime() + INSIDE_WAIT_MS)
+  const escalateTo = nightPhone ? { personId: nightPhone.id, name: nightPhone.name, sms: smsNumber(nightPhone.phone) } : null
+  await addToTimeline(
+    ctx.tx,
+    {
+      caseId,
+      kind: 'agent_waiting',
+      actor: AGENT,
+      visibility: 'internal',
+      summary: waitLine({ forWhat: 'guest_inside', escalateAfterMs: INSIDE_WAIT_MS, escalateTo: escalateTo?.name ?? null }),
+      data: { for: 'guest_inside', escalateAt: escalateAt.toISOString(), escalateTo },
+    },
+    ctx.stamp(),
+  )
+}
+
 /** How a remote opening went; the guest was told when it opened or the lock did not answer. */
 type Unlocked = { result: 'opened' | 'unreachable' | 'refused'; reason?: DoorRefusal; opened: number; stay: StayDoors; kase: Kase }
 
@@ -112,8 +196,11 @@ async function tryUnlock(ctx: ToolCtx, locks: Locks, door: DoorName): Promise<Un
   const lockId = stay.doors.find((d) => d.door === door)?.lockId ?? null
   const { opened } = await openingsThisStay(ctx.tx, stay.reservationId)
   const limit = ctx.session.run?.limits.unlocksPerStay ?? REMOTE_OPENINGS_PER_STAY
-  const decision = decideUnlock({ requester: ctx.event.actor, stay, lockId, openedThisStay: opened, limit, now: ctx.session.now })
+  const rule = { requester: ctx.event.actor, stay, lockId, openedThisStay: opened, limit, now: ctx.session.now }
+  const decision = decideUnlock(rule)
   const label = DOOR_LABEL[door]
+  await recordLockData(ctx, locks, stay, kase.id)
+  await recordRuleCheck(ctx, kase.id, 'unlock', door, unlockChecks(rule))
   const record = (result: 'opened' | 'unreachable' | 'refused', summary: string, extra: Record<string, unknown> = {}) =>
     addToTimeline(
       ctx.tx,
@@ -127,10 +214,14 @@ async function tryUnlock(ctx: ToolCtx, locks: Locks, door: DoorName): Promise<Un
     return { result: 'refused', reason: decision.reason, opened, stay, kase }
   }
   const result = await locks.unlock(lockId!)
+  await logLock(ctx.tx, { lockId: lockId!, reservationId: stay.reservationId, report: result.ok ? 'opened_remotely' : 'remote_failed', battery: result.ok ? result.status.battery : null, at: ctx.stamp() })
   if (result.ok) {
-    await record('opened', `Opened the ${label} remotely`)
+    // The lock's own answer is the confirmation: the time it was last seen, opening.
+    await record('opened', `Opened the ${label} remotely`, { confirmedAt: result.status.lastSeenAt })
     await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'door_unlock', actor: AGENT, visibility: 'guest', guestLine: `We opened your ${label} remotely.` }, ctx.stamp())
     await sayToGuest(ctx, `I opened the ${label} for you remotely. Please push it open now, and tell me once you are inside.`)
+    // A workflow waits with its own step; without one the agent waits itself.
+    if (!ctx.session.run) await waitForGuestInside(ctx, kase.id)
     return { result: 'opened', opened, stay, kase }
   }
   await record('unreachable', `Could not open the ${label} remotely: the lock does not answer`)
@@ -206,15 +297,18 @@ async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kas
   const lockId = stay.doors.find((d) => d.door === door)?.lockId ?? null
   const lockReachable = lockId ? ((await locks.status(lockId))?.reachable ?? null) : null
   const { last } = await openingsThisStay(ctx.tx, stay.reservationId)
-  const decision = decideBackupKey({
+  const rule = {
     requester: ctx.event.actor,
     stay,
     lastAttempt: last.get(door) ?? null,
     lockReachable,
     hasBackup: Boolean(stay.backup?.code),
     now: ctx.session.now,
-  })
+  }
+  const decision = decideBackupKey(rule)
   ctx.out.changedCase(kase.id)
+  // "The lock still answers" is no step the colleague needs to see: nothing was tried.
+  if (decision.ok || decision.reason !== 'door_not_tried') await recordRuleCheck(ctx, kase.id, 'backup_key', door, backupKeyChecks(rule))
 
   if (!decision.ok) {
     // The lock answers (or opened): no key needed, nothing to tell anyone.
@@ -289,6 +383,8 @@ async function handOutBackupKey(ctx: ToolCtx, locks: Locks, stay: StayDoors, kas
     ctx.stamp(),
   )
   if (nightPhone) await queueSms(ctx.tx, { to: nightPhone, body, dedupeKey: `case:${kase.id}:backup_key`, caseId: kase.id, jobId })
+  // A workflow waits with its own step; without one the agent waits itself.
+  if (!ctx.session.run) await waitForGuestInside(ctx, kase.id)
   return { outcome: 'worked', jobId }
 }
 

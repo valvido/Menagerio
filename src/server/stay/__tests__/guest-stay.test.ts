@@ -121,9 +121,9 @@ describe('the guest-safe copy of a stay', () => {
       night: 1,
       wifi: { network: 'Lindenhof-11', password: 'Kastanie-2203', where: 'On the shelf next to the TV', note: null },
       checkInSteps: [
-        { name: 'Courtyard gate', description: null, instructions: ['Type your code at the courtyard gate.'], code: '833445', takesCode: true },
-        { name: 'Front building door', description: null, instructions: ['Open by day. From 22:00 use your code.'], code: '833445', takesCode: true },
-        { name: 'Apartment door', description: null, instructions: ['Type your code at the apartment door.'], code: '833445', takesCode: true },
+        { name: 'Courtyard gate', description: null, instructions: ['Type your code at the courtyard gate.'], code: '833445', takesCode: true, lockId: GATE },
+        { name: 'Front building door', description: null, instructions: ['Open by day. From 22:00 use your code.'], code: '833445', takesCode: true, lockId: HOUSE },
+        { name: 'Apartment door', description: null, instructions: ['Type your code at the apartment door.'], code: '833445', takesCode: true, lockId: FLAT },
       ],
       codes: { validFrom: '2026-11-28T14:00:00.000Z', validUntil: '2026-12-01T10:00:00.000Z', shown: true },
       checkOut: { instructions: [{ name: 'Keys', description: 'Nothing to return, the door codes stop working at check-out.' }] },

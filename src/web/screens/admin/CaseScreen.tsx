@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError, send, type EventToSend } from '../../api'
 import { Attn, Avatar, Card, Display, Mono, Row, SegmentedToggle, Text } from '../../ui'
 import { callsApi } from './callsApi'
+import { AgentLiveView } from './AgentLiveView'
 import { CaseJobs } from './CaseJobs'
 import { CaseView, type DraftChange } from './CaseView'
 import { CaseWorkflow } from './CaseWorkflow'
 import { useAdmin, useCaseThread, type AdminData } from './data'
+import { agentSteps } from './logic/agentLive'
 import { caseActions } from './logic/caseActions'
 import { casesForDesk, casesInProgress, needsYouQueue, type CaseRow } from './logic/cases'
 import { signInTrouble } from './logic/signIn'
@@ -145,6 +147,30 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
     setError(answer.error)
     return null
   }
+  const [params, setParams] = useSearchParams()
+  const tab: CaseTab = params.get('view') === 'agent' ? 'agent' : 'conversation'
+  const steps = useMemo(
+    () =>
+      tab === 'agent'
+        ? agentSteps({ caseId: c.id, messages: thread.messages, events: thread.events, stay, jobs, teamName: (id) => data.people.get(id)?.name ?? id })
+        : [],
+    [tab, c.id, thread.messages, thread.events, stay, jobs, data.people],
+  )
+  const tabs = (
+    <CaseTabs
+      value={tab}
+      onChange={(next) =>
+        setParams(
+          (p) => {
+            if (next === 'agent') p.set('view', 'agent')
+            else p.delete('view')
+            return p
+          },
+          { replace: true },
+        )
+      }
+    />
+  )
 
   /** Sends one event; true when casework did it, false when it refused or the send failed. */
   async function run(event: EventToSend): Promise<boolean> {
@@ -166,26 +192,43 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
 
   return (
     <>
-      <CaseView
-        c={c}
-        stay={stay}
-        holderName={c.taken_over_by_id ? data.people.get(c.taken_over_by_id)?.name ?? null : null}
-        myName={data.me.name}
-        actions={actions}
-        timeline={timeline}
-        draft={draft}
-        guestLanguage={language}
-        translations={translations}
-        busy={busy}
-        error={error}
-        onTakeOver={() => void run({ type: 'staff.tookOver', caseId: c.id })}
-        onHandBack={() => void run({ type: 'staff.handedBack', caseId: c.id })}
-        onSendDraft={(draftId, edited) => void run({ type: 'draft.sent', caseId: c.id, draftId, ...(edited ? { edited } : {}) })}
-        onDismissDraft={(draftId) => void run({ type: 'draft.dismissed', caseId: c.id, draftId })}
-        onReply={(text) => void run({ type: 'staff.said', caseId: c.id, text })}
-        onCallGuest={() => void callGuest()}
-        onChangeDraft={changeDraft}
-      />
+      {tab === 'agent' ? (
+        <AgentLiveView
+          c={c}
+          stay={stay}
+          holderName={c.taken_over_by_id ? data.people.get(c.taken_over_by_id)?.name ?? null : null}
+          actions={actions}
+          steps={steps}
+          conversation={timeline.filter((i) => !i.internal && (i.type === 'event' || !i.draft))}
+          onCallGuest={() => void callGuest()}
+          busy={busy}
+          error={error}
+          tabs={tabs}
+          onTakeOver={() => void run({ type: 'staff.tookOver', caseId: c.id })}
+        />
+      ) : (
+        <CaseView
+          tabs={tabs}
+          c={c}
+          stay={stay}
+          holderName={c.taken_over_by_id ? data.people.get(c.taken_over_by_id)?.name ?? null : null}
+          myName={data.me.name}
+          actions={actions}
+          timeline={timeline}
+          draft={draft}
+          guestLanguage={language}
+          translations={translations}
+          busy={busy}
+          error={error}
+          onTakeOver={() => void run({ type: 'staff.tookOver', caseId: c.id })}
+          onHandBack={() => void run({ type: 'staff.handedBack', caseId: c.id })}
+          onSendDraft={(draftId, edited) => void run({ type: 'draft.sent', caseId: c.id, draftId, ...(edited ? { edited } : {}) })}
+          onDismissDraft={(draftId) => void run({ type: 'draft.dismissed', caseId: c.id, draftId })}
+          onReply={(text) => void run({ type: 'staff.said', caseId: c.id, text })}
+          onCallGuest={() => void callGuest()}
+          onChangeDraft={changeDraft}
+        />
+      )}
       <aside aria-label="Case details" className="adm-case-side">
         {signIn && (
           <Attn className="adm-stack-8" style={{ padding: 16 }} aria-label="Couldn’t sign in">
@@ -276,4 +319,19 @@ function useTranslations(messages: readonly MessageRow[], language: string | nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return english
+}
+
+type CaseTab = 'conversation' | 'agent'
+const TABS: { value: CaseTab; label: string }[] = [
+  { value: 'conversation', label: 'Conversation' },
+  { value: 'agent', label: 'Agent live' },
+]
+
+/** The case page's views: the conversation with its timeline, or the agent's live view (package 17). */
+function CaseTabs({ value, onChange }: { value: CaseTab; onChange(tab: CaseTab): void }) {
+  return (
+    <div className="adm-case-tabs">
+      <SegmentedToggle<CaseTab> label="Case view" size="sm" value={value} onChange={onChange} options={TABS} />
+    </div>
+  )
 }

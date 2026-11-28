@@ -154,7 +154,9 @@ async function drive(ctx: ToolCtx, run: LoadedRun, first: Result | null) {
         continue
       }
       const minutes = current.fields.minutes ?? 60
-      await park(ctx.tx, run.id, current.id, minutesFrom(ctx.session.now, minutes))
+      const until = minutesFrom(ctx.session.now, minutes)
+      await park(ctx.tx, run.id, current.id, until)
+      await recordWait(ctx, run, current, minutes, until)
       return
     }
     if (spec.needsModel) {
@@ -169,6 +171,28 @@ async function drive(ctx: ToolCtx, run: LoadedRun, first: Result | null) {
     result = { stepId: current.id, ...(await runCodeStep(ctx, run, current)) }
   }
   return giveUp(ctx, run, `it went through more than ${MAX_STEPS_PER_EVENT} steps at once`)
+}
+
+/**
+ * What the run waits for, on the case's timeline for the agent's live view
+ * (package 17): "Waiting until the guest says they are inside · after 10 min:
+ * Hand to a person". The run's own timer decides what happens then.
+ */
+async function recordWait(ctx: ToolCtx, run: LoadedRun, step: Extract<Step, { type: 'wait' }>, minutes: number, until: Date) {
+  const after = next(run.workflow, step.id, 'timed_out')
+  const then = after.kind === 'step' ? after.step.title : 'the workflow ends'
+  await insertEvent(
+    ctx.tx,
+    {
+      caseId: run.case_id,
+      kind: 'agent_waiting',
+      actor: AGENT,
+      visibility: 'internal',
+      summary: `Waiting until ${step.fields.what || step.title.toLowerCase()} · after ${minutes} min: ${then}`,
+      data: { for: 'workflow_wait', runId: run.id, stepId: step.id, escalateAt: until.toISOString() },
+    },
+    ctx.stamp(),
+  )
 }
 
 /** One finished step: on the run, and on the case's timeline. */

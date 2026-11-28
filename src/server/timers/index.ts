@@ -6,7 +6,7 @@
 // runs its timers at the demo's time.
 import type { CaseEvent, CaseOutcome } from '../../domain/events/index.ts'
 import { modelStepGivenUpAt } from '../../domain/workflows/index.ts'
-import type { Casework } from '../casework/index.ts'
+import { runOutWaits, type Casework } from '../casework/index.ts'
 import type { Clock } from '../clock/index.ts'
 import type { Pg } from '../postgres/index.ts'
 import { timersDue, type OpenJob, type OpenOffer, type RunningRun, type WaitingCase } from './internal/due.ts'
@@ -28,7 +28,7 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
 
   async function tick(): Promise<CaseOutcome[]> {
     const now = clock.now()
-    const { jobs, cases, runs, offers } = await pg.transaction(async (tx) => {
+    const { jobs, cases, runs, offers, waits } = await pg.transaction(async (tx) => {
       // handedAt: when the team that has the job got it, so a job handed on is "not taken" again for the new team.
       const jobs = await tx<(Omit<OpenJob, 'sent'> & { sentDue: boolean; sentWait: boolean })[]>`
         select j.id, j.status::text, j.urgency::text, j.held_by_id as "heldById", j.due_at as "dueAt", h.handed_at as "handedAt",
@@ -57,7 +57,9 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
         ...run,
         givenUpAt: run.waitingUntil ? null : modelStepGivenUpAt(updatedAt, timeBudgetSeconds),
       }))
-      return { jobs, cases, runs, offers }
+      // The agent waited for the guest to say they are inside, and the time ran out (package 17).
+      const waits = await runOutWaits(tx, now)
+      return { jobs, cases, runs, offers, waits }
     })
     const due = timersDue({
       jobs: jobs.map(({ sentDue, sentWait, ...job }) => ({ ...job, sent: { due: sentDue, waitOver: sentWait } })),
@@ -66,6 +68,7 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
       offers,
       now,
     })
+    for (const wait of waits) due.push({ caseId: wait.caseId, reason: 'wait_over', key: `${wait.caseId}:inside_wait:${wait.id}` })
     const outcomes: CaseOutcome[] = []
     for (const timer of due) {
       const { key, ...about } = timer

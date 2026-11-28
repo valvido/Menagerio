@@ -922,6 +922,48 @@ export type Database = {
         }
         Relationships: []
       }
+      lock_log: {
+        Row: {
+          battery: number | null
+          id: number
+          lock_id: string
+          occurred_at: string
+          report: string
+          reservation_resource_id: string | null
+        }
+        Insert: {
+          battery?: number | null
+          id?: never
+          lock_id: string
+          occurred_at: string
+          report: string
+          reservation_resource_id?: string | null
+        }
+        Update: {
+          battery?: number | null
+          id?: never
+          lock_id?: string
+          occurred_at?: string
+          report?: string
+          reservation_resource_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lock_log_lock_id_fkey"
+            columns: ["lock_id"]
+            isOneToOne: false
+            referencedRelation: "smart_locks"
+            referencedColumns: ["resource_id"]
+          },
+          {
+            foreignKeyName: "lock_log_reservation_resource_id_fkey"
+            columns: ["reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["resource_id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           author_kind: Database["public"]["Enums"]["actor_kind"]

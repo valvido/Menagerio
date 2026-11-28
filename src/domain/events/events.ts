@@ -203,6 +203,8 @@ const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
       type: z.literal('device.reported'),
       lockId,
       report: z.enum(['battery_critical', 'code_used', 'unreachable']),
+      /** code_used: whose code it was, when the lock knows (a guest's personal code). */
+      codeOf: reservationId.optional(),
     }),
     /** An outside company or building management called, texted or emailed about a job or case. */
     z

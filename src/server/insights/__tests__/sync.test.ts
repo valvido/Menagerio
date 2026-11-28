@@ -35,6 +35,7 @@ describe('the event log', () => {
           'event agent_called agent internal',
           'event agent_called agent internal',
           'event agent_called agent internal',
+          'event agent_waiting agent internal',
           'event case_opened agent guest',
           'event case_opened agent internal',
           'event job_opened agent guest',

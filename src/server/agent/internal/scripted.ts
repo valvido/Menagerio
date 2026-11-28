@@ -9,7 +9,9 @@ const call = (name: string, args: Record<string, unknown> = {}): ToolCall => ({ 
 const reply = (text: string) => call('reply', { text })
 
 const WANTS_PERSON = /\b(a person|a human|real person|someone real|talk to (someone|somebody|a)|speak to (someone|somebody|a)|call me|manager|mensch|mitarbeiter)\b|porozmawiać z|prawdziw\p{L}* osob/iu
-const CONFIRMS = /\b(works again|working again|warm again|is fixed|it works|all good now|problem solved|funktioniert wieder|i'?m inside|i am inside|i'?m in now|i am in now|got in)\b/i
+const CONFIRMS = /\b(works again|working again|warm again|is fixed|it works|all good now|problem solved|funktioniert wieder)\b/i
+/** The guest got in, e.g. the quick reply "Yes, I'm in" after the agent opened the door (package 17). */
+const INSIDE = /^\s*yes,? i['’]?m in[\s.!]*$|\b(i['’]?m inside|i am inside|i['’]?m in now|i am in now|got in|bin drin)\b/i
 /** The guest asks for another place to stay: a hotel, another flat, or money back instead (S01 13:30 and 17:10). */
 const ANOTHER_PLACE = /\b(hotel|another (apartment|flat|place)|move (us|to)|want to move|money back|refund|umziehen|andere wohnung)\b/i
 const ONLY_TONIGHT = /\b(tonight|for the night|heute nacht)\b/i
@@ -20,7 +22,7 @@ const COLD_ROOM = /\b(bedroom|heater only|one heater|second heater|schlafzimmer)
 const AGAIN = /\b(again|came back|wieder|znowu|ponownie)\b/iu
 const FRUSTRATED = /\b(honestly|just want|still|really|ehrlich|immer noch)\b|szczerze|nadal|naprawdę|\?\?|!!/iu
 const GOODBYE = /\b(thank you|thanks|goodbye|bye|danke|tschüss)\b|dziękuję|do widzenia/iu
-const DOOR = /\b(door|lock|keypad|code|locked out|can't get in|cannot get in|key box|tür|schloss)\b/i
+const DOOR = /\b(door|lock|keypad|code|locked out|still locked|can't get in|cannot get in|key box|tür|schloss)\b/i
 const KEY_BOX = /\b(key ?box|the box|backup key|schlüssel)/i
 const WIFI = /\b(wifi|wi-fi|wlan|internet|router)\b/i
 /** Local questions Arbio's data does not answer: the agent looks them up (webLookup, package 9), with a query that holds no personal data. */
@@ -268,6 +270,16 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
   if (WANTS_PERSON.test(text)) return handToPerson(context)
   const change = stayChange(context, text, tools)
   if (change) return change
+  // Inside: the case's work stays open (the batteries, the backup key must go back), only the guest's part is done.
+  if (INSIDE.test(text) && context.case) {
+    const battery = context.jobs.some((j) => /lock batteries/i.test(j.title) && j.status !== 'done' && j.status !== 'cancelled')
+    return [
+      call('guestConfirmed'),
+      reply(
+        `Great, welcome, ${name}!${battery ? ' The lock battery is low, so a colleague will change it soon. You do not need to be there.' : ''} If the door ever sticks again, just write here.`,
+      ),
+    ]
+  }
   if (CONFIRMS.test(text) && context.case) {
     return [
       call('guestConfirmed'),
@@ -387,7 +399,7 @@ const RESET_TRIED = /\b(reset|again|f\.?\d{2}|error)\b/i
 function holds(condition: string, context: AgentContext): boolean {
   const last = lastGuestText(context)
   if (/\b(whether|answers?|replies|writes back)\b/i.test(condition)) return true
-  if (/\b(inside|got in|gets in)\b/i.test(condition)) return CONFIRMS.test(last)
+  if (/\b(inside|got in|gets in)\b/i.test(condition)) return INSIDE.test(last)
   if (/\b(works? again|warm again|fixed|working)\b/i.test(condition)) return CONFIRMS.test(last)
   if (/\breset\b/i.test(condition)) return context.messages.some((m) => m.from === 'guest' && RESET_TRIED.test(m.text))
   return false
