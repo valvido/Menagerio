@@ -5,9 +5,11 @@ import {
   answerBy,
   doneLine,
   downgradeOf,
+  hasFreeFlat,
   HOTEL_CAP_EUR_PER_NIGHT,
   mayAnswer,
   mayOffer,
+  moveRequestReply,
   nightsToCover,
   prepareMoveOptions,
   rankFlats,
@@ -219,4 +221,29 @@ describe('after the answer', () => {
 
 it('the guest is told what was done, by the option chosen', () => {
   expect([doneLine('hotel'), doneLine('move'), doneLine('refund')]).toEqual(['Your hotel is booked.', 'Your move is arranged.', 'Your refund is on its way.'])
+})
+
+describe('the first reply after asking Central Ops for another place', () => {
+  const today = '2026-11-28'
+
+  it('recognises free Arbio apartments keyed as move-<unitId> and tells the guest one may be free', () => {
+    const balcony = flat('Lindenhof Balcony 21')
+    const nights = { from: '2026-11-29', to: '2026-12-01' }
+    const options = prepareMoveOptions({ stay: ANNA, flats: [balcony], nights, today })
+    expect(hasFreeFlat(options)).toBe(true)
+    const reply = moveRequestReply({ guestName: 'Anna Weber', nights, today, options })
+    expect(reply).toContain('I am sorry, Anna.')
+    expect(reply).toContain('from the next night until you leave')
+    expect(reply).toContain('There may be a free Arbio apartment for you.')
+    expect(reply).not.toContain('No other Arbio apartment is free')
+  })
+
+  it('says no Arbio apartment is free when only hotel/refund options were prepared', () => {
+    const nights = { from: today, to: '2026-11-29' }
+    const options = prepareMoveOptions({ stay: ANNA, flats: [], nights, today })
+    expect(hasFreeFlat(options)).toBe(false)
+    const reply = moveRequestReply({ guestName: 'Anna Weber', nights, today, options })
+    expect(reply).toContain('for tonight')
+    expect(reply).toContain('No other Arbio apartment is free, so we are looking at a hotel nearby.')
+  })
 })

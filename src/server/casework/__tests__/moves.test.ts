@@ -80,6 +80,7 @@ it('S01: a hotel for tonight, then the rest of the stay: one option at a time, t
     const later = await casework.handle(said(ANNA, 'So we will be cold until Monday?? We want to move to another apartment or get money back.', at('17:10')))
     const restJob = later.changed.jobs.find((j) => j !== hotelJob)!
     expect(await optionIds(pg, restJob)).toEqual([MOVE_BALCONY, 'hotel', 'refund'])
+    expect(later.replies[0]?.text).toMatch(/There may be a free Arbio apartment for you/)
 
     // Felix offers the move. While Anna has not answered, nothing else can be offered: one option at a time.
     await choose(casework, restJob, MOVE_BALCONY, '17:20')

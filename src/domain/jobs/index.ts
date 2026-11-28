@@ -289,6 +289,11 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
         if (job.decision === null) {
           return { ok: true, patch: { ownerConsent: 'given', ownerConsentAt: at, waitingFor: 'decision' }, line: { kind: 'owner_consent_given', summary: 'The owner agreed; decide now' } }
         }
+        const option = job.decisionOptions?.find((o) => o.id === job.decision)
+        if (option) {
+          const ahead = goAhead(job, option, at, 'The owner agreed in writing')
+          return { ok: true, patch: { ownerConsent: 'given', ownerConsentAt: at, ...ahead.patch }, line: { ...ahead.line, kind: 'owner_consent_given' } }
+        }
         return { ok: true, patch: { ownerConsent: 'given', ownerConsentAt: at, status: 'in_progress', waitingFor: null }, line: { kind: 'owner_consent_given', summary: 'The owner agreed in writing' } }
       }
       return {

@@ -258,3 +258,21 @@ export const EXPIRED_LINE = 'We did not hear back from you in time, so nothing w
 export function doneLine(decision: string | null): string {
   return decision === 'refund' ? 'Your refund is on its way.' : decision === 'hotel' ? 'Your hotel is booked.' : 'Your move is arranged.'
 }
+
+/** Whether any prepared option moves the guest to a free Arbio apartment (option ids are `move-<unitId>`). */
+export const hasFreeFlat = (options: readonly DecisionOption[]): boolean => options.some((o) => o.offer?.kind === 'move')
+
+/** The reply sent to the guest right after asking Central Ops for another place to stay. */
+export function moveRequestReply(input: { guestName: string; nights: Nights; today: string; options: readonly DecisionOption[] }): string {
+  const firstName = input.guestName.split(/\s+/)[0]
+  const tonight = input.nights.from === input.today
+  const when =
+    tonight && nightCount(input.nights) === 1
+      ? 'for tonight'
+      : tonight
+        ? 'from tonight until you leave'
+        : `from ${input.nights.from === input.today ? 'today' : 'the next night'} until you leave`
+  return `I am sorry, ${firstName}. I asked our team for another place for you to stay ${when}. ${
+    hasFreeFlat(input.options) ? 'There may be a free Arbio apartment for you.' : 'No other Arbio apartment is free, so we are looking at a hotel nearby.'
+  } You will get one option on your request and decide yes or no; nothing changes until you say yes. I will write to you as soon as it is there.`
+}
