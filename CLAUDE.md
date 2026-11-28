@@ -45,7 +45,7 @@ Project skills live in `.claude/skills/`. Load the matching skill before doing t
 |---|---|
 | `codebase-design` | Designing or restructuring code: a module's interface, where a seam goes, making code deeper, more testable or easier to navigate. Gives the shared words (module, interface, seam, adapter, depth). |
 | `code-review` | The user asks to review the diff, the branch or their changes. Reports real problems only (bugs, security, data loss, access control, races) and never edits code. |
-| `write-unit-tests` | Adding or proposing any test that does not render a component, and for every bug fix. Logic and rules get thorough tests; layout and wiring get none. |
+| `write-unit-tests` | Adding or proposing any test that does not render a component, and for every bug fix. Only important rules get a few tests; layout, wiring and simple code get none. |
 | `write-ui-tests` | Adding or proposing a test that renders a component: proving a screen reaches its module and stays usable by keyboard and screen reader. |
 | `write-e2e-tests` | Adding or proposing a Playwright test, or when a scenario in `documentation/user-scenarios.md` is added or changed. One test file per user scenario (`e2e/*.e2e.ts`), run in a real browser against the real app, server and local database. |
 

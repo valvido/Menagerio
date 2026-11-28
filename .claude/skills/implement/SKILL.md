@@ -1,15 +1,17 @@
 ---
 user-invocable: true
 name: implement
-description: 'Implement a work package from documentation/implementation-plan.md (or any feature) as one PR per package: one git worktree and one branch, logic shipped together with its own tests (written with the write-*-tests skills), pushed to GitHub with a full PR description, merged once its checks pass. Code review and e2e runs happen once per phase, not per PR. Use when the user asks to implement, build or ship a package, a phase or a feature from the plan.'
+description: 'Implement a work package from documentation/implementation-plan.md (or any feature) as one PR per package: one git worktree and one branch, logic shipped together with its own tests (written with the write-*-tests skills), pushed to GitHub with a full PR description, merged once its unit tests pass and a code review found nothing serious. No e2e tests: do not write or run them. Use when the user asks to implement, build or ship a package, a phase or a feature from the plan.'
 ---
 
 # Implement
 
 Build a package from the plan in its own git worktree, check it, push it and
 open **one PR** that a person can review on GitHub without reading this chat.
-Speed matters (hackathon): fast checks run on every PR; the slow ones (code
-review, e2e) run once per phase.
+Speed matters (hackathon): every PR gets the fast checks (typecheck, lint,
+unit tests) and a code review before it merges. **No end-to-end tests**: don't
+write, run or wait for Playwright / `npm run test:e2e`, unless the person
+explicitly asks for them.
 
 ## 0. Before anything
 
@@ -89,22 +91,23 @@ rules on what deserves a test and where it goes:
 
 | What the package adds | Skill | Typical tests |
 |---|---|---|
-| Logic: rules, validation, parsing, state machines, `casework.handle`, route handlers, RLS policies, a bug fix | `write-unit-tests` | Vitest `*.test.ts` next to the code, edge cases included |
-| A screen or component whose wiring or keyboard and screen reader access could break | `write-ui-tests` | Render tests in the slow tier |
-| The last piece of a user scenario, so the whole flow now works | `write-e2e-tests` | Playwright `e2e/<scenario>.e2e.ts`. **Write it in the PR; it runs once per phase** (step 6). |
+| Important rules (who may act, ownership, state changes, `casework.handle` decisions, RLS policies), a bug fix | `write-unit-tests` | A few Vitest `*.test.ts` next to the code |
+| A critical screen path where a silent break loses someone's work | `write-ui-tests` | Usually none; at most one to three render tests |
 
-- Write the tests while building the logic, not as an afterthought. A bug fix starts with a failing test.
-- Don't write tests the skills say not to (layout, looks, pure wiring). Note in the PR what you deliberately left untested and why.
+No e2e tests: skip `write-e2e-tests` and `e2e/*.e2e.ts`, even when a package
+completes a user scenario, unless the person explicitly asks for one.
+
+- **Keep tests few.** A package typically adds a handful of tests, not dozens. Test the rules that would hurt someone if broken; skip the rest (layout, looks, wiring, simple mapping, route plumbing). Note in the PR in one line what you left untested.
+- A bug fix starts with one failing test.
+- While iterating, run only the test files you touched (`npx vitest run <file>`); run the full `npm test` once before pushing.
 
 Commit with imperative messages ("Add cases table with guest RLS"). No
 attribution or Co-Authored-By lines in commits or PR descriptions.
 
 ## 4. Check it
 
-All worktrees share **one** local Supabase (port 54321). E2E starts its own
-server on ports 5180/8790 (never a running dev server on 5173/8787), so only one
-e2e run fits at a time. Take the shared-stack lock for `db:reset`, `test:db`,
-`npm run dev` and e2e:
+All worktrees share **one** local Supabase (port 54321). Take the shared-stack
+lock for `db:reset`, `test:db` and `npm run dev`:
 
 ```bash
 LOCK="$(git rev-parse --git-common-dir)/menagerio-stack.lock"
@@ -125,11 +128,18 @@ Every PR, from the worktree:
 | `npm run lint` | no | always |
 | `npm test` | no | always |
 | `npm run db:reset` and `npm run test:db` | **yes** | when the package touches `supabase/` or tests need the database |
+| `code-review` skill on the branch's diff (`git diff origin/main...HEAD`) | no | always, before merging |
 
-Not per PR: `code-review` and `npm run test:e2e` (step 6). A quick look in
-`npm run dev` (with the lock) is welcome for web packages, not required.
+Never run `npm run test:e2e`. A quick look in `npm run dev` (with the lock) is
+welcome for web packages, not required.
 
-A PR is ready when every check above passes. If one fails for reasons outside
+**Code review.** Run the `code-review` skill on the PR's changes. It only
+reports; you fix every CRITICAL and IMPORTANT finding in the same branch,
+re-run typecheck, lint and unit tests, and list in the PR what was found, what
+you fixed and what you left open (with why).
+
+A PR is ready when every check above passes and the review has no unfixed
+CRITICAL or IMPORTANT finding. If one fails for reasons outside
 the package (a missing key, Docker not running), say so in the PR under
 **Checks** and open it as a **draft**.
 
@@ -160,7 +170,6 @@ Grouped by area, one line each, with the file:
 ## Tests
 Which tests this PR adds, by tier, and what rule each protects:
 - **Unit:** `src/domain/roles.test.ts`: maps each Arbio team to the right role; unknown team is rejected
-- **E2E (runs at phase end):** `e2e/sign-in.e2e.ts`: guest signs in and lands on Your stay
 - **Not tested:** layout of the login screen (checked against `design/screens/Login.dc.html`)
 
 ## Decisions
@@ -173,13 +182,15 @@ Exact commands and clicks, e.g. `npm run db:reset && npm run dev`, sign in as ..
 Actual results, not intentions:
 - [x] typecheck · lint · unit tests (N passed)
 - [x] db:reset + test:db
-- [ ] e2e and code review: at phase end
+- [x] code review: N findings, N fixed (list any left open and why)
+- e2e: not run (not part of this project's PR checks)
 
 ## Left open
 What this PR deliberately does not do, follow-ups, open questions.
 ```
 
-**Merging.** A PR whose checks pass may be merged without waiting for a person:
+**Merging.** A PR whose unit tests (plus typecheck and lint) pass and whose
+code review findings are fixed may be merged without waiting for a person:
 `gh pr merge <n> --squash`. When a coordinator runs the phase (several package
 agents in parallel), the coordinator merges and package agents only open PRs.
 Never merge a draft or a PR with a failing check. Never push to `main` directly.
@@ -187,18 +198,16 @@ Never merge a draft or a PR with a failing check. Never push to `main` directly.
 After a merge, the next PR in line rebases on `origin/main` (step 7) if it
 conflicts or was stacked.
 
-## 6. End of phase: review and e2e, once
+## 6. End of phase: a quick sanity run
 
-When every package PR of a phase is merged (or ready), whoever coordinates the
-phase does this on up-to-date `main`, holding the lock:
+When every package PR of a phase is merged, whoever coordinates the phase runs
+on up-to-date `main`, holding the lock:
+`npm ci && npm run db:reset && npm run typecheck && npm run lint && npm test && npm run test:db`.
+No e2e. Fix any failure in one **phase fix PR** (`phase-<A|B|C|D>-fixes`),
+reviewed and checked like any other PR, then merge it.
 
-1. `npm ci && npm run db:reset && npm run typecheck && npm run lint && npm test && npm run test:db`
-2. `npm run test:e2e`: all scenario tests together.
-3. The `code-review` skill on the phase's changes (`git diff <main before the phase>...origin/main`).
-4. Fix every e2e failure and every CRITICAL and IMPORTANT finding in one **phase fix PR** (`phase-<A|B|C|D>-fixes`), with the same checks, then merge it.
-
-Report the results to the person: PRs merged, e2e results, findings fixed and
-left open.
+Report the results to the person: PRs merged, review findings fixed and left
+open, anything that failed.
 
 ## 7. Rebases and fixes
 
@@ -214,5 +223,6 @@ Remove a worktree once its PR is merged or closed: `git worktree remove "$WT_ROO
 - Never commit `.env`, `data/`, `supabase/seed.sql`, screenshots or other scratch files. Check `git status` before every commit.
 - One package, one worktree, one branch, one PR (plus early contract PRs).
 - Logic and its tests ship in the same PR.
+- Before merging: unit tests pass and the `code-review` skill has run, with its serious findings fixed. No end-to-end tests, unless the person asks.
 - A PR says what really happened. A skipped or failing check is reported, never left out.
 - No attribution or Co-Authored-By lines in commits or PR descriptions.

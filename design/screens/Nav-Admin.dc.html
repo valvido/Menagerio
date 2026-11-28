@@ -18,6 +18,12 @@
     <span class="kbd">⌘K</span>
   </div>
 
+  <a href="Agent-Control.dc.html" class="card" aria-label="Agents overview" style="border-radius: 16px; box-shadow: {{ agentRing }}; padding: 12px; display: flex; align-items: center; gap: 10px; text-decoration: none">
+    <span class="orb sm listen" style="width: 32px; height: 32px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
+    <span style="flex: 1; display: flex; flex-direction: column"><span class="t-sm" style="font-weight: 500">Agents</span><span class="t-xs muted">7 live · 1 needs you</span></span>
+    <span style="width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
+  </a>
+
   <div style="display: flex; flex-direction: column; gap: 2px">
     <sc-for list="{{ items }}" as="n" hint-placeholder-count="7">
       <a href="{{ n.href }}" class="nav-item {{ n.on }}">
@@ -37,11 +43,6 @@
   </div>
 
   <div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px">
-    <div class="card" style="border-radius: 16px; padding: 12px; display: flex; align-items: center; gap: 10px">
-      <span class="orb sm listen" style="width: 32px; height: 32px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span>
-      <span style="flex: 1; display: flex; flex-direction: column"><span class="t-sm" style="font-weight: 500">Agent on</span><span class="t-xs muted">7 live · auto-resolve</span></span>
-      <span style="width: 36px; height: 22px; border-radius: 999px; position: relative; background: var(--background-button-primary)"><span style="position: absolute; top: 3px; left: 17px; width: 16px; height: 16px; border-radius: 50%; background: var(--background)"></span></span>
-    </div>
     <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
       <span class="avatar">LH</span>
       <span style="flex: 1; display: flex; flex-direction: column"><span class="t-sm" style="font-weight: 500">Lena</span><span class="t-xs muted">Guest comms · Berlin</span></span>
@@ -50,7 +51,7 @@
   </div>
 </nav>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["overview","needs","inbox","tickets","assist","workflows","playbook"],"default":"overview"},"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"onToggle":{"editor":null},"$preview":{"width":248,"height":980}}'>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["overview","needs","inbox","tickets","assist","agents","workflows","playbook"],"default":"overview"},"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"onToggle":{"editor":null},"$preview":{"width":248,"height":980}}'>
 class Component extends DCLogic {
   renderVals() {
     const a = this.props.active ?? 'overview';
@@ -60,6 +61,7 @@ class Component extends DCLogic {
       inbox:'M4 5h16v11H9l-5 4z',
       tickets:'M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z',
       assist:'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
+      agents:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9h6v6H9z',
       workflows:'M3 4h6v5H3zM15 15h6v5h-6zM6 9v4a2 2 0 0 0 2 2h7',
       playbook:'M5 4h11l3 3v13H5zM9 10h6M9 14h6'
     };
@@ -74,6 +76,7 @@ class Component extends DCLogic {
     ];
     return {
       dk: this.props.theme === 'dark' ? 'dark' : '',
+      agentRing: a === 'agents' ? 'inset 0 0 0 1.5px var(--text-default)' : 'none',
       toggle: () => { if (this.props.onToggle) this.props.onToggle(); },
       items: defs.map(([id,label,href,count]) => ({ label, href, icon: I[id], on: id === a ? 'on' : '',
         hasCount: count !== null, count, countCls: id === 'needs' ? 'hl' : (id === 'assist' ? '' : 'muted') }))

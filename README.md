@@ -529,7 +529,7 @@ One Vercel project serves both halves:
 
 ### Before the first deploy
 
-1. **The online Supabase is ready:** migrations pushed (`supabase db push`), auth settings pushed (`supabase config push`, including the access token hook), Arbio's data loaded. Never load `supabase/seed_app.sql` there: its demo accounts share a known password. Create the staff accounts online with their own passwords.
+1. **The online Supabase is ready:** migrations pushed (`supabase db push`), auth settings pushed (`supabase config push`, including the access token hook), Arbio's data loaded. The demo accounts exist online too, with the same ids, emails and password (`menagerio-demo`) as in `supabase/seed_app.sql`, so the [demo guide](documentation/demo-guide.md) works on both. Load only the accounts from that file, not its playbook, and change the password before real data goes in.
 2. **Import the repo** in Vercel (Add New → Project → `valvido/Menagerio`). `vercel.json` sets the framework, build and output. Set the Node.js version to 24.x in Project Settings.
 3. **Add the environment variables** in Project Settings → Environment Variables. Use the online project's values, never the local ones, and mark every secret as Sensitive:
 

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agents — watching one case</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="min-height: 100vh; display: flex; flex-wrap: wrap">
+  <dc-import name="Nav-Admin" active="agents" theme="{{ themeName }}" hint-size="248px,980px"></dc-import>
+  <main style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">
+  <header style="padding: 18px 24px; border-bottom: 1px solid var(--divider); display: flex; flex-wrap: wrap; align-items: center; gap: 14px">
+    <div style="flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 4px"><a href="Agent-Control.dc.html" class="t-sm muted" style="text-decoration: none">Agents ›</a><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h1 class="disp d-32">Marie Dubois · internet down</h1><span class="pill p-needs"><i></i>Needs approval</span></div><span class="t-xs muted">C-3101 · Lindenhof Loft 12 · S09 · chat · Balanced · 11 min</span></div>
+    <button class="btn btn-secondary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5v14M15 5v14"></path></svg><span style="margin-left: 6px">Pause</span></button>
+    <button class="btn btn-secondary">Undo last action</button>
+    <a href="Admin-Ticket.dc.html" class="btn btn-danger"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"></rect></svg><span style="margin-left: 6px">Stop · I take over</span></a>
+  </header>
+  <div style="display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; align-items: flex-start">
+    <section style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-24">What it did</h2><span class="t-xs muted">chat and every tool call, live</span></div>
+      <div class="panel" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 12px"><span class="mono-sm muted" style="width: 64px; flex: none; padding-top: 4px">18:01:12</span><div class="bubble b-guest" style="max-width: 520px">“Internet is down, I have a job interview call at 19:00!!”</div></div><div style="display: flex; gap: 12px; align-items: center"><span class="mono-sm muted" style="width: 64px; flex: none">18:01:15</span><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="mono" style="font-size: 13px">find_booking</span><span class="t-sm sec" style="min-width: 0">R-77104 · Lindenhof Loft 12 · 26 Nov – 2 Dec · Marie Dubois</span></div><div style="display: flex; gap: 12px"><span class="mono-sm muted" style="width: 64px; flex: none; padding-top: 4px">18:01:21</span><div class="bubble b-agent" style="max-width: 520px">“I’m on it. I’ll restart the router from here, takes 2 minutes.”</div></div><div style="display: flex; gap: 12px; align-items: center"><span class="mono-sm muted" style="width: 64px; flex: none">18:01:30</span><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--danger-bg); color: var(--danger); display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 600">!</span><span class="mono" style="font-size: 13px">router_restart</span><span class="t-sm sec" style="min-width: 0">Vodafone box · failed (no response)</span></div><div style="display: flex; gap: 12px; align-items: center"><span class="mono-sm muted" style="width: 64px; flex: none">18:04:02</span><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--danger-bg); color: var(--danger); display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 600">!</span><span class="mono" style="font-size: 13px">router_restart</span><span class="t-sm sec" style="min-width: 0">second try · failed</span></div><div style="display: flex; gap: 12px; align-items: center"><span class="mono-sm muted" style="width: 64px; flex: none">18:04:40</span><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="mono" style="font-size: 13px">open_job</span><span class="t-sm sec" style="min-width: 0">J-590 · Haustechnik · internet · Mon 09:00 earliest</span></div><div style="display: flex; gap: 12px; align-items: center"><span class="mono-sm muted" style="width: 64px; flex: none">18:05:10</span><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span class="mono" style="font-size: 13px">search_knowledge</span><span class="t-sm sec" style="min-width: 0">Co-working day pass · St. Oberholz · 4 min walk · €18</span></div>
+        <div class="attn" style="border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; margin-top: 4px">
+          <div style="display: flex; align-items: center; gap: 12px"><span class="orb sm think" style="width: 32px; height: 32px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span><span style="flex: 1; display: flex; flex-direction: column"><span class="mono-sm muted">Wants to do next · held for you</span><span style="font-weight: 500">offer_compensation · €25 voucher + pay the co-working day pass</span></span></div>
+          <div class="bubble b-agent" style="max-width: 560px">“Sorry, the router won’t come back tonight and the technician can only come Monday. St. Oberholz is 4 min away with fast wifi. I booked you a day pass and added a €25 voucher for your stay.”</div>
+          <span class="t-sm sec">Held because €25 is above the €20 Guest Communication limit for Lindenhof. Day pass €18 is within limits.</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn btn-brand">Approve and send</button><button class="btn btn-secondary">Only the day pass</button><button class="btn btn-secondary">Edit message</button></div>
+        </div>
+      </div>
+      <label style="display: flex; gap: 8px; align-items: center"><span style="position: absolute; left: -9999px">Tell the agent</span><input class="input" placeholder="Tell the agent what to do instead, e.g. “offer a late check-out, no voucher”"><button class="btn btn-primary">Send to agent</button></label>
+    </section>
+    <aside style="flex: 1 1 300px; max-width: 360px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px">
+        <span class="mono-sm muted">Why it is doing this</span>
+        <span class="t-sm">Guest has a call at 19:00. Router can’t be fixed remotely. Fastest fix is a place with wifi nearby, plus a goodwill gesture for a broken promise in the listing (“fast wifi”).</span>
+      </div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px">
+        <span class="mono-sm muted">Limits used on this case</span>
+        <div class="t-sm " style="display: flex; justify-content: space-between; gap: 12px"><span class="sec">Compensation</span><span style="text-align: right">€18 of €20</span></div>
+        <div class="t-sm " style="display: flex; justify-content: space-between; gap: 12px"><span class="sec">Messages sent</span><span style="text-align: right">3</span></div>
+        <div class="t-sm " style="display: flex; justify-content: space-between; gap: 12px"><span class="sec">Tickets opened</span><span style="text-align: right">1 · J-590</span></div>
+        <div class="t-sm " style="display: flex; justify-content: space-between; gap: 12px"><span class="sec">Router restarts</span><span style="text-align: right">2 of 2</span></div>
+      </div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px">
+        <span class="mono-sm muted">Workflow</span>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Find the booking</span></div>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Try to fix remotely</span></div>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; background: var(--text-default); color: var(--background); display: grid; place-items: center; flex: none"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Ticket for Haustechnik</span></div>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-muted); flex: none"></span><span>Offer a way out</span></div>
+        <div class="t-sm" style="display: flex; gap: 10px; align-items: center"><span style="width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-muted); flex: none"></span><span>Close when guest confirms</span></div>
+        <a href="Flow-Home.dc.html" class="link t-sm">Open workflow</a>
+      </div>
+      <div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 8px">
+        <span class="mono-sm muted">Agent level for this case</span>
+        <div class="seg seg-sm"><button>Fast</button><button class="on">Balanced</button><button>Careful</button></div>
+        <span class="t-xs muted">Careful = asks before every message.</span>
+      </div>
+    </aside>
+  </div></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { const d = (this.props.theme ?? 'light') === 'dark'; return { dk: d ? 'dark' : '', themeName: d ? 'dark' : 'light' }; }
+}
+</script>
+</body>
+</html>
