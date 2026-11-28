@@ -120,8 +120,11 @@ export async function agentStoppedAll(ctx: Ctx<EventOf<'agent.stoppedAll'>>) {
     await ctx.tx`update cases set status = 'needs_you', needs_you_reason = 'agent_off', handover_note = ${note}, resolved_at = null where id = ${kase.id}`
     await line(ctx, kase.id, 'needs_you', 'Handed to a person: all agents stopped', { reason: 'agent_off' })
     await endRunningRun(ctx.tx, { caseId: kase.id, status: 'stopped', why: `${name} stopped all agents` }, ctx.stamp)
-    await insertMessage(ctx.tx, { reservationId: kase.reservation_resource_id, caseId: kase.id, author: AGENT, visibility: 'guest', body: TAKEOVER_LINE }, ctx.stamp())
-    ctx.out.replies.push({ reservationId: kase.reservation_resource_id, caseId: kase.id, text: TAKEOVER_LINE })
+    // A contact who could not sign in has no reservation and no chat to tell.
+    if (kase.reservation_resource_id) {
+      await insertMessage(ctx.tx, { reservationId: kase.reservation_resource_id, caseId: kase.id, author: AGENT, visibility: 'guest', body: TAKEOVER_LINE }, ctx.stamp())
+      ctx.out.replies.push({ reservationId: kase.reservation_resource_id, caseId: kase.id, text: TAKEOVER_LINE })
+    }
     ctx.out.handedToPerson.push({ caseId: kase.id, reason: 'agent_off' })
   }
 }
@@ -195,7 +198,7 @@ export async function actionApproved(ctx: Ctx<EventOf<'action.approved'>>) {
     trigger: held.wake.trigger,
     mode: kase.taken_over_by_id ? 'draft' : 'reply',
     waitsForPerson: false,
-    stay: await loadStay(ctx.tx, kase.reservation_resource_id),
+    stay: kase.reservation_resource_id ? await loadStay(ctx.tx, kase.reservation_resource_id) : null,
     kase,
     guestMessageId: held.wake.guestMessageId,
     partnerIds: held.wake.partnerIds,
