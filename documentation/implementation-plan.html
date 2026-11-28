@@ -110,7 +110,7 @@
   <p class="lead">How we build the app in <code>design/</code> and the scenarios in <code>documentation/user-scenarios.md</code>. Start with the system overview: click any box to see how it's built, or pick a flow to follow one request through the system. Words follow <code>GLOSSARY.md</code>; architecture words follow <code>.claude/skills/codebase-design/</code>.</p>
   <nav class="toc" aria-label="Sections">
     <a href="#overview">System overview</a><a href="#events">Events</a><a href="#access">Access</a><a href="#seams">Seams</a>
-    <a href="#scope">Scope</a><a href="#supabase">Supabase</a><a href="#build">Build plan</a><a href="#gaps">Design gaps</a><a href="#open">Open questions</a>
+    <a href="#scope">Scope</a><a href="#supabase">Supabase</a><a href="#build">Build plan</a><a href="#playbook">Playbook</a><a href="#gaps">Design gaps</a><a href="#open">Open questions</a>
   </nav>
 </header>
 
@@ -168,6 +168,7 @@
           <button class="node" data-id="routes">Routes<small>/api/events · /session/guest · /voice-token</small><span class="n"></span></button>
           <button class="node" data-id="sessions">sessions<small>guest sign-in</small><span class="n"></span></button>
           <button class="node core" data-id="casework">casework<small>handle(event) → outcome</small><span class="n"></span></button>
+          <button class="node core" data-id="playbook">playbook<small>company context: rules, workflows, knowledge</small><span class="n"></span></button>
           <button class="node" data-id="doors">doors<small>remote unlock rules</small><span class="n"></span></button>
           <button class="node" data-id="timers">timers<small>due times, waits</small><span class="n"></span></button>
           <button class="node" data-id="world">world player<small>situations' timed events</small><span class="n"></span></button>
@@ -245,12 +246,15 @@ type CaseOutcome = {
 <!-- ============================== SCOPE ============================== -->
 <h2 id="scope">2. Scope</h2>
 <div class="wrap"><table>
-<tr><th>Role</th><th>Who</th><th>Core screens</th><th>Later</th></tr>
-<tr><td><span class="tag brand">guest</span></td><td>Guest of a current reservation</td><td>Login, Your stay, Chat, Request status</td><td>Voice (Gradium)</td></tr>
-<tr><td><span class="tag brand">admin</span></td><td>Guest Communication, Guest Experience</td><td>Overview, Case, Work by team, Playbook (workflows: canvas, builder chat, versions, runs)</td><td>Live call assist, Night phone, Guest Experience desk</td></tr>
-<tr><td><span class="tag brand">management</span></td><td>Property Management Berlin and Vienna</td><td>Decisions (PM-Desk), My jobs, Team board, Job tracker, Job report</td><td></td></tr>
-<tr><td><span class="tag">no account</span></td><td>Technicians, cleaning partners, owners, building management, Central Ops, FinOps</td><td></td><td>Contacted by email later</td></tr>
+<tr><th>Role</th><th>Who</th><th>Screens</th><th>Design</th></tr>
+<tr><td><span class="tag brand">guest</span></td><td>Guest of a current reservation</td><td>Login, Your stay, Chat, Request status, Voice (Gradium), door states in S02</td><td>Login, Guest-*, Demo-Arrive, Demo-Chat, Demo-Inside</td></tr>
+<tr><td><span class="tag brand">admin</span></td><td>Guest Communication, Guest Experience</td><td>Overview, Needs you, Conversations, Cases tracker, Live assist, Workflows (canvas, builder chat, versions, runs), Playbook, Work by team, Agent live view, Night phone, Guest Experience desk</td><td>Admin-*, Nav-Admin, Flow-*, Demo-Agent, Night-Call, Night-Handover, GX-Desk</td></tr>
+<tr><td><span class="tag brand">management</span></td><td>Property Management Berlin and Vienna</td><td>Decisions, My jobs, Team board, Job tracker, Job report</td><td>PM-Desk, PMApp-*</td></tr>
+<tr><td><span class="tag brand">back office</span></td><td>Central Ops, FinOps</td><td>Central Ops calendar, FinOps desk</td><td>COps-Calendar, Fin-Desk</td></tr>
+<tr><td><span class="tag brand">owner</span></td><td>Flat owners</td><td>Owner home, written consent</td><td>Owner-Home, Owner-Consent</td></tr>
+<tr><td><span class="tag">no account</span></td><td>Building management, technicians, cleaning partners</td><td>Emergency email and a reply form without login</td><td>BM-Email, BM-Reply</td></tr>
 </table></div>
+<p>Every screen in <code>design/screens</code> has a package (<code>Main.dc.html</code> is only the canvas index). The admin sidebar follows <code>Nav-Admin</code>: Overview · Needs you · Conversations · Cases · Live assist · Workflows · Playbook, then the teams.</p>
 <p>Scenarios the app must handle end to end: <b>S01</b> (heating stops; Property Management decides and books a technician; multi-unit building check) and <b>S02</b> (late arrival; dying smart lock; remote unlock; backup key).</p>
 
 <!-- ============================== SUPABASE ============================== -->
@@ -268,7 +272,7 @@ type CaseOutcome = {
 <tr><td>4</td><td><code>handled_events</code></td><td>Idempotent event handling; new tables give <code>anon</code> and <code>authenticated</code> nothing by default</td><td>done</td></tr>
 <tr><td>5</td><td><code>realtime_case_jobs_and_rules</code></td><td><code>case_jobs</code> and <code>rules</code> in the Realtime publication</td><td>done</td></tr>
 <tr><td>6</td><td><code>scheduled_tick</code></td><td><code>pg_cron</code> calls <code>GET /api/timers/tick</code> every 30 s through <code>pg_net</code></td><td>done</td></tr>
-<tr><td>7</td><td>later</td><td>workflow graphs, unverified contacts</td><td>later</td></tr>
+<tr><td>7</td><td>later</td><td>workflow graphs (12); <code>playbook_entries</code> and <code>playbook_revisions</code> (24); roles <code>central_ops</code>, <code>finops</code>, <code>owner</code> and owners ↔ flats (19–21); reply tokens for building management (22); unverified contacts</td><td>to do</td></tr>
 </table></div>
 <div class="wrap"><table>
 <tr><th>Our table</th><th>Key fields</th></tr>
@@ -297,15 +301,31 @@ type CaseOutcome = {
 <tr><td>9</td><td><b>Partners</b></td><td>Tavily, ClickHouse, Vonage + dispatch worker, Gradium voice</td><td>4, 5, 6</td><td>done, except Vonage 2FA</td></tr>
 <tr><td>10</td><td><b>Deploy</b></td><td>Online Supabase, hosted server + web, keys</td><td>2, then every merge</td><td>done (Vercel, Supabase <code>pg_cron</code>)</td></tr>
 <tr><td>11</td><td><b>The agent manages tickets</b></td><td><code>updateJob</code> tool: other team, urgency, due time, cancel (new <code>cancelled</code> status), close, link to a case; timers escalate jobs nobody took or that are overdue</td><td>4, 8</td><td>to do</td></tr>
-<tr><td>12</td><td><b>Workflows</b></td><td>12a engine (<code>src/domain/workflows</code>) and runtime in <code>casework</code>; 12b canvas, builder chat, try it, versions. See <a href="#workflows">Workflows</a></td><td>4, 6, 8, 11</td><td>to do</td></tr>
+<tr><td>12</td><td><b>Workflows</b></td><td>12a engine (<code>src/domain/workflows</code>) and runtime in <code>casework</code>; 12b canvas, builder chat, try it, versions; own <b>Workflows</b> sidebar entry. See <a href="#workflows">Workflows</a></td><td>4, 6, 8, 11</td><td>to do</td></tr>
+<tr><td>13</td><td><b>Conversations</b></td><td>Inbox of every guest conversation: owner (agent or colleague), last message, language, channel; opens the case chat with Take over</td><td>4, 6</td><td>to do</td></tr>
+<tr><td>14</td><td><b>Cases tracker</b></td><td>Live board by stage (agent handling, needs you, waiting on a team, waiting on the guest, resolved today), case cards with tickets and progress, list view with filters, grouped by building</td><td>6</td><td>to do</td></tr>
+<tr><td>15</td><td><b>Live assist</b></td><td>A colleague is on the phone with the guest; the AI agent listens and helps: translated live transcript, "say next", playbook steps, pre-filled tickets, looked-up facts and limits, call summary</td><td>4, 9, 13</td><td>to do</td></tr>
+<tr><td>16</td><td><b>Night phone</b></td><td>Night call screen with "do this now" steps; morning handover (solved, contained, open; night log)</td><td>4, 8, 15</td><td>to do</td></tr>
+<tr><td>17</td><td><b>Agent live view</b></td><td>The agent's steps on a case as they happen (identify, lock data, rule check, unlock, waiting, follow-up); the guest's door states in S02</td><td>4, 8</td><td>to do</td></tr>
+<tr><td>18</td><td><b>Guest Experience desk</b></td><td>Compensation queue, how bad / how long / our miss, options within limits, decision to the guest and to FinOps</td><td>6, 20</td><td>to do</td></tr>
+<tr><td>19</td><td><b>Central Ops calendar</b></td><td>Flats × days calendar, double bookings, extensions, relocations; new role <code>central_ops</code></td><td>1, 2</td><td>to do</td></tr>
+<tr><td>20</td><td><b>FinOps desk</b></td><td>Payments, refunds to pay, deposit claims, company invoices; new role <code>finops</code></td><td>1, 2</td><td>to do</td></tr>
+<tr><td>21</td><td><b>Owner app</b></td><td>Owner home and written consent that lands in Decisions; new role <code>owner</code></td><td>1, 7</td><td>to do</td></tr>
+<tr><td>22</td><td><b>Building management</b></td><td>Emergency email (email seam) and a reply form with a one-time link; the answer is an event on the case</td><td>4, 9</td><td>to do</td></tr>
+<tr><td>23</td><td><b>Design details</b></td><td>Sidebar Teams list and agent switch; Call guest and Shorter / Warmer / translate on the case page</td><td>6</td><td>to do</td></tr>
+<tr><td>24</td><td><b>Playbook: company knowledge</b></td><td>The Playbook becomes Arbio's whole company context: rules, workflows and knowledge (places, equipment, notes, repair history, teams, facts from the mailbox), all shown and edited in the Playbook screen. The agent gets everything from it, cites what it used, flags what is wrong. See <a href="#playbook">Playbook</a></td><td>4, 6</td><td>to do</td></tr>
 </table></div>
 <div class="wrap"><table>
 <tr><th>Phase</th><th>Lane 1</th><th>Lane 2</th><th>Lane 3</th><th>People</th></tr>
 <tr><td><b>A</b> · ~2 h</td><td>1 Sign-in</td><td>3 UI kit</td><td>2 Core data</td><td>Aikido, Gemini key, link online Supabase</td></tr>
 <tr><td><b>B</b> · ~4 h</td><td>4 Casework and agent</td><td>5 Guest app</td><td>6 Admin dashboard</td><td>Review and merge</td></tr>
 <tr><td><b>C</b> · ~3 h</td><td>8 Doors and outside world, then 11 tickets</td><td>7 Management app</td><td>9 Tavily, ClickHouse, Vonage</td><td>Run S01 and S02 end to end</td></tr>
-<tr><td><b>D</b> · ~4 h</td><td>12a Workflow engine and runtime</td><td>12b Builder chat and canvas</td><td>9 Gradium voice, then 10 Deploy</td><td>Write S01 and S02 workflows in the canvas; rehearse</td></tr>
+<tr><td><b>D</b> · ~4 h</td><td>12a Workflow engine and runtime</td><td>12b Builder chat and canvas</td><td>24 Playbook: company knowledge</td><td>Write S01 and S02 workflows in the canvas; fix the entries in Needs checking; rehearse</td></tr>
+<tr><td><b>E</b> · ~4 h</td><td>11 tickets (if not done in C)</td><td>13 Conversations, then 14 Cases tracker</td><td>15 Live assist</td><td>Run S01 with Marek taking Anna's call in Live assist</td></tr>
+<tr><td><b>F</b> · ~4 h</td><td>16 Night phone</td><td>17 Agent live view, then 23 Design details</td><td>22 Building management</td><td>Run S02 on the night phone, including the morning handover</td></tr>
+<tr><td><b>G</b> · ~4 h</td><td>21 Owner app</td><td>18 Guest Experience desk</td><td>19 Central Ops, then 20 FinOps</td><td>Run the S01 follow-up: owner consent, Anna's compensation, the refund in FinOps</td></tr>
 </table></div>
+<p>Phase E can run beside D. Packages 19–21 add the roles <code>central_ops</code>, <code>finops</code> and <code>owner</code> to sign-in, with demo accounts as in the design (Felix Brandt, Nadia Rossi, Frau Weiß). Each package's full description and "done when" are in <code>implementation-plan.md</code>.</p>
 <ul>
 <li><b>One branch per agent</b> in its own git worktree; merge into <code>main</code> when a package passes its checks.</li>
 <li><b>Contracts first:</b> package 4 merges <code>src/domain/events</code> early; package 2's tables are the other contract.</li>
@@ -319,6 +339,24 @@ type CaseOutcome = {
 <li><b>A workflow:</b> when it applies (trigger + condition), steps joined by outcomes (<code>worked</code>, <code>failed</code>, <code>timed out</code>), an <b>agent level</b> (<code>fast</code>, <code>balanced</code>, <code>careful</code>: Gemini model and thinking level), limits code enforces, and versions.</li>
 <li><b>12a engine and runtime:</b> <code>validate</code>, <code>applyEdit</code>, <code>diff</code>, <code>summary</code>, <code>next(step, outcome)</code>; tables <code>workflows</code>, <code>workflow_versions</code>, <code>workflow_runs</code>; casework holds the current step, runs plain steps without the model and gives agent steps only their own tools. When no workflow fits, the agent works freely and drafts one for approval.</li>
 <li><b>12b builder:</b> canvas of steps and outcomes, a chat beside it that turns a description into edits shown as a diff, <i>Try it</i> against S01 and S02 with the simulated world, publish, roll back, approve.</li>
+</ul>
+
+<h3 id="playbook">Playbook: company knowledge (package 24)</h3>
+<p>The Playbook is Arbio's company context. Everything the agent knows comes from it, and everything in it is shown in the app. Three parts: <b>rules</b> (6), <b>workflows</b> (12), <b>knowledge</b> (24). Today the data pack's knowledge entries, equipment, repair history and emails are in the database, but nothing reads them. Full design in <code>implementation-plan.md</code>, section <i>24 · Playbook: company knowledge</i>.</p>
+<div class="wrap"><table>
+<tr><th>Knowledge</th><th>From</th><th>Decides</th></tr>
+<tr><td>Places (city → property → building → unit, inherited)</td><td><code>properties.json</code>, <code>units.json</code></td><td>House rules, pets (S13), check-in steps, facilities, FAQs</td></tr>
+<tr><td>Equipment and its status</td><td><code>units[].equipmentAndAmenities</code></td><td>Washing machine out of order (S05), new router (S09)</td></tr>
+<tr><td>Notes</td><td><code>knowledge.json</code></td><td>Mould history (S03), boiler error codes (S01)</td></tr>
+<tr><td>History</td><td><code>cleaning_and_repairs.json</code> + our finished jobs</td><td>"Boiler from 2009, replace" (S01), anti mould paint 16 Oct (S03)</td></tr>
+<tr><td>Teams and contacts</td><td><code>people.json</code></td><td>Who is on call, technicians per city</td></tr>
+<tr><td>From the mailbox (proposed, then approved)</td><td><code>emails.json</code></td><td>Door code from 1 Dec (S05), heating work Sat 08:00 to 16:00 (S04)</td></tr>
+</table></div>
+<ul>
+<li><b>Agent:</b> <code>prepare()</code> loads <code>playbook.contextFor(stay)</code>. New tools <code>searchPlaybook</code>, <code>flagEntry</code> and <code>proposeEntry</code>. Every decision cites the entries it used, and they show on the timeline. The Playbook comes before <code>webLookup</code>, and finished jobs write back history and equipment status.</li>
+<li><b>Screen:</b> Playbook tabs Rules · Workflows · Knowledge · Places · Teams · Needs checking (conflicts, flags, proposals). The case page shows "What the agent used" chips. The management job page shows the unit's facts and history. The guest's Your stay reads guest-visible facts through the Playbook.</li>
+<li><b>Not knowledge:</b> reservations, conversations, lock state, access codes per stay. They stay with the stay and the case. Codes stored as entries are secret: the agent sees <code>[code]</code>, and only <code>doors</code> reads them.</li>
+<li><b>Done when:</b> in S09 the agent gives the FRITZ!Box steps, cites the repair of 15 Nov and flags the 2025 note, and a colleague's fix changes the next answer. In S03 it cites the mould history and hands the move to a person. In S05 it never says the washing machine works.</li>
 </ul>
 
 <!-- ============================== GAPS ============================== -->
@@ -367,8 +405,8 @@ type CaseOutcome = {
 
 <h3>Cross-cutting gaps</h3>
 <div class="cards">
-  <div class="card"><h4>Knowledge that disagrees</h4><p>The data pack is messy on purpose, and nothing in the design shows it. A view of facts that disagree or are out of date would catch S05 (washer, garage remote), S09 (router), S13 (pets) and early check-in (free or paid?).</p></div>
-  <div class="card"><h4>Shared ops mailbox</h4><p>Emails from building management and owners drive S01, S03, S10 and S11. Conversations shows only guest chats; there is no inbox for <code>emails</code>.</p></div>
+  <div class="card"><h4>Knowledge that disagrees</h4><p>The data pack is messy on purpose, and nothing in the design shows it. A view of facts that disagree or are out of date would catch S05 (washer, garage remote), S09 (router), S13 (pets) and early check-in (free or paid?). <b>Package 24:</b> Needs checking in the Playbook.</p></div>
+  <div class="card"><h4>Shared ops mailbox</h4><p>Emails from building management and owners drive S01, S03, S10 and S11. Conversations shows only guest chats; there is no inbox for <code>emails</code>. <b>Package 24</b> turns the facts in emails into Playbook entries for approval.</p></div>
   <div class="card"><h4>Vienna</h4><p>Every desk is for Berlin; PM-Desk is Jonas's. Katharina (Property Management Vienna) and Sauber &amp; Co don't appear, although S06, S07, S10, S11 and S14 happen in Vienna.</p></div>
   <div class="card"><h4>Devices and scheduled messages</h4><p>No view of device health, such as lock batteries. No list of upcoming automatic messages that could go wrong: the S05 code change, the S08 check-in message.</p></div>
   <div class="card"><h4>Replaying the day</h4><p>The world player feeds the timed events, but no screen controls it. A small "play next event" control would make the demo itself work.</p></div>
@@ -379,7 +417,7 @@ type CaseOutcome = {
 <li>Re-publish the local screens to the canvas.</li>
 <li>Give the cleaning partner a view again: an app screen or the dispatch email.</li>
 <li>Design S13 and S14 through one "guest request" flow for items, parking and pets.</li>
-<li>Add a view of knowledge that disagrees.</li>
+<li>Add a view of knowledge that disagrees (package 24, Needs checking).</li>
 <li>Fix the S02 Demo screens so they match the unreachable lock.</li>
 </ol>
 
@@ -410,7 +448,7 @@ const NODES = {
       <li><b>Overview:</b> live (<code>useCases</code>, counts), ClickHouse numbers via <code>/api/insights</code></li>
       <li><b>Case:</b> live (<code>useCase</code>: conversation, jobs, timeline), api (<code>staff.tookOver</code>, <code>draft.sent</code>, <code>staff.said</code>, <code>job.opened</code>)</li>
       <li><b>Work by team:</b> live (<code>useJobs</code>), job buttons from domain's <code>allowedChanges</code></li>
-      <li><b>Playbook:</b> live (rules), api</li></ul>
+      <li><b>Playbook:</b> live (rules, knowledge, places, teams, Needs checking), api (approve, edit, flag)</li></ul>
     <h6>Always live</h6><p>Every change arrives without refresh: new cases, takeovers, job updates, messages, timeline steps, sidebar counts. A <i>Live / Reconnecting</i> marker shows the connection; changed rows highlight briefly.</p>` },
   mgmtApp: { kicker: 'Screens · caller, not a module', title: 'Management screens', html: `
     <p><code>src/web/screens/management</code> at <code>/management</code> for <code>role: management</code> (Property Management). Desktop for decisions, phone for the colleague on call.</p>
@@ -476,7 +514,7 @@ POST /api/world/play      → world player (admin)</pre>
 handle(event: CaseEvent): Promise&lt;CaseOutcome&gt;</pre>
     <h6>Guarantees</h6><ul><li>Idempotent on <code>event.id</code></li><li>One event at a time per case (advisory lock)</li><li>Everything committed before it returns</li><li>Guests only ever get guest-visible content</li></ul>
     <h6>Inside, for one event</h6><ol>
-      <li>Find or open the case; load reservation, unit, open jobs, recent messages, matching rules.</li>
+      <li>Find or open the case; load reservation, open jobs, recent messages, and the <b>Playbook</b> context for the stay (rules, workflow, the unit\'s facts).</li>
       <li>Ask <b>model.decide</b> once: Gemini returns one decision with the reply or draft text, the actions (open job, change job, hand to a person, unlock door, look up) and a handover note when needed.</li>
       <li>Check every tool call against the rules in code (job rules in domain, door rules in <code>doors</code>). The model proposes; casework decides.</li>
       <li>If the agent holds the conversation: write the reply. If a colleague holds it: write an agent draft instead.</li>
@@ -484,6 +522,14 @@ handle(event: CaseEvent): Promise&lt;CaseOutcome&gt;</pre>
       <li>Write jobs, case status, events with guest-facing lines, and notification rows, in one transaction.</li>
       <li>After commit: record events to ClickHouse.</li></ol>
     <h6>Tested by</h6><p>Scenario tests for S01 and S02 through <code>handle</code>, against local Supabase, with the scripted model.</p>` },
+  playbook: { kicker: 'Server · module (package 24)', title: 'playbook', html: `
+    <h6>Interface</h6><pre>contextFor({ reservationId })
+  → { rules, workflows, facts, conflicts }
+search(query, { scope }) → facts
+propose · decide · edit · flag</pre>
+    <p>Arbio's company context, and the only place the agent learns from: <b>rules</b>, <b>workflows</b> (12) and <b>knowledge</b> (places with inheritance, equipment, notes, repair history, teams, facts from the ops mailbox). Every fact has an id, a source and a date; the agent cites the ones it used.</p>
+    <h6>Rules, in code</h6><ul><li>A lower layer wins over an inherited one (unit over building over city)</li><li>A newer source wins when two disagree; the disagreement goes to Needs checking</li><li>Door and key box codes are secret: the agent sees <code>[code]</code>, only <code>doors</code> reads them</li><li>Guests see only entries marked guest-visible</li><li>Every edit is a new revision</li></ul>
+    <p>Pure logic in <code>src/domain/playbook</code>; tables <code>playbook_entries</code>, <code>playbook_revisions</code>, <code>rules</code>.</p>` },
   doors: { kicker: 'Server · module', title: 'doors', html: `
     <h6>Interface</h6><pre>unlock({ reservationId, door, requestedBy })
   → 'opened' | 'unreachable' | 'refused'
@@ -497,7 +543,7 @@ status(unitId)</pre>
   dispatch: { kicker: 'Server · module', title: 'dispatch worker', html: `
     <h6>Interface</h6><pre>send(notification) → sent | failed</pre>
     <p>Casework only writes rows to <code>notifications</code> inside its transaction, so nothing is sent for a change that rolled back. The worker picks up new rows, sends them and marks them sent; failures retry.</p>
-    <ul><li>SMS through Vonage: urgent jobs to the colleague on call, the night phone</li><li>Email later: owners, building management, technicians</li><li>Demo: a <code>.env</code> override sends everything to our own phones</li></ul>` },
+    <ul><li>SMS through Vonage: urgent jobs to the colleague on call, the night phone</li><li>Email (packages 21, 22): owners, building management, technicians</li><li>Demo: a <code>.env</code> override sends everything to our own phones</li></ul>` },
   domain: { kicker: 'Shared · src/domain', title: 'domain', html: `
     <pre>roles:  Role, homeFor(role)
 events: CaseEvent, CaseOutcome (zod)
@@ -518,7 +564,7 @@ proposeRule(cases) → RuleDraft</pre>
     <p><code>@tavily/core</code> search, then extract on the best page. The query is built from the unit's data, e.g. the boiler model and the fault code: "ecoTEC F.28 reset". Results go to the model as context with their sources; never treated as a rule. Cached per query.</p>` },
   gradium: { kicker: 'Outside · Gradium', title: 'speech', html: `
     <p>Speech to text and text to speech over WebSockets, straight from the browser with single-use tokens from <code>/api/voice-token</code>. Five languages: English, German, French, Spanish, Portuguese. First audio in under 300 ms. End-of-turn detection drives when the agent answers. See <b>voice</b> for the full turn.</p>
-    <p>No speaker separation: live call assist (later) needs one stream per speaker.</p>` },
+    <p>No speaker separation: Live assist (package 15) needs one stream per speaker.</p>` },
   vonage: { kicker: 'Outside · Vonage', title: 'SMS and 2FA', html: `
     <ul><li><b>Now:</b> SMS through <code>@vonage/server-sdk</code> from the dispatch worker: urgent jobs at night and at weekends reach whoever is on call.</li><li><b>Later:</b> Vonage Verify as the second step of staff sign-in.</li><li><b>Later:</b> a phone number guests can call, with the audio passed to Gradium.</li></ul>` },
   clickhouse: { kicker: 'Outside · ClickHouse', title: 'insights seam', html: `
@@ -538,6 +584,7 @@ const EDGES = [
   ['routes','sessions'],['routes','casework'],['routes','gradium'],['sessions','auth'],['auth','db'],
   ['casework','db'],['db','realtime'],['casework','gemini'],['casework','tavily'],['casework','doors'],
   ['doors','locks'],['casework','clickhouse'],['casework','domain'],
+  ['casework','playbook'],['playbook','db'],['routes','playbook'],['playbook','domain'],
   ['timers','casework'],['world','casework'],['dispatch','db'],['dispatch','vonage'],
 ];
 
