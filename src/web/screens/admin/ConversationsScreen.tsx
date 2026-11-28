@@ -39,7 +39,7 @@ export function ConversationsScreen() {
             { value: 'needs', label: `Needs you ${counts.needs}` },
             { value: 'all', label: `All ${counts.all}` },
             { value: 'mine', label: `Yours ${counts.mine}` },
-            { value: 'agent', label: `With the agent ${counts.agent}` },
+            { value: 'agent', label: `Agent ${counts.agent}` },
           ]}
         />
         <ConversationList list={shown} current={reservationId} data={data} />
