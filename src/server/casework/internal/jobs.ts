@@ -399,7 +399,7 @@ export async function updateJob(
 
   await writePatch(tx, job.id, result.patch)
   ctx.out.changedJob(job.id)
-  if (job.kind === 'move' && result.patch.status && isClosed(result.patch.status)) await withdrawOffers(ctx, job.id)
+  if (job.kind === 'move' && result.patch.status && isClosed(result.patch.status)) await withdrawOffers(ctx, job.id, result.patch.status)
   const data = { update }
   await insertEvent(tx, { jobId: job.id, kind: result.line.kind, actor: input.actor, visibility: 'internal', summary: result.line.summary, data }, at)
   const cases = await openCasesOf(tx, job.id)
