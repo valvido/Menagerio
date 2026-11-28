@@ -8,7 +8,7 @@ const PASSWORD = 'menagerio-demo' // local demo accounts only, see supabase/seed
 
 async function signInAsGuest(page: Page, bookingCode: string, lastName: string) {
   await page.goto('/login')
-  await page.getByLabel('Booking code').fill(bookingCode)
+  await page.getByLabel('Booking code', { exact: true }).fill(bookingCode)
   await page.getByLabel('Last name on the booking').fill(lastName)
   await page.getByRole('button', { name: /Open my stay/ }).click()
 }
