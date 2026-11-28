@@ -1,6 +1,6 @@
 import { actorKey, type CaseEvent, type CaseOutcome } from '../../../domain/events/index.ts'
 import type { AgentModel } from '../../agent/index.ts'
-import type { Pg } from '../../postgres/index.ts'
+import { retryOnDeadlock, type Pg } from '../../postgres/index.ts'
 import { apply, fetchFor, prepare, wakeAgent, type AgentDecision, type AgentWake } from './agent.ts'
 import type { Ctx } from './context.ts'
 import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver } from './conversation.ts'
@@ -86,7 +86,8 @@ const withoutPending = ({ agentPending, ...outcome }: Stored): CaseOutcome => {
 export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promise<CaseOutcome> {
   const actor = actorKey(event.actor)
 
-  const recorded = await pg.transaction(async (tx): Promise<{ stored: Stored; repeated: boolean }> => {
+  // Each transaction may run again if Postgres ends it to break a deadlock: the stored outcome makes that safe.
+  const recorded = await retryOnDeadlock(() => pg.transaction(async (tx): Promise<{ stored: Stored; repeated: boolean }> => {
     const first = await tx`
       insert into handled_events (actor, id, type) values (${actor}, ${event.id}, ${event.type})
       on conflict (actor, id) do nothing returning id`
@@ -107,7 +108,7 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
     }
     await tx`update handled_events set outcome = ${tx.json(stored as never)} where actor = ${actor} and id = ${event.id}`
     return { stored, repeated: false }
-  })
+  }))
 
   const pending = recorded.stored.agentPending ?? []
   if (!pending.length) return { ...withoutPending(recorded.stored), repeated: recorded.repeated }
@@ -122,7 +123,7 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
     decisions.push({ wake, calls, partnerIds: prepared.partnerIds, fetched: await fetchFor(agent.tools, calls, prepared.context) })
   }
 
-  return pg.transaction(async (tx) => {
+  return retryOnDeadlock(() => pg.transaction(async (tx) => {
     const [row] = await tx<{ outcome: Stored }[]>`
       select outcome from handled_events where actor = ${actor} and id = ${event.id} for update`
     // Another copy of this event applied the agent's calls first.
@@ -133,5 +134,5 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
     const outcome = merged(withoutPending(row.outcome), out.build())
     await tx`update handled_events set outcome = ${tx.json(outcome as never)} where actor = ${actor} and id = ${event.id}`
     return { ...outcome, repeated: recorded.repeated }
-  })
+  }))
 }

@@ -40,3 +40,19 @@ export function createPg(env: NodeJS.ProcessEnv = process.env): Pg {
     end: () => sql.end(),
   }
 }
+
+/**
+ * Runs `fn` again when Postgres ended its transaction to break a deadlock
+ * (40P01), up to `attempts` runs in all. Only for transactions that are safe
+ * to run again, such as casework's (handled_events and agentPending make a
+ * second run finish what the first started, or answer what it stored).
+ */
+export async function retryOnDeadlock<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let run = 1; ; run++) {
+    try {
+      return await fn()
+    } catch (error) {
+      if (run >= attempts || (error as { code?: string }).code !== '40P01') throw error
+    }
+  }
+}
