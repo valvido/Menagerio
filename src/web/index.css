@@ -1,0 +1,9 @@
+/* Base only. Design tokens from the design's arbio.css go in src/web/ui/. */
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+}
