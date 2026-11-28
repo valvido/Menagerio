@@ -460,7 +460,7 @@ Only variables that start with `VITE_` reach the browser.
 | `supabase start` says ports are in use | Another local Supabase project is running: `supabase stop --all` |
 | The server fails with `EADDRINUSE` | Another `npm run dev` is still running |
 | Types do not match the database | `npm run db:types` |
-| Unit tests fail after you used the app | They found your test conversations. `npm run db:reset` |
+| Unit tests fail after you used the app | They found your test conversations. `npm run db:reset`, or Reset on the Demo page when the server runs with `WORLD=on` |
 
 </details>
 

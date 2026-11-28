@@ -151,12 +151,20 @@ it('reset: nothing played, the locks as they were, the clock back at the snapsho
   }).toEqual({ played: 0, upcoming: 20, clock: SNAPSHOT, lock: expect.objectContaining({ reachable: true, battery: 9 }) })
 })
 
-it('reset puts the seeded day back after the locks, so the seed has the last word on them', async () => {
+it('reset puts the seeded day back last, so the seed has the last word on the locks', async () => {
   const seen: (LockStatus | null)[] = []
   let locks: ReturnType<typeof setup>['locks'] | null = null
   const ready = setup({ day: { restore: async () => void seen.push(await locks!.status(STUDIO_11_LOCK)) } })
   locks = ready.locks
   await ready.world.playUntil(SAT_2346, { situation: 'S02' })
   await ready.world.reset()
-  expect(seen).toEqual([expect.objectContaining({ reachable: true, battery: 9 })])
+  expect(seen.at(-1)).toEqual(expect.objectContaining({ reachable: true, battery: 9 }))
+})
+
+it('when the database cannot be reset, nothing is: the played events, the clock and the locks stay', async () => {
+  const { world, clock, locks } = setup({ day: { restore: async () => Promise.reject(new Error('no seed to return to')) } })
+  await world.playUntil(SAT_2346, { situation: 'S02' })
+  const before = { played: world.state().played.length, clock: clock.now(), lock: await locks.status(STUDIO_11_LOCK) }
+  await expect(world.reset()).rejects.toThrow('no seed to return to')
+  expect({ played: world.state().played.length, clock: clock.now(), lock: await locks.status(STUDIO_11_LOCK) }).toEqual(before)
 })

@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(14);
+select plan(20);
 
 create function pg_temp.as_server() returns void language sql as $$
   select set_config('request.jwt.claims', '{"role": "service_role"}', true);
@@ -41,6 +41,11 @@ update rules set times_used = times_used + 3 where title = 'No heating or hot wa
 update rules set status = 'active' where source = 'learned';
 insert into rules (category, title, applies_when, agent_does, status, source)
 values ('stay', 'Guests with a dog', 'A guest asks about a dog.', 'Check the house rules.', 'waiting_for_approval', 'learned');
+update workflows set name = 'Renamed while playing' where name = 'No heating or hot water';
+insert into workflow_versions (workflow_id, number, trigger, graph)
+select id, 2, '{}', '{}' from workflows where name = 'Guest can''t get in';
+insert into workflow_runs (case_id, workflow_id, version_id)
+select (select id from day where key = 'case'), w.id, w.live_version_id from workflows w where w.name = 'Renamed while playing';
 update smart_locks set battery_level = 2, status = 'offline' where resource_id = (select resource_id from smart_locks order by resource_id limit 1);
 
 -- Who may reset --------------------------------------------------------------------
@@ -64,13 +69,28 @@ select is((select count(*) from messages)::int, 0, 'no messages');
 select is((select count(*) from events)::int, 0, 'no events, although they are append-only otherwise');
 select is((select count(*) from handled_events)::int, 0, 'no handled events: the world''s events can be played again');
 select is((select count(*) from notifications)::int, 0, 'no notifications');
-select bag_eq('select * from rules', 'select * from private.demo_seed_rules', 'the Playbook as seeded: times used, learned rules and their status');
-select bag_eq('select resource_id, status, battery_level, doc from smart_locks',
-              'select resource_id, status, battery_level, doc from private.demo_seed_smart_locks', 'the locks as seeded');
+select is((select count(*) from workflow_runs)::int, 0, 'no workflow runs');
+select bag_eq('select to_jsonb(r) from rules r', $$select doc from private.demo_seed where table_name = 'rules'$$,
+  'the Playbook''s rules as seeded: times used, learned rules and their status');
+select bag_eq('select to_jsonb(w) from workflows w', $$select doc from private.demo_seed where table_name = 'workflows'$$,
+  'the workflows as seeded, live again, linked to their rules');
+select bag_eq('select to_jsonb(v) from workflow_versions v', $$select doc from private.demo_seed where table_name = 'workflow_versions'$$,
+  'their versions as seeded, without the draft made while playing');
+select bag_eq('select jsonb_build_object(''resource_id'', resource_id, ''status'', status, ''battery_level'', battery_level, ''doc'', doc) from smart_locks',
+              $$select doc from private.demo_seed where table_name = 'smart_locks'$$, 'the locks as seeded');
 with c as (insert into cases (reservation_resource_id, title, guest_title, urgency) values ('rsv-3eeb36b503f1', 'x', 'x', 'low') returning id)
 select is((select id from c), 'C-2040', 'case numbers start again at C-2040');
 insert into events (case_id, kind, summary, actor_kind, visibility, guest_line) values ('C-2040', 'case_opened', 'We got your request.', 'agent', 'guest', 'We got your request.');
 select throws_ok('delete from events', 'P0001', null, 'events are append-only again after the reset');
+
+
+-- A column added to the Playbook after the seed was taken gets its default.
+alter table rules add column added_later text not null default 'default';
+select pg_temp.as_server();
+select lives_ok('select private.reset_demo_day()', 'a column added to rules later does not break the reset');
+select pg_temp.as_postgres();
+select is((select count(*) from rules where added_later = 'default')::int, (select count(*) from private.demo_seed where table_name = 'rules')::int,
+  'the rules come back with the new column at its default');
 
 select * from finish();
 rollback;

@@ -140,10 +140,12 @@ export function createWorld(deps: {
       }),
     reset: () =>
       serial(async () => {
+        // The database first: when it fails, nothing is reset and the error says why.
+        await deps.day?.restore()
         played.length = 0
         done.clear()
         await locks.reset()
-        // After the locks: the seed's lock state wins over what this server remembered.
+        // Again after the locks: what this server remembers of them is older than the seed when it restarted mid-run.
         await deps.day?.restore()
         clock.set?.(deps.start ?? SNAPSHOT)
         return { now: clock.now().toISOString(), played: [], upcoming: rows.map(summary) }
