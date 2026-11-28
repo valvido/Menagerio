@@ -54,6 +54,13 @@ it('S01: heating stops, Property Management decides, the building is checked, An
       options: 2,
     })
     expect(await timesUsed()).toBe(usedBefore + 1)
+    // Anna's case follows the seeded heating workflow: she tried the reset already, so straight to the repair job, then it waits for the work.
+    const run = () => one<{ status: string; current_step_id: string | null; path: string[] }>(
+      pg,
+      `select status, current_step_id, array(select s ->> 'stepId' || ':' || (s ->> 'outcome') from jsonb_array_elements(steps) s) as path from workflow_runs where case_id = $1`,
+      [annaCase],
+    )
+    expect(await run()).toEqual({ status: 'running', current_step_id: 'repair_checked', path: ['tried_reset:worked', 'repair_job:worked'] })
 
     // 2 · 10:40 Camille in Garden Flat 02, same building: her own case, and one building check that serves both.
     const camille = await casework.handle(said(CAMILLE, 'Hello, we have no heating either since this morning.', at('10:40')))
@@ -86,6 +93,8 @@ it('S01: heating stops, Property Management decides, the building is checked, An
     const handover = await one<{ status: string; handover_note: string }>(pg, `select status, handover_note from cases where id = $1`, [annaCase])
     expect(handover.status).toBe('needs_you')
     expect(handover.handover_note).toContain('Heating technician for Lindenhof Loft 31')
+    // A person has the case now: the workflow ends here.
+    expect((await run()).status).toBe('handed_to_person')
 
     // 5 · 12:05 Aylin takes over and sends the agent's draft, edited.
     await casework.handle(event(admin(), { type: 'staff.tookOver', caseId: annaCase }, at('12:05')))

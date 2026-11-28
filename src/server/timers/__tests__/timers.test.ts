@@ -46,6 +46,16 @@ describe('which timers ran out', () => {
     }).toEqual({ before: [], after: [{ caseId: 'C-1', reason: 'wait_over', key: `C-1:guest_wait:${at('10:00').getTime()}` }], sent: [] })
   })
 
+  it.each([
+    ['nothing while the wait runs and the limit is ahead', { waitingUntil: at('22:40'), handOverAt: at('23:00') }, at('22:39'), []],
+    ['the wait ran out: one timer for this step and deadline', { waitingUntil: at('22:40'), handOverAt: at('23:00') }, at('22:40'), [`run:R-1:guest_inside:${at('22:40').getTime()}`]],
+    ['past the hand-over limit: the limit timer only', { waitingUntil: at('22:40'), handOverAt: at('23:00') }, at('23:00'), ['run:R-1:limit']],
+    ['a run waiting for nothing reaches its limit too', { waitingUntil: null, handOverAt: at('23:00') }, at('23:05'), ['run:R-1:limit']],
+  ])('a workflow run: %s', (_, times, now, keys) => {
+    const run = { id: 'R-1', caseId: 'C-1', stepId: 'guest_inside', ...times }
+    expect(timersDue({ jobs: [], cases: [], runs: [run], now }).map((t) => t.key)).toEqual(keys)
+  })
+
   it('a due time moved later is a new timer', () => {
     const [first] = timersDue({ jobs: [job()], cases: [], now: at('23:30') })
     const [moved] = timersDue({ jobs: [job({ dueAt: at('23:45') })], cases: [], now: at('23:45') })

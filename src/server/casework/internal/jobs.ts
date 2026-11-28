@@ -8,6 +8,8 @@ import { queueUrgentJobAlert } from '../../dispatch/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
+import { draftFromCase } from './draft.ts'
+import { endRunningRun } from './run-store.ts'
 import { insertEvent, type ActorRow } from './store.ts'
 
 const OPENED_LINE: Record<JobDraft['kind'], string> = {
@@ -129,6 +131,9 @@ export async function refreshCase(
     if (after === 'resolved') {
       await insertEvent(ctx.tx, { caseId, kind: 'case_resolved', actor: { kind: 'agent' }, visibility: 'internal', summary: 'Resolved: every job done and the guest confirmed' }, at)
       await insertEvent(ctx.tx, { caseId, kind: 'case_resolved', actor: { kind: 'agent' }, visibility: 'guest', guestLine: 'Your request is resolved.' }, ctx.stamp())
+      await endRunningRun(ctx.tx, { caseId, status: 'stopped', why: 'the case is resolved' }, ctx.stamp)
+      // No workflow fit this case: the agent drafts one from what it did, for an admin to approve.
+      await draftFromCase(ctx, caseId)
     }
   }
   return { before: kase.status, after }

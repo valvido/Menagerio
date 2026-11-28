@@ -5,6 +5,9 @@ import { berlinDate } from '../../clock/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { wakeAgent } from './agent.ts'
 import { refuse } from './outcome.ts'
+import { draftFromCase } from './draft.ts'
+import { endRunningRun } from './run-store.ts'
+import { runWaitingFor } from './runtime.ts'
 import {
   firstName,
   insertEvent,
@@ -38,11 +41,14 @@ export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
       kase = { ...kase, status: 'in_progress' }
     }
   }
+  // A workflow run waiting for the guest takes the message (if it counts); otherwise the agent answers it.
+  const waiting = kase ? await runWaitingFor(tx, kase.id, 'guest.said') : null
   wakeAgent(ctx, {
     trigger: { kind: 'guest_message', text: event.text, channel: event.channel },
     reservationId,
     caseId: kase?.id ?? null,
     guestMessageId,
+    ...(waiting ? { run: waiting.wake } : {}),
   })
 }
 
@@ -92,6 +98,8 @@ async function takeOver(ctx: Ctx, kase: CaseRow): Promise<CaseRow> {
     },
     at,
   )
+  // The colleague holds the conversation now: a workflow the case followed stops; the agent drafts for them.
+  await endRunningRun(ctx.tx, { caseId: kase.id, status: 'stopped', why: `${name} took over` }, ctx.stamp)
   return { ...kase, taken_over_by_id: colleague.personId, status: kase.status === 'needs_you' ? 'in_progress' : kase.status, needs_you_reason: null }
 }
 
@@ -185,4 +193,6 @@ export async function staffResolved(ctx: Ctx<EventOf<'staff.resolved'>>) {
     at,
   )
   await insertEvent(ctx.tx, { caseId: kase.id, kind: 'case_resolved', actor: { kind: 'system' }, visibility: 'guest', guestLine: 'Your request is closed.' }, ctx.stamp())
+  await endRunningRun(ctx.tx, { caseId: kase.id, status: 'stopped', why: 'the case was closed' }, ctx.stamp)
+  await draftFromCase(ctx, kase.id)
 }

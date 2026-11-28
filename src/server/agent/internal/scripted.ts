@@ -72,13 +72,27 @@ function heating(context: AgentContext, text: string): ToolCall[] {
       ),
     ]
   }
-  const urgent = CHILD.test(text) || context.messages.some((m) => m.from === 'guest' && CHILD.test(m.text))
+  const urgent = isUrgent(context, text)
+  const opened = call('openCase', { title: `No heating in ${stay.unitName}`, guestTitle: 'Heating', urgency: urgent ? 'urgent' : 'high' })
+  const workflow = workflowFor(context, /heating|hot water/i)
+  if (workflow) return [opened, call('followWorkflow', { workflowId: workflow })]
+  return [opened, ...(ruleId(context, /heating/i) ? [call('followRule', { ruleId: ruleId(context, /heating/i) })] : []), ...heatingRepair(context, text)]
+}
+
+const isUrgent = (context: AgentContext, text: string) => CHILD.test(text) || context.messages.some((m) => m.from === 'guest' && CHILD.test(m.text))
+
+/** The live workflow whose topic or condition is about this, if the context offers one. */
+const workflowFor = (context: AgentContext, about: RegExp) => context.workflows?.find((w) => about.test(`${w.topic} ${w.condition}`))?.id
+
+/** A repair job for a heating technician, with today's and Monday's offers for Property Management, and the guest told. */
+function heatingRepair(context: AgentContext, text: string): ToolCall[] {
+  const stay = context.stay!
+  const name = firstName(context)
+  const urgent = isUrgent(context, text)
   const heatingTechnician = context.partners.find((p) => /heating/i.test(p.description))
   const now = new Date(context.now)
   const today = berlinDate(now)
   return [
-    call('openCase', { title: `No heating in ${stay.unitName}`, guestTitle: 'Heating', urgency: urgent ? 'urgent' : 'high' }),
-    ...(ruleId(context, /heating/i) ? [call('followRule', { ruleId: ruleId(context, /heating/i) })] : []),
     call('openJob', {
       kind: 'repair',
       title: `Heating technician for ${stay.unitName}`,
@@ -184,6 +198,8 @@ function door(context: AgentContext, text: string): ToolCall[] {
       : 'apartment_door'
   // "I found the box in the bike room. Which code?": the key was already offered.
   if (context.case && KEY_BOX.test(text)) return [call('giveBackupKey')]
+  const workflow = workflowFor(context, /access|locked out|get in|door|lock/i)
+  if (workflow) return [call('openCase', { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' }), call('followWorkflow', { workflowId: workflow })]
   return [
     call('openCase', { title: 'Cannot get in', guestTitle: 'Getting in', urgency: 'urgent' }),
     ...(ruleId(context, /locked out/i) ? [call('followRule', { ruleId: ruleId(context, /locked out/i) })] : []),
@@ -289,15 +305,7 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
     return [
       ...(context.case ? [] : [call('openCase', { title: `Guest asks about a ${topic}`, guestTitle: 'Your question', urgency: 'low' })]),
       reply('Good question. I am checking this with a colleague and will get back to you here.'),
-      call('proposeRule', {
-        category: 'stay',
-        title: `Guest asks about a ${topic}`,
-        appliesWhen: `The guest asks whether a ${topic} is possible or available.`,
-        agentDoes: `1. Check the unit's and the building's rules for a ${topic}.\n2. If allowed, say so and how; if it costs extra, send a payment link.\n3. If the sources disagree, hand to a person.`,
-        tellGuest: 'Say clearly what is possible and what it costs, before the guest relies on it.',
-        handToPerson: 'The sources disagree, or the guest asks for an exception.',
-      }),
-      call('handToPerson', { reason: 'agent_unsure', note: `The guest asks about a ${topic}. No rule covers it; a learned rule is proposed.` }),
+      call('handToPerson', { reason: 'agent_unsure', note: `The guest asks about a ${topic}. No rule or workflow covers it.` }),
     ]
   }
   return [reply(context.case ? `Thank you, ${name}. I added this to your request.` : `Hello ${name}! How can I help with your stay?`)]
@@ -352,11 +360,51 @@ function jobTimer(context: AgentContext, trigger: Extract<AgentContext['trigger'
   return [call('updateJob', { jobId: job.id, change: 'urgency', urgency: 'urgent', reason })]
 }
 
+/** The guest's latest message, or what they wrote before on the booking channel. */
+const lastGuestText = (context: AgentContext) => [...context.messages].reverse().find((m) => m.from === 'guest')?.text ?? ''
+
+const RESET_TRIED = /\b(reset|again|f\.?\d{2}|error)\b/i
+
+/**
+ * Whether a plain-language condition holds, as far as keywords can tell: the
+ * scripted agent's stand-in for the model's judgement on a branch or a wait.
+ * Deterministic, for the conditions of the seeded workflows and ones like them.
+ */
+function holds(condition: string, context: AgentContext): boolean {
+  const last = lastGuestText(context)
+  if (/\b(whether|answers?|replies|writes back)\b/i.test(condition)) return true
+  if (/\b(inside|got in|gets in)\b/i.test(condition)) return CONFIRMS.test(last)
+  if (/\b(works? again|warm again|fixed|working)\b/i.test(condition)) return CONFIRMS.test(last)
+  if (/\breset\b/i.test(condition)) return context.messages.some((m) => m.from === 'guest' && RESET_TRIED.test(m.text))
+  return false
+}
+
+/** One workflow step: only that step's tools, and stepDone to say how it went. */
+function workflowStep(context: AgentContext, step: NonNullable<AgentContext['step']>, tools: ToolSpec[]): ToolCall[] {
+  const done = (worked: boolean) => call('stepDone', { outcome: worked ? 'worked' : 'failed' })
+  switch (step.kind) {
+    case 'ask_guest':
+      return [reply(step.instructions)]
+    case 'branch':
+    case 'check_wait':
+      return [done(holds(step.instructions, context))]
+    case 'agent_decides': {
+      const goal = step.instructions
+      const calls = HEATING.test(goal) && context.stay ? heatingRepair(context, lastGuestText(context)) : []
+      const allowed = calls.filter((c) => has(tools, c.name))
+      return [...allowed, done(allowed.length > 0)]
+    }
+  }
+}
+
 export const scriptedModel: AgentModel = {
   name: 'scripted',
   async decide(context, tools) {
     const trigger = context.trigger
+    if (context.step) return workflowStep(context, context.step, tools)
     switch (trigger.kind) {
+      case 'workflow_timer':
+        return []
       case 'guest_message':
         return guestMessage(context, trigger.text, tools)
       case 'job_update':

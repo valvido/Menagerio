@@ -23,7 +23,7 @@ export function mostUrgent(values: unknown[]): Urgency | null {
 }
 
 /** Calls that put something on a case, so it must be open before they run. */
-const NEEDS_CASE = new Set(['openJob', 'followRule', 'handToPerson', 'proposeRule'])
+const NEEDS_CASE = new Set(['openJob', 'followRule', 'handToPerson', 'followWorkflow'])
 
 /** What the guest sees as their request's title, by the words in a job, rule or message. */
 const TOPICS: [RegExp, string][] = [

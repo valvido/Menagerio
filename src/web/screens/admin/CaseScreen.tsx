@@ -4,6 +4,7 @@ import { ApiError, send, type EventToSend } from '../../api'
 import { Avatar, Card, Display, Mono, Row, SegmentedToggle, Text } from '../../ui'
 import { CaseJobs } from './CaseJobs'
 import { CaseView } from './CaseView'
+import { CaseWorkflow } from './CaseWorkflow'
 import { useAdmin, useCaseThread, type AdminData } from './data'
 import { caseActions } from './logic/caseActions'
 import { casesForDesk, casesInProgress, needsYouQueue, type CaseRow } from './logic/cases'
@@ -175,6 +176,7 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
           busy={busy}
           onOpenJob={(job) => run({ type: 'job.opened', caseIds: [c.id], job })}
         />
+        <CaseWorkflow caseId={c.id} />
         {guestLine && (
           <div className="adm-stack-8">
             <Mono size="sm" className="muted">

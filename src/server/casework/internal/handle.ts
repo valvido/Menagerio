@@ -2,6 +2,7 @@ import { actorKey, type CaseEvent, type CaseOutcome } from '../../../domain/even
 import type { AgentModel } from '../../agent/index.ts'
 import { retryOnDeadlock, type Pg } from '../../postgres/index.ts'
 import { apply, fetchFor, prepare, wakeAgent, type AgentDecision, type AgentWake } from './agent.ts'
+import { planStep, runWaitingFor, type WorkflowChoice } from './runtime.ts'
 import type { Ctx } from './context.ts'
 import { draftDismissed, draftSent, guestSaid, staffHandedBack, staffResolved, staffSaid, staffTookOver } from './conversation.ts'
 import { jobChanged, jobOpened, type OnJobUpdate } from './jobs.ts'
@@ -10,16 +11,51 @@ import type { Stamp } from './store.ts'
 import type { Tool } from './tools.ts'
 import { deviceReported, partnerReported, timePassed } from './world.ts'
 
-type Agent = { model: AgentModel; tools: Tool[]; stamps: (at: string) => Stamp }
+type Agent = { model: AgentModel; tools: Tool[]; stamps: (at: string) => Stamp; workflows?: WorkflowChoice }
 
 /** The outcome as handled_events stores it: with the agent's wakes until it has acted on them. */
 type Stored = CaseOutcome & { agentPending?: AgentWake[] }
 
-/** A job serving a case moved on: the agent tells that case's guest (or drafts it for the colleague). */
+/**
+ * A job serving a case moved on: the agent tells that case's guest (or drafts
+ * it for the colleague). A workflow run waiting for the case's work to be done
+ * moves on instead, once every job is.
+ */
 const tellCase: OnJobUpdate = async (ctx, caseId, update) => {
   const [kase] = await ctx.tx<{ reservation_resource_id: string }[]>`select reservation_resource_id from cases where id = ${caseId}`
   if (!kase) return
-  wakeAgent(ctx, { trigger: { kind: 'job_update', ...update }, reservationId: kase.reservation_resource_id, caseId })
+  const waiting = update.allJobsDone ? await runWaitingFor(ctx.tx, caseId, 'job.changed') : null
+  wakeAgent(ctx, { trigger: { kind: 'job_update', ...update }, reservationId: kase.reservation_resource_id, caseId, ...(waiting ? { run: waiting.wake } : {}) })
+}
+
+/** A decision can take this many model rounds: a workflow may go through several steps the model works, one after another. */
+const MAX_ROUNDS = 8
+
+const timeout = (ms: number) => new Promise<'timed_out'>((resolve) => setTimeout(() => resolve('timed_out'), ms).unref?.())
+
+/**
+ * The model's decision for one wake, with no transaction open. A workflow
+ * step gets only its tools, at its level, within its time budget; a resume
+ * needs no model at all.
+ */
+async function decide(pg: Pg, agent: Agent, wake: AgentWake, at: Date): Promise<AgentDecision | null> {
+  const prepared = await pg.transaction((tx) => prepare(tx, wake, at, agent.workflows))
+  if (!prepared) return null
+  if (wake.run?.do === 'resume') return { wake, calls: [], partnerIds: prepared.partnerIds }
+  if (wake.run) {
+    const plan = await pg.transaction((tx) => planStep(tx, wake, agent.tools))
+    // The run moved on meanwhile: a guest message it was to check goes to the agent as usual.
+    if (!plan) return wake.run.do === 'check' ? decide(pg, agent, { ...wake, run: undefined }, at) : null
+    const context = { ...prepared.context, step: plan.step }
+    const answer = await Promise.race([agent.model.decide(context, plan.tools, { level: plan.level, timeoutMs: plan.timeoutMs }), timeout(plan.timeoutMs)])
+    if (answer === 'timed_out') return { wake, calls: [], partnerIds: prepared.partnerIds, tools: plan.tools, timedOut: true }
+    return { wake, calls: answer, partnerIds: prepared.partnerIds, tools: plan.tools, fetched: await fetchFor(plan.tools, answer, context) }
+  }
+  // followWorkflow is offered only when there is a workflow to follow.
+  const tools = prepared.context.workflows?.length ? agent.tools : agent.tools.filter((t) => t.name !== 'followWorkflow')
+  const calls = await agent.model.decide(prepared.context, tools)
+  // Tools that reach outside (a web search) do so here, still with nothing locked.
+  return { wake, calls, partnerIds: prepared.partnerIds, tools, fetched: await fetchFor(tools, calls, prepared.context) }
 }
 
 function run(ctx: Ctx): Promise<void> {
@@ -110,29 +146,34 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
     return { stored, repeated: false }
   }))
 
-  const pending = recorded.stored.agentPending ?? []
+  let pending = recorded.stored.agentPending ?? []
   if (!pending.length) return { ...withoutPending(recorded.stored), repeated: recorded.repeated }
 
-  // The model decides with no transaction open: nothing is locked while it thinks.
-  const decisions: AgentDecision[] = []
-  for (const wake of pending) {
-    const prepared = await pg.transaction((tx) => prepare(tx, wake, new Date(event.at)))
-    if (!prepared) continue
-    const calls = await agent.model.decide(prepared.context, agent.tools)
-    // Tools that reach outside (a web search) do so here, still with nothing locked.
-    decisions.push({ wake, calls, partnerIds: prepared.partnerIds, fetched: await fetchFor(agent.tools, calls, prepared.context) })
+  // The model decides with no transaction open: nothing is locked while it thinks. A decision may
+  // ask for the model again (a workflow reached a step the model works): up to MAX_ROUNDS rounds.
+  let outcome: CaseOutcome = withoutPending(recorded.stored)
+  for (let round = 0; pending.length && round < MAX_ROUNDS; round++) {
+    const decisions: AgentDecision[] = []
+    for (const wake of pending) {
+      const decision = await decide(pg, agent, wake, new Date(event.at))
+      if (decision) decisions.push(decision)
+    }
+    const first = round === 0
+    const result = await retryOnDeadlock(() => pg.transaction(async (tx) => {
+      const [row] = await tx<{ outcome: Stored }[]>`
+        select outcome from handled_events where actor = ${actor} and id = ${event.id} for update`
+      // Another copy of this event applied the agent's calls first.
+      if (first && !row.outcome.agentPending?.length) return { outcome: withoutPending(row.outcome), next: [], repeated: true }
+      const out = outcomeFor(event.id)
+      const ctx: Ctx = { tx, event, out, stamp: agent.stamps(event.at), agent, wakes: [] }
+      for (const decision of decisions) await tx.savepoint((sp) => apply({ ...ctx, tx: sp }, decision))
+      const after = merged(withoutPending(row.outcome), out.build())
+      await tx`update handled_events set outcome = ${tx.json(after as never)} where actor = ${actor} and id = ${event.id}`
+      return { outcome: after, next: ctx.wakes, repeated: false }
+    }))
+    if (result.repeated) return { ...result.outcome, repeated: true }
+    outcome = result.outcome
+    pending = result.next
   }
-
-  return retryOnDeadlock(() => pg.transaction(async (tx) => {
-    const [row] = await tx<{ outcome: Stored }[]>`
-      select outcome from handled_events where actor = ${actor} and id = ${event.id} for update`
-    // Another copy of this event applied the agent's calls first.
-    if (!row.outcome.agentPending?.length) return { ...withoutPending(row.outcome), repeated: true }
-    const out = outcomeFor(event.id)
-    const ctx: Ctx = { tx, event, out, stamp: agent.stamps(event.at), agent, wakes: [] }
-    for (const decision of decisions) await tx.savepoint((sp) => apply({ ...ctx, tx: sp }, decision))
-    const outcome = merged(withoutPending(row.outcome), out.build())
-    await tx`update handled_events set outcome = ${tx.json(outcome as never)} where actor = ${actor} and id = ${event.id}`
-    return { ...outcome, repeated: recorded.repeated }
-  }))
+  return { ...outcome, repeated: recorded.repeated }
 }
