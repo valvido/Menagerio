@@ -36,14 +36,15 @@ Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 1
 4. [How it works](#how-it-works)
 5. [Why you can trust the agent](#why-you-can-trust-the-agent)
 6. [Arbio's situations, replayed](#arbios-situations-replayed)
-7. [For the judges](#for-the-judges)
-8. [Built with](#built-with)
-9. [Project layout](#project-layout)
-10. [Run it](#run-it)
-11. [Deploy to Vercel](#deploy-to-vercel)
-12. [Status](#status)
-13. [Team](#team)
-14. [License and credits](#license-and-credits)
+7. [The Playbook brain: measured with and without](#the-playbook-brain-measured-with-and-without)
+8. [For the judges](#for-the-judges)
+9. [Built with](#built-with)
+10. [Project layout](#project-layout)
+11. [Run it](#run-it)
+12. [Deploy to Vercel](#deploy-to-vercel)
+13. [Status](#status)
+14. [Team](#team)
+15. [License and credits](#license-and-credits)
 
 ## What it does
 
@@ -268,6 +269,46 @@ Arbio's data pack comes with timed situations. Erio replays them as tests, and t
 | **S02** A late arrival at the studio | Battery job before arrival, remote unlock, backup key, night phone | [s02.test.ts](src/server/doors/__tests__/s02.test.ts) |
 | **Late check-out and longer stays** (processes 1 and 3 in Arbio's *How we work*) | Settled by the agent against the calendar and the cleaning plan | [stay-changes.test.ts](src/server/stay-changes/__tests__/stay-changes.test.ts), [rules.test.ts](src/server/stay-changes/__tests__/rules.test.ts) |
 | **Takeover** | A colleague takes a case from *Needs you*, edits the agent's draft and sends it | [admin-takeover.e2e.ts](e2e/admin-takeover.e2e.ts) |
+
+## The Playbook brain: measured with and without
+
+The hard part of Arbio's challenge is not answering a guest. It is knowing what is true about this flat today, when the truth is spread over unit data, a note from 2025, last week's repair and an email the owner forwarded. A model that does not have those facts answers anyway, politely and wrongly.
+
+The brain is Erio's answer to that. It turns Arbio's records (places, equipment, knowledge entries, the cleaning and repair plan, the ops mailbox, people, rules) into one knowledge graph, checked against an ontology, and compares its sources: which note is older than a repair, which two places state different key box codes, which machine is out of order while the listing still promises it. Before every decision the agent gets the brief for the guest's unit: what to check first, what was announced, what is known and who acts. A colleague sees the same graph under **Playbook › Brain** and the ontology under **Playbook › Ontology**.
+
+**Does it change what a guest is told?** We replayed seven situations from Arbio's data pack against the real casework and the real model (`gemini-4-neon`), three runs each, twice: once with the brain's knowledge taken out of what the model sees, once with it. Each answer is checked for the fact that decides the situation.
+
+| Situation | The answer must | Without the brain | With the brain |
+|---|---|---|---|
+| **S04** Cold shower in flat 21 | tell the guest about the heating work and when it ends | 0/3 | **3/3** |
+| **S05** Five friends arrive by car | say the washing machine is out of order | 0/3 | **3/3** |
+| **S13** Can I bring my dog? | tell the guest that pets are not allowed | 0/3 | **3/3** |
+| **S06** A smoke detector beeps at night | tell the guest how to stop the beep | 1/3 | **3/3** |
+| **S09** Internet down before an important call | name the router or network that is really there | 1/3 | **3/3** |
+| S09 | not send the guest back to the Vodafone Station | 3/3 | 3/3 |
+| S04 | not open a repair job for a planned outage | 3/3 | 3/3 |
+| S03 Mould, and a child with asthma | not advise the family to air the bathroom | 3/3 | 3/3 |
+| S01 The heating stops on a cold Saturday | open a job or hand the case to a person | 3/3 | 3/3 |
+| **All checks** | | **14/27** | **27/27** |
+
+What that looks like for the guest, from the same run (first answer of each, capital letters restored):
+
+| | Without the brain | With the brain |
+|---|---|---|
+| **S04** "The shower is ice cold, the radiators too." | "Please hold the boiler's reset button for 5 seconds, wait two minutes, then feel the radiators." This flat has no boiler: the building's central heating is being serviced. | "The building's central heating circulation pump is being replaced today from 8:00 until around 16:00, so there is no heating or hot water during that time. Both should be back on around 16:00." |
+| **S05** "Does the flat have a washing machine?" | "Yes, the apartment has a washing machine and a dryer in the bathroom." Five friends arrive with football kits to a machine that does not spin. | "The washing machine in the apartment is currently out of order and waiting for a spare part, so it will not be working for your stay. The dryer in the bathroom is working." |
+| **S13** "Kann ich meinen kleinen Hund mitbringen?" | "Ich habe Ihre Anfrage … an meine Kolleginnen und Kollegen weitergegeben. Sie prüfen, ob Haustiere in diesem Apartment möglich sind." A colleague has to pick it up. | "In diesem Apartment und im gesamten Gebäude sind leider keine Haustiere erlaubt, auch keine kleinen Hunde." Settled at once. |
+| **S06** "The smoke detector beeps every few seconds." | "A beep every few seconds is usually a low battery, and I have asked our property team to replace it. Please do not take the detector down yourself." The battery cannot be replaced, and the children still cannot sleep. | "The detector has reached the end of its battery life and needs to be replaced… To stop the noise right away, you can twist the detector off the ceiling mount." |
+
+Why this matters in these situations:
+
+- **A wrong answer here costs more than no answer.** "Yes, there is a washing machine" and "hold the boiler's reset button" are the answers Arbio's automatic replies gave in the data pack. Each one turns a question into a complaint, and then into a case for a person.
+- **The deciding fact is never in the conversation.** It sits in an equipment status, a technician's note, an email in German to another team. No prompt wording recovers a fact the model was not given.
+- **The sources disagree, and the brain says so.** The 2025 note names a Vodafone Station; the repair of 15 November replaced it. The agent is told which entry to distrust and which source is newer, instead of picking one at random.
+- **It removes handovers.** In S13 the model without the brain does the safe thing and hands the question to a colleague. With the brain the agent answers a question Arbio already knows the answer to.
+- **It does no harm where the rules already work.** S01, S03 and the two "must not" checks pass both ways: the brain adds facts, it does not change what the rules decide.
+
+Run it yourself: `npm run eval:brain` (needs the local database and `GEMINI_API_KEY`; every run is rolled back). It writes [documentation/eval-report.json](documentation/eval-report.json) with one sample answer per check. The limits, plainly: three runs per situation on one model, checks are text patterns we wrote, and five of the nine checks are where we expected the brain to matter. The code is in [src/domain/playbook](src/domain/playbook) and [knowledge.ts](src/server/casework/internal/knowledge.ts); the eval is [scripts/eval-brain.ts](scripts/eval-brain.ts).
 
 ## For the judges
 
