@@ -59,3 +59,8 @@ export function ButtonLink({ variant, size, block, icon, label, children, classN
     </Link>
   )
 }
+
+/** Looks like a button but is not one: the call to action inside a card that is itself a link. */
+export function ButtonLabel({ variant, size, children, className }: Omit<ButtonLook, 'icon' | 'block'> & { children: ReactNode; className?: string }) {
+  return <span className={buttonClass({ variant, size }, false, className)}>{children}</span>
+}

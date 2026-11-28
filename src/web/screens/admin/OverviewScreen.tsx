@@ -1,177 +1,299 @@
-import { teamLabel } from '../../../domain/teams'
-import { ButtonLink, Card, CaseStatusPill, Display, Inverse, Mono, Panel, Pill, Row, Tag, Text, TextLink, UrgencyPill } from '../../ui'
+import { useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { ApiError, send, type EventToSend } from '../../api'
+import { mayTalkToGuests } from '../../../domain/teams'
+import { ButtonLabel, Card, CaseStatusPill, Display, Icon, Input, Mono, Orb, Panel, Pill, Row, Tag, Text, TextLink, UrgencyPill } from '../../ui'
+import { useAgents } from './agentData'
+import { callsApi } from './callsApi'
 import { useAdmin, type AdminData } from './data'
-import { DoubleBookingBanner } from './DoubleBookingBanner'
-import { InsightStats } from './InsightStats'
-import { caseDueAt, casesForDesk, casesInProgress, needsYouQueue, overviewCounts, type CaseRow } from './logic/cases'
-import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
+import { urgentCardActions } from './logic/caseActions'
+import { agentOnlyCount, caseDueAt, casesForDesk, casesInProgress, matchesSearch, needsYouToday, urgentNow, type CaseRow, type JobRow } from './logic/cases'
+import { doubleBookingLine, nightsRange, shortDay, type DoubleBookingAlert } from './logic/doubleBookings'
+import { isOverdue } from './logic/jobs'
 import { NEEDS_YOU_REASON } from './logic/labels'
-import { dayAndTime, dueLabel } from './logic/time'
+import { ago, dayAndTime, dueLabel } from './logic/time'
+import { openDraft } from './logic/timeline'
+import { nightApi } from './nightApi'
+import { UrgentCard } from './UrgentCard'
 
-const NUMBER_WORDS = ['Nothing', 'One case', 'Two cases', 'Three cases', 'Four cases', 'Five cases']
-
-function needsYouHeading(n: number) {
-  if (n === 0) return 'Nothing needs you.'
-  if (n === 1) return 'One case needs you.'
-  return `${NUMBER_WORDS[n] ?? `${n} cases`} need you.`
-}
-
-/** Overview (design/screens/Admin-Overview): what needs a person now, and what is being worked on. */
+/** Overview (design/screens/Admin-Today): what is urgent, what needs you today, what is in progress. Nothing else. */
 export function OverviewScreen() {
   const data = useAdmin()
   const { me, now } = data
+  const [query, setQuery] = useState('')
+  const stayOf = (c: CaseRow) => (c.reservation_resource_id ? data.stays.get(c.reservation_resource_id) : undefined)
+  const found = (c: CaseRow) => matchesSearch(c, stayOf(c), query)
+  const q = query.trim().toLowerCase()
   const mine = casesForDesk(me.desk, me.teamId, data)
-  const counts = overviewCounts(mine, me.personId, now)
-  const queue = needsYouQueue(mine)
-  const working = casesInProgress(mine)
-  const teams = workByTeam(data.jobs, DEFAULT_FILTER, now).filter((t) => t.open > 0)
-  const gx = me.desk === 'guest_experience'
+  const urgent = urgentNow(mine, now).filter(found)
+  const today = needsYouToday(mine, now).filter(found)
+  const working = casesInProgress(mine).filter(found)
+  const doubleBookings = data.doubleBookings.filter((a) => !q || `${a.unitName} ${a.bookings.map((b) => b.guestName).join(' ')}`.toLowerCase().includes(q))
+  const lateJobs = data.jobs
+    .filter((j) => isOverdue(j, now) && (mayTalkToGuests(me.desk) || j.handed_to_id === me.teamId))
+    .filter((j) => !q || `${j.id} ${j.title}`.toLowerCase().includes(q))
+    .sort((a, b) => a.due_at.localeCompare(b.due_at))
+  const nothingToday = today.length + doubleBookings.length + lateJobs.length === 0
 
   return (
-    <>
-      <header className="adm-head">
-        <div className="adm-stack-8">
-          <Mono size="sm" className="muted">
-            {dayAndTime(now)} · Berlin
-          </Mono>
-          <Display size={48} as="h1">
-            {gx ? 'Cases handed to Guest Experience' : needsYouHeading(counts.needsYou)}
-          </Display>
-        </div>
+    <div className="adm-today">
+      <header className="adm-today-head">
+        <Mono size="sm" className="muted">
+          {dayAndTime(now)} · Berlin
+        </Mono>
+        <Input
+          className="adm-today-search"
+          label="Search"
+          hideLabel
+          size="sm"
+          type="search"
+          placeholder="Search cases, guests, units"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
       </header>
 
-      <section aria-label="Today" className="adm-stats">
-        <Inverse className="adm-stat">
-          <Mono size="sm">Needs you</Mono>
-          <Display size={48} as="span">
-            {counts.needsYou}
+      {urgent.length > 0 && (
+        <section aria-labelledby="urgent-now" className="adm-stack-12">
+          <div className="adm-section-head">
+            <Display size={32} id="urgent-now" as="h2" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className="adm-urgent-dot" aria-hidden="true" />
+              Urgent now
+            </Display>
+            <Text size="sm" tone="muted">
+              {urgent.length} {urgent.length === 1 ? 'guest' : 'guests'} waiting on you
+            </Text>
+          </div>
+          <div className="adm-stack-12">
+            {urgent.map((c) => (
+              <UrgentNow key={c.id} c={c} data={data} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="needs-you-today" className="adm-stack-12">
+        <div className="adm-section-head">
+          <Display size={32} id="needs-you-today" as="h2">
+            Needs you today
           </Display>
-          <Text size="sm">{counts.overdue ? `${counts.overdue} past due` : 'none past due'}</Text>
-        </Inverse>
-        <Card className="adm-stat">
-          <Mono size="sm" className="muted">
-            Open cases
-          </Mono>
-          <Display size={48} as="span">
-            {counts.open}
-          </Display>
-          <Text size="sm" tone="sec">
-            {counts.withColleague} with a colleague
-          </Text>
-        </Card>
-        <Card className="adm-stat">
-          <Mono size="sm" className="muted">
-            Yours
-          </Mono>
-          <Display size={48} as="span">
-            {counts.mine}
-          </Display>
-          <Text size="sm" tone="sec">
-            cases you took over
-          </Text>
-        </Card>
-        <Card className="adm-stat">
-          <Mono size="sm" className="muted">
-            Overdue jobs
-          </Mono>
-          <Display size={48} as="span">
-            {teams.reduce((n, t) => n + t.overdue, 0)}
-          </Display>
-          <Text size="sm" tone="sec">
-            across {teams.length} {teams.length === 1 ? 'team' : 'teams'}
-          </Text>
-        </Card>
+          <TextLink to="/admin/cases">Open queue</TextLink>
+        </div>
+        {nothingToday ? (
+          <Text tone="sec">{urgent.length ? 'Nothing else needs you today.' : 'Nothing needs you today. The agent is handling everything.'}</Text>
+        ) : (
+          <ul className="adm-today-cards" aria-label="Needs you today">
+            {today.map((c) => (
+              <NeedsYouCard key={c.id} c={c} data={data} />
+            ))}
+            {doubleBookings.map((a) => (
+              <DoubleBookingCard key={a.id} a={a} />
+            ))}
+            {lateJobs.map((j) => (
+              <LateJobCard key={j.id} job={j} data={data} />
+            ))}
+          </ul>
+        )}
       </section>
 
-      <InsightStats />
-
-      <DoubleBookingBanner alerts={data.doubleBookings} />
-
-      <div className="adm-split">
-        <div className="adm-wide">
-          {!gx && (
-            <section aria-labelledby="needs-you" className="adm-stack-12">
-              <div className="adm-section-head">
-                <Display size={24} id="needs-you">
-                  Needs you
-                </Display>
-                <TextLink to="/admin/cases">Open queue</TextLink>
-              </div>
-              {queue.length === 0 ? (
-                <Text tone="sec">The agent is handling everything right now.</Text>
-              ) : (
-                <ul className="adm-cards" aria-label="Needs you queue">
-                  {queue.map((c) => (
-                    <NeedsYouCard key={c.id} c={c} data={data} />
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-
-          <section aria-labelledby="in-progress" className="adm-stack-12">
-            <Display size={24} id="in-progress">
-              {gx ? 'Our cases' : 'Cases in progress'}
-            </Display>
-            <CaseTable cases={gx ? mine.filter((c) => c.status !== 'resolved') : working} data={data} />
-          </section>
+      <section aria-labelledby="in-progress" className="adm-stack-12">
+        <div className="adm-section-head">
+          <Display size={32} id="in-progress" as="h2">
+            Cases in progress
+          </Display>
+          <TextLink to="/admin/cases/all">All cases</TextLink>
         </div>
+        <CaseTable cases={working} data={data} />
+      </section>
 
-        <aside className="adm-side">
-          <Card className="adm-stack-12" style={{ padding: 20 }}>
-            <Display size={20}>Team load</Display>
-            {teams.length === 0 && <Text tone="sec">No open jobs.</Text>}
-            {teams.map((t) => (
-              <div key={t.teamId} className="adm-stack-4">
-                <div className="adm-between">
-                  <Text size="sm">{teamLabel(data.people.get(t.teamId)?.name ?? t.teamId)}</Text>
-                  <Text size="sm" tone="muted">
-                    {t.open} open{t.overdue ? ` · ${t.overdue} overdue` : ''}
-                  </Text>
-                </div>
-              </div>
-            ))}
-            <TextLink to="/admin/work">Work by team</TextLink>
-          </Card>
-        </aside>
-      </div>
-    </>
+      <AgentLine n={agentOnlyCount(mine)} link={mayTalkToGuests(me.desk)} />
+    </div>
+  )
+}
+
+const ERRORS: Record<ApiError['reason'], string> = {
+  forbidden: 'That is not possible on this case any more. Someone else may have taken it over.',
+  signed_out: 'Your session has ended. Sign in again.',
+  unavailable: 'The server could not be reached. Try again.',
+  invalid: 'That did not go through.',
+}
+
+/** An Urgent now card, wired to casework: the same events the case screen sends, so the timeline records them as yours. */
+function UrgentNow({ c, data }: { c: CaseRow; data: AdminData }) {
+  const { held } = useAgents()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const stay = c.reservation_resource_id ? data.stays.get(c.reservation_resource_id) : undefined
+  const actions = urgentCardActions(c, data.me, held)
+  const draft = openDraft(data.messages.filter((m) => m.case_id === c.id))
+  const wait =
+    c.urgency === 'urgent'
+      ? `${actions.atDoor ? 'waiting outside' : 'waiting'} · ${ago(c.created_at, data.now).replace(/ ago$/, '')}`
+      : dueLabel(caseDueAt(c), data.now)
+
+  async function act(doIt: () => Promise<string | null>) {
+    setBusy(true)
+    setError(null)
+    try {
+      setError(await doIt())
+    } catch (e) {
+      setError(e instanceof ApiError ? ERRORS[e.reason] : 'Something went wrong. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  /** Sends one event to casework; its refusal shows when it turned it down. */
+  const run = (event: EventToSend) =>
+    act(async () => {
+      const outcome = await send(event)
+      return (outcome as { refused?: { reason: string } }).refused?.reason ?? null
+    })
+
+  return (
+    <UrgentCard
+      c={c}
+      guestName={stay?.guestName ?? null}
+      unitName={stay?.unitName ?? null}
+      wait={wait}
+      actions={actions}
+      draft={draft ? { id: draft.id, body: draft.body } : null}
+      busy={busy}
+      error={error}
+      onApprove={(actionId) => void run({ type: 'action.approved', actionId })}
+      onTakeOver={() => void run({ type: 'staff.tookOver', caseId: c.id })}
+      onKeyBox={() =>
+        void act(async () => {
+          const answer = await nightApi.sendKeyBox(c.id)
+          return answer.ok ? null : answer.error
+        })
+      }
+      onCallGuest={() =>
+        void act(async () => {
+          const answer = await callsApi.dial(c.id)
+          if (!answer.ok) return answer.error
+          void navigate(`/admin/assist/${answer.value.call.id}`)
+          return null
+        })
+      }
+      // Sending a draft or writing takes the conversation over from the agent (casework does it in the same step).
+      onSend={(text, d) =>
+        void run(d ? { type: 'draft.sent', caseId: c.id, draftId: d.id, ...(d.edited ? { edited: text } : {}) } : { type: 'staff.said', caseId: c.id, text })
+      }
+    />
+  )
+}
+
+type TodayCardProps = { to: string; label: string; reason: string; due: string; late: boolean; title: string; text: string | null; meta: string; pill: ReactNode; open: string }
+
+/** A card in Needs you today; the whole card is a link. */
+function TodayCard(props: TodayCardProps) {
+  return (
+    <li>
+      <Card to={props.to} className="adm-today-card" aria-label={props.label}>
+        <div className="adm-between">
+          <Pill tone="needs">{props.reason}</Pill>
+          <Text size="sm" tone={props.late ? 'default' : 'muted'} style={props.late ? { fontWeight: 600 } : undefined}>
+            {props.due}
+          </Text>
+        </div>
+        <Display size={24} as="h3">
+          {props.title}
+        </Display>
+        {props.text && (
+          <Text as="p" size="sm" tone="sec" className="adm-clamp">
+            {props.text}
+          </Text>
+        )}
+        <Text size="xs" tone="muted">
+          {props.meta}
+        </Text>
+        <div className="adm-row-8 adm-wrap" style={{ marginTop: 'auto' }}>
+          {props.pill}
+          <ButtonLabel variant="brand" size="sm">
+            {props.open}
+          </ButtonLabel>
+        </div>
+      </Card>
+    </li>
   )
 }
 
 function NeedsYouCard({ c, data }: { c: CaseRow; data: AdminData }) {
   const stay = c.reservation_resource_id ? data.stays.get(c.reservation_resource_id) : undefined
   const due = caseDueAt(c)
-  const late = due < data.now
   return (
-    <li>
-      <Card as="article" className="adm-needs" aria-label={c.title}>
-        <div className="adm-between">
-          <Pill tone="needs">{c.needs_you_reason ? NEEDS_YOU_REASON[c.needs_you_reason] : 'Needs you'}</Pill>
-          <Text size="xs" tone={late ? 'default' : 'muted'} style={late ? { fontWeight: 600 } : undefined}>
-            {dueLabel(due, data.now)}
-          </Text>
-        </div>
-        <Display size={20} as="h3">
-          {c.title}
-        </Display>
-        {c.handover_note && (
-          <Text as="p" size="sm" tone="sec" className="adm-clamp">
-            {c.handover_note}
-          </Text>
-        )}
-        <Text size="xs" tone="muted">
-          {c.id}
-          {stay ? ` · ${stay.guestName} · ${stay.unitName}` : ''}
-        </Text>
-        <div className="adm-row-8">
-          <UrgencyPill urgency={c.urgency} />
-          <ButtonLink to={`/admin/cases/${c.id}`} size="sm" variant="brand" aria-label={`Open ${c.id}: ${c.title}`}>
-            Open case
-          </ButtonLink>
-        </div>
-      </Card>
-    </li>
+    <TodayCard
+      to={`/admin/cases/${c.id}`}
+      label={`Open ${c.id}: ${c.title}`}
+      reason={c.needs_you_reason ? NEEDS_YOU_REASON[c.needs_you_reason] : 'Needs you'}
+      due={dueLabel(due, data.now)}
+      late={due < data.now}
+      title={c.title}
+      text={c.handover_note}
+      meta={[c.id, stay?.guestName, stay?.unitName].filter(Boolean).join(' · ')}
+      pill={<UrgencyPill urgency={c.urgency} />}
+      open="Open case"
+    />
+  )
+}
+
+function DoubleBookingCard({ a }: { a: DoubleBookingAlert }) {
+  return (
+    <TodayCard
+      to="/admin/moves"
+      label={`Double booking: ${a.unitName}, open moves`}
+      reason="Double booking"
+      due={`before ${shortDay(a.guideDay)}`}
+      late={false}
+      title={`${a.unitName} booked twice, ${nightsRange(a.nightsFrom, a.nightsTo)}`}
+      text={doubleBookingLine(a)}
+      meta={`${a.unitName} · ${a.movesGuestName} moves`}
+      pill={<UrgencyPill urgency="high" />}
+      open="Open moves"
+    />
+  )
+}
+
+function LateJobCard({ job, data }: { job: JobRow; data: AdminData }) {
+  const team = data.people.get(job.handed_to_id)?.name
+  return (
+    <TodayCard
+      to={`/admin/work/${job.handed_to_id}`}
+      label={`Overdue job ${job.id}: ${job.title}`}
+      reason="Job overdue"
+      due={dueLabel(new Date(job.due_at), data.now).replace(/overdue$/, 'late')}
+      late
+      title={job.title}
+      text={job.details}
+      meta={[job.id, team].filter(Boolean).join(' · ')}
+      pill={<UrgencyPill urgency={job.urgency} />}
+      open="Open job"
+    />
+  )
+}
+
+/** One quiet line: how many cases the agent handles on its own. Links to Agents for those who control the agent. */
+function AgentLine({ n, link }: { n: number; link: boolean }) {
+  const content = (
+    <>
+      <Orb state="listen" size={24} />
+      <Text size="sm" tone="muted">
+        {n === 0 ? 'The agent has no other cases right now.' : `The agent is handling ${n} more ${n === 1 ? 'case' : 'cases'} on its own. Nothing needs you there.`}
+      </Text>
+      {link && (
+        <span style={{ marginLeft: 'auto' }}>
+          <Icon name="forward" size={16} />
+        </span>
+      )}
+    </>
+  )
+  return link ? (
+    <Link to="/admin/agents" className="adm-agent-line">
+      {content}
+    </Link>
+  ) : (
+    <div className="adm-agent-line">{content}</div>
   )
 }
 
@@ -184,12 +306,11 @@ export function CaseTable({ cases, data }: { cases: CaseRow[]; data: AdminData }
         const stay = c.reservation_resource_id ? data.stays.get(c.reservation_resource_id) : undefined
         const holder = c.taken_over_by_id ? data.people.get(c.taken_over_by_id)?.name ?? 'A colleague' : 'Agent'
         return (
-          <Row key={c.id} to={`/admin/cases/${c.id}`} className="adm-case-row">
-            <span className="adm-stack-2">
-              <span style={{ fontWeight: 500 }}>{c.title}</span>
+          <Row key={c.id} to={`/admin/cases/${c.id}`} className="adm-case-row adm-case-row-go">
+            <span className="adm-stack-4">
+              <span style={{ fontWeight: 500, fontSize: 16 }}>{c.title}</span>
               <Text size="xs" tone="muted">
-                {c.id}
-                {stay ? ` · ${stay.guestName} · ${stay.unitName}` : ''}
+                {[c.id, stay?.guestName, stay?.unitName].filter(Boolean).join(' · ')}
               </Text>
             </span>
             <span>
@@ -201,6 +322,9 @@ export function CaseTable({ cases, data }: { cases: CaseRow[]; data: AdminData }
             <Text size="sm" tone="muted">
               {c.status === 'resolved' ? '' : dueLabel(caseDueAt(c), data.now)}
             </Text>
+            <span className="muted">
+              <Icon name="forward" size={16} />
+            </span>
           </Row>
         )
       })}

@@ -33,8 +33,8 @@ test.describe('Takeover', () => {
 
     await test.step('Aylin signs in and sees the case in Needs you', async () => {
       await signInAsColleague(page, 'aylin.demir@arbio.example')
-      const queue = page.getByRole('list', { name: 'Needs you queue' })
-      await expect(queue.getByRole('article', { name: seeded.title })).toContainText('Asked for a person')
+      const today = page.getByRole('list', { name: 'Needs you today' })
+      await expect(today.getByRole('link', { name: `Open ${seeded.caseId}: ${seeded.title}` })).toContainText('Asked for a person')
     })
 
     await test.step('she opens it and reads the handover note', async () => {
