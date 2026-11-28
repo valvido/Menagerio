@@ -233,6 +233,120 @@ export type Database = {
           },
         ]
       }
+      building_contacts: {
+        Row: {
+          email: string
+          emergency_phone: string | null
+          name: string
+          place_resource_id: string
+        }
+        Insert: {
+          email: string
+          emergency_phone?: string | null
+          name: string
+          place_resource_id: string
+        }
+        Update: {
+          email?: string
+          emergency_phone?: string | null
+          name?: string
+          place_resource_id?: string
+        }
+        Relationships: []
+      }
+      building_emails: {
+        Row: {
+          answered_at: string | null
+          body: string | null
+          case_ids: string[]
+          drafted_at: string
+          facts: Json
+          id: string
+          job_id: string | null
+          place_resource_id: string
+          reply_back_on: string | null
+          reply_company: string | null
+          reply_name: string | null
+          reply_note: string | null
+          reply_status:
+            | Database["public"]["Enums"]["building_reply_status"]
+            | null
+          sent_at: string | null
+          sent_by_id: string | null
+          status: Database["public"]["Enums"]["building_email_status"]
+          subject: string | null
+          to_address: string
+          to_name: string
+          token_expires_at: string | null
+          token_hash: string | null
+        }
+        Insert: {
+          answered_at?: string | null
+          body?: string | null
+          case_ids?: string[]
+          drafted_at?: string
+          facts: Json
+          id?: string
+          job_id?: string | null
+          place_resource_id: string
+          reply_back_on?: string | null
+          reply_company?: string | null
+          reply_name?: string | null
+          reply_note?: string | null
+          reply_status?:
+            | Database["public"]["Enums"]["building_reply_status"]
+            | null
+          sent_at?: string | null
+          sent_by_id?: string | null
+          status?: Database["public"]["Enums"]["building_email_status"]
+          subject?: string | null
+          to_address: string
+          to_name: string
+          token_expires_at?: string | null
+          token_hash?: string | null
+        }
+        Update: {
+          answered_at?: string | null
+          body?: string | null
+          case_ids?: string[]
+          drafted_at?: string
+          facts?: Json
+          id?: string
+          job_id?: string | null
+          place_resource_id?: string
+          reply_back_on?: string | null
+          reply_company?: string | null
+          reply_name?: string | null
+          reply_note?: string | null
+          reply_status?:
+            | Database["public"]["Enums"]["building_reply_status"]
+            | null
+          sent_at?: string | null
+          sent_by_id?: string | null
+          status?: Database["public"]["Enums"]["building_email_status"]
+          subject?: string | null
+          to_address?: string
+          to_name?: string
+          token_expires_at?: string | null
+          token_hash?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "building_emails_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "building_emails_sent_by_id_fkey"
+            columns: ["sent_by_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       call_lines: {
         Row: {
           at: string
@@ -1864,6 +1978,12 @@ export type Database = {
         | "owner"
       agent_level: "fast" | "balanced" | "careful"
       agent_tool_mode: "on" | "ask" | "off"
+      building_email_status: "draft" | "sent" | "answered"
+      building_reply_status:
+        | "on_it_today"
+        | "planned"
+        | "not_the_building"
+        | "back_on"
       call_status: "ringing" | "live" | "ended"
       case_status: "needs_you" | "in_progress" | "waiting_on_guest" | "resolved"
       draft_status: "open" | "sent" | "dismissed"
@@ -2049,6 +2169,13 @@ export const Constants = {
       actor_kind: ["guest", "agent", "colleague", "partner", "system", "owner"],
       agent_level: ["fast", "balanced", "careful"],
       agent_tool_mode: ["on", "ask", "off"],
+      building_email_status: ["draft", "sent", "answered"],
+      building_reply_status: [
+        "on_it_today",
+        "planned",
+        "not_the_building",
+        "back_on",
+      ],
       call_status: ["ringing", "live", "ended"],
       case_status: ["needs_you", "in_progress", "waiting_on_guest", "resolved"],
       draft_status: ["open", "sent", "dismissed"],
