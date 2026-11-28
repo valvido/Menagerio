@@ -60,7 +60,9 @@ function Harness({ initial, view, sent, meanwhile }: HarnessProps) {
   const [state, setState] = useState<{ job: JobRow; error: string | null }>({ job: initial, error: null })
   const onChange = (change: JobChange) => {
     sent.push(change)
-    setState(handle({ ...state.job, ...meanwhile }, change, state.job))
+    const next = handle({ ...state.job, ...meanwhile }, change, state.job)
+    setState(next)
+    return Promise.resolve(next.error === null)
   }
   const common = { job: state.job, place: { label: 'Lindenhof Studio 11', detail: null }, allowed: allowedFor(state.job, ME), busy: false, error: state.error, onChange, times: {} }
   if (view === 'report') return <JobReportView {...common} dispatchedName={null} />
@@ -162,6 +164,19 @@ describe('the job report', () => {
 
     expect(sent).toEqual([{ kind: 'report', outcome: 'fixed_on_site', report: 'Changed both batteries, lock reachable again.' }])
     expect(screen.getByLabelText('Report sent')).toHaveTextContent('Fixed on site')
+    expect(screen.queryByRole('button', { name: 'Send report' })).toBeNull()
+  })
+
+  it('a report that leaves the job open cannot be sent twice', async () => {
+    const user = userEvent.setup()
+    const sent: JobChange[] = []
+    renderJob(aJob({ held_by_id: SOPHIE, stage: 'on_site', status: 'in_progress' }), 'report', sent)
+
+    await user.click(screen.getByRole('radio', { name: 'Needs technician' }))
+    await user.click(screen.getByRole('button', { name: 'Send report' }))
+
+    expect(sent).toEqual([{ kind: 'report', outcome: 'needs_technician' }])
+    expect(screen.getByLabelText('Report sent')).toHaveTextContent('Needs technician')
     expect(screen.queryByRole('button', { name: 'Send report' })).toBeNull()
   })
 })

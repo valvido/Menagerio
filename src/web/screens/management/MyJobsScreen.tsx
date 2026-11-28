@@ -38,7 +38,7 @@ export function MyJobsScreen() {
 
         {data.loading && route.open.length === 0 ? (
           <Quiet>Loading your jobs…</Quiet>
-        ) : route.open.length === 0 ? (
+        ) : data.error && route.open.length === 0 ? null : route.open.length === 0 ? (
           <Quiet>Nothing on you right now.</Quiet>
         ) : (
           <ul className="mg-list" aria-label="Field route">

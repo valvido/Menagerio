@@ -8,7 +8,9 @@ import {
   nextLabel,
   nextStage,
   reportEffect,
+  rowVersion,
   stageTimes,
+  stillWaiting,
   teamBoard,
   type ChangeKind,
   type Me,
@@ -170,6 +172,20 @@ describe('when each step happened', () => {
     ]
     expect(stageTimes(events)).toEqual({ on_site: at('19:30') })
   })
+  it('starts over after a hand-off, so the next holder does not inherit the times', () => {
+    const events = [
+      ev(at('18:40'), 'job_taken', { kind: 'take' }),
+      ev(at('19:05'), 'job_stage_changed', { kind: 'stage', stage: 'en_route' }),
+      ev(at('19:10'), 'job_handed_over', { kind: 'handOver', toPersonId: JONAS }),
+      ev(at('19:30'), 'job_stage_changed', { kind: 'stage', stage: 'accepted' }),
+    ]
+    const handedTo = [
+      ev(at('18:40'), 'job_taken', { kind: 'take' }),
+      ev(at('19:05'), 'job_stage_changed', { kind: 'stage', stage: 'on_site' }),
+      ev(at('19:10'), 'job_handed_to', { kind: 'handTo', teamId: OTHER_TEAM }),
+    ]
+    expect([stageTimes(events), stageTimes(handedTo)]).toEqual([{ accepted: at('19:30') }, {}])
+  })
 })
 
 describe('what a report does', () => {
@@ -181,5 +197,25 @@ describe('what a report does', () => {
     ['needs a move stays open', 'needs_move', null, 'stays_open'],
   ] as const)('%s', (_, outcome, dispatched, effect) => {
     expect(reportEffect(outcome, { dispatched_to_id: dispatched })).toBe(effect)
+  })
+})
+
+describe('waiting for a change to show up', () => {
+  const job = aJob({ id: 'J-1', updated_at: at('19:00') })
+  const sent = { jobId: 'J-1', version: rowVersion(job, []) }
+
+  it('waits while the job’s live row has not moved on', () => {
+    expect(stillWaiting(sent, () => rowVersion(job, []))).toBe(true)
+  })
+
+  it.each([
+    ['the job was updated', () => rowVersion({ ...job, updated_at: at('19:01') }, [])],
+    ['a colleague was asked to join', () => rowVersion(job, [{ job_id: 'J-1' }])],
+  ])('stops waiting when %s', (_, current) => {
+    expect(stillWaiting(sent, current)).toBe(false)
+  })
+
+  it('does not wait when nothing was sent, or the job was not loaded', () => {
+    expect([stillWaiting(null, () => 'v'), stillWaiting({ jobId: 'J-9', version: undefined }, () => undefined)]).toEqual([false, false])
   })
 })

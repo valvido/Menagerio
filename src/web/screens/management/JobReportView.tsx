@@ -14,7 +14,8 @@ export type JobReportViewProps = {
   times: Partial<Record<JobStage, string>>
   busy: boolean
   error: string | null
-  onChange: (change: JobChange) => void
+  /** Answers true when casework made the change. */
+  onChange: (change: JobChange) => Promise<boolean>
 }
 
 const EFFECT: Record<ReportEffect, string> = {
@@ -27,9 +28,11 @@ const EFFECT: Record<ReportEffect, string> = {
 export function JobReportView({ job, place, allowed, dispatchedName, times, busy, error, onChange }: JobReportViewProps) {
   const [outcome, setOutcome] = useState<Outcome | ''>('')
   const [notes, setNotes] = useState('')
+  // Once the report went through, the form goes: sending it again would be a second report.
+  const [reported, setReported] = useState(false)
   const onSite = times.on_site
   const minutes = onSite && times.done ? Math.round((Date.parse(times.done) - Date.parse(onSite)) / 60_000) : null
-  const canReport = allowed.has('report') && job.status !== 'done'
+  const canReport = allowed.has('report') && job.status !== 'done' && !reported
 
   return (
     <div className="mg-page">
@@ -71,8 +74,8 @@ export function JobReportView({ job, place, allowed, dispatchedName, times, busy
           aria-label="Job report"
           onSubmit={(e) => {
             e.preventDefault()
-            if (!outcome) return
-            onChange({ kind: 'report', outcome, ...(notes.trim() ? { report: notes.trim() } : {}) })
+            if (!outcome || busy) return
+            void onChange({ kind: 'report', outcome, ...(notes.trim() ? { report: notes.trim() } : {}) }).then((ok) => ok && setReported(true))
           }}
         >
           <div className="mg-stack-8">
@@ -107,7 +110,7 @@ export function JobReportView({ job, place, allowed, dispatchedName, times, busy
                 The job is done once Property Management has checked the work.
               </Text>
               {allowed.has('check') && (
-                <Button variant="primary" block disabled={busy} onClick={() => onChange({ kind: 'check' })}>
+                <Button variant="primary" block disabled={busy} onClick={() => void onChange({ kind: 'check' })}>
                   Checked: the work is done
                 </Button>
               )}

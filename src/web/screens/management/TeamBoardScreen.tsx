@@ -45,7 +45,7 @@ export function TeamBoardScreen() {
           {data.loading && board.notTaken.length === 0 ? (
             <Quiet>Loading…</Quiet>
           ) : board.notTaken.length === 0 ? (
-            <Quiet>Every job is taken.</Quiet>
+            !data.error && <Quiet>Every job is taken.</Quiet>
           ) : (
             <ul className="mg-list">
               {board.notTaken.map((job) => (

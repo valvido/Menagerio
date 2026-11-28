@@ -38,6 +38,7 @@ export function FieldLayout({ header, children }: { header?: ReactNode; children
         )
       }
     >
+      <LoadProblem />
       {children}
     </PhoneLayout>
   )
@@ -54,8 +55,23 @@ export function ManagementDesk({ children }: { children: ReactNode }) {
   ]
   return (
     <DeskLayout nav={nav} team={data.me.teamName} user={{ name: data.me.name, detail: 'Property Management' }}>
+      <LoadProblem />
       {children}
     </DeskLayout>
+  )
+}
+
+/** Says so when loading failed, so an empty list is not mistaken for "nothing to do". */
+function LoadProblem() {
+  const { error, reload, jobs } = useManagement()
+  if (!error) return null
+  return (
+    <div role="alert" className="mg-between" style={{ padding: '12px 16px' }}>
+      <Text style={{ fontWeight: 600 }}>{jobs.length ? 'Couldn’t load the latest. What you see may be out of date.' : 'Couldn’t load your jobs.'}</Text>
+      <Button size="sm" variant="ghost" onClick={reload}>
+        Try again
+      </Button>
+    </div>
   )
 }
 

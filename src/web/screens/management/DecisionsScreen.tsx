@@ -26,7 +26,7 @@ export function DecisionsScreen() {
           </Display>
         </div>
         {waiting.length === 0 ? (
-          <Quiet>{data.loading ? 'Loading…' : 'Nothing is waiting for you.'}</Quiet>
+          !data.error && <Quiet>{data.loading ? 'Loading…' : 'Nothing is waiting for you.'}</Quiet>
         ) : (
           <div className="mg-desk">
             <nav aria-label="Waiting for you" className="mg-desk-list">

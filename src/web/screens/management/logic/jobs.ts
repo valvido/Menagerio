@@ -149,17 +149,21 @@ export function nextLabel(row: JobRow, allowed: ReadonlySet<ChangeKind>): string
 type EventLike = Pick<Tables<'events'>, 'kind' | 'occurred_at' | 'visibility' | 'data'>
 
 /**
- * When each step of the visit happened, from the job's timeline: taking a job
- * accepts it, each stage tap records its stage, a report that closes the job
- * and a check record done. The latest time wins when a step happened twice.
+ * When each step of the current holder's visit happened, from the job's
+ * timeline: taking a job accepts it, each stage tap records its stage, a
+ * report that closes the job and a check record done. A hand-off (to a
+ * colleague or another team) starts over. The latest time wins when a step
+ * happened twice.
  */
 export function stageTimes(events: readonly EventLike[]): Partial<Record<JobStage, string>> {
-  const times: Partial<Record<JobStage, string>> = {}
+  let times: Partial<Record<JobStage, string>> = {}
   const sorted = [...events].filter((e) => e.visibility === 'internal').sort((a, b) => a.occurred_at.localeCompare(b.occurred_at))
   for (const e of sorted) {
     const change = (e.data as { change?: { kind?: string; stage?: JobStage; outcome?: string } } | null)?.change
     if (!change) continue
-    if (change.kind === 'take') times.accepted = e.occurred_at
+    // A hand-off starts the visit over for whoever holds the job next.
+    if (change.kind === 'handOver' || change.kind === 'handTo') times = {}
+    else if (change.kind === 'take') times = { accepted: e.occurred_at }
     else if (change.kind === 'stage' && change.stage) times[change.stage] = e.occurred_at
     else if (change.kind === 'check' || (change.kind === 'report' && e.kind === 'job_done')) times.done = e.occurred_at
   }
@@ -183,3 +187,24 @@ export function reportEffect(outcome: Outcome, job: Pick<JobRow, 'dispatched_to_
   if (outcome === 'needs_owner_ok') return 'waits_for_owner'
   return 'stays_open'
 }
+
+/**
+ * Where a job's row stands, as far as a change can move it: its last update
+ * and who was asked to join (asking to join changes only job_members). A
+ * change that went through is not seen until this moves on.
+ */
+export function rowVersion(job: Pick<JobRow, 'id' | 'updated_at'> | undefined, members: readonly Pick<JobMemberRow, 'job_id'>[]): string | undefined {
+  if (!job) return undefined
+  return `${job.updated_at}|${members.filter((m) => m.job_id === job.id).length}`
+}
+
+/** A change casework made, sent while the job's row stood at `version`. */
+export type SentChange = { jobId: string; version: string | undefined }
+
+/**
+ * Whether the screen still waits for a change it sent to show up: the job's
+ * live row has not moved on since. Until then, another tap would send a
+ * second event for what is already done.
+ */
+export const stillWaiting = (sent: SentChange | null, currentVersion: (jobId: string) => string | undefined): boolean =>
+  sent !== null && sent.version !== undefined && currentVersion(sent.jobId) === sent.version

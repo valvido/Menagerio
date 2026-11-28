@@ -26,6 +26,10 @@ export type ManagementData = {
   now: Date
   connection: Connection
   loading: boolean
+  /** The last load of something the screens show failed; what is shown is from before, or nothing. */
+  error: string | null
+  /** Loads everything again now. */
+  reload: () => void
 }
 
 export const ManagementContext = createContext<ManagementData | null>(null)

@@ -37,7 +37,7 @@ export function JobScreen() {
   const changer = useJobChange()
 
   let body
-  if (!job) body = <Quiet>{data.loading ? 'Loading the job…' : 'This job is not one of yours or your team’s.'}</Quiet>
+  if (!job) body = data.error ? null : <Quiet>{data.loading ? 'Loading the job…' : 'This job is not one of yours or your team’s.'}</Quiet>
   else {
     const members = data.members.filter((m) => m.job_id === job.id)
     body = (
@@ -71,7 +71,7 @@ export function JobReportScreen() {
   const changer = useJobChange()
 
   let body
-  if (!job) body = <Quiet>{data.loading ? 'Loading the job…' : 'This job is not one of yours or your team’s.'}</Quiet>
+  if (!job) body = data.error ? null : <Quiet>{data.loading ? 'Loading the job…' : 'This job is not one of yours or your team’s.'}</Quiet>
   else
     body = (
       <JobReportView
@@ -82,7 +82,7 @@ export function JobReportScreen() {
         times={stageTimes(events)}
         busy={changer.busy}
         error={changer.error}
-        onChange={(change) => void changer.change(job.id, change)}
+        onChange={(change) => changer.change(job.id, change)}
       />
     )
   return <FieldLayout header={<JobHeader jobId={jobId} back={`/management/jobs/${jobId}`} label="Job report" />}>{body}</FieldLayout>

@@ -51,6 +51,12 @@ async function loadPlaces(ids: PlaceIds): Promise<[string, Place][]> {
   return out
 }
 
+async function loadCaseJobs(): Promise<{ case_id: string; job_id: string }[]> {
+  const { data, error } = await supabase.from('case_jobs').select('case_id, job_id')
+  if (error) throw new Error(error.message)
+  return data
+}
+
 const worst = (connections: Connection[]): Connection =>
   connections.includes('reconnecting') ? 'reconnecting' : connections.includes('connecting') ? 'connecting' : 'live'
 
@@ -64,7 +70,9 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
 
   const jobs = useLive('jobs', { order: { column: 'due_at' }, enabled })
   const members = useLive('job_members', { key: (m) => `${m.job_id}:${m.person_id}`, enabled })
-  const caseJobs = useLive('case_jobs', { key: (l) => `${l.case_id}:${l.job_id}`, enabled })
+  // case_jobs is not in the Realtime publication: load the links again whenever a job or a case changes
+  // (opening a job for a case writes both), so a job's cases appear while the app is open.
+  const caseJobs = useLiveQuery('case-jobs', loadCaseJobs, [{ table: 'jobs' }, { table: 'cases' }], enabled)
   const cases = useLive('cases', { enabled })
   const people = useLiveQuery('people', loadPeople, [], enabled)
 
@@ -83,7 +91,7 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
     if (!staff) return null
     const byId = new Map((people.value ?? []).map((p) => [p.id, p]))
     const casesOfJob = new Map<string, string[]>()
-    for (const link of caseJobs.rows) casesOfJob.set(link.job_id, [...(casesOfJob.get(link.job_id) ?? []), link.case_id].sort())
+    for (const link of caseJobs.value ?? []) casesOfJob.set(link.job_id, [...(casesOfJob.get(link.job_id) ?? []), link.case_id].sort())
     return {
       me: {
         personId: staff.personId,
@@ -101,8 +109,12 @@ export function ManagementDataProvider({ children }: { children: ReactNode }) {
       now,
       connection: worst([jobs.connection, members.connection, caseJobs.connection, cases.connection]),
       loading: jobs.loading || people.loading,
+      error: jobs.error ?? people.error ?? places.error ?? caseJobs.error ?? cases.error ?? members.error,
+      reload: () => [jobs, members, caseJobs, cases, people, places].forEach((source) => source.reload()),
     }
-  }, [staff, people.value, people.loading, caseJobs.rows, jobs.rows, jobs.loading, members.rows, cases.rows, places.value, now, jobs.connection, members.connection, caseJobs.connection, cases.connection])
+    // The reload functions are new on every render; the rows and errors they reload are listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staff, people.value, people.loading, people.error, caseJobs.value, caseJobs.error, jobs.rows, jobs.loading, jobs.error, members.rows, members.error, cases.rows, cases.error, places.value, places.error, now, jobs.connection, members.connection, caseJobs.connection, cases.connection])
 
   if (!value) return null
   return <ManagementContext.Provider value={value}>{children}</ManagementContext.Provider>
