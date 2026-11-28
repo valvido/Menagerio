@@ -59,12 +59,24 @@
   color: #fff;
   background-size: cover;
   background-position: 30% 50%;
+  position: relative;
+  overflow: hidden;
+}
+
+/* The photo is mostly pale plaster, so white text needs a dark scrim behind it to stay readable. */
+.login-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.25) 35%, rgba(0, 0, 0, 0) 60%);
+  pointer-events: none;
 }
 
 .login .login-photo-caption {
   max-width: 460px;
   font-size: clamp(32px, 5.5vh, 48px);
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.15);
+  position: relative;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 20px rgba(0, 0, 0, 0.3);
 }
 
 /* Too narrow for two columns: the form takes the whole screen, the photo stays behind it as the blurred backdrop. */
