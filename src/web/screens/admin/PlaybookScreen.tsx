@@ -3,10 +3,12 @@ import { useSearchParams } from 'react-router'
 import type { Tables } from '../../../domain/db.types'
 import { mayDecideLearnedRules } from '../../../domain/teams'
 import { useLive } from '../../live'
-import { Attn, Button, Chip, Display, Mono, Orb, Panel, Pill, Tag, Text } from '../../ui'
+import { Attn, Button, Chip, Display, Mono, Orb, Panel, Pill, SegmentedToggle, Tag, Text } from '../../ui'
+import { BrainView } from './BrainView'
 import { useAdmin } from './data'
 import { RULE_CATEGORY } from './logic/labels'
 import { decideRule, type RuleDecisionError } from './playbookApi'
+import { useBrain } from './useBrain'
 
 type Rule = Tables<'rules'>
 type Category = Rule['category'] | 'all'
@@ -21,13 +23,25 @@ const DECISION_ERRORS: Record<RuleDecisionError, string> = {
 
 const STATUS_LABEL: Record<Rule['status'], string> = { active: 'Active', draft: 'Draft', waiting_for_approval: 'Waiting for approval' }
 
-/** Playbook (design/screens/Admin-Playbook): the rules the agent works by, and the learned ones waiting for approval. */
+type View = 'rules' | 'brain'
+const VIEWS = [
+  { value: 'rules', label: 'Rules' },
+  { value: 'brain', label: 'Brain' },
+] as const
+
+/**
+ * Playbook (design/screens/Admin-Playbook): the rules the agent works by and
+ * the learned ones waiting for approval, and the brain: everything Arbio knows
+ * about its places, as a graph (/admin/playbook?view=brain).
+ */
 export function PlaybookScreen() {
   const { me } = useAdmin()
   const rules = useLive('rules', { order: { column: 'title' } })
   const [category, setCategory] = useState<Category>('all')
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const selectedId = params.get('rule')
+  const view: View = params.get('view') === 'brain' ? 'brain' : 'rules'
+  const { brain, loading: brainLoading, error: brainError } = useBrain(rules.rows)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const canDecide = mayDecideLearnedRules(me.desk)
@@ -53,12 +67,47 @@ export function PlaybookScreen() {
         <div className="adm-stack-8">
           <Mono size="sm" className="muted">
             How we work · {settled.filter((r) => r.status === 'active').length} active rules · {waiting.length} waiting for approval
+            {brain ? ` · ${brain.findings.length} to check in the brain` : ''}
           </Mono>
           <Display size={48} as="h1">
             Playbook
           </Display>
         </div>
+        <SegmentedToggle label="Playbook view" options={VIEWS} value={view} onChange={(next) => setParams(next === 'brain' ? { view: 'brain' } : {})} />
       </header>
+
+      {view === 'brain' ? (
+        brain ? (
+          <BrainView brain={brain} />
+        ) : (
+          <Text tone={brainError ? 'default' : 'sec'} role={brainError ? 'alert' : 'status'} className={brainError ? 'ui-error' : undefined}>
+            {brainError ? `The brain could not be built: ${brainError}` : brainLoading ? 'Building the brain…' : ''}
+          </Text>
+        )
+      ) : (
+        <RulesView {...{ loading: rules.loading, waiting, categories, shown, selected, category, setCategory, busy, error, canDecide, decide }} />
+      )}
+    </>
+  )
+}
+
+type RulesViewProps = {
+  loading: boolean
+  waiting: Rule[]
+  categories: Rule['category'][]
+  shown: Rule[]
+  selected: Rule | undefined
+  category: Category
+  setCategory: (category: Category) => void
+  busy: boolean
+  error: string | null
+  canDecide: boolean
+  decide: (rule: Rule, decision: 'approve' | 'reject') => Promise<void>
+}
+
+function RulesView({ loading, waiting, categories, shown, selected, category, setCategory, busy, error, canDecide, decide }: RulesViewProps) {
+  return (
+    <>
 
       {error && (
         <Text role="alert" className="ui-error">
@@ -132,7 +181,7 @@ export function PlaybookScreen() {
                 </span>
               </Panel>
             ))}
-            {shown.length === 0 && <Text tone="sec">{rules.loading ? 'Loading rules…' : 'No rules here.'}</Text>}
+            {shown.length === 0 && <Text tone="sec">{loading ? 'Loading rules…' : 'No rules here.'}</Text>}
           </nav>
         </section>
 
