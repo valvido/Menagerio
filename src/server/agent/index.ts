@@ -45,7 +45,7 @@ export type AgentContext = {
   } | null
   case: { id: string; title: string; status: string; urgency: string; ruleId: string | null; handoverNote: string | null } | null
   jobs: AgentJob[]
-  /** The latest messages of the conversation, oldest first. */
+  /** The latest messages of the conversation, oldest first, starting with what was written on the booking channel before this app. */
   messages: { from: 'guest' | 'agent' | 'colleague' | 'system'; text: string; at: string }[]
   /**
    * Open cases of other guests in the same building: one building problem may

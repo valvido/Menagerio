@@ -118,6 +118,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date): Promise<{ con
           order by created_at desc limit 20`
       ).reverse()
     : []
+  const channel = stay ? await channelHistory(tx, stay.reservationId, messages[0]?.at ?? now) : []
   const nearbyCases = stay?.buildingId
     ? await tx<{ caseId: string; guestTitle: string; unitName: string }[]>`
         select c.id as "caseId", c.guest_title as "guestTitle", u.name as "unitName" from cases c
@@ -146,7 +147,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date): Promise<{ con
       stay,
       case: caseRow ?? null,
       jobs: jobs.filter((j) => j.caseId === kase?.id).map(strip),
-      messages,
+      messages: [...channel, ...messages],
       nearby: nearbyCases.map((c) => ({
         ...c,
         jobs: jobs.filter((j) => j.caseId === c.caseId).map(({ id, kind, scope, status }) => ({ id, kind, scope, status })),
@@ -155,6 +156,27 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date): Promise<{ con
       partners,
     },
   }
+}
+
+const CHANNEL_MESSAGES = 10
+
+/**
+ * What the guest and Arbio wrote on the booking channel before this app
+ * (data pack: conversations), oldest first: the last few messages before
+ * `before`. S01: Anna wrote at 07:48 that their son is two years old.
+ */
+async function channelHistory(tx: Tx, reservationId: string, before: Date | string): Promise<AgentContext['messages']> {
+  const rows = await tx<{ incoming: boolean; automatic: boolean; sent_by: string | null; body: string; at: Date }[]>`
+    select (m ->> 'isIncoming')::boolean as incoming, coalesce((m ->> 'isAutomation')::boolean, false) as automatic,
+           m ->> 'sentBy' as sent_by, m ->> 'body' as body, (m ->> 'date')::timestamptz as at
+    from conversations c, jsonb_array_elements(c.doc -> 'messages') m
+    where c.reservation_resource_id = ${reservationId} and (m ->> 'date')::timestamptz < ${new Date(before)}
+    order by (m ->> 'date')::timestamptz desc limit ${CHANNEL_MESSAGES}`
+  return rows.reverse().map((r) => ({
+    from: r.incoming ? 'guest' : r.automatic || r.sent_by === 'Auto-reply' ? 'system' : 'colleague',
+    text: r.body.slice(0, 1000),
+    at: r.at.toISOString(),
+  }))
 }
 
 /** An open job opened for this lock's report, if any. */
