@@ -1,0 +1,275 @@
+// The real voice adapter: the mic and the speaker, talking to Gradium's
+// WebSockets straight from the browser with single-use passes from our
+// server (GET /api/voice-token). The API key never reaches the browser.
+//   Speech to text:  wss://…/speech/asr, setup → ready → audio… / text, step, flushed
+//   Text to speech:  wss://…/speech/tts, setup → text → end_of_stream / audio… end_of_stream
+// Not unit tested (browser audio and sockets); the framing and turn rules it
+// uses are, and the live check in the PR ran it against Gradium.
+import { createPassKeeper } from '../pass.ts'
+import { base64ToFloat, createMicEncoder, TTS_RATE } from '../pcm.ts'
+import { createTurnDetector, type SttMessage } from '../turns.ts'
+import { VoiceError, type Listening, type ListenHandlers, type Speaking, type Voice, type VoicePass } from '../types.ts'
+
+/** Collects the mic's samples on the audio thread and posts them in ~20 ms batches. */
+const WORKLET = `
+class MicTap extends AudioWorkletProcessor {
+  constructor() { super(); this.chunks = []; this.size = 0 }
+  process(inputs) {
+    const ch = inputs[0] && inputs[0][0]
+    if (ch) {
+      this.chunks.push(new Float32Array(ch)); this.size += ch.length
+      if (this.size >= 1024) {
+        const out = new Float32Array(this.size); let o = 0
+        for (const c of this.chunks) { out.set(c, o); o += c.length }
+        this.port.postMessage(out, [out.buffer]); this.chunks = []; this.size = 0
+      }
+    }
+    return true
+  }
+}
+registerProcessor('mic-tap', MicTap)
+`
+
+/** Frames sent before Gradium is ready are held, up to about 2 s. */
+const MAX_HELD_FRAMES = 25
+/** A Gradium socket that has not opened by then counts as unavailable, so the mic is never left open on a hung connection. */
+const CONNECT_TIMEOUT_MS = 10_000
+
+type Deps = {
+  /** A fresh pass for one socket; throws VoiceError. */
+  getPass: () => Promise<VoicePass>
+  /** The language the guest speaks, if known: en, de, fr, es, pt. Default: Gradium detects it. */
+  language?: string
+}
+
+const openSocket = (pass: VoicePass, url: string) => {
+  const u = new URL(url)
+  u.searchParams.set('token', pass.token)
+  return new WebSocket(u)
+}
+
+export function createGradiumVoice(deps: Deps): Voice {
+  // One output context for the whole page, made on first use (after the guest tapped through to the voice screen).
+  let output: AudioContext | null = null
+  const speaker = () => (output ??= new AudioContext())
+
+  return {
+    async listen(handlers: ListenHandlers): Promise<Listening> {
+      // Told before the mic prompt when voice is off; the socket gets a fresh pass if the guest took long to allow the mic.
+      const passes = createPassKeeper(deps.getPass)
+      await passes.check()
+      let stream: MediaStream
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      } catch {
+        throw new VoiceError('no_mic')
+      }
+
+      const context = new AudioContext()
+      let stopped = false
+      let socket: WebSocket | null = null
+      let workletUrl: string | null = null
+      const stop = () => {
+        if (stopped) return
+        stopped = true
+        stream.getTracks().forEach((t) => t.stop())
+        void context.close().catch(() => {})
+        if (workletUrl) URL.revokeObjectURL(workletUrl)
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          try {
+            socket.send(JSON.stringify({ type: 'end_of_stream' }))
+          } catch {
+            // Closing anyway.
+          }
+        }
+        socket?.close()
+      }
+
+      try {
+        workletUrl = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
+        await context.audioWorklet.addModule(workletUrl)
+        await context.resume()
+      } catch {
+        stop()
+        throw new VoiceError('unavailable')
+      }
+
+      let pass: VoicePass
+      try {
+        pass = await passes.take()
+      } catch (e) {
+        stop()
+        throw e
+      }
+      const ws = openSocket(pass, pass.sttUrl)
+      socket = ws
+      const turns = createTurnDetector()
+      const encode = createMicEncoder(context.sampleRate)
+      let ready = false
+      const held: string[] = []
+      const sendAudio = (audio: string) => ws.send(JSON.stringify({ type: 'audio', audio }))
+
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          stop()
+          reject(new VoiceError('unavailable'))
+        }, CONNECT_TIMEOUT_MS)
+        ws.onopen = () => {
+          clearTimeout(timer)
+          ws.send(JSON.stringify({ type: 'setup', model_name: 'default', input_format: 'pcm', json_config: { language: deps.language ?? 'any', delay_in_frames: 10 } }))
+          resolve()
+        }
+        ws.onerror = () => {
+          clearTimeout(timer)
+          stop()
+          reject(new VoiceError('unavailable'))
+        }
+      })
+
+      ws.onmessage = (event) => {
+        let message: SttMessage
+        try {
+          message = JSON.parse(String(event.data)) as SttMessage
+        } catch {
+          return
+        }
+        if (message.type === 'ready') {
+          ready = true
+          held.splice(0).forEach(sendAudio)
+          return
+        }
+        for (const action of turns.feed(message)) {
+          if (action.kind === 'speech') handlers.onSpeech?.()
+          else if (action.kind === 'partial') handlers.onPartial(action.text)
+          else if (action.kind === 'flush') ws.send(JSON.stringify({ type: 'flush', flush_id: action.id }))
+          else if (action.kind === 'turn') handlers.onTurn(action.text)
+          else if (action.kind === 'error') {
+            stop()
+            handlers.onLost?.('unavailable')
+          }
+        }
+      }
+      ws.onerror = null
+      ws.onclose = () => {
+        if (stopped) return
+        stop()
+        handlers.onLost?.('unavailable')
+      }
+
+      const tap = new AudioWorkletNode(context, 'mic-tap')
+      tap.port.onmessage = (event: MessageEvent<Float32Array>) => {
+        if (stopped || ws.readyState !== WebSocket.OPEN) return
+        for (const frame of encode(event.data)) {
+          if (ready) sendAudio(frame)
+          else if (held.push(frame) > MAX_HELD_FRAMES) held.shift()
+        }
+      }
+      context.createMediaStreamSource(stream).connect(tap)
+
+      return { stop }
+    },
+
+    speak(text: string): Speaking {
+      const ctx = speaker()
+      const sources = new Set<AudioBufferSourceNode>()
+      let socket: WebSocket | null = null
+      let stopped = false
+      let finish: () => void = () => {}
+      let fail: (e: unknown) => void = () => {}
+      const done = new Promise<void>((resolve, reject) => {
+        finish = resolve
+        fail = reject
+      })
+
+      let connectTimer: ReturnType<typeof setTimeout> | undefined
+      // Closes the socket and silences what is already scheduled.
+      const release = () => {
+        clearTimeout(connectTimer)
+        socket?.close()
+        sources.forEach((s) => {
+          try {
+            s.stop()
+          } catch {
+            // Not started yet.
+          }
+        })
+      }
+      const stop = () => {
+        if (stopped) return
+        stopped = true
+        release()
+        finish()
+      }
+      const broke = () => {
+        if (stopped) return
+        stopped = true
+        release()
+        fail(new VoiceError('unavailable'))
+      }
+
+      void (async () => {
+        try {
+          await ctx.resume()
+          const pass = await deps.getPass()
+          if (stopped) return
+          const ws = openSocket(pass, pass.ttsUrl)
+          socket = ws
+          connectTimer = setTimeout(broke, CONNECT_TIMEOUT_MS)
+          let playAt = 0
+          let ended = false
+          const maybeDone = () => {
+            if (ended && sources.size === 0 && !stopped) {
+              stopped = true
+              release()
+              finish()
+            }
+          }
+          ws.onopen = () => {
+            clearTimeout(connectTimer)
+            ws.send(JSON.stringify({ type: 'setup', model_name: 'default', voice_id: pass.voiceId, output_format: 'pcm' }))
+            ws.send(JSON.stringify({ type: 'text', text }))
+            ws.send(JSON.stringify({ type: 'end_of_stream' }))
+          }
+          ws.onmessage = (event) => {
+            if (stopped) return
+            const message = JSON.parse(String(event.data)) as { type: string; audio?: string; message?: string }
+            if (message.type === 'audio' && message.audio) {
+              const samples = base64ToFloat(message.audio)
+              if (samples.length === 0) return
+              const buffer = ctx.createBuffer(1, samples.length, TTS_RATE)
+              buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0)
+              const source = ctx.createBufferSource()
+              source.buffer = buffer
+              source.connect(ctx.destination)
+              playAt = Math.max(playAt, ctx.currentTime + 0.05)
+              source.start(playAt)
+              playAt += buffer.duration
+              sources.add(source)
+              source.onended = () => {
+                sources.delete(source)
+                maybeDone()
+              }
+            } else if (message.type === 'end_of_stream') {
+              ended = true
+              maybeDone()
+            } else if (message.type === 'error') {
+              broke()
+            }
+          }
+          ws.onerror = broke
+          ws.onclose = () => {
+            ended = true
+            maybeDone()
+          }
+        } catch (e) {
+          if (stopped) return
+          stopped = true
+          release()
+          fail(e instanceof VoiceError ? e : new VoiceError('unavailable'))
+        }
+      })()
+
+      return { done, stop }
+    },
+  }
+}

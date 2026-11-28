@@ -16,6 +16,8 @@ export type Pending = {
   state: 'sending' | 'sent' | 'failed'
   /** It has arrived once the chat has this many guest messages with its text. */
   waitsFor: number
+  /** How the guest said it. Default chat. */
+  channel?: 'chat' | 'voice'
 }
 
 export type ChatItem =
@@ -77,9 +79,15 @@ export function stillPending(messages: readonly MessageRow[], pending: readonly 
  * has now, counting the copies still on their way, so two identical messages
  * each wait for their own.
  */
-export function newPending(messages: readonly MessageRow[], pending: readonly Pending[], id: string, text: string): Pending {
+export function newPending(
+  messages: readonly MessageRow[],
+  pending: readonly Pending[],
+  id: string,
+  text: string,
+  channel: 'chat' | 'voice' = 'chat',
+): Pending {
   const onTheWay = stillPending(messages, pending).filter((p) => normal(p.text) === normal(text)).length
-  return { id, text: normal(text), state: 'sending', waitsFor: guestMessagesWith(messages, text) + onTheWay + 1 }
+  return { id, text: normal(text), state: 'sending', waitsFor: guestMessagesWith(messages, text) + onTheWay + 1, channel }
 }
 
 /** The agent is working on an answer while a message is on its way. */

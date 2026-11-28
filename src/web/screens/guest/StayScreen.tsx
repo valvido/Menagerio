@@ -3,15 +3,17 @@ import { Route, Routes } from 'react-router'
 import { send } from '../../api'
 import { useSession } from '../../session'
 import type { NavEntry } from '../../ui'
+import { voice } from '../../voice'
 import { ChatScreen } from './ChatScreen'
 import { useGuestEvents, useMessages, useRequests, useStay } from './data'
 import { HomeScreen } from './HomeScreen'
 import { createOutbox } from './outbox'
 import { RequestScreen, RequestsScreen } from './RequestScreen'
+import { VoiceScreen } from './VoiceScreen'
 
 /**
- * The guest app under /stay: Your stay, Chat and Requests, on the phone.
- * Loads the guest's data once and keeps it live for all three tabs.
+ * The guest app under /stay: Your stay, Chat and Requests, on the phone, and
+ * Voice (a call with the agent). Loads the guest's data once and keeps it live for all of them.
  */
 export function StayScreen() {
   const { session } = useSession()
@@ -23,7 +25,7 @@ export function StayScreen() {
 
   // Messages on their way outlive the Chat tab: a failed send still offers Try again when the guest comes back.
   const [outbox] = useState(() =>
-    createOutbox({ send: (m) => send({ type: 'guest.said', reservationId, text: m.text, channel: 'chat' }, { id: m.id }) }),
+    createOutbox({ send: (m) => send({ type: 'guest.said', reservationId, text: m.text, channel: m.channel ?? 'chat' }, { id: m.id }) }),
   )
   const pending = useSyncExternalStore(outbox.subscribe, outbox.pending)
   // Realtime brings the reply; load once more in case the connection missed it.
@@ -49,6 +51,7 @@ export function StayScreen() {
         path="chat"
         element={<ChatScreen {...shared} messages={messages} outbox={outbox} pending={pending} guestName={stay.stay?.guestFirstName ?? null} />}
       />
+      <Route path="voice" element={<VoiceScreen messages={messages} events={events.rows} outbox={outbox} pending={pending} voice={voice} />} />
       <Route path="requests" element={<RequestsScreen {...requestProps} />} />
       <Route path="requests/:caseId" element={<RequestScreen {...requestProps} />} />
     </Routes>

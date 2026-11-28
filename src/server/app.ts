@@ -15,11 +15,13 @@ import { playbookRoutes } from './routes/playbook.ts'
 import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
 import { timerRoutes } from './routes/timers.ts'
+import { voiceRoutes } from './routes/voice.ts'
 import { worldRoutes } from './routes/world.ts'
 import { createSessions } from './sessions/index.ts'
 import { createStay } from './stay/index.ts'
 import { createServiceClient } from './supabase/index.ts'
 import { createTimers } from './timers/index.ts'
+import { createVoice } from './voice/index.ts'
 import { createWorld, databaseFacts } from './world/index.ts'
 
 /**
@@ -58,6 +60,9 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const world = env.WORLD === 'on' ? createWorld({ casework, locks, clock, facts: databaseFacts(pg) }) : null
   const stay = createStay({ db, clock })
   const playbook = createPlaybook({ db })
+  // Voice: Gradium with GRADIUM_API_KEY, otherwise off (the guest app falls back to typing).
+  const voice = createVoice(env)
+  console.log(`voice: ${voice.name}`)
 
   /** One pass of every background job: what a long-running server does on its intervals. */
   async function tick() {
@@ -78,6 +83,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', sessionRoutes(sessions))
   app.route('/', eventRoutes({ sessions, casework, clock }))
   app.route('/', stayRoutes({ db, stay }))
+  app.route('/', voiceRoutes({ sessions, voice }))
   if (world) app.route('/', worldRoutes({ sessions, world }))
   app.route('/', playbookRoutes({ db, playbook }))
   app.route('/', insightsRoutes({ sessions, insights, clock, onError: (e) => console.error('insights:', e) }))
