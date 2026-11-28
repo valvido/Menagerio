@@ -99,7 +99,9 @@ begin
   alter table public.events disable trigger events_no_truncate;
   truncate public.events, public.handled_events, public.notifications, public.messages,
            public.call_lines, public.calls, public.workflow_runs, public.workflow_versions, public.workflows,
-           public.job_members, public.case_jobs, public.jobs, public.cases;
+           public.job_members, public.case_jobs, public.jobs, public.cases
+  -- Cascade: a table added later that hangs off cases or jobs (offers) is emptied with them.
+  cascade;
   alter table public.events enable trigger events_no_truncate;
   -- Case and job numbers start again at C-2040 and J-5120, as after a fresh seed.
   alter sequence public.case_number_seq restart;
