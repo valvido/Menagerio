@@ -9,6 +9,7 @@ import { createInsights, eventLogFromEnv } from './insights/index.ts'
 import { databaseLockStore, simulatedLocks } from './locks/index.ts'
 import { createHelpdesk } from './helpdesk/index.ts'
 import { createLanguage, SCRIPTED_PHRASES } from './language/index.ts'
+import { createNight } from './night/index.ts'
 import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
@@ -16,6 +17,7 @@ import { callRoutes } from './routes/calls.ts'
 import { eventRoutes } from './routes/events.ts'
 import { helpRoutes } from './routes/help.ts'
 import { insightsRoutes } from './routes/insights.ts'
+import { nightRoutes } from './routes/night.ts'
 import { playbookRoutes } from './routes/playbook.ts'
 import { sessionRoutes } from './routes/session.ts'
 import { stayRoutes } from './routes/stay.ts'
@@ -67,7 +69,9 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   // Live assist (package 15): a guest's voice turns ring a call and fill its transcript; Gemini translates, else a phrasebook.
   const language = createLanguage(env, SCRIPTED_PHRASES)
   const calls = createCalls({ pg, casework: inner, language, clock })
-  const casework: Casework = { handle: calls.handle }
+  // Night phone (package 16): a call that rings at night goes to the night colleague.
+  const night = createNight({ pg, casework: calls, clock })
+  const casework: Casework = { handle: night.handle }
   // Timers send time.passed into casework. Built here, started by whoever runs the app.
   const timers = createTimers({ pg, casework, clock })
   // "Can't get in?" on the sign-in page: help for someone who cannot sign in.
@@ -107,6 +111,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', stayRoutes({ db, stay }))
   app.route('/', voiceRoutes({ sessions, voice, clock }))
   app.route('/', callRoutes({ sessions, calls }))
+  app.route('/', nightRoutes({ sessions, night }))
   // Try a workflow on a scenario before publishing it (package 12a; the Playbook canvas calls it).
   app.route('/', workflowTryRoutes({ db, pg, tryWorkflow: (input) => tryWorkflow({ pg }, input) }))
   app.route('/', playbookRoutes({ db, playbook }))

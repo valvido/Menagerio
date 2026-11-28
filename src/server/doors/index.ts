@@ -24,3 +24,5 @@ export {
   type DoorRefusal,
   type StayForDoors,
 } from './internal/rules.ts'
+// The night phone (package 16) reads a stay's doors and backup key to send the key box code from a call.
+export { loadStayDoors, type StayDoors } from './internal/stay-doors.ts'
