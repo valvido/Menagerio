@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/hero.jpg" alt="Erio. From guest problem to fixed: the guest's chat where the agent books a late check-out, the job tracker of an urgent heating repair on a phone, and Guest Communication's view of a case that needs a colleague. Layer 1: solved without a person. Layer 2: help for whoever takes over. Layer 3: jobs that keep themselves current" width="100%">
+<img src="docs/images/hero.jpg" alt="Erio. From guest problem to fixed. Under the name, three screens rise in front of a glowing horizon: the guest's chat where the agent books a late check-out, Guest Communication's view of a case that needs a colleague, and the job tracker of an urgent heating repair. 01 Solved without a person, 02 Help for whoever takes over, 03 Jobs that keep themselves current" width="100%">
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-ddf299)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
