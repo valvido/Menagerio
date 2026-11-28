@@ -20,7 +20,7 @@ async function getPass(): Promise<VoicePass> {
   if (!token) throw new VoiceError('signed_out')
   let res: Response
   try {
-    res = await fetch('/api/voice-token', { headers: { authorization: `Bearer ${token}` }, cache: 'no-store' })
+    res = await fetch('/api/voice-token', { headers: { authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(10_000) })
   } catch {
     throw new VoiceError('unavailable')
   }
