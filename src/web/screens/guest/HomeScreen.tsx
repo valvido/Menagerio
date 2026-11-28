@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Link } from 'react-router'
 import { signOut } from '../../session'
 import { Attn, Button, Card, Display, Icon, Inverse, Mono, Orb, PhoneLayout, TagBrand, Text, type NavEntry } from '../../ui'
 import type { EventRow } from './chat'
@@ -216,23 +217,26 @@ function Row({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** The bar at the bottom: something wrong, talk to the agent. */
+/** The bar at the bottom: something wrong, chat with the agent, or talk to it out loud. */
 function TalkToArbio() {
   return (
-    <Inverse
-      to="/stay/chat"
-      style={{ padding: 8, borderRadius: 24, display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 18px 40px rgba(0,0,0,.25)' }}
-    >
-      <Orb state="listen" size={48} />
-      <span style={{ ...column, flex: 1 }}>
-        <span style={{ fontSize: 16, fontWeight: 500 }}>Something wrong?</span>
-        <Text size="sm" style={{ color: '#939393' }}>
-          Chat with Arbio — we’ll fix it
-        </Text>
-      </span>
-      <span aria-hidden="true" style={{ width: 48, height: 48, borderRadius: 16, background: '#2F2F2F', display: 'grid', placeItems: 'center' }}>
-        <Icon name="chat" />
-      </span>
+    <Inverse style={{ padding: 8, borderRadius: 24, display: 'flex', alignItems: 'center', gap: 8, boxShadow: '0 18px 40px rgba(0,0,0,.25)' }}>
+      <Link to="/stay/chat" style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, color: 'inherit', textDecoration: 'none' }}>
+        <Orb state="listen" size={48} />
+        <span style={{ ...column, flex: 1 }}>
+          <span style={{ fontSize: 16, fontWeight: 500 }}>Something wrong?</span>
+          <Text size="sm" style={{ color: '#939393' }}>
+            Chat with Arbio — we’ll fix it
+          </Text>
+        </span>
+      </Link>
+      <Link
+        to="/stay/voice"
+        aria-label="Talk to Arbio"
+        style={{ width: 48, height: 48, borderRadius: 16, background: '#2F2F2F', color: 'inherit', display: 'grid', placeItems: 'center', flex: 'none' }}
+      >
+        <Icon name="mic" />
+      </Link>
     </Inverse>
   )
 }

@@ -74,7 +74,11 @@ export function ChatScreen({ tabs, messages, events, outbox, pending }: Props) {
             autoComplete="off"
             style={{ flex: 1 }}
           />
-          <Button type="submit" variant="primary" icon={<Icon name="forward" />} label="Send" disabled={!draft.trim()} style={{ borderRadius: '50%', width: 44, height: 44 }} />
+          {draft.trim() ? (
+            <Button type="submit" variant="primary" icon={<Icon name="forward" />} label="Send" style={{ borderRadius: '50%', width: 44, height: 44 }} />
+          ) : (
+            <ButtonLink to="/stay/voice" variant="primary" icon={<Icon name="mic" />} label="Talk instead" style={{ borderRadius: '50%', width: 44, height: 44 }} />
+          )}
         </form>
       }
     >
