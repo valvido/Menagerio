@@ -24,7 +24,7 @@ export function OverviewScreen() {
   const queue = needsYouQueue(mine)
   const working = casesInProgress(mine)
   const teams = workByTeam(data.jobs, DEFAULT_FILTER, now).filter((t) => t.open > 0)
-  const gx = me.desk === 'guest_experience'
+  const gx = me.desk === 'guest_experience' || me.desk === 'central_ops'
 
   return (
     <>
@@ -34,7 +34,7 @@ export function OverviewScreen() {
             {dayAndTime(now)} · Berlin
           </Mono>
           <Display size={48} as="h1">
-            {gx ? 'Cases handed to Guest Experience' : needsYouHeading(counts.needsYou)}
+            {gx ? `Cases handed to ${me.desk === 'central_ops' ? 'Central Ops' : 'Guest Experience'}` : needsYouHeading(counts.needsYou)}
           </Display>
         </div>
       </header>

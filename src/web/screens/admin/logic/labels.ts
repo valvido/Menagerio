@@ -15,6 +15,7 @@ export const JOB_KIND: Record<Enums['kind'], string> = {
   check: 'Check',
   cleaning: 'Cleaning',
   bring_item: 'Bring an item',
+  move: 'Move',
 }
 
 export const RULE_CATEGORY: Record<Enums['category'], string> = {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
-import { teamLabel } from '../../../domain/teams'
+import { hasMovesDesk, teamLabel } from '../../../domain/teams'
 import { signOut } from '../../session'
 import { AdminLayout, Button, Text, type NavEntry } from '../../ui'
 import './admin.css'
@@ -14,6 +14,8 @@ import { useAdmin } from './data'
 import { casesForDesk, overviewCounts } from './logic/cases'
 import { conversations, isLive } from './logic/conversations'
 import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
+import { movesFor } from './logic/moves'
+import { MovesScreen } from './MovesScreen'
 import { OverviewScreen } from './OverviewScreen'
 import { PlaybookScreen } from './PlaybookScreen'
 import { WorkByTeamScreen } from './WorkByTeamScreen'
@@ -25,6 +27,7 @@ import { world } from './worldApi'
  *   /admin/cases        Cases, with the queue on the left
  *   /admin/cases/:id    One case: conversation, timeline, jobs
  *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
+ *   /admin/moves/:id?   Moves: Central Ops chooses the guest's one option; Guest Experience sends accepted refunds
  *   /admin/work         Work by team
  *   /admin/playbook     Playbook rules, learned rules to approve
  *   /admin/assist(/:id) Live assist: a call with a guest, the agent helping (package 15)
@@ -50,9 +53,10 @@ function AdminShell() {
 
   const nav: NavEntry[] = [
     { to: '/admin', label: 'Overview', icon: 'overview', end: true },
-    me.desk === 'guest_experience'
-      ? { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open }
-      : { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl' },
+    me.desk === 'guest_communication'
+      ? { to: '/admin/cases', label: 'Needs you', icon: 'needs', count: counts.needsYou, countTone: 'hl' }
+      : { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open },
+    ...(hasMovesDesk(me.desk) ? [{ to: '/admin/moves', label: 'Moves', icon: 'forward', count: movesFor(data.jobs, me.teamId).length } as const] : []),
     { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs },
     // The dot while a call rings or you are on one.
@@ -82,6 +86,8 @@ function AdminShell() {
         <Route path="cases/:id" element={<CaseScreen />} />
         <Route path="conversations" element={<ConversationsScreen />} />
         <Route path="conversations/:reservationId" element={<ConversationsScreen />} />
+        <Route path="moves" element={<MovesScreen />} />
+        <Route path="moves/:jobId" element={<MovesScreen />} />
         <Route path="work" element={<WorkByTeamScreen />} />
         <Route path="playbook" element={<PlaybookScreen />} />
         <Route path="assist" element={<LiveAssistScreen />} />
