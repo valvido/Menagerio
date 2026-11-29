@@ -43,9 +43,11 @@ export type Casework = {
    *
    * - Idempotent per sender and event id: a repeat changes nothing and answers
    *   the stored outcome with `repeated: true`.
-   * - Everything the event changes (messages, cases, jobs, events) commits in
-   *   one transaction before it resolves; one guest's conversation and one job
-   *   are handled one event at a time.
+   * - What the event itself changes (messages, cases, jobs, events) commits in
+   *   one transaction. The model then decides with no transaction open, and
+   *   the agent's calls commit in another transaction, one per model round
+   *   (at most 8). It resolves once all of them have committed. One guest's
+   *   conversation and one job are written one transaction at a time.
    * - Who holds the conversation decides the agent's words: replies to the
    *   guest while the agent holds it, drafts for the colleague who took over.
    * - A refusal (`outcome.refused`) changes nothing.

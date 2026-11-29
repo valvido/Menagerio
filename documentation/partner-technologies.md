@@ -8,7 +8,7 @@ The Big Berlin Hack partner technologies Menagerio uses, what each one does for 
 | [Gradium](#gradium) | The agent's voice: guests talk to it out loud and hear it answer | `src/server/voice/`, `src/web/voice/` | Built (#29, #34) |
 | [Vonage](#vonage) | 2FA for staff sign-in; texts urgent jobs to Property Management on call | `src/server/dispatch/`, `src/server/second-factor/` | Built: SMS (#21), 2FA |
 | [Tavily](#tavily) | Looks things up on the web: appliance manuals, emergency services nearby | `src/server/lookup/` | Built (#21) |
-| [ClickHouse](#clickhouse) | Keeps every event for the numbers on the admin dashboard | `src/server/insights/` | Built (#21) |
+| [ClickHouse](#clickhouse) | Keeps every event as a log, and counts the case numbers from it (`GET /api/insights/overview`) | `src/server/insights/` | Built (#21) |
 | [Aikido](#aikido) | Scans the repo for security problems | GitHub | No scan report in the repo yet |
 
 Every partner sits behind its own module, so the rest of the code never calls a vendor SDK directly. Each module has a fake for tests and for a demo without network: without a key the server uses the fake, and the e2e tests always do. `scripts/smoke-partners.ts`, run by hand, tries the real Tavily, Vonage and ClickHouse with the keys from `.env` and never prints them.
@@ -22,9 +22,10 @@ Every partner sits behind its own module, so the rest of the code never calls a 
 - **Open cases and jobs.** Decide which job is needed, how urgent it is and which team it is handed to.
 - **Talk to the guest.** Short, warm replies in the guest's language. Guests only hear what they need.
 - **Hand over to a person.** Write the handover note and an agent draft for Guest Communication.
-- **Learn.** Propose a new rule from cases that keep coming back, for Guest Communication to approve.
 
-Uses function calling (the agent's actions are tools) and structured output (cases, jobs and rules come back as typed JSON). One request per decision, with low thinking and a 30 s timeout. Without a key, or on any Gemini error, a scripted agent decides instead, so a guest message is never lost. Before the app's first message, the agent also reads the last 10 messages the guest wrote on the booking channel.
+The agent no longer proposes rules. When no workflow fitted a case, a workflow is drafted from what the agent did once the case is resolved, for Guest Communication to approve. Code builds that draft from the case's timeline, with no model call.
+
+Uses function calling: every action of the agent is a tool, and its arguments are checked against the tool's zod schema before it runs. One request per decision. Thinking follows the agent level (minimal for Fast, low for Balanced, high for Careful), with 30 s per decision, or a workflow's own time budget. The workflow builder chat and the language help (translations, rewrites, the case brief) use the same key and ask for JSON where they need structure. Without a key, or on any Gemini error, a scripted agent decides instead, so a guest message is never lost. Before the app's first message, the agent also reads the last 10 messages the guest wrote on the booking channel.
 
 - Package: `@google/genai`
 - Key: `GEMINI_API_KEY`, from [Google AI Studio](https://aistudio.google.com)
@@ -36,14 +37,15 @@ Uses function calling (the agent's actions are tools) and structured output (cas
 **The agent's voice.** Guests can talk to the agent instead of typing, and hear it answer with a natural voice:
 
 - **Speech to text.** The guest's words are transcribed live. Gradium detects when the guest has finished speaking, so the agent answers at the right moment.
-- **Text to speech.** The agent's reply is spoken back, with the first audio in under 300 ms.
+- **Text to speech.** The agent's reply is spoken back. When we measured it on 28 Nov, the first audio came after 360 ms.
 - **Languages.** English, German, French, Spanish and Portuguese.
-- **Where.** A microphone button on the guest chat, and the voice screen from the sign-in page ("Can't get in? Talk to us now").
-- **Later.** Live assist: transcribing a call between a guest and Guest Communication, one stream per speaker, so the agent can suggest what to say. A phone number guests can call would connect through Vonage.
+- **Where.** A "Talk to Arbio" mic on Your stay, "Talk instead" in the chat, the voice screen at `/stay/voice`, and *Can't get in?* from the sign-in page ("Can't get in? Talk to us now"), where someone without a booking code can talk too.
+- **Live assist** (built). When a guest talking to Arbio by voice asks for a person, the call rings for Guest Communication. The guest's voice turns fill the call's transcript, the agent suggests what the colleague says next, and the colleague talks through their own mic or types.
+- **Later.** A phone number guests can call would connect through Vonage.
 
-The browser talks to Gradium directly with a single-use token from our server (`GET /api/voice-token`, guests only, at most 60 per booking in 10 minutes), so the API key never reaches the browser. The token lives about 4 s, so it is fetched right before each connection. Speech to text takes 24 kHz 16-bit mono audio in 80 ms chunks; text to speech returns 48 kHz. Long replies are cut after the last sentence that fits before they are spoken.
+The browser talks to Gradium directly with a single-use token from our server (`GET /api/voice-token`: a guest, an admin for a call, or the *Can't get in?* chat; at most 60 passes per booking or colleague in 10 minutes, 20 per anonymous session), so the API key never reaches the browser. The token lives about 4 s, so it is fetched right before each connection. Speech to text takes 24 kHz 16-bit mono audio in 80 ms chunks; text to speech returns 48 kHz. Long replies are cut after the last sentence that fits before they are spoken.
 
-Built so far: the voice screen at `/stay/voice`, a "Talk to Arbio" mic on Your stay and "Talk instead" in the chat. If there is no mic, no key or the connection drops, the guest types instead; after a dropped connection they can talk again. Not built yet: the sign-in page's "Can't get in? Talk to us now", and live assist.
+If there is no mic, no key or the connection drops, the guest types instead; after a dropped connection they can talk again.
 
 - No JavaScript SDK: a small WebSocket client in `src/web/voice/`
 - Key: `GRADIUM_API_KEY`
@@ -77,13 +79,12 @@ The agent cites where a fact came from, and never treats a web result as a playb
 
 ## ClickHouse
 
-**Every event, kept for insight.** Each event in a case or job (guest message, job taken, technician booked, case resolved) is also written to ClickHouse. That feeds:
+**Every event, kept for insight.** Each event in a case or job (guest message, job taken, technician booked, case resolved) is also written to ClickHouse. What it feeds:
 
-- **The admin dashboard numbers.** Cases solved by the agent today, open cases per team, first reply time.
-- **Patterns.** Units with the same problem again and again, time to fix per team, which rules the agent uses most.
-- **Drafted workflows.** A case that no workflow fitted becomes, once resolved, a drafted workflow for Guest Communication to approve; the history shows which cases keep coming back.
+- **Numbers per case.** `GET /api/insights/overview` answers them from one query over the log: cases opened and resolved today, with and without a person, cases in *Needs you* now, the median first reply and time to fix. No screen shows them now: the cards were taken off the Overview when it was redesigned (#108).
+- **Later: patterns.** Units with the same problem again and again, time to fix per team, which rules the agent uses most.
 
-Postgres (Supabase) stays the record of what is true now; ClickHouse holds the history for analysis. The server ships new events after every change to a case and every 30 s; the Overview reads three numbers from `GET /api/insights/overview` (handled by the agent today, first reply, time to fix). Without keys, an in-memory log stands in.
+Postgres (Supabase) stays the record of what is true now; ClickHouse holds the history for analysis. The server ships new events after every change to a case and every 30 s. Without keys, an in-memory log stands in, refilled from Postgres at start.
 
 - Package: `@clickhouse/client`
 - Keys: `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, from a ClickHouse Cloud service
@@ -104,4 +105,4 @@ It backs up what the code already does:
 
 ## Not a partner, but part of the stack
 
-Supabase (database, sign-in, live updates, and `pg_cron` for the background pass online), React and Vite (web app), Hono on Node.js (server), Vercel (hosts the web app and runs the server as one Function), React Flow (workflow canvas, planned). See [README.md](../README.md).
+Supabase (database, sign-in, live updates, and `pg_cron` for the background pass online), React and Vite (web app), Hono on Node.js (server), Vercel (hosts the web app and runs the server as one Function). See [README.md](../README.md).

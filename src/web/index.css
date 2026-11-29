@@ -7,3 +7,7 @@
 body {
   margin: 0;
 }
+
+/* Panels still scroll (wheel, trackpad, keyboard); the bars themselves are hidden. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }

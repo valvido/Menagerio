@@ -4,10 +4,10 @@ Everything goes through `/api`. Most calls carry `Authorization: Bearer <Supabas
 
 - `GET /api/health`, `GET /api/clock` and the building management's reply form (`/api/building/reply/:token`) need no sign-in. The reply form's key is the one-time token in its link.
 - `POST /api/session/guest` and `POST /api/help` take the token of an anonymous Supabase session: the caller is not signed in yet.
-- `POST /api/session/second-factor/send` and `/verify` take the token of a colleague's password session that still waits for its SMS code.
+- `POST /api/session/second-factor/send`, `/verify` and `/demo` take the token of a colleague's password session that still waits for its SMS code.
 - `GET /api/timers/tick` takes `Authorization: Bearer <CRON_SECRET>`, not a Supabase token.
 
-Without a valid token a call answers 401 `invalid_session` (`timers/tick`: 401 `unauthorized`). A signed-in sender with the wrong role gets 403 `forbidden`. The sign-in calls and `GET /api/stay` answer 401 instead when the session is not the kind they expect.
+Without a valid token a call answers 401 `invalid_session` (`timers/tick`: 401 `unauthorized`). A signed-in sender with the wrong role gets 403 `forbidden`. The sign-in calls and `GET /api/stay` answer 401 instead when the session is not the kind they expect. The calls and night phone routes have refusals of their own, listed with them.
 
 The role is in the token: `guest`, `admin` (Guest Communication and Guest Experience), `management` (Property Management), `central_ops`, `finops` or `owner`. Below, *admin* means the role `admin`. Where a row names Guest Communication, the server checks the colleague's team too.
 
@@ -25,29 +25,32 @@ The role is in the token: `guest`, `admin` (Guest Communication and Guest Experi
 | `POST /api/help` | An anonymous session | The *Can't get in?* chat: checks booking code and last name (signs the guest in on a match, same limit as sign-in), or with a phone or email hands the request to a person. Answers `signed_in` or `handed_to_person`. One session hands at most three requests to a person per hour, all sessions together 30 |
 | `POST /api/session/second-factor/send` | A colleague after the password, while the token says `second_factor: 'pending'` | Sends the SMS code for this session. At most three codes per colleague in 15 minutes, 30 seconds apart. With the fake sender the answer carries the code (`devCode`) |
 | `POST /api/session/second-factor/verify` | The same session | Checks the typed `{ code }`. A code lives five minutes and can be tried five times. After a match, the next session refresh carries the role |
+| `POST /api/session/second-factor/demo` | The same session, for a seeded `@arbio.example` demo colleague | The Demo button on the sign-in page: skips the code without an SMS, and the next session refresh carries the role. `403 not_demo` for any other account or with `DEMO_SIGN_IN=off` |
 
 ## Guest
 
 | Call | Who may call | What it does |
 |---|---|---|
 | `GET /api/stay` | A signed-in guest | The guest's own stay: dates, check-in steps, door codes only while they are valid, wifi. 401 `stay_ended` when the reservation was cancelled, expired or a no-show after sign-in |
-| `GET /api/voice-token` | A signed-in guest, an admin (on a call with a guest), or an anonymous session (the *Can't get in?* chat) | A single-use pass for one Gradium socket. At most 60 passes in 10 minutes per reservation or colleague, 20 per anonymous session, then 429. 503 `voice_off` without a Gradium key |
+| `GET /api/voice-token` | A signed-in guest, any admin (used for a call with a guest; the server does not check that a call is open), or an anonymous session (the *Can't get in?* chat) | A single-use pass for one Gradium socket. At most 60 passes in 10 minutes per reservation or colleague, 20 per anonymous session, then 429. 503 `voice_off` without a Gradium key |
+
+The guest sign-in, help and voice limits count on the server's clock. With `CLOCK_FIXED_AT` set that clock stands still, so their windows never move: the sign-in count clears only on a successful sign-in, and the help and voice counts only when the server restarts. The SMS code and reply form limits count on the real clock.
 
 ## Case page, calls and night phone
 
-All for admins. Casework and the night module decide who may talk to the guest: only Guest Communication.
+All for admins. Casework and the night module decide who may talk to the guest: only Guest Communication. The calls and night phone routes answer a refusal as `{ error, reason }`: 403 `not_allowed` (an admin outside Guest Communication, or not the colleague on the call), 404 `not_found`, 409 `conflict`.
 
 | Call | Who may call | What it does |
 |---|---|---|
 | `POST /api/language/rewrite` | Admin | The agent's draft `{ text, how }` rewritten `shorter` or `warmer`, in its own language. Stores nothing |
 | `POST /api/language/translate` | Admin | 1 to 20 `texts` into the language `to`: the guest's messages into English, or the draft into the guest's language. Stores nothing |
-| `POST /api/language/brief` | Admin | The case `{ title, guestName, unit, holder, needsPerson, tickets, lines }` (at most 80 lines, newest kept) summed up for the operator: `{ summary, facts, nextSteps }`. Stores nothing |
+| `POST /api/language/brief` | Admin | The case `{ title, guestName, unit, holder, needsPerson, tickets, lines }` (at most 80 lines: the case page sends the newest 80, more is 400 `invalid`) summed up for the operator: `{ summary, facts, nextSteps }`. Stores nothing |
 | `POST /api/calls` | Admin | Call guest: the colleague calls the guest of `{ caseId }`. The call is theirs, and they hold the conversation |
 | `GET /api/calls/:id/assist` | Admin | What Live assist shows for a call: the agent's draft to say next, the Playbook steps, the jobs the agent proposes, what it looked up, its tags |
 | `POST /api/calls/:id/answer` | Admin | The colleague answers a ringing call and takes the guest's conversation. The first to answer gets it |
 | `POST /api/calls/:id/say` | Admin, the colleague on the call | What the colleague says, in English `{ id, text, draftId? }`: their own words or the agent's draft. The guest gets it in their language. Once per `id` |
 | `POST /api/calls/:id/shorter` | Admin, the colleague on the call | A shorter version of a suggestion `{ text }` |
-| `POST /api/calls/:id/end` | Admin | Ends the call `{ handBack }`. Its summary goes on the case; `handBack: true` gives the conversation back to the agent |
+| `POST /api/calls/:id/end` | Admin: the colleague on the call, or any admin while it still rings | Ends the call `{ handBack }`. Its summary goes on the case; `handBack: true` gives the conversation back to the agent |
 | `GET /api/night/calls/:id` | Admin | What the night call screen shows for a call: who calls, what the locks did, what the agent warns about, the steps to do now, the other cases open tonight |
 | `POST /api/night/cases/:id/key-box` | Guest Communication | Sends the guest the key box code in the chat and by SMS, and opens the "Backup key must go back" job for Property Management. Only during the stay, and only for a stay with a backup key |
 | `POST /api/night/cases/:id/called` | Guest Communication | Records that the colleague called someone `{ personId }`, on the case and in the night log |
@@ -86,13 +89,13 @@ The link works for 7 days. Both reply calls count against the caller's address: 
 | Call | Who may call | What it does |
 |---|---|---|
 | `GET /api/agents/tools` | Admin | The agent's tools, for Agent control to switch. Only the list: changing what a tool may do is an event (`tool.set`) |
-| `GET /api/insights/overview` | Admin | The Overview's numbers from the event log, at the server's clock. 503 `unavailable` when the log cannot be read |
+| `GET /api/insights/overview` | Admin | Numbers from the event log, at the server's clock: cases opened and resolved today, with and without a person, cases in *Needs you* now, the median first reply and time to fix. No screen shows them since the Overview was redesigned (#108). 503 `unavailable` when the log cannot be read |
 
 ## Background work and checks
 
 | Call | Who may call | What it does |
 |---|---|---|
-| `GET /api/timers/tick` | A scheduler that sends `CRON_SECRET` | One pass of the background work: timers that ran out go into casework, due SMS go out, the timeline is shipped to insights. Mounted only when `CRON_SECRET` is set |
+| `GET /api/timers/tick` | A scheduler that sends `CRON_SECRET` | One pass of the background work: timers that ran out go into casework, due SMS and emails go out, the timeline is shipped to insights. Mounted only when `CRON_SECRET` is set |
 | `GET /api/clock` | No sign-in | The server's time (`now`), and whether it moves (`moving` is false with `CLOCK_FIXED_AT`) |
 | `GET /api/health` | No sign-in | Liveness, and which adapter runs behind each partner seam (`adapters`: names only, never a key) |
 

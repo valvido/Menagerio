@@ -22,7 +22,7 @@ src/
 │   ├── night/              the night phone's hours and handover
 │   ├── building/           the building management's emergency email and its answer
 │   ├── parking/            garage space holds, payment links and booking once paid
-│   ├── insights/           what the Overview's numbers mean
+│   ├── insights/           what the event log's numbers count (GET /api/insights/overview)
 │   └── time/               Berlin wall-clock time
 ├── server/                 Hono server, holds all secret keys
 │   ├── app.ts              wires everything together (composition root)
@@ -40,10 +40,10 @@ src/
 │   ├── calls/              live assist: a colleague on a call, the agent helping
 │   ├── night/              the night phone and the morning handover
 │   ├── language/           translating and rewriting for calls and drafts
-│   ├── building/           the building management's email and reply form
+│   ├── building/           the building management's email (Resend, or the fake outbox) and reply form
 │   ├── helpdesk/           Can't get in?: help without signing in
 │   ├── lookup/             web lookups: Tavily, and a fake
-│   ├── dispatch/           SMS and email to colleagues: Vonage and Resend, and fake outboxes
+│   ├── dispatch/           SMS and email to colleagues: Vonage for SMS, a fake outbox for email
 │   ├── insights/           the event log: ClickHouse, and an in-memory one
 │   ├── voice/              single-use passes for Gradium
 │   ├── timers/             time passing as events
@@ -78,7 +78,7 @@ e2e/                        one Playwright file per user scenario
 scripts/                    seed builder, partner smoke check, brain eval, figures, docs check
 design/                     the design system and the screen designs
 documentation/              plan, status, scenarios, partner technologies, eval report
-docs/                       running, deploying, the API, and the images on this page
+docs/                       running, deploying, the API, this page, the agent's tools, how it was built, and the README's images
 ```
 
-ESLint enforces the borders: `web/` never imports `server/`, `domain/` imports neither, and nothing reaches into another module's `internal/` folder. By convention a vendor SDK appears only inside its adapter.
+ESLint enforces the borders: `web/` never imports `server/`, `domain/` imports neither, and no import that starts with `../` reaches into another module's `internal/` folder. A file beside the modules, such as `src/server/app.ts`, could still import `./casework/internal/…` without ESLint noticing; none does, by convention. A vendor SDK appears only inside its adapter, also by convention.

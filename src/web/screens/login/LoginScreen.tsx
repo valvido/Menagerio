@@ -5,9 +5,11 @@ import { Button, Display, Glass, Icon, Input, Orb, SegmentedToggle, TagBrand, Te
 import { voice } from '../../voice'
 import loginPhoto from './login-photo.webp'
 import './login.css'
+import { DemoSignIn } from './DemoSignIn.tsx'
 import { StaffCodeForm } from './StaffCodeForm.tsx'
 
 type Mode = 'guest' | 'team'
+type View = Mode | 'demo'
 
 const GUEST_ERRORS: Record<GuestSignInError, string> = {
   not_found: 'We couldn’t find a current booking with this code and last name. Check both against your confirmation email.',
@@ -23,7 +25,7 @@ const STAFF_ERRORS: Record<StaffSignInError, string> = {
   failed: 'Something went wrong on our side. Please try again.',
 }
 
-const COPY: Record<Mode, { eyebrow: string; heading: string; sub: string }> = {
+const COPY: Record<View, { eyebrow: string; heading: string; sub: string }> = {
   guest: {
     eyebrow: 'Make yourself at home',
     heading: 'Welcome home',
@@ -34,6 +36,11 @@ const COPY: Record<Mode, { eyebrow: string; heading: string; sub: string }> = {
     heading: 'Welcome back',
     sub: 'Cases, guests and jobs. Everything waiting on you, in one place.',
   },
+  demo: {
+    eyebrow: 'Demo',
+    heading: 'Look around',
+    sub: 'Step in as an operator, a guest or Property Management, with the demo data already there.',
+  },
 }
 
 /** Sign in: guests with booking code and last name, colleagues with their Arbio email. Design: design/screens/Login.dc.html */
@@ -41,6 +48,7 @@ export function LoginScreen() {
   const { loading, session } = useSession()
   const location = useLocation()
   const [mode, setMode] = useState<Mode>('guest')
+  const [demo, setDemo] = useState(false)
   const { theme } = useTheme()
 
   if (loading) return null
@@ -49,7 +57,8 @@ export function LoginScreen() {
     return <Navigate to={afterSignIn(session.role, from)} replace />
   }
 
-  const copy = COPY[mode]
+  const view: View = demo ? 'demo' : mode
+  const copy = COPY[view]
   return (
     <div className="login">
       {/* The photo, blurred and tinted behind the whole page, so the frame around the photo matches the form side (design: .backdrop + .backdrop-tint). */}
@@ -75,7 +84,14 @@ export function LoginScreen() {
           <span className="disp" style={{ fontSize: 32, letterSpacing: '-0.04em' }}>
             Arbio
           </span>
-          <ThemeToggle />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {!demo && (
+              <Button variant="secondary" size="sm" onClick={() => setDemo(true)}>
+                Demo
+              </Button>
+            )}
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="login-hero" style={{ position: 'relative', margin: 'auto 0', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 480 }}>
@@ -89,19 +105,25 @@ export function LoginScreen() {
           </div>
 
           <Glass className="login-card" style={{ display: 'flex', flexDirection: 'column' }}>
-            <SegmentedToggle<Mode>
-              label="Who are you"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'guest', label: 'I’m staying with Arbio' },
-                { value: 'team', label: 'Arbio team' },
-              ]}
-            />
-            {mode === 'guest' ? <GuestForm /> : <TeamForm />}
+            {demo ? (
+              <DemoSignIn onBack={() => setDemo(false)} />
+            ) : (
+              <>
+                <SegmentedToggle<Mode>
+                  label="Who are you"
+                  value={mode}
+                  onChange={setMode}
+                  options={[
+                    { value: 'guest', label: 'I’m staying with Arbio' },
+                    { value: 'team', label: 'Arbio team' },
+                  ]}
+                />
+                {mode === 'guest' ? <GuestForm /> : <TeamForm />}
+              </>
+            )}
           </Glass>
 
-          {mode === 'guest' && (
+          {!demo && mode === 'guest' && (
             // The same pill as the agent in the guest app: Arbio, one line, and the round chat button.
             <Link to="/help" className="login-help" aria-label="Can’t get in? Talk to us now, no booking code needed, 24/7" onClick={() => voice.prepare()}>
               <Orb state="listen" size={40} theme="dark" />

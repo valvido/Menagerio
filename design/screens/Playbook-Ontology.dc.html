@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Playbook — Ontology</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}
+.brain .ln{stroke:rgba(255,255,255,.16);stroke-width:1}
+.brain .ln.dis{stroke:#DDF299;stroke-dasharray:3 4;stroke-width:1.5;opacity:.9}
+.brain .fl path{fill:none;stroke:rgba(255,255,255,.07);stroke-width:1.2}
+.brain .fl.hl path{stroke:rgba(221,242,153,.22)}
+.brain .pt{fill:#fff;opacity:.85}
+.brain .pt.hl{fill:#DDF299}
+.brain .fl.dim,.brain .ln.dim,.brain .nd.dim{opacity:.12}
+.brain .fl.on path{stroke:rgba(255,255,255,.35);stroke-width:1.6}
+.brain .fl.on.hl path{stroke:rgba(221,242,153,.6)}
+.brain .ln.on{stroke:rgba(255,255,255,.55)}
+.brain .nd{cursor:pointer;transition:opacity .35s ease}
+.brain .fl,.brain .ln{transition:opacity .35s ease}
+.brain .tl{fill:#e2e2e2;font:500 11px Inter,system-ui,sans-serif}
+.brain .tl.sm{font-size:10px;fill:#bdbdbd}
+.brain .tl.city{fill:#121212;font-size:12px}
+.brain .colh{fill:#939393;font:500 10px "Geist Mono",monospace;letter-spacing:.08em}
+.brain .hov{opacity:0;transition:opacity .25s}
+.brain .nd:hover .hov,.brain .nd.on .hov,.brain .nd.sel .hov{opacity:1}
+.brain .pill-s{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.14)}
+.brain .srcdot{fill:#fff}
+.brain .usec{fill:#2c2c2c;stroke:rgba(255,255,255,.5);stroke-width:1.2}
+.brain .agrim{fill:none;stroke:rgba(255,255,255,.35);stroke-width:1}
+.brain .chk{fill:#DDF299;filter:drop-shadow(0 0 10px rgba(221,242,153,.9))}
+.brain .halo2{fill:rgba(255,255,255,.06)}
+.brain .unit{fill:#d9d9d9}
+.brain .kn{fill:#9a9a9a}
+.brain .eq{fill:none;stroke:#e2e2e2;stroke-width:1.4}
+.brain .ring{fill:none;stroke:#e2e2e2;stroke-width:1.6}
+.brain .team{fill:#6d6d6d;stroke:#bdbdbd}
+.brain .flag .kn,.brain .flag .unit,.brain .flag .eq{stroke:#DDF299;stroke-width:2;filter:drop-shadow(0 0 6px rgba(221,242,153,.9))}
+.brain .nd.sel circle,.brain .nd.sel rect{stroke:#fff;stroke-width:2.5}
+.brain .nd:hover circle,.brain .nd:hover rect{filter:drop-shadow(0 0 8px rgba(255,255,255,.7))}
+.brain .breathe{transform-box:fill-box;transform-origin:center;animation:brBreathe 6s ease-in-out infinite}
+@keyframes brBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.brain .drift{transform-box:fill-box;transform-origin:center;animation:brDrift 14s ease-in-out infinite}
+.brain .drift.d1{animation-duration:17s;animation-direction:reverse}.brain .drift.d2{animation-duration:21s}.brain .drift.d3{animation-duration:12s;animation-direction:reverse}
+@keyframes brDrift{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(14px,-10px) scale(1.08)}66%{transform:translate(-12px,9px) scale(.94)}}
+.brain.still .pt{display:none}
+.brain.still .breathe,.brain.still .drift{animation-play-state:paused}
+@media (prefers-reduced-motion: reduce){.brain .pt{display:none}.brain .breathe,.brain .drift{animation:none}}
+.bkey{display:inline-block;width:10px;height:10px;flex:none}
+</style>
+</helmet>
+<div class="ar {{dk}}" style="min-height: 100vh; display: flex; flex-wrap: wrap">
+  <dc-import name="Nav-Admin" active="playbook" theme="{{ themeName }}" hint-size="248px,980px"></dc-import>
+  <main style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">  <header style="padding: 24px 32px 0; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 8px"><span class="mono-sm muted">The kinds of things Arbio knows, how they may link, what a problem can be about · defined in code</span><h1 class="disp d-48">Playbook</h1></div>
+      <label style="width: 300px"><span style="position: absolute; left: -9999px">Search the brain</span><input class="input input-sm" placeholder="Search places, notes, jobs, emails"></label>
+    </div>
+    <nav aria-label="Playbook" style="display: flex; gap: 2px; border-bottom: 1px solid var(--divider); padding-bottom: 8px"><a href="Admin-Playbook.dc.html" class="nav-item" style="height: 36px">Rules</a><a href="#" class="nav-item" style="height: 36px">Voice</a><a href="Playbook-Brain.dc.html" class="nav-item" style="height: 36px">Brain</a><a href="Playbook-Ontology.dc.html" class="nav-item on" style="height: 36px">Ontology</a><a href="Playbook-Brain.dc.html" class="nav-item" style="height: 36px">Needs checking <span class="count hl" style="margin-left: 6px">5</span></a></nav>
+  </header>
+  <div style="padding: 16px 32px 48px; display: flex; flex-direction: column; gap: 32px">
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+      <section aria-label="Ontology map" style="flex: 999 1 600px; min-width: 0; border-radius: 24px; background: #121212; padding: 16px; position: relative; overflow: hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 0"><span class="mono-sm" style="color: #939393">6 classes · 15 kinds of link · 11 topics</span><button class="btn btn-sm" style="background: #2f2f2f; color: #fff" onClick="{{ toggleFlow }}">{{ flowLabel }}</button></div>
+        <svg viewBox="-40 -70 740 600" width="100%" style="display: block; max-height: 600px" class="brain {{ flowCls }}" aria-label="Ontology: kinds of things and how they may link"><defs><radialGradient id="oG" cx="40%" cy="35%" r="75%"><stop offset="0%" stop-color="#ffffff"></stop><stop offset="60%" stop-color="#d0d0d0"></stop><stop offset="100%" stop-color="#6d6d6d"></stop></radialGradient><filter id="goo2"><feGaussianBlur in="SourceGraphic" stdDeviation="16" result="b"></feGaussianBlur><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"></feColorMatrix></filter></defs><g filter="url(#goo2)" opacity=".05"><circle class="drift d0" cx="330" cy="75" r="80" fill="#fff"></circle><circle class="drift d1" cx="504" cy="162" r="80" fill="#fff"></circle><circle class="drift d2" cx="504" cy="338" r="80" fill="#fff"></circle><circle class="drift d3" cx="330" cy="425" r="80" fill="#fff"></circle><circle class="drift d0" cx="156" cy="338" r="80" fill="#fff"></circle><circle class="drift d1" cx="156" cy="162" r="80" fill="#fff"></circle><circle class="drift d1" cx="330" cy="250" r="120" fill="#fff"></circle></g><g class="fl  {{ r.r0 }}"><path d="M316,45 C260,-35 400,-35 344,45"></path><circle r="2" class="pt "><animateMotion dur="3.5s" begin="-0.0s" repeatCount="indefinite" path="M316,45 C260,-35 400,-35 344,45"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="3.5s" begin="-1.8s" repeatCount="indefinite" path="M316,45 C260,-35 400,-35 344,45"></animateMotion></circle><text x="330" y="-17" text-anchor="middle" class="tl sm rel">is part of</text></g><g class="fl  {{ r.r1 }}"><path d="M330,75 Q356,237 504,338"></path><circle r="2" class="pt "><animateMotion dur="4.1s" begin="-0.3s" repeatCount="indefinite" path="M330,75 Q356,237 504,338"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="4.1s" begin="-2.3s" repeatCount="indefinite" path="M330,75 Q356,237 504,338"></animateMotion></circle><text x="387" y="222" text-anchor="middle" class="tl sm rel">has</text></g><g class="fl  {{ r.r2 }}"><path d="M504,162 Q356,211 330,75"></path><circle r="2" class="pt "><animateMotion dur="4.7s" begin="-0.6s" repeatCount="indefinite" path="M504,162 Q356,211 330,75"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="4.7s" begin="-3.0s" repeatCount="indefinite" path="M504,162 Q356,211 330,75"></animateMotion></circle><text x="387" y="165" text-anchor="middle" class="tl sm rel">is about</text></g><g class="fl  {{ r.r3 }}"><path d="M504,162 Q356,263 330,425"></path><circle r="2" class="pt "><animateMotion dur="5.3s" begin="-0.9s" repeatCount="indefinite" path="M504,162 Q356,263 330,425"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="5.3s" begin="-3.5s" repeatCount="indefinite" path="M504,162 Q356,263 330,425"></animateMotion></circle><text x="387" y="278" text-anchor="middle" class="tl sm rel">is on</text></g><g class="fl  {{ r.r4 }}"><path d="M504,338 Q356,289 330,425"></path><circle r="2" class="pt "><animateMotion dur="3.5s" begin="-1.2s" repeatCount="indefinite" path="M504,338 Q356,289 330,425"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="3.5s" begin="-3.0s" repeatCount="indefinite" path="M504,338 Q356,289 330,425"></animateMotion></circle><text x="387" y="335" text-anchor="middle" class="tl sm rel">is on</text></g><g class="fl  {{ r.r5 }}"><path d="M156,162 Q304,263 330,425"></path><circle r="2" class="pt "><animateMotion dur="4.1s" begin="-1.5s" repeatCount="indefinite" path="M156,162 Q304,263 330,425"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="4.1s" begin="-3.5s" repeatCount="indefinite" path="M156,162 Q304,263 330,425"></animateMotion></circle><text x="273" y="278" text-anchor="middle" class="tl sm rel">is on</text></g><g class="fl  {{ r.r6 }}"><path d="M156,338 Q330,250 504,162"></path><circle r="2" class="pt "><animateMotion dur="4.7s" begin="-1.8s" repeatCount="indefinite" path="M156,338 Q330,250 504,162"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="4.7s" begin="-4.2s" repeatCount="indefinite" path="M156,338 Q330,250 504,162"></animateMotion></circle><text x="330" y="250" text-anchor="middle" class="tl sm rel">wrote · did · sent</text></g><g class="fl  {{ r.r7 }}"><path d="M156,338 Q304,237 330,75"></path><circle r="2" class="pt "><animateMotion dur="5.3s" begin="-2.1s" repeatCount="indefinite" path="M156,338 Q304,237 330,75"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="5.3s" begin="-4.8s" repeatCount="indefinite" path="M156,338 Q304,237 330,75"></animateMotion></circle><text x="273" y="222" text-anchor="middle" class="tl sm rel">owns · runs · works in</text></g><g class="fl  {{ r.r8 }}"><path d="M156,338 Q304,289 330,425"></path><circle r="2" class="pt "><animateMotion dur="3.5s" begin="-2.4s" repeatCount="indefinite" path="M156,338 Q304,289 330,425"></animateMotion></circle><circle r="2" class="pt "><animateMotion dur="3.5s" begin="-4.2s" repeatCount="indefinite" path="M156,338 Q304,289 330,425"></animateMotion></circle><text x="273" y="335" text-anchor="middle" class="tl sm rel">handles</text></g><g class="fl hl {{ r.r9 }}"><path d="M490,132 C434,52 574,52 518,132"></path><circle r="2" class="pt hl"><animateMotion dur="4.1s" begin="-2.7s" repeatCount="indefinite" path="M490,132 C434,52 574,52 518,132"></animateMotion></circle><circle r="2" class="pt hl"><animateMotion dur="4.1s" begin="-4.8s" repeatCount="indefinite" path="M490,132 C434,52 574,52 518,132"></animateMotion></circle><text x="504" y="70" text-anchor="middle" class="tl sm rel">disagrees · is newer than</text></g><g class="nd {{ o.place }}" onClick="{{ op.place }}" role="button" aria-label="Places"><title>Places</title><g class="breathe" style="animation-duration: 6s"><circle cx="330" cy="75" r="30" fill="url(#oG)"></circle></g><text x="330" y="125" text-anchor="middle" class="tl">Places</text><text x="330" y="139" text-anchor="middle" class="tl sm">21 in the brain</text></g><g class="nd {{ o.knowledge }}" onClick="{{ op.knowledge }}" role="button" aria-label="Knowledge"><title>Knowledge</title><g class="breathe" style="animation-duration: 6s"><circle cx="504" cy="162" r="30" fill="#9a9a9a"></circle><circle cx="494" cy="156" r="4" fill="#e2e2e2"></circle><circle cx="512" cy="170" r="3" fill="#e2e2e2"></circle><circle cx="514" cy="152" r="2.5" fill="#e2e2e2"></circle></g><text x="504" y="212" text-anchor="middle" class="tl">Knowledge</text><text x="504" y="226" text-anchor="middle" class="tl sm">129 in the brain</text></g><g class="nd {{ o.equipment }}" onClick="{{ op.equipment }}" role="button" aria-label="Equipment"><title>Equipment</title><g class="breathe" style="animation-duration: 6s"><rect x="483" y="317" width="42" height="42" rx="6" transform="rotate(45 504 338)" fill="none" stroke="#e2e2e2" stroke-width="2"></rect></g><text x="504" y="388" text-anchor="middle" class="tl">Equipment</text><text x="504" y="402" text-anchor="middle" class="tl sm">36 in the brain</text></g><g class="nd {{ o.topic }}" onClick="{{ op.topic }}" role="button" aria-label="Topics"><title>Topics</title><g class="breathe" style="animation-duration: 6s"><circle cx="330" cy="425" r="28" fill="none" stroke="#e2e2e2" stroke-width="2.5"></circle></g><text x="330" y="475" text-anchor="middle" class="tl">Topics</text><text x="330" y="489" text-anchor="middle" class="tl sm">11 in the brain</text></g><g class="nd {{ o.actor }}" onClick="{{ op.actor }}" role="button" aria-label="People and teams"><title>People and teams</title><g class="breathe" style="animation-duration: 6s"><rect x="132" y="314" width="48" height="48" rx="12" fill="#6d6d6d" stroke="#bdbdbd"></rect></g><text x="156" y="388" text-anchor="middle" class="tl">People and teams</text><text x="156" y="402" text-anchor="middle" class="tl sm">33 in the brain</text></g><g class="nd {{ o.guidance }}" onClick="{{ op.guidance }}" role="button" aria-label="Rules and workflows"><title>Rules and workflows</title><g class="breathe" style="animation-duration: 5s"><polygon points="184.0,162.0 170.0,186.2 142.0,186.2 128.0,162.0 142.0,137.8 170.0,137.8" fill="#2c2c2c" stroke="#e2e2e2" stroke-width="1.5"></polygon></g><text x="156" y="212" text-anchor="middle" class="tl">Rules and workflows</text><text x="156" y="226" text-anchor="middle" class="tl sm">14 in the brain</text></g></svg>
+        <div class="t-xs" style="color: #939393; padding: 0 8px">Dots flow the way a link reads. <span style="color: #DDF299">Lime</span>: worked out by the brain, not written in any record.</div>
+      </section>
+      <aside style="flex: 1 1 300px; max-width: 380px; min-width: 0" class="card">
+        <div style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <span class="mono-sm muted">Class · {{ s.count }} in the brain</span>
+          <h2 class="disp d-32">{{ s.label }}</h2>
+          <span class="mono-sm muted" style="margin-top: 4px">Kinds</span>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{ s.kinds }}" as="k" hint-placeholder-count="4"><div class="row" style="display: flex; justify-content: space-between; padding: 8px 2px"><span class="t-sm">{{ k.k }}</span><span class="mono-sm muted">{{ k.n }}</span></div></sc-for>
+          </div>
+          <span class="mono-sm muted" style="margin-top: 4px">May link</span>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{ s.rels }}" as="l" hint-placeholder-count="4"><div class="row" style="display: flex; justify-content: space-between; gap: 10px; padding: 8px 2px"><span class="t-sm">{{ l.t }} <span class="t-xs muted">{{ l.inf }}</span></span><span class="mono-sm muted">{{ l.n }}</span></div></sc-for>
+          </div>
+          <span class="t-xs muted">Read only. The ontology is code, so the agent and the screens cannot drift apart. The brain refuses a link the ontology does not allow.</span>
+        </div>
+      </aside>
+    </div>
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 class="disp d-24">Topics</h2><span class="mono-sm muted">What a problem can be about · entries on it</span></div>
+      <div class="panel">
+        <div class="mono-sm muted" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--divider)"><span>Topic</span><span>Words in notes, jobs and emails</span><span>Teams</span><span style="text-align: right">Entries</span></div>
+        <div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Heating and hot water</span><span class="t-sm sec">heating, heizung, boiler, gastherme, radiator, f.28</span><span class="t-sm">Property Management, Guest Communication</span><span class="mono-sm muted" style="text-align: right">24</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Internet</span><span class="t-sm sec">wifi, wlan, router, fritz!box, vodafone</span><span class="t-sm">Guest Communication, Property Management</span><span class="mono-sm muted" style="text-align: right">9</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Getting in</span><span class="t-sm sec">door, lock, key box, türcode, haustür, gate, code</span><span class="t-sm">Guest Communication, Property Management</span><span class="mono-sm muted" style="text-align: right">31</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Mould and damp</span><span class="t-sm sec">mould, schimmel, damp, dehumidifier, ventilat…</span><span class="t-sm">Property Management, Guest Experience</span><span class="mono-sm muted" style="text-align: right">7</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Cleaning</span><span class="t-sm sec">cleaning, towels, linen, reinigung</span><span class="t-sm">Cleaning partner, Guest Communication</span><span class="mono-sm muted" style="text-align: right">38</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Appliances</span><span class="t-sm sec">washing machine, dryer, dishwasher</span><span class="t-sm">Property Management</span><span class="mono-sm muted" style="text-align: right">12</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Noise and neighbours</span><span class="t-sm sec">noise, lärm, party, neighbour, hausordnung</span><span class="t-sm">Property Management, Guest Communication</span><span class="mono-sm muted" style="text-align: right">8</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Pets</span><span class="t-sm sec">pet, dog, hund, cat</span><span class="t-sm">Guest Communication</span><span class="mono-sm muted" style="text-align: right">4</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Parking</span><span class="t-sm sec">parking, garage, parkplatz</span><span class="t-sm">Guest Communication</span><span class="mono-sm muted" style="text-align: right">5</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Water and drains</span><span class="t-sm sec">leak, drain, toilet, wasser</span><span class="t-sm">Property Management</span><span class="mono-sm muted" style="text-align: right">10</span></div><div class="row" style="display: grid; grid-template-columns: 1.3fr 2.2fr 1.8fr 60px; gap: 12px; padding: 12px 18px; align-items: center"><span style="font-weight: 500">Pests</span><span class="t-sm sec">bites, bed bugs, schädling</span><span class="t-sm">Property Management, Guest Experience</span><span class="mono-sm muted" style="text-align: right">3</span></div>
+      </div>
+    </section>
+  </div></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1240}}'>
+
+const OI = {"place": {"label": "Places", "count": 21, "kinds": [{"k": "City", "n": 2}, {"k": "Property", "n": 11}, {"k": "Building", "n": 4}, {"k": "Unit", "n": 10}], "rels": [{"t": "Places is part of Places", "n": 23, "inf": ""}, {"t": "Places is part of Places", "n": 23, "inf": ""}, {"t": "Places has Equipment", "n": 36, "inf": ""}, {"t": "Knowledge is about Places", "n": 129, "inf": ""}, {"t": "People and teams owns · runs · works in Places", "n": 22, "inf": ""}]}, "knowledge": {"label": "Knowledge", "count": 129, "kinds": [{"k": "Place fact", "n": 22}, {"k": "Knowledge entry", "n": 18}, {"k": "Past job", "n": 99}, {"k": "From the mailbox", "n": 5}], "rels": [{"t": "Knowledge is about Places", "n": 129, "inf": ""}, {"t": "Knowledge is on Topics", "n": 118, "inf": ""}, {"t": "People and teams wrote · did · sent Knowledge", "n": 126, "inf": ""}, {"t": "Knowledge disagrees · is newer than Knowledge", "n": 6, "inf": "worked out"}, {"t": "Knowledge disagrees · is newer than Knowledge", "n": 6, "inf": "worked out"}]}, "equipment": {"label": "Equipment", "count": 36, "kinds": [{"k": "Item with status", "n": 36}], "rels": [{"t": "Places has Equipment", "n": 36, "inf": ""}, {"t": "Equipment is on Topics", "n": 36, "inf": ""}]}, "topic": {"label": "Topics", "count": 11, "kinds": [{"k": "Topic", "n": 11}], "rels": [{"t": "Knowledge is on Topics", "n": 118, "inf": ""}, {"t": "Equipment is on Topics", "n": 36, "inf": ""}, {"t": "Rules and workflows is on Topics", "n": 14, "inf": ""}, {"t": "People and teams handles Topics", "n": 17, "inf": ""}]}, "actor": {"label": "People and teams", "count": 33, "kinds": [{"k": "Team", "n": 6}, {"k": "Colleague", "n": 11}, {"k": "Outside company", "n": 8}, {"k": "Owner", "n": 4}, {"k": "Building management", "n": 4}], "rels": [{"t": "People and teams wrote · did · sent Knowledge", "n": 126, "inf": ""}, {"t": "People and teams owns · runs · works in Places", "n": 22, "inf": ""}, {"t": "People and teams handles Topics", "n": 17, "inf": ""}]}, "guidance": {"label": "Rules and workflows", "count": 14, "kinds": [{"k": "Rule", "n": 8}, {"k": "Workflow", "n": 6}], "rels": [{"t": "Rules and workflows is on Topics", "n": 14, "inf": ""}]}};
+const ONB = {"place": [0, 0, 1, 2, 7], "knowledge": [2, 3, 6, 9, 9], "equipment": [1, 4], "topic": [3, 4, 5, 8], "actor": [6, 7, 8], "guidance": [5]};
+const NR = 10;
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { sel: 'knowledge', still: false }; }
+  renderVals() {
+    const dk = (this.props.theme ?? 'light') === 'dark';
+    const sel = this.state.sel; const o = {}, op = {}, r = {};
+    for (const id of Object.keys(OI)) { o[id] = sel ? (id === sel ? 'sel' : 'on') : ''; op[id] = () => this.setState({ sel: id }); }
+    for (let i = 0; i < NR; i++) r['r' + i] = sel ? (ONB[sel].includes(i) ? 'on' : 'dim') : '';
+    const s = OI[sel] || { label: '', count: 0, kinds: [], rels: [] };
+    return { dk: dk ? 'dark' : '', themeName: dk ? 'dark' : 'light', o, op, r, s, flowCls: this.state.still ? 'still' : '',
+      flowLabel: this.state.still ? 'Play flow' : 'Pause flow', toggleFlow: () => this.setState({ still: !this.state.still }) };
+  }
+}
+
+</script>
+</body>
+</html>

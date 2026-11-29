@@ -18,6 +18,7 @@ The short version is in the [README](../README.md#run-it). This page has the res
 | `VONAGE_API_KEY`, `VONAGE_API_SECRET`, `VONAGE_SMS_FROM` | SMS. Without keys, texts go to a fake outbox in the server log |
 | `DEMO_SMS_TO`, `VONAGE_REAL_RECIPIENTS` | Who really gets a text: every SMS to one demo number, or `true` for the people directory's numbers. Never with the data pack's numbers, which are invented |
 | `STAFF_2FA`, `VONAGE_VERIFY_BRAND` | `on`: colleagues (admin, management, central_ops, finops) type an SMS code after their password, through Vonage Verify when real SMS are allowed (above), else a fake with code `123456`. `off`: password only. Unset leaves the database's setting alone (a fresh database starts off) |
+| `DEMO_SIGN_IN` | On unless `off`: the Demo button on the sign-in page signs the seeded `@arbio.example` colleagues in without their SMS code (their password is public in `seed_app.sql`). `off`: they type the code like anyone else |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `DEMO_EMAIL_TO`, `EMAIL_REAL_RECIPIENTS` | The building management's emergency email. Without a key it goes to a fake outbox in the server log, and the sender sees the reply link. Real email only with `DEMO_EMAIL_TO` or `EMAIL_REAL_RECIPIENTS=true`: the seeded building contacts are invented |
 | `APP_URL` | Where the web app runs, for the reply link in those emails. Default: the app that sent the request |
 | `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler. Locally the server ticks the timers itself |
@@ -44,7 +45,7 @@ The server and the scripts that need it read `.env` themselves, and a value alre
 | `npm run build` | Type-checks and builds the web app into `dist/` |
 | `npm run preview` | Serves the built web app from `dist/` with Vite. Run `npm run build` first |
 | `npm run typecheck` · `npm run lint` | Types, and ESLint with the import rules |
-| `npm run check:docs` | Checks that the documentation still matches the repository: links and pictures, the README's test counts and project layout, the routes and events in [api.md](api.md), the variables and scripts on this page. Reads files only. Runs on every pull request with types, lint, the tests that need no database and the build (`.github/workflows/checks.yml`) |
+| `npm run check:docs` | Checks that the documentation still matches the repository: links and pictures, the README's test counts, the project layout in [architecture.md](architecture.md), the routes and events in [api.md](api.md), the variables and scripts on this page. Reads files only. Runs on every pull request with types, lint, the tests that need no database and the build (`.github/workflows/checks.yml`) |
 | `npm test` · `npm run test:ui` · `npm run test:db` · `npm run test:e2e` | The four test tiers: unit tests plus the server's tests against the local database, components rendered in jsdom, the SQL tests in `supabase/tests/`, and Playwright in a real browser |
 | `npm run test:watch` | The tests of `npm test` in Vitest's watch mode |
 | `npm run test:e2e:ui` | The end-to-end tests in Playwright's UI mode |
@@ -55,7 +56,7 @@ The server and the scripts that need it read `.env` themselves, and a value alre
 | `npm run eval:brain` | Replays situations from Arbio's data pack through casework, without and with the Playbook brain's knowledge, and checks each answer. Needs the local database and `GEMINI_API_KEY`. Every run is rolled back. Writes `documentation/eval-report.json` and prints a Markdown table. `EVAL_RUNS` and `EVAL_ONLY` are in the variables above |
 | `npm run figures` | Draws the README's figures from the data in the repository: `docs/images/brain-eval.svg` from `documentation/eval-report.json`. Run it after `npm run eval:brain` |
 
-The e2e run starts its own web app and server on ports `5180` and `8790`, so it never tests a dev server you have running. It empties the Gemini, Tavily, Vonage, Gradium and ClickHouse keys, so the scripted agent and the fakes run and voice is off. It also turns 2FA off and fixes the clock at the snapshot.
+The e2e run starts its own web app and server on ports `5180` and `8790`, so it never tests a dev server you have running. It empties the Gemini, Tavily, Vonage, Gradium, ClickHouse and Resend keys, so the scripted agent and the fakes run, no real SMS or email is sent and voice is off. It also turns 2FA off and fixes the clock at the snapshot.
 
 </details>
 
@@ -87,11 +88,11 @@ When you're done, `supabase stop` shuts the database down and keeps your data. `
 1. `supabase migration new <name>` and write the SQL.
 2. `supabase db reset` to apply it locally.
 3. `npm run db:types` to regenerate the TypeScript types.
-4. When it works: `supabase db push` to the online project.
+4. Open a pull request. When it merges to `main`, `.github/workflows/migrate.yml` applies the new migrations to the online project. Do not push them by hand from a branch.
 
 **Online Supabase project**
 
-You only need this to push migrations to the shared online project:
+You only need this to look at the online project, or to push a migration by hand when the workflow cannot run:
 
 ```bash
 supabase login

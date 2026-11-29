@@ -18,6 +18,10 @@ const VerifyBody = z.object({ code: z.string().trim().min(1).max(20) })
  * 200 { ok: true }: refresh the session to get the role. 400 bad_request ·
  * 401 invalid_session · 404 no_code · 410 expired · 422 wrong_code
  * { attemptsLeft } · 429 too_many_attempts (send a new code).
+ *
+ * POST /session/second-factor/demo
+ * 200 { ok: true }: a seeded demo colleague skips the code; refresh the session.
+ * 401 invalid_session · 403 not_demo (not a demo account, or DEMO_SIGN_IN=off).
  */
 export function secondFactorRoutes(secondFactor: SecondFactor) {
   const app = new Hono()
@@ -62,6 +66,14 @@ export function secondFactorRoutes(secondFactor: SecondFactor) {
       case 'too_many_attempts':
         return c.json({ error: 'too_many_attempts' }, 429)
     }
+  })
+
+  app.post('/session/second-factor/demo', async (c) => {
+    const who = await pending(c)
+    if (!who) return c.json({ error: 'invalid_session' }, 401)
+    const result = await secondFactor.skipForDemo(who)
+    if (result.ok) return c.json({ ok: true })
+    return result.reason === 'not_needed' ? c.json({ error: 'invalid_session' }, 401) : c.json({ error: 'not_demo' }, 403)
   })
 
   return app
