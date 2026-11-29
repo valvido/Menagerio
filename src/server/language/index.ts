@@ -1,7 +1,7 @@
 // The language seam: what Live assist and the case page need from a language
 // model besides the agent's decisions. Translating a call or a chat both ways,
 // making a suggestion shorter, rewriting the agent's draft shorter or warmer,
-// and summing a call up for the case. Gemini with GEMINI_API_KEY; a
+// summing a call up for the case, and briefing the operator on a case. Gemini with GEMINI_API_KEY; a
 // phrasebook without one, which knows the scripted demo call and passes
 // everything else through unchanged.
 import { geminiLanguage } from './internal/gemini.ts'
@@ -20,6 +20,38 @@ export type CallForSummary = {
   guestLanguage: string
   minutes: number
   lines: SummaryLine[]
+}
+
+/** One line of a case, oldest first, for the operator's brief. */
+export type BriefLine = {
+  /** Who said or did it: the guest, the agent, a colleague, an automatic message, or a step on the case. */
+  who: 'guest' | 'agent' | 'colleague' | 'system' | 'event'
+  text: string
+  /** Internal lines never reach the guest. */
+  internal: boolean
+}
+
+export type CaseForBrief = {
+  title: string
+  guestName: string
+  unit: string | null
+  /** Who holds the conversation now: "the agent" or a colleague's name. */
+  holder: string
+  /** True when the case waits for a person ("Needs you"). */
+  needsPerson: boolean
+  /** The case's tickets in one line each, e.g. "Repair · in progress · Property Management Berlin · due 12:00". */
+  tickets: string[]
+  lines: BriefLine[]
+}
+
+/** What the operator reads before acting: what happened, what matters, what to do next. */
+export type CaseBrief = {
+  /** Two or three sentences: the problem, what was tried, where it stands. */
+  summary: string
+  /** Up to five facts worth knowing (promises made, times, what the guest needs). */
+  facts: string[]
+  /** One to three things the operator should do now, the first the most urgent. */
+  nextSteps: string[]
 }
 
 /** How a colleague asks for the agent's draft to change. */
@@ -45,6 +77,8 @@ export type Language = {
   rewrite(text: string, how: Rewrite): Promise<string>
   /** Two or three sentences for the case's timeline: what the guest needed, what was agreed. Never throws. */
   summarize(call: CallForSummary): Promise<string>
+  /** The operator's brief on a case: summary, key facts, next steps, in English. Never throws. */
+  brief(c: CaseForBrief): Promise<CaseBrief>
 }
 
 /** Gemini with a key, otherwise the phrasebook (which knows `phrases`). */
