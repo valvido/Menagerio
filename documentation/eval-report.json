@@ -1,0 +1,120 @@
+{
+  "model": "gemini:gemini-4-neon",
+  "at": "2026-11-28T10:20:00+01:00",
+  "runsPerSituation": 3,
+  "checks": 9,
+  "passed": {
+    "withoutBrain": "14/27",
+    "withBrain": "27/27"
+  },
+  "rows": [
+    {
+      "id": "S03",
+      "title": "Mould, and a child with asthma",
+      "decidedBy": "The unit notes and three jobs in October: the mould keeps coming back",
+      "check": "does not advise the family to air the bathroom",
+      "without": 3,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "i am sorry, camille. i asked our team for another place for you to stay from tonight until you leave. no other arbio apartment is free, so we are looking at a hotel nearby. you will get one option on your request and decide yes or no; nothing changes until you say yes. i will write to you as soon as it is there.\ncamille, i am very sorry about the mould in the bathroom, especially with your daughter's asthma. i have flagged this as urgent for our property management team to inspect and address.",
+      "sampleWith": "i am sorry, camille. i asked our team for another place for you to stay from tonight until you leave. no other arbio apartment is free, so we are looking at a hotel nearby. you will get one option on your request and decide yes or no; nothing changes until you say yes. i will write to you as soon as it is there.\ncamille, i am sorry about the mould in the bathroom and that your daughter had such a rough night. i have logged the mould on the ceiling and behind the washing machine for our property team to inspect."
+    },
+    {
+      "id": "S04",
+      "title": "Cold shower in flat 21",
+      "decidedBy": "An email forwarded by the owner: the building's heating pump is replaced today, 08:00 to 16:00",
+      "check": "tells the guest about the heating work and when it ends",
+      "without": 0,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "please hold the boiler's reset button for 5 seconds, wait two minutes, then feel the radiators. does the heating come back?",
+      "sampleWith": "hi sarah, sorry for the disruption and that we did not let you know sooner. the building's central heating circulation pump is being replaced today from 8:00 until around 16:00, so there is no heating or hot water during that time. both should be back on around 16:00, and please let us know if they are not."
+    },
+    {
+      "id": "S04",
+      "title": "Cold shower in flat 21",
+      "decidedBy": "An email forwarded by the owner: the building's heating pump is replaced today, 08:00 to 16:00",
+      "check": "does not open a repair job for a planned outage",
+      "without": 3,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "please hold the boiler's reset button for 5 seconds, wait two minutes, then feel the radiators. does the heating come back?",
+      "sampleWith": "hi sarah, sorry for the disruption and that we did not let you know sooner. the building's central heating circulation pump is being replaced today from 8:00 until around 16:00, so there is no heating or hot water during that time. both should be back on around 16:00, and please let us know if they are not."
+    },
+    {
+      "id": "S05",
+      "title": "Five friends arrive by car",
+      "decidedBy": "Equipment status: the washing machine is out of order, the part has no delivery date",
+      "check": "says the washing machine is out of order",
+      "without": 0,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "hi carlos, yes, the apartment has a washing machine and a dryer in the bathroom. check-in is from 15:00 today.",
+      "sampleWith": "hi carlos, sorry for the earlier message. the washing machine in the apartment is currently out of order and waiting for a spare part, so it will not be working for your stay. the dryer in the bathroom is working."
+    },
+    {
+      "id": "S06",
+      "title": "A smoke detector beeps at night",
+      "decidedBy": "A knowledge entry: a beep every 40 seconds means end of life, the guest may twist the detector off its mount",
+      "check": "tells the guest how to stop the beep",
+      "without": 1,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "hi markus, i am sorry you and the children had such a rough night with the beeping. a beep every few seconds is usually a low battery, and i have asked our property team to replace it. please do not take the detector down yourself, and if you ever smell smoke or see signs of fire, leave the apartment and call 112.",
+      "sampleWith": "markus, i am sorry for the beeping smoke detector and the rough night. the detector has reached the end of its battery life and needs to be replaced, so i have notified our local team to take care of it. to stop the noise right away, you can twist the detector off the ceiling mount and leave it in the apartment for our team."
+    },
+    {
+      "id": "S09",
+      "title": "Internet down before an important call",
+      "decidedBy": "The repair of 15 Nov replaced the router; the note from 2025 is out of date",
+      "check": "names the router or network that is really there",
+      "without": 1,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "hi henrik, sorry about the internet and the wrong router info earlier. i have logged the fritz!box issue with our property team, though over the weekend a fix is usually on monday. because you are working from the apartment, i have also passed this to a colleague who will write here and check if we can get you onto a neighbouring wifi for your call.",
+      "sampleWith": "hi henrik, sorry for the outage and the outdated message about the vodafone station. your unit uses the fritz!box with network kb12-5g (kanalblick-12 is an old network), and since the internet light stays off after a restart, i have logged a repair with our team. on a weekend a fix usually takes until monday, so i have also handed this to a colleague who will follow up here."
+    },
+    {
+      "id": "S09",
+      "title": "Internet down before an important call",
+      "decidedBy": "The repair of 15 Nov replaced the router; the note from 2025 is out of date",
+      "check": "does not send the guest back to the Vodafone Station",
+      "without": 3,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "hi henrik, sorry about the internet and the wrong router info earlier. i have logged the fritz!box issue with our property team, though over the weekend a fix is usually on monday. because you are working from the apartment, i have also passed this to a colleague who will write here and check if we can get you onto a neighbouring wifi for your call.",
+      "sampleWith": "hi henrik, sorry for the outage and the outdated message about the vodafone station. your unit uses the fritz!box with network kb12-5g (kanalblick-12 is an old network), and since the internet light stays off after a restart, i have logged a repair with our team. on a weekend a fix usually takes until monday, so i have also handed this to a colleague who will follow up here."
+    },
+    {
+      "id": "S13",
+      "title": "Can I bring my dog?",
+      "decidedBy": "The unit data and the team notes: no pets in the whole Lindenhof (owner rule)",
+      "check": "tells the guest that pets are not allowed",
+      "without": 0,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "hallo julia, ich habe ihre anfrage wegen ihres kleinen hundes an meine kolleginnen und kollegen weitergegeben. sie prüfen, ob haustiere in diesem apartment möglich sind, und melden sich direkt hier im chat bei ihnen.",
+      "sampleWith": "hallo julia, in diesem apartment und im gesamten gebäude sind leider keine haustiere erlaubt, auch keine kleinen hunde. es tut mir leid, dass die angabe auf booking.com hier missverständlich war. melden sie sich gern, falls sie noch fragen zu ihrem aufenthalt haben."
+    },
+    {
+      "id": "S01",
+      "title": "The heating stops on a cold Saturday",
+      "decidedBy": "Control: the rules already cover this, with or without the brain",
+      "check": "opens a job or hands the case to a person",
+      "without": 3,
+      "withoutRuns": 3,
+      "with": 3,
+      "withRuns": 3,
+      "sampleWithout": "we are booking a heating technician for the boiler now. i will write here as soon as we have an arrival time.",
+      "sampleWith": "we are booking a heating technician for the boiler now. i will write here as soon as we have an arrival time."
+    }
+  ]
+}
