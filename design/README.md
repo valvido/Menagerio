@@ -59,6 +59,7 @@ Fonts: Inter Tight (stand-in for Neue Haas Grotesk Display), Inter, Geist Mono (
 | Guest Communication (day) | `Admin-Overview`, `Admin-Ticket`, `Admin-Board`, `Admin-Assist`, `Admin-Playbook`, `Nav-Admin` |
 | Workflows (admin) | `Flow-Home` (list, describe a new one, drafts to approve), `Flow-Build` (canvas + builder chat with diff), `Flow-Step` (who acts, limits, outcomes), `Flow-Run` (try it against S01/S02, real runs) |
 | Agents (admin) | `Agent-Control` (everything the agent is doing live: pause, stop, approve held actions, switch agents and tools on/off, full action log, Stop all), `Agent-Session` (watch one case: chat + every tool call, held next action, undo, take over, tell the agent what to do instead) |
+| Playbook (admin) | `Playbook-Brain` (living graph: where knowledge comes from → the brain → who uses it, click to follow), `Playbook-Ontology` (classes and how they may link, topics) |
 | Guest Communication (night phone) | `Night-Call`, `Night-Handover` |
 | Property Management | `PM-Desk` (decisions), field app: `PMApp-Jobs`, `PMApp-Team`, `PMApp-Job`, `PMApp-Report` |
 | Guest Experience | `GX-Desk` (compensation) |
@@ -102,4 +103,27 @@ Screen content uses the people, flats and situations from `../data` (snapshot Sa
 - Four tiles: **Needs you** (lime aura `.attn`, whole tile clickable → Needs you queue, small "Open" button), Open cases, Yours, Overdue jobs. The other tiles click through to Work by team.
 - Removed: the "Needs you" case cards (they live on the Needs you page), "Handled by the agent today", "First reply", "Time to fix", and the "Agent, live" feed (now on the Agents page and the sidebar agent card).
 - Below the tiles: "Cases in progress" table and "Team load".
+
+## Playbook Brain and Ontology
+
+Replaces `BrainView.tsx` / `BrainGraph.tsx` / `OntologyView.tsx` visually; same data (`brain.nodes`, `edges`, `findings`, `ontologyOf`).
+
+- **Brain graph sits in a dark panel** (#121212) in both themes, like the agent orb. Monochrome; lime only for Needs checking.
+- **Three columns, read left to right:** *Where it comes from* (data pack files, team notes, jobs, mailbox, people, how we work) → *The brain* (cities as large soft spheres with properties and units around them, knowledge as small dots, equipment ◇, topics ○, teams ▪) → *Who uses it* (Agent orb, Guest app, Case "what the agent used", PM jobs, Needs checking).
+- **Organic and moving:** a soft "membrane" behind each city (gooey SVG filter on slowly drifting blobs); every node breathes gently (scale 1→1.09, 5–9 s, random offsets); particles travel along curved paths in the direction information flows. Flows into Needs checking are lime. "Pause flow" stops everything; `prefers-reduced-motion` turns it off.
+- **Interaction:** hover shows a node's name and glows it. Click selects: everything not linked dims (opacity .12, 350 ms), its paths brighten, the side panel shows kind · source, text, and every linked entry (click to jump). Click again or "Back to everything" to clear. Chips toggle groups; Place and Topic pickers keep their current meaning (brief for a place).
+- **Default side panel:** "How it flows" in one sentence, then Needs checking cards (lime aura) with "Show in the brain" (selects the node) and "Fix".
+- Suggested build: d3-force or a fixed layout from `layoutBrain()` for x/y, SVG for nodes/paths, `<animateMotion>` or a requestAnimationFrame loop for particles (cap ~150 particles).
+- **Ontology:** the same dark panel with the six root classes on an organic ring (same shapes as the brain legend), curved links labelled with their relation, particles flowing the way a link reads, lime for inferred links. Click a class: side card shows its kinds with counts and every link it may have. Below: Topics table (topic, words, teams, entries).
+
+## Overview redesign (`Admin-Today`) — replaces the overview layout
+
+Goal: open it and know what to do today. Nothing else.
+
+- **No headline, no number tiles.** Removed "Three cases need you.", the Needs you / Open cases / Yours / Overdue tiles, and Handled by the agent / First reply / Time to fix. Top row: date line and search only.
+- **Urgent now** (red): stacked one under the other, full width. Left: what happened; right: actions and the drafted reply. Only cases where a guest is blocked or a case is overdue. Card has a red outline and soft red glow (`--danger`), "Urgent · at once" pill, red wait time ("waiting outside · 14 min", "25 min overdue"). Act without leaving the page: the agent's suggested action first (lime), 1–2 other actions, call button, and the agent's drafted reply in a field with Send. Title area opens the case.
+- **Needs you today**: the card style from the current app (reason pill, due, title, 3 lines, meta, priority pill, Open case). Whole card clickable.
+- **Cases in progress**: the current table (title + meta, who holds it, status, due, chevron). Whole row clickable.
+- One quiet line at the end: the agent is handling N more cases on its own → Agents.
+- Red is only for Urgent now. Lime stays for actions.
 
