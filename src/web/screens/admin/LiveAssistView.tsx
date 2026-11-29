@@ -4,8 +4,9 @@
 import { useState, type FormEvent } from 'react'
 import { teamLabel } from '../../../domain/teams'
 import { Attn, Avatar, Button, Card, Display, Input, Inverse, Mono, Orb, Panel, Pill, Tag, Text, TextLink } from '../../ui'
+import type { LineState } from '../../line'
 import type { Assist } from './callsApi'
-import { languageLine, type CallRow, type TranscriptLine } from './logic/calls'
+import { languageLine, languageName, type CallRow, type TranscriptLine } from './logic/calls'
 
 export type LiveAssistViewProps = {
   call: CallRow
@@ -34,6 +35,28 @@ export type LiveAssistViewProps = {
   onOpenJob(proposalId: string): void
   onEnd(handBack: boolean): void
   onMic(): void
+  /** How the guest hears this colleague, while the call is theirs and live. */
+  line?: CallLine | null
+}
+
+/** direct: voice to voice. relayed: translated, in the agent's voice. */
+export type CallLine = {
+  mode: 'direct' | 'relayed'
+  state: LineState | 'off'
+  muted: boolean
+  level: () => number
+  /** This browser can make a direct call. */
+  canDirect: boolean
+  onSwitch(mode: 'direct' | 'relayed'): void
+  onMute(): void
+}
+
+const LINE_STATE: Record<LineState | 'off', string> = {
+  off: 'Connecting…',
+  waiting: 'Waiting for the guest’s screen',
+  connecting: 'Connecting…',
+  connected: 'Connected',
+  no_mic: 'Your microphone is off',
 }
 
 export function LiveAssistView(props: LiveAssistViewProps) {
@@ -62,8 +85,10 @@ export function LiveAssistView(props: LiveAssistViewProps) {
               Answer
             </Button>
           )}
-          {mine && call.status === 'live' && <EndCall busy={props.busy} onEnd={props.onEnd} mic={props.mic} onMic={props.onMic} />}
+          {mine && call.status === 'live' && <EndCall busy={props.busy} onEnd={props.onEnd} mic={props.mic} onMic={props.onMic} line={props.line ?? null} />}
         </Inverse>
+
+        {props.line && <LineBar line={props.line} guestFirstName={name.split(/\s+/)[0] ?? 'The guest'} language={call.guest_language} busy={props.busy} />}
 
         <Card className="adm-assist-transcript">
           <div className="adm-between">
@@ -112,7 +137,8 @@ export function LiveAssistView(props: LiveAssistViewProps) {
               ))}
             </ul>
           )}
-          {mine && call.status === 'live' && <SayYourself busy={props.busy} onSay={props.onSay} />}
+          {/* On a direct call the guest hears you: nothing typed is read out to them. */}
+          {mine && call.status === 'live' && props.line?.mode !== 'direct' && <SayYourself busy={props.busy} onSay={props.onSay} />}
           {props.error && (
             <Text size="sm" role="alert" className="ui-error">
               {props.error}
@@ -132,12 +158,19 @@ export function LiveAssistView(props: LiveAssistViewProps) {
   )
 }
 
-function EndCall({ busy, onEnd, mic, onMic }: Pick<LiveAssistViewProps, 'busy' | 'onEnd' | 'mic' | 'onMic'>) {
+function EndCall({ busy, onEnd, mic, onMic, line }: Pick<LiveAssistViewProps, 'busy' | 'onEnd' | 'mic' | 'onMic'> & { line: CallLine | null }) {
+  const direct = line?.mode === 'direct'
   return (
     <span className="adm-row-8 adm-wrap">
-      <Button size="sm" variant="ghost" disabled={mic === 'unavailable'} aria-pressed={mic === 'on'} onClick={onMic}>
-        {mic === 'on' ? 'Mute' : mic === 'unavailable' ? 'No mic' : 'Unmute'}
-      </Button>
+      {direct ? (
+        <Button size="sm" variant="ghost" aria-pressed={line.muted} onClick={line.onMute}>
+          {line.muted ? 'Unmute' : 'Mute'}
+        </Button>
+      ) : (
+        <Button size="sm" variant="ghost" disabled={mic === 'unavailable'} aria-pressed={mic === 'on'} onClick={onMic}>
+          {mic === 'on' ? 'Mute' : mic === 'unavailable' ? 'No mic' : 'Unmute'}
+        </Button>
+      )}
       <Button size="sm" variant="ghost" disabled={busy} onClick={() => onEnd(false)}>
         End, keep the case
       </Button>
@@ -145,6 +178,36 @@ function EndCall({ busy, onEnd, mic, onMic }: Pick<LiveAssistViewProps, 'busy' |
         End call
       </Button>
     </span>
+  )
+}
+
+/**
+ * How the guest hears you, and the switch. Voice to voice: your own voice,
+ * browser to browser. Translated: your words, transcribed and translated,
+ * spoken by the agent in the guest's language.
+ */
+function LineBar({ line, guestFirstName, language, busy }: { line: CallLine; guestFirstName: string; language: string; busy: boolean }) {
+  const direct = line.mode === 'direct'
+  const connected = direct && line.state === 'connected'
+  return (
+    <section aria-label="How the guest hears you" className="adm-line" data-mode={line.mode} data-connected={connected || undefined}>
+      <span className="adm-line-dot" aria-hidden="true" />
+      <span className="adm-stack-2" style={{ flex: 1, minWidth: 220 }}>
+        <Text size="sm" style={{ fontWeight: 600 }}>
+          {direct ? `Voice to voice · ${LINE_STATE[line.state]}` : `Translated · ${languageName(language)}`}
+        </Text>
+        <Text size="xs" tone="sec" role="status">
+          {direct
+            ? `${guestFirstName} hears your own voice. The copilot still follows the call.`
+            : `${guestFirstName} hears your words in the agent’s voice, translated.`}
+        </Text>
+      </span>
+      {line.canDirect && (
+        <Button size="sm" disabled={busy} onClick={() => line.onSwitch(direct ? 'relayed' : 'direct')}>
+          {direct ? 'Translate for me' : 'Talk directly'}
+        </Button>
+      )}
+    </section>
   )
 }
 
@@ -197,7 +260,12 @@ function Copilot(props: LiveAssistViewProps) {
             Say next
           </Mono>
           <p className="disp adm-assist-say">“{props.sayNext}”</p>
-          {live && (
+          {live && props.line?.mode === 'direct' && (
+            <Text size="xs" tone="sec">
+              Read it out in your own words.
+            </Text>
+          )}
+          {live && props.line?.mode !== 'direct' && (
             <span className="adm-row-8">
               <Button size="sm" variant="brand" disabled={props.busy} onClick={props.onSayNext}>
                 Copy to chat

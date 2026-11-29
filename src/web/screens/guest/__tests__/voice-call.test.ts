@@ -192,3 +192,28 @@ describe('Arbio speaks first', () => {
     expect({ speaking: s.speaking, greeted: s.greeted }).toEqual({ speaking: null, greeted: true })
   })
 })
+
+describe('a direct call with a colleague', () => {
+  const direct = play([{ type: 'direct', on: true }], ready)
+
+  it('stops Arbio mid-sentence and drops what was queued: the person speaks now', () => {
+    const speaking = play([{ type: 'messages', rows: [EARLIER, REPLY, COLLEAGUE], loading: false }], ready)
+    expect(speaking.speaking?.id).toBe(REPLY.id)
+    expect(play([{ type: 'direct', on: true }], speaking)).toMatchObject({ direct: true, speaking: null, queue: [], mode: 'ready' })
+  })
+
+  it('never reads out the colleague’s words, which the guest heard in their own voice', () => {
+    const after = play([{ type: 'messages', rows: [EARLIER, COLLEAGUE], loading: false }], direct)
+    expect(after).toMatchObject({ speaking: null, queue: [], known: [EARLIER.id, COLLEAGUE.id] })
+  })
+
+  it('once the call is back with Arbio, new replies are spoken again, but not the ones heard on the call', () => {
+    const heard = play([{ type: 'messages', rows: [EARLIER, COLLEAGUE], loading: false }], direct)
+    const back = play([{ type: 'direct', on: false }, { type: 'messages', rows: [EARLIER, COLLEAGUE, REPLY], loading: false }], heard)
+    expect(back.speaking?.id).toBe(REPLY.id)
+  })
+
+  it('Arbio does not greet a guest who is already talking to a person', () => {
+    expect(play([{ type: 'greet', text: 'Hi' }], play([{ type: 'direct', on: true }]))).toMatchObject({ greeted: true, speaking: null, queue: [] })
+  })
+})

@@ -16,6 +16,10 @@ export type CallRow = {
   summary: string | null
   /** The night phone, for a call that rang at night (package 16). */
   routed_to_id?: string | null
+  /** direct: voice to voice, browser to browser. relayed: transcribed, translated, spoken by the agent. */
+  voice_mode?: 'direct' | 'relayed'
+  /** Where the two browsers meet; set once answered. */
+  room?: string | null
 }
 export type CallLineRow = { id: string; call_id: string; speaker: 'guest' | 'colleague'; said: string; english: string | null; for_guest: string | null; at: string }
 

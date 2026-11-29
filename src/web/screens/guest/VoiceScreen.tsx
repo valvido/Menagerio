@@ -2,10 +2,12 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { LiveRows, Row } from '../../live'
 import { Button, ButtonLink, Icon, Mono, Orb, OrbButton, Pill, Text } from '../../ui'
+import { canCallDirect, useLine } from '../../line'
 import type { Listening, Voice } from '../../voice'
 import { agentThinking, AGENT_NAME, newPending, type EventRow, type Pending } from './chat'
 import type { EscalationEvent } from './escalation'
 import type { Outbox } from './outbox'
+import { useCallLine } from './useCallLine'
 import { ASK_FOR_PERSON, usePersonOffer } from './usePersonOffer'
 import { callReducer, canTalkAgain, initialCall, orbFor, tapFor, wantsMic, type FallbackReason, type OrbLook, type OrbTap } from './voice-call'
 
@@ -60,12 +62,29 @@ const after = (at: string | undefined) => new Date(at ? Date.parse(at) + 1 : 0).
 export function VoiceScreen({ messages, events, outbox, pending, voice, guestName }: Props) {
   const [call, dispatch] = useReducer(callReducer, initialCall)
 
+  // A colleague who speaks the guest's language took the call: their own voice, browser to browser (direct).
+  // The screen stays as it is: the orb moves with the colleague's voice, and pressing it mutes and unmutes the guest.
+  const { line: callLine, switched } = useCallLine()
+  const direct = callLine?.mode === 'direct' && canCallDirect()
+  const colleague = useLine(direct ? callLine.room : null, 'guest', { onMode: switched })
+  // Muted on this call only: the next call starts with the guest heard.
+  const [mutedOn, setMutedOn] = useState<string | null>(null)
+  const muted = direct && mutedOn === callLine.callId
+  useEffect(() => {
+    dispatch({ type: 'direct', on: direct })
+  }, [direct])
+  const setLineMuted = colleague.setMuted
+  useEffect(() => {
+    setLineMuted(muted)
+  }, [muted, setLineMuted])
+
   // Where this call's conversation starts: after the newest message when the conversation first loaded.
   const [since, setSince] = useState<string | null>(null)
   if (since === null && !messages.loading) setSince(after(messages.rows.at(-1)?.created_at))
 
-  const thinking = agentThinking(messages.rows, pending)
-  const orb = orbFor(call, thinking)
+  // On a direct call nobody waits for Arbio: the colleague answers in their own voice.
+  const thinking = !direct && agentThinking(messages.rows, pending)
+  const orb: OrbLook = direct ? (muted ? 'idle' : 'listen') : orbFor(call, thinking)
   const person = usePersonOffer(messages.rows, events, since ?? undefined)
 
   // The latest copies for the mic's handlers, which outlive a render.
@@ -94,7 +113,8 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
   }, [])
 
   // The mic is open only while the guest is recording (including while flushing the end of the turn).
-  const micOpen = wantsMic(call) && (!thinking || call.ending)
+  // On a direct call it listens all along unless muted, turn by turn, so the colleague's copilot follows what is said.
+  const micOpen = direct ? !muted && call.mode !== 'typed' : wantsMic(call) && (!thinking || call.ending)
   const listeningRef = useRef<Listening | null>(null)
   useEffect(() => {
     if (!micOpen) return
@@ -109,7 +129,7 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
           onQuiet: () => dispatch({ type: 'quiet' }),
           onLost: (reason) => dispatch({ type: 'fellBack', reason }),
         },
-        { manual: true },
+        { manual: !direct },
       )
       .then(
         (listening) => {
@@ -129,12 +149,13 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
       listeningRef.current = null
       stop?.()
     }
-  }, [micOpen, voice])
+  }, [micOpen, voice, direct])
 
-  const tap = tapFor(call, thinking)
+  const tap: OrbTap = direct ? (muted ? 'start' : 'stop') : tapFor(call, thinking)
   const onOrb = () => {
     // A press is a gesture: the browser lets Arbio be heard from here on.
     voice.prepare()
+    if (direct) return setMutedOn(muted ? null : callLine.callId)
     if (tap === 'start' || tap === 'interrupt') return dispatch({ type: 'startSpeaking' })
     if (tap !== 'stop') return
     const listening = listeningRef.current
@@ -186,7 +207,11 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
       ? null
       : orb === 'think'
         ? 'One moment…'
-        : call.quiet
+        : direct
+          ? muted
+            ? 'Press to start speaking'
+            : 'Press to stop speaking'
+          : call.quiet
           ? 'Done? Press to stop speaking'
           : recording
             ? 'Press to stop speaking'
@@ -225,12 +250,12 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
       {/* The orb in the middle of the space under the top line. */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '24px 16px' }}>
         {call.mode === 'typed' ? (
-          <Orb state={orb} size={132} level={voice.level} />
+          <Orb state={orb} size={132} level={direct ? colleague.level : voice.level} />
         ) : (
           <OrbButton
             state={orb}
             size={orb === 'listen' ? 168 : 132}
-            level={voice.level}
+            level={direct ? colleague.level : voice.level}
             pressed={recording}
             disabled={tap === 'none'}
             label={`${WORD[orb]} · ${TAP_LABEL[tap]}`}

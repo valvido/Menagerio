@@ -15,6 +15,7 @@ import { addToTimeline, type Casework } from '../../casework/index.ts'
 import type { Clock } from '../../clock/index.ts'
 import type { Language, Translation } from '../../language/index.ts'
 import type { Pg, Tx } from '../../postgres/index.ts'
+import { randomBytes } from 'node:crypto'
 
 export type CallRow = {
   id: string
@@ -25,14 +26,30 @@ export type CallRow = {
   guest_language: string
   rang_at: Date
   answered_at: Date | null
+  /** direct: the two browsers talk voice to voice. relayed: transcribed, translated and spoken by the agent. */
+  voice_mode: VoiceMode
+  /** Where the two browsers meet to connect; set when the call is answered. A secret: never shown to another guest. */
+  room: string | null
 }
+
+export type VoiceMode = 'direct' | 'relayed'
+
+/**
+ * How a call starts: voice to voice when the colleague speaks the guest's
+ * language, relayed (translated, in the agent's voice) when not. Colleagues
+ * work in English, so that is the language a direct call needs.
+ */
+export const voiceModeFor = (guestLanguage: string): VoiceMode => (guestLanguage === 'en' ? 'direct' : 'relayed')
+
+/** The guest's side of her live call: where to connect, how, and who she talks to. */
+export type GuestLine = { callId: string; room: string; mode: VoiceMode; colleagueName: string }
 
 type Colleague = Extract<Actor, { kind: 'colleague' }>
 export type CallResult = { ok: true; call: CallRow } | { ok: false; refusal: Refusal }
 
 const refused = (code: Refusal['code'], reason: string): CallResult => ({ ok: false, refusal: { code, reason } })
 
-const COLUMNS = 'id::text, case_id, reservation_resource_id, status::text, colleague_id, guest_language, rang_at, answered_at'
+export const COLUMNS = 'id::text, case_id, reservation_resource_id, status::text, colleague_id, guest_language, rang_at, answered_at, voice_mode, room'
 
 export type Deps = { pg: Pg; casework: Pick<Casework, 'handle'>; language: Language; clock: Clock }
 
@@ -132,9 +149,11 @@ export function callsCore({ pg, casework, language, clock }: Deps) {
       if (!call) return refused('not_found', `no call ${callId}`)
       if (call.status === 'live' && call.colleague_id === by.personId) return { ok: true, call, fresh: false }
       if (call.status !== 'ringing') return refused('conflict', call.status === 'live' ? 'a colleague already answered' : 'the call is over')
+      // The mode from the guest's language as it is now; the room a fresh secret.
       const [row] = await tx.unsafe<CallRow[]>(
-        `update calls set status = 'live', colleague_id = $2, answered_at = $3 where id = $1 and status = 'ringing' returning ${COLUMNS}`,
-        [callId, by.personId, at],
+        `update calls set status = 'live', colleague_id = $2, answered_at = $3, voice_mode = $4, room = $5
+         where id = $1 and status = 'ringing' returning ${COLUMNS}`,
+        [callId, by.personId, at, voiceModeFor(call.guest_language), randomBytes(16).toString('hex')],
       )
       return row ? { ok: true, call: row, fresh: true } : refused('conflict', 'a colleague already answered')
     })
@@ -142,7 +161,7 @@ export function callsCore({ pg, casework, language, clock }: Deps) {
     const refusal = await asColleague(by, `call:${callId}:answer`, { type: 'staff.tookOver', caseId: claimed.call.case_id })
     if (!refusal) return { ok: true, call: claimed.call }
     // Casework refused (not Guest Communication, case resolved): the call rings on for someone who may.
-    await read((tx) => tx`update calls set status = 'ringing', colleague_id = null, answered_at = null where id = ${callId}`)
+    await read((tx) => tx`update calls set status = 'ringing', colleague_id = null, answered_at = null, room = null where id = ${callId}`)
     return { ok: false, refusal }
   }
 
@@ -285,5 +304,28 @@ export function callsCore({ pg, casework, language, clock }: Deps) {
     return { ok: true, call: ended }
   }
 
-  return { handle, answer, dial, say, shorter, end }
+  /** The colleague on the call switches it: voice to voice, or relayed through the agent's voice. */
+  async function setMode(by: Colleague, callId: string, mode: VoiceMode): Promise<CallResult> {
+    const held = await heldBy(by, callId)
+    if (!held.ok) return held
+    const [row] = await read((tx) =>
+      tx.unsafe<CallRow[]>(`update calls set voice_mode = $2 where id = $1 and status = 'live' returning ${COLUMNS}`, [callId, mode]),
+    )
+    return row ? { ok: true, call: row } : refused('conflict', 'the call is over')
+  }
+
+  /** The guest's live call, with the room to connect to; null while none is live (ringing is not yet a line). */
+  async function lineFor(reservationId: string): Promise<GuestLine | null> {
+    const [row] = await read((tx) =>
+      tx<{ id: string; room: string; voice_mode: VoiceMode; name: string | null }[]>`
+        select c.id::text, c.room, c.voice_mode, p.name
+        from calls c left join people p on p.id = c.colleague_id
+        where c.reservation_resource_id = ${reservationId} and c.status = 'live' and c.room is not null
+        order by c.answered_at desc limit 1`,
+    )
+    // Only her colleague's first name: enough for "You are talking to Lena from Arbio".
+    return row ? { callId: row.id, room: row.room, mode: row.voice_mode, colleagueName: row.name?.split(/\s+/)[0] ?? 'A colleague' } : null
+  }
+
+  return { handle, answer, dial, say, shorter, end, setMode, lineFor }
 }

@@ -9,10 +9,11 @@ import type { Clock } from '../clock/index.ts'
 import type { Language } from '../language/index.ts'
 import type { Pg } from '../postgres/index.ts'
 import { assistFor, type Assist } from './internal/assist.ts'
-import { callsCore, type CallResult } from './internal/calls.ts'
+import { callsCore, COLUMNS, type CallResult, type GuestLine, type VoiceMode } from './internal/calls.ts'
 
 export { ruleSteps, workflowSteps, type Assist, type Playbook, type PlaybookStep, type Proposal } from './internal/assist.ts'
-export type { CallResult, CallRow } from './internal/calls.ts'
+export { voiceModeFor } from './internal/calls.ts'
+export type { CallResult, CallRow, GuestLine, VoiceMode } from './internal/calls.ts'
 
 type Colleague = Extract<Actor, { kind: 'colleague' }>
 
@@ -41,6 +42,18 @@ export type Calls = {
   shorter(by: Colleague, callId: string, text: string): Promise<{ ok: true; text: string } | { ok: false; refusal: Refusal }>
   /** Ends the call: its summary goes on the case's timeline; handBack gives the conversation back to the agent. */
   end(by: Colleague, callId: string, options: { handBack: boolean }): Promise<CallResult>
+  /**
+   * The colleague on the call switches how it is heard: direct (browser to
+   * browser, voice to voice) or relayed (translated, spoken by the agent).
+   * Only the colleague holding the call.
+   */
+  setMode(by: Colleague, callId: string, mode: VoiceMode): Promise<CallResult>
+  /**
+   * The guest's live call: the room her browser connects to, the mode, and
+   * her colleague's first name. Null while none is live. Only ever for her own
+   * reservation: the room is a secret.
+   */
+  lineFor(reservationId: string): Promise<GuestLine | null>
   /** What the copilot panel shows for a call; null when there is no such call. */
   assist(callId: string): Promise<Assist | null>
 }
@@ -53,7 +66,7 @@ export function createCalls(deps: { pg: Pg; casework: Pick<Casework, 'handle'>; 
     assist: (callId) =>
       deps.pg.transaction(async (tx) => {
         const [call] = await tx.unsafe(
-          `select id::text, case_id, reservation_resource_id, status::text, colleague_id, guest_language, rang_at, answered_at from calls where id = $1`,
+          `select ${COLUMNS} from calls where id = $1`,
           [callId],
         )
         return call ? assistFor(tx, call as never) : null

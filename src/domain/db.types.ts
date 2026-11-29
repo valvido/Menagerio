@@ -398,9 +398,11 @@ export type Database = {
           id: string
           rang_at: string
           reservation_resource_id: string
+          room: string | null
           routed_to_id: string | null
           status: Database["public"]["Enums"]["call_status"]
           summary: string | null
+          voice_mode: string
         }
         Insert: {
           answered_at?: string | null
@@ -411,9 +413,11 @@ export type Database = {
           id?: string
           rang_at: string
           reservation_resource_id: string
+          room?: string | null
           routed_to_id?: string | null
           status?: Database["public"]["Enums"]["call_status"]
           summary?: string | null
+          voice_mode?: string
         }
         Update: {
           answered_at?: string | null
@@ -424,9 +428,11 @@ export type Database = {
           id?: string
           rang_at?: string
           reservation_resource_id?: string
+          room?: string | null
           routed_to_id?: string | null
           status?: Database["public"]["Enums"]["call_status"]
           summary?: string | null
+          voice_mode?: string
         }
         Relationships: [
           {
