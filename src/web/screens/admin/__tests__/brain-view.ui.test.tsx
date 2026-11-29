@@ -9,6 +9,7 @@ import { buildBrain } from '../../../../domain/playbook'
 import { IDS, note, repair, unitWith, world } from '../../../../domain/playbook/__tests__/world'
 import { ThemeProvider } from '../../../ui'
 import { BrainView } from '../BrainView'
+import { OntologyView } from '../OntologyView'
 
 const brain = () =>
   buildBrain(
@@ -95,5 +96,39 @@ describe('the Playbook brain', () => {
     )
     const brief = screen.getByRole('complementary', { name: 'About Kanalblick Work and Stay' })
     expect(within(brief).getByRole('article', { name: /Double booking in Kanalblick Work and Stay/ })).toBeInTheDocument()
+  })
+
+  it('lets a colleague pause and resume live synapses by keyboard', async () => {
+    const user = userEvent.setup()
+    renderBrain()
+    expect(screen.getByText('Live synapses')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+    expect(screen.getByText('Synapses paused')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Resume' }))
+    expect(screen.getByText('Live synapses')).toBeInTheDocument()
+  })
+})
+
+describe('the Playbook ontology blueprint', () => {
+  it('inspects a building block, expands a topic and navigates back to the overview', async () => {
+    const user = userEvent.setup()
+    render(
+      <ThemeProvider storage={null}>
+        <OntologyView brain={brain()} />
+      </ThemeProvider>,
+    )
+
+    expect(screen.getByRole('complementary', { name: 'Ontology overview' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Automatic self-checks' })).toBeInTheDocument()
+
+    const picker = screen.getByRole('group', { name: 'Inspect building block' })
+    await user.click(within(picker).getByRole('button', { name: /Places/ }))
+
+    const inspector = screen.getByRole('complementary', { name: 'Places rules' })
+    expect(within(inspector).getByRole('heading', { name: 'Places' })).toBeInTheDocument()
+    expect(within(inspector).getByText('is part of')).toBeInTheDocument()
+
+    await user.click(within(inspector).getByRole('button', { name: 'Back to overview' }))
+    expect(screen.getByRole('complementary', { name: 'Ontology overview' })).toBeInTheDocument()
   })
 })

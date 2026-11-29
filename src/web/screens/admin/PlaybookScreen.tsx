@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { Tables } from '../../../domain/db.types'
+import { TOPIC_IDS, type TopicId } from '../../../domain/playbook'
 import { mayDecideLearnedRules } from '../../../domain/teams'
 import { useLive } from '../../live'
 import { Attn, Button, ButtonLink, Chip, Display, Mono, Orb, Panel, Pill, SegmentedToggle, Tag, Text } from '../../ui'
@@ -48,6 +49,8 @@ export function PlaybookScreen() {
   const [params, setParams] = useSearchParams()
   const selectedId = params.get('rule')
   const initialSelect = params.get('node') ?? params.get('place')
+  const rawTopic = params.get('topic')
+  const initialTopic = TOPIC_IDS.includes(rawTopic as TopicId) ? (rawTopic as TopicId) : null
   const view: View = VIEWS.find((v) => v.value === params.get('view'))?.value ?? 'rules'
   const { brain, loading: brainLoading, error: brainError } = useBrain(rules.rows, now)
   const [busy, setBusy] = useState(false)
@@ -89,9 +92,13 @@ export function PlaybookScreen() {
       ) : view !== 'rules' ? (
         brain ? (
           view === 'brain' ? (
-            <BrainView key={initialSelect ?? 'all'} brain={brain} initialSelect={initialSelect} />
+            <BrainView key={`${initialSelect ?? 'all'}|${initialTopic ?? ''}`} brain={brain} initialSelect={initialSelect} initialTopic={initialTopic} />
           ) : (
-            <OntologyView brain={brain} />
+            <OntologyView
+              brain={brain}
+              onOpenBrain={() => setParams({ view: 'brain' })}
+              onExploreTopic={(t) => setParams({ view: 'brain', topic: t })}
+            />
           )
         ) : (
           <Text tone={brainError ? 'default' : 'sec'} role={brainError ? 'alert' : 'status'} className={brainError ? 'ui-error' : undefined}>
