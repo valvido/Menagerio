@@ -7,6 +7,7 @@ import { teamLabel } from '../../../domain/teams'
 import { ButtonLink, Display, Icon, Pill, Row, Text, UrgencyPill } from '../../ui'
 import { useAdmin, type AdminData } from './data'
 import { caseDueAt, casesForDesk } from './logic/cases'
+import { hasConversation } from './logic/conversations'
 import { doubleBookingLine, nightsRange, shortDay } from './logic/doubleBookings'
 import { urgentItems, type UrgentItem } from './logic/inbox'
 import { NEEDS_YOU_REASON } from './logic/labels'
@@ -119,6 +120,8 @@ function UrgentDetail({ item, data }: { item: UrgentItem; data: AdminData }) {
   const line = urgentLine(item, data)
   // The guest who moves (booked last), to keep them informed.
   const mover = item.kind === 'double' ? item.alert.bookings.find((b) => b.guestName === item.alert.movesGuestName) : undefined
+  // A guest who has not written yet has no conversation to open: nobody tells them before a flat is held.
+  const moverWrote = mover !== undefined && hasConversation(data.messages, mover.reservationId)
   return (
     <div className="adm-case-empty-stage">
       <section aria-label={`${line.flag}: ${line.title}`} className="adm-side-card adm-stack-12 adm-urgent-detail">
@@ -182,7 +185,12 @@ function UrgentDetail({ item, data }: { item: UrgentItem; data: AdminData }) {
               Central Ops holds a replacement flat for {item.alert.movesGuestName}. You keep {item.alert.movesGuestName.split(/\s+/)[0]} informed.
             </Text>
             <div className="adm-row-8 adm-wrap">
-              {mover && (
+              {mover && !moverWrote && (
+                <Text size="sm" tone="muted">
+                  {mover.guestName} has not written yet. Once a flat is held, the agent tells {mover.guestName.split(/\s+/)[0]} in the chat.
+                </Text>
+              )}
+              {mover && moverWrote && (
                 <ButtonLink to={`/admin/conversations/${encodeURIComponent(mover.reservationId)}`} variant="primary" size="sm">
                   Open {mover.guestName}’s conversation
                 </ButtonLink>

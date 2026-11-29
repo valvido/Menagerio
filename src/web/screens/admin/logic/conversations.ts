@@ -37,6 +37,10 @@ const seenByGuest = (m: MessageRow) => m.visibility === 'guest' && m.draft_statu
 
 const newestFirst = (a: { at: string }, b: { at: string }) => new Date(b.at).getTime() - new Date(a.at).getTime()
 
+/** Whether a reservation has a conversation to open: a message the guest saw. Nobody writes to a guest before there is something to tell. */
+export const hasConversation = (messages: readonly MessageRow[], reservationId: string) =>
+  messages.some((m) => m.reservation_resource_id === reservationId && seenByGuest(m))
+
 function caseToOpen(cases: CaseRow[]): CaseRow | null {
   const byUpdate = [...cases].sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id.localeCompare(a.id))
   return byUpdate.find((c) => c.status === 'needs_you') ?? byUpdate.find((c) => c.status !== 'resolved') ?? byUpdate[0] ?? null
