@@ -3,7 +3,7 @@
 // composer. Takes props and reaches no module, so it can be rendered alone.
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { brainNodeUrl } from '../../../domain/playbook'
-import { Avatar, Bubble, Button, ButtonLink, Card, CaseStatusPill, Display, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
+import { Avatar, Bubble, Button, ButtonLink, Card, CaseStatusPill, Display, Input, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
 import type { Stay } from './data'
 import { languageLine, languageName } from './logic/calls'
 import type { CaseActions } from './logic/caseActions'
