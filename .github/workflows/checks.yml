@@ -1,0 +1,53 @@
+# Checks every pull request and every push to main: types, lint, the tests that
+# need no database, the production build (the one Vercel runs) and whether the
+# documentation still matches the code.
+#
+# Not here: the server tests (the `db` project of `npm test`), the SQL tests
+# and the browser tests. They need the local database seeded from Arbio's data
+# pack, which is not in git. Run those locally, see "Check it" in the README.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch replaces the run that is still going.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Types
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests that need no database
+        run: npx vitest run --project unit
+
+      - name: Render tests
+        run: npm run test:ui
+
+      - name: Build, as Vercel does
+        run: npm run build
+
+      - name: The documentation matches the repository
+        run: npm run check:docs

@@ -49,7 +49,6 @@ playwright/.auth/
 
 # Vercel CLI (project link and local builds)
 .vercel
-.env*
 
 # Agent and session worktrees
 .claude/worktrees/

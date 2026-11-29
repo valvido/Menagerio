@@ -1,6 +1,6 @@
 # User scenarios
 
-How Menagerio handles real situations from Arbio's data pack, step by step: what happens, what the agent does, and what each person sees. Each scenario is based on a situation in [data/SITUATIONS.md](../data/SITUATIONS.md). The words follow [GLOSSARY.md](../GLOSSARY.md).
+How Menagerio handles real situations from Arbio's data pack, step by step: what happens, what the agent does, and what each person sees. Each scenario is based on a situation in `data/SITUATIONS.md`, in Arbio's data pack (the pack is not part of this repository). The words follow [GLOSSARY.md](../GLOSSARY.md).
 
 ---
 
