@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { buildingName } from '../../../domain/places'
+import { buildingName, type PlaceBook } from '../../../domain/places'
 import { teamLabel } from '../../../domain/teams'
-import { Avatar, Card, Chip, Display, Input, jobStatusLook, Mono, Panel, Pill, Row, SegmentedToggle, Select, Tag, Text, UrgencyPill } from '../../ui'
+import { Avatar, Card, Chip, Display, Input, jobStatusLook, Mono, Panel, Pill, SegmentedToggle, Select, TagButton, Text, UrgencyPill } from '../../ui'
 import { useAdmin, type Person } from './data'
+import type { JobRow } from './logic/jobs'
+import { TicketOverview } from './TicketOverview'
 import { NEEDS_YOU_REASON } from './logic/labels'
 import { ago, clockTime } from './logic/time'
 import {
@@ -42,11 +44,16 @@ export function CasesTrackerScreen() {
     const stays = new Map([...data.stays].map(([id, s]): [string, StayPlace] => [id, { ...s, buildingPmsId: buildingOfUnit.get(s.unitId) ?? null }]))
     return trackCases({ cases: data.cases, jobs: data.jobs, caseJobs: data.caseJobs, stays, buildings, now: data.now })
   }, [data.cases, data.jobs, data.caseJobs, data.stays, data.places, buildings, data.now])
-  return <CasesTracker cases={cases} people={data.people} buildings={buildings} me={data.me.personId} now={data.now} />
+  const jobs = useMemo(() => new Map(data.jobs.map((j) => [j.id, j])), [data.jobs])
+  return <CasesTracker cases={cases} jobs={jobs} places={data.places} people={data.people} buildings={buildings} me={data.me.personId} now={data.now} />
 }
 
 export type CasesTrackerProps = {
   cases: TrackedCase[]
+  /** Every job by id: a ticket chip opens its job in full. */
+  jobs: Map<string, JobRow>
+  /** To say where a job is. */
+  places: PlaceBook
   people: Map<string, Person>
   buildings: Building[]
   me: string
@@ -60,8 +67,9 @@ type Names = {
 }
 
 /** The tracker itself: takes the tracked cases, keeps the view and filters. */
-export function CasesTracker({ cases, people, buildings, me, now }: CasesTrackerProps) {
+export function CasesTracker({ cases, jobs, places, people, buildings, me, now }: CasesTrackerProps) {
   const [view, setView] = useState<View>('board')
+  const [openTicket, setOpenTicket] = useState<string | null>(null)
   const [grouped, setGrouped] = useState(true)
   const [filter, setFilter] = useState<TrackerFilter>(ALL_CURRENT)
   const shown = filterCases(cases, filter)
@@ -73,7 +81,10 @@ export function CasesTracker({ cases, people, buildings, me, now }: CasesTracker
     team: (id) => teamLabel(people.get(id)?.name ?? id),
     building: (id) => (id ? (byId.get(id) ?? null) : null),
   }
-  const ctx = { names, now, grouped }
+  const ctx = { names, now, grouped, onOpenTicket: setOpenTicket }
+  const ticketJob = openTicket ? (jobs.get(openTicket) ?? null) : null
+  // Every case the ticket serves, also ones the filters hide.
+  const served = ticketJob ? cases.filter((c) => c.tickets.some((t) => t.id === ticketJob.id)) : []
 
   return (
     <>
@@ -106,6 +117,8 @@ export function CasesTracker({ cases, people, buildings, me, now }: CasesTracker
       <Filters cases={cases} filter={filter} onChange={setFilter} names={names} me={me} />
 
       {view === 'board' ? <Board cases={shown} {...ctx} /> : <List cases={shown} {...ctx} />}
+
+      <TicketOverview job={ticketJob} cases={served} people={people} places={places} now={now} onClose={() => setOpenTicket(null)} />
     </>
   )
 }
@@ -188,9 +201,9 @@ function Filters({ cases, filter, onChange, names, me }: { cases: TrackedCase[];
   )
 }
 
-type Ctx = { names: Names; now: Date; grouped: boolean }
+type Ctx = { names: Names; now: Date; grouped: boolean; onOpenTicket(id: string): void }
 
-function Board({ cases, names, now, grouped }: { cases: TrackedCase[] } & Ctx) {
+function Board({ cases, names, now, grouped, onOpenTicket }: { cases: TrackedCase[] } & Ctx) {
   return (
     <div className="adm-tracker-board">
       {boardColumns(cases).map((col) => (
@@ -212,11 +225,11 @@ function Board({ cases, names, now, grouped }: { cases: TrackedCase[] } & Ctx) {
             {(grouped ? col.items : col.items.flatMap(ungroup)).map((item) => (
               <li key={item.kind === 'case' ? item.case.id : item.group.id}>
                 {item.kind === 'case' ? (
-                  <CaseCard c={item.case} names={names} now={now} />
+                  <CaseCard c={item.case} names={names} now={now} onOpenTicket={onOpenTicket} />
                 ) : (
                   <GroupBox group={item.group} names={names}>
                     {item.cases.map((c) => (
-                      <CaseCard key={c.id} c={c} names={names} now={now} />
+                      <CaseCard key={c.id} c={c} names={names} now={now} onOpenTicket={onOpenTicket} />
                     ))}
                   </GroupBox>
                 )}
@@ -251,7 +264,7 @@ function GroupBox({ group, names, children }: { group: CaseGroup; names: Names; 
 
 const OWNER = (c: TrackedCase, names: Names) => (c.owner.kind === 'agent' ? 'Agent' : names.person(c.owner.personId))
 
-function CaseCard({ c, names, now }: { c: TrackedCase; names: Names; now: Date }) {
+function CaseCard({ c, names, now, onOpenTicket }: { c: TrackedCase; names: Names; now: Date; onOpenTicket(id: string): void }) {
   const guest = c.guestName ?? 'Unverified contact'
   return (
     <Panel as="article" className="adm-job" aria-label={`${c.id}: ${c.title}, ${guest}`}>
@@ -268,7 +281,7 @@ function CaseCard({ c, names, now }: { c: TrackedCase; names: Names; now: Date }
         {[guest, c.unitName].filter(Boolean).join(' · ')}
       </Text>
       {c.stage === 'needs_you' && c.needsYouReason && <Pill tone="needs">{NEEDS_YOU_REASON[c.needsYouReason]}</Pill>}
-      <Tickets tickets={c.tickets} names={names} />
+      <Tickets tickets={c.tickets} names={names} onOpen={onOpenTicket} />
       <Progress c={c} />
       <div className="adm-between adm-job-foot">
         <Owner c={c} names={names} />
@@ -290,8 +303,8 @@ function Owner({ c, names }: { c: TrackedCase; names: Names }) {
   )
 }
 
-/** The case's jobs as chips: team, status, due time; overdue in red. */
-function Tickets({ tickets, names }: { tickets: Ticket[]; names: Names }) {
+/** The case's jobs as chips: team, status, due time; overdue in red. Each opens the job in full. */
+function Tickets({ tickets, names, onOpen }: { tickets: Ticket[]; names: Names; onOpen(id: string): void }) {
   if (tickets.length === 0) return null
   return (
     <ul className="adm-plain adm-row-8 adm-wrap adm-tickets" aria-label="Jobs">
@@ -299,11 +312,19 @@ function Tickets({ tickets, names }: { tickets: Ticket[]; names: Names }) {
         const look = jobStatusLook(t.status, { overdue: t.overdue })
         return (
           <li key={t.id}>
-            <Tag className="adm-ticket" data-overdue={t.overdue || undefined} data-closed={t.status === 'cancelled' || undefined} title={`${t.id}: ${t.title}`}>
+            <TagButton
+              className="adm-ticket"
+              data-overdue={t.overdue || undefined}
+              data-closed={t.status === 'cancelled' || undefined}
+              title={`${t.id}: ${t.title}`}
+              aria-haspopup="dialog"
+              onClick={() => onOpen(t.id)}
+            >
+              <span className="ui-vh">Open ticket {t.id}: </span>
               {names.team(t.teamId)} · {look.label}
               {t.status !== 'done' && t.status !== 'cancelled' && ` · ${clockTime(t.dueAt)}`}
               {t.shared && ' · shared'}
-            </Tag>
+            </TagButton>
           </li>
         )
       })}
@@ -332,7 +353,7 @@ function Progress({ c }: { c: TrackedCase }) {
   )
 }
 
-function List({ cases, names, now, grouped }: { cases: TrackedCase[] } & Ctx) {
+function List({ cases, names, now, grouped, onOpenTicket }: { cases: TrackedCase[] } & Ctx) {
   if (cases.length === 0) return <Text tone="sec">No cases match.</Text>
   const items = grouped ? withGroups(cases) : cases.map((c): TrackerItem => ({ kind: 'case', case: c }))
   return (
@@ -348,7 +369,7 @@ function List({ cases, names, now, grouped }: { cases: TrackedCase[] } & Ctx) {
         {items.map((item) =>
           item.kind === 'case' ? (
             <li key={item.case.id}>
-              <ListRow c={item.case} names={names} now={now} />
+              <ListRow c={item.case} names={names} now={now} onOpenTicket={onOpenTicket} />
             </li>
           ) : (
             <li key={item.group.id}>
@@ -359,7 +380,7 @@ function List({ cases, names, now, grouped }: { cases: TrackedCase[] } & Ctx) {
                 <ul className="adm-plain">
                   {item.cases.map((c) => (
                     <li key={c.id}>
-                      <ListRow c={c} names={names} now={now} />
+                      <ListRow c={c} names={names} now={now} onOpenTicket={onOpenTicket} />
                     </li>
                   ))}
                 </ul>
@@ -381,11 +402,14 @@ const STAGE_TONE: Record<Stage, 'needs' | 'agent' | 'progress' | 'wait' | 'done'
   resolved: 'done',
 }
 
-function ListRow({ c, names, now }: { c: TrackedCase; names: Names; now: Date }) {
+// The whole row opens the case (the title link stretches over it); the ticket chips sit above it and open the ticket.
+function ListRow({ c, names, now, onOpenTicket }: { c: TrackedCase; names: Names; now: Date; onOpenTicket(id: string): void }) {
   return (
-    <Row to={`/admin/cases/${c.id}`} className="adm-tracker-row" aria-label={`Open ${c.id}: ${c.title}, ${c.guestName ?? 'unverified contact'}`}>
+    <div className="row adm-tracker-row adm-tracker-linkrow">
       <span className="adm-stack-2">
-        <span style={{ fontWeight: 500 }}>{c.title}</span>
+        <Link to={`/admin/cases/${c.id}`} className="adm-tracker-rowlink" aria-label={`Open ${c.id}: ${c.title}, ${c.guestName ?? 'unverified contact'}`}>
+          {c.title}
+        </Link>
         <Text size="xs" tone="muted">
           {[c.id, c.guestName ?? 'Unverified contact', c.unitName, c.urgency].filter(Boolean).join(' · ')}
         </Text>
@@ -393,7 +417,7 @@ function ListRow({ c, names, now }: { c: TrackedCase; names: Names; now: Date })
       <span>
         <Pill tone={STAGE_TONE[c.stage]}>{STAGE_LABEL[c.stage]}</Pill>
       </span>
-      <Tickets tickets={c.tickets} names={names} />
+      <Tickets tickets={c.tickets} names={names} onOpen={onOpenTicket} />
       <Owner c={c} names={names} />
       <Text size="sm" tone="muted">
         {ago(c.openedAt, now)}
@@ -401,6 +425,6 @@ function ListRow({ c, names, now }: { c: TrackedCase; names: Names; now: Date })
       <Text size="sm" tone="muted">
         {ago(c.lastChangeAt, now)}
       </Text>
-    </Row>
+    </div>
   )
 }

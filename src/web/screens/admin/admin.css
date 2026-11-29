@@ -149,6 +149,19 @@
 .ar .adm-tickets > li { max-width: 100%; min-width: 0; }
 .ar .adm-ticket[data-overdue] { color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
 .ar .adm-ticket[data-closed] { text-decoration: line-through; opacity: .6; }
+.ar .adm-ticket-dialog {
+  margin: 0 0 0 auto; padding: 0; border: 0; width: min(480px, 100vw); max-width: none; height: 100dvh; max-height: none;
+  background: var(--background); color: inherit; box-shadow: -8px 0 32px rgba(0,0,0,.18);
+}
+.ar .adm-ticket-dialog::backdrop { background: rgba(0,0,0,.4); }
+.ar .adm-ticket-dialog[open] { animation: adm-ticket-in .22s cubic-bezier(.3, .7, .2, 1); }
+@keyframes adm-ticket-in { from { transform: translateX(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ar .adm-ticket-dialog[open] { animation: none; } }
+.ar .adm-ticket-panel { display: flex; flex-direction: column; gap: 20px; padding: 24px; }
+.ar .adm-ticket-section-title { text-transform: uppercase; letter-spacing: .06em; padding-top: 12px; border-top: 1px solid var(--divider); }
+.ar .adm-ticket-facts { display: grid; grid-template-columns: 130px 1fr; gap: 8px 12px; margin: 0; }
+.ar .adm-ticket-facts dt { color: var(--text-muted); font-size: 14px; }
+.ar .adm-ticket-facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
 .ar .adm-progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
 .ar .adm-progress li { height: 4px; border-radius: 2px; background: var(--divider); }
 .ar .adm-progress li[data-state='done'] { background: var(--text-default); }

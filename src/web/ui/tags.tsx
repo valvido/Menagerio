@@ -9,6 +9,11 @@ export function Tag({ className, ...rest }: SpanProps) {
   return <span className={cx('tag', className)} {...rest} />
 }
 
+/** A tag that does something when clicked, e.g. a ticket chip that opens the ticket. */
+export function TagButton({ className, type = 'button', ...rest }: ComponentProps<'button'>) {
+  return <button type={type} className={cx('tag', 'ui-tag-button', className)} {...rest} />
+}
+
 /** The lime label, e.g. "On call · Sat 28.11.". Small things only. */
 export function TagBrand({ className, ...rest }: SpanProps) {
   return <span className={cx('tag-brand', className)} {...rest} />
