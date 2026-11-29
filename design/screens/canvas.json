@@ -15,6 +15,10 @@
    "name": "Demo · Can’t get in"
   },
   {
+   "id": "today",
+   "name": "Overview · redesign (admin)"
+  },
+  {
    "id": "guests",
    "name": "Guests"
   },
@@ -25,6 +29,10 @@
   {
    "id": "agents",
    "name": "Agents (admin)"
+  },
+  {
+   "id": "brain",
+   "name": "Playbook · Brain & Ontology (admin)"
   },
   {
    "id": "admin",
@@ -384,6 +392,36 @@
    "h": 844,
    "title": "Voice · not going well → “Talk to a person”",
    "page": "guests"
+  },
+  "Playbook-Brain.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1000,
+   "title": "Brain · where knowledge flows (click to follow)",
+   "page": "brain",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Playbook-Ontology.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1500,
+   "title": "Ontology · classes, links, topics",
+   "page": "brain",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Admin-Today.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1560,
+   "title": "Overview · urgent first, then today",
+   "page": "today",
+   "expand": "fill",
+   "is_interactive": true
   }
  },
  "order": [
@@ -426,7 +464,10 @@
   "Flow-Step.dc.html",
   "Flow-Run.dc.html",
   "Agent-Control.dc.html",
-  "Agent-Session.dc.html"
+  "Agent-Session.dc.html",
+  "Playbook-Brain.dc.html",
+  "Playbook-Ontology.dc.html",
+  "Admin-Today.dc.html"
  ],
  "notes": {
   "a1": {
@@ -541,6 +582,22 @@
    "kind": "title2",
    "maxW": 1800,
    "page": "guests"
+  },
+  "br1": {
+   "x": 0,
+   "y": -300,
+   "text": "Playbook · Brain and Ontology",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "brain"
+  },
+  "td1": {
+   "x": 0,
+   "y": -300,
+   "text": "Overview: what needs me today. Urgent (red, act here) → Needs you today → Cases in progress",
+   "kind": "title1",
+   "maxW": 1440,
+   "page": "today"
   }
  },
  "designSystems": []
