@@ -10,7 +10,7 @@
 //                        guest gets it in the chat and on their request, and a
 //                        refund goes to FinOps
 import { z } from 'zod'
-import { agentCompensation, compensationOptions, draftMessage, guestLineFor, mayDecide, waitsForFix, type CompensationFacts, type CompensationOption } from '../../../domain/compensation/index.ts'
+import { agentCompensation, compensationOptions, draftMessage, guestLineFor, levelFor, mayDecide, waitsForFix, type CompensationFacts, type CompensationOption } from '../../../domain/compensation/index.ts'
 import type { CompensationAsk } from '../../../domain/events/index.ts'
 import { eur } from '../../../domain/money/index.ts'
 import { adminDeskOf } from '../../../domain/teams/index.ts'
@@ -221,7 +221,15 @@ async function give(ctx: ToolCtx, args: z.infer<typeof askArgs>) {
     askedPercent: args.askedPercent ?? null,
     askedEur: args.askedPercent ? null : (args.askedEur ?? null),
   }
-  const choice = agentCompensation(compensationOptions(facts, { totalPaid: paid.paid, nightlyRate: paid.rate, arrival: paid.arrival, departure: paid.departure }))
+  const [given] = await tx<{ onCase: number; onStay: number }[]>`
+    select count(*) filter (where case_id = ${kase.id})::int as "onCase", coalesce(sum(amount_eur), 0)::float8 as "onStay"
+    from compensation_requests where reservation_resource_id = ${stay.reservationId} and status = 'decided'`
+  if (given.onCase > 0) return note(ctx, 'agent_tool_refused', 'No compensation given: this case was compensated already', { call: 'giveCompensation' })
+  let choice = agentCompensation(compensationOptions(facts, { totalPaid: paid.paid, nightlyRate: paid.rate, arrival: paid.arrival, departure: paid.departure }))
+  // Guest Communication's limits hold for the stay, not each case: more on top goes to Guest Experience.
+  if ('give' in choice && levelFor(given.onStay + choice.give.amountEur, paid.paid) !== 'guest_communication') {
+    choice = { toDesk: 'with what this stay got already, it is above Guest Communication limits' }
+  }
   if ('toDesk' in choice) {
     // Above what the agent may give: Guest Experience decides, the guest is told they are looking at it.
     await askCompensation(ctx, { caseId: kase.id, reservationId: stay.reservationId, ask: args, by: AGENT })

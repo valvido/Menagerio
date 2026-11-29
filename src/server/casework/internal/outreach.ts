@@ -27,7 +27,8 @@ async function emailAs(ctx: ToolCtx, args: { to: string; subject: string; body: 
     await note(ctx, 'agent_tool_refused', `Email not sent: ${to.refused}`, { call: 'sendEmail', to: args.to })
     return { outcome: 'failed', summary: to.refused }
   }
-  const body = `${args.body}\n\n${stay.unitName} · ${stay.guestName} · ${stay.arrivalDate} to ${stay.departureDate}${kase ? ` · case ${kase.id}` : ''}\nArbio`
+  // The guest's name stays in Arbio: outside parties need the place, the dates and the reference.
+  const body = `${args.body}\n\n${stay.unitName} · stay ${stay.arrivalDate} to ${stay.departureDate}${kase ? ` · case ${kase.id}` : ''}\nArbio`
   await sendEmail(ctx, { to, subject: args.subject, body, caseId: kase?.id ?? null, jobId: args.jobId ?? null, by: AGENT })
   return { outcome: 'worked', summary: `Emailed ${to.name}` }
 }
@@ -60,8 +61,14 @@ const TRADE_WORDS: Record<Trade, RegExp> = {
   pest_control: /pest/i,
 }
 
-/** "today at 16:00 Berlin time" style is the technician's to give; the guest hears it once it is booked. */
-const BOOKED_LINE = (company: string) => `We asked ${company} to come and fix it. You hear the time here as soon as they confirm.`
+/** The guest hears that a technician is asked, never the company, a time or a price: the time comes once it is booked. */
+const BOOKED_LINE = (trade: string) => `We asked ${trade} to come and fix it. You hear the time here as soon as they confirm.`
+const TRADE_FOR_GUEST: Record<Trade, string> = {
+  heating_plumbing: 'a heating and plumbing technician',
+  electrician: 'an electrician',
+  appliances: 'a technician',
+  pest_control: 'a pest control company',
+}
 
 /**
  * Books an outside company for a job serving this case: the job is dispatched
@@ -106,10 +113,11 @@ async function book(ctx: ToolCtx, input: { jobId?: string; technicianId?: string
     await tx`update jobs set dispatched_to_id = ${company.id}, status = case when status = 'to_do' then 'in_progress'::job_status else status end where id = ${args.jobId}`
     await insertEvent(tx, { jobId: args.jobId, kind: 'job_dispatched', actor: AGENT, visibility: 'internal', summary: `Booked ${company.name} by email` }, ctx.stamp())
     await insertEvent(tx, { caseId: kase.id, jobId: args.jobId, kind: 'job_dispatched', actor: AGENT, visibility: 'internal', summary: `${args.jobId} ${job.title}: booked ${company.name} by email` }, ctx.stamp())
-    await insertEvent(tx, { caseId: kase.id, jobId: args.jobId, kind: 'job_dispatched', actor: { kind: 'system' }, visibility: 'guest', guestLine: BOOKED_LINE(company.name) }, ctx.stamp())
+    await insertEvent(tx, { caseId: kase.id, jobId: args.jobId, kind: 'job_dispatched', actor: { kind: 'system' }, visibility: 'guest', guestLine: BOOKED_LINE(args.trade ? TRADE_FOR_GUEST[args.trade] : 'a technician') }, ctx.stamp())
   }
-  const to = await resolveRecipient(tx, stay, kase.id, company.id)
-  if (!('refused' in to)) {
+  // A job already booked with this company (openJob dispatched it, which emailed them) gets no second email.
+  const to = job.dispatchedToId ? null : await resolveRecipient(tx, stay, kase.id, company.id)
+  if (to && !('refused' in to)) {
     await sendEmail(ctx, {
       to,
       subject: `Auftrag ${args.jobId}: ${job.title}`,

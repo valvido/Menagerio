@@ -100,7 +100,7 @@ describe('booking a technician', () => {
       }).toEqual({
         job: { dispatched: KOWALCZYK, status: 'in_progress' },
         emails: [[expect.stringMatching(/kowalczyk/), job.id]],
-        guest: [{ guest_line: expect.stringMatching(/Haustechnik Kowalczyk/) }],
+        guest: [{ guest_line: expect.not.stringMatching(/Kowalczyk/) }],
       })
     }))
 
@@ -160,6 +160,14 @@ describe('compensation the agent gives', () => {
         refund: [{ kind: 'refund', status: 'open' }],
         told: true,
       })
+    }))
+
+  it('asking again on the same case gives nothing more', () =>
+    rolledBack(root, async (pg) => {
+      const casework = createCasework({ pg, model: give({}) })
+      const caseId = (await casework.handle(said(ANNA, 'We want money back for the cold night.', at('10:20')))).changed.cases[0]
+      await casework.handle(said(ANNA, 'And more money back please.', at('10:40')))
+      expect(await query(pg, `select count(*)::int as n from compensation_requests where case_id = $1`, [caseId])).toEqual([{ n: 1 }])
     }))
 
   it('the guest asks more than the limits: Guest Experience decides, nothing is paid yet', () =>

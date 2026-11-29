@@ -135,7 +135,7 @@ select is((select count(*) from access_codes)::int, 0, 'central ops: no access c
 select is((select count(*) from rules)::int, 0, 'central ops: no playbook');
 select is((select count(*) from workflows)::int, 0, 'central ops: no workflows');
 select is((select count(*) from owner_flats())::int, 0, 'central ops: owner_flats() is only for owners');
-select throws_ok($$select * from notifications$$, '42501', null, 'central ops: notifications are server only');
+select is((select count(*) from notifications)::int, 0, 'central ops: no notifications, only admins read the emails');
 
 -- FinOps: Nadia ------------------------------------------------------------------------------
 
