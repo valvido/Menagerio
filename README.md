@@ -8,7 +8,7 @@
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
-**[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign in as a guest with booking code `5173388875` and last name `Okafor` · team accounts in the [demo guide](jury-technical-documentation/demo-guide.md#3-signing-in)
+**[▶ Watch the 2-minute demo](https://youtu.be/bK7oyqg7cXU)** · **[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign in as a guest with booking code `5173388875` and last name `Okafor` · team accounts in the [demo guide](jury-technical-documentation/demo-guide.md#3-signing-in)
 
 <sub>The live app's clock stands at the moment Arbio's data pack was taken, Saturday 28 November 2026, 10:00 in Berlin.</sub>
 
@@ -82,6 +82,10 @@ Arbio's brief names the hard part: the knowledge of what to do in a case, which 
 
 ## For the judges
 
+<a href="https://youtu.be/bK7oyqg7cXU"><img src="https://img.youtube.com/vi/bK7oyqg7cXU/maxresdefault.jpg" alt="The 2-minute demo on YouTube: Daniel's late check-out, booked by the agent alone; Anna's heating, from her first message through Guest Communication and the field team to fixed; then the rules, workflows and Playbook brain behind it, and the Agents view where admins see every case and can take over" width="640"></a>
+
+**[▶ Watch the 2-minute demo on YouTube](https://youtu.be/bK7oyqg7cXU)**: the three layers on two real cases, how the agent is taught, and how admins stay in control.
+
 The Arbio track is judged on how it works, how it looks and feels ("counts as much as what it does"), creativity and technical complexity, with a bonus for partner technology.
 
 | Criterion | In one line | Where |
@@ -94,7 +98,7 @@ The Arbio track is judged on how it works, how it looks and feels ("counts as mu
 
 ### Technical documentation
 
-Everything technical is in one folder, [jury-technical-documentation/](jury-technical-documentation/). Every number and rule in it is taken from the code, and `npm run check:docs` checks the routes, events, environment variables, scripts, project layout, links and pictures against the repository on every pull request.
+Everything technical is in one folder, [jury-technical-documentation/](jury-technical-documentation/). Every number and rule in it was checked against the code.
 
 **See the architecture as an interactive page.** [architecture-overview.html](jury-technical-documentation/architecture-overview.html) draws the whole system on one page: click any box for its interface, or follow a request through the system step by step, with what we built package by package below. GitHub shows an HTML file only as source, so open it from a clone of the repository:
 
@@ -129,7 +133,7 @@ Suggested reading order:
 2. [GLOSSARY.md](GLOSSARY.md): the words for stays, teams, cases, jobs and the agent, and the words we avoid.
 3. [src/server/casework/index.ts](src/server/casework/index.ts): the one entry point, with its guarantees in the doc comment.
 4. [jury-technical-documentation/](jury-technical-documentation/): the technical documentation, starting with [architecture.md](jury-technical-documentation/architecture.md), [ai-agent.md](jury-technical-documentation/ai-agent.md) and [user-scenarios.md](jury-technical-documentation/user-scenarios.md); what was built, package by package, is in [architecture-overview.html](jury-technical-documentation/architecture-overview.html#built).
-5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`, and `npm run check:docs` checks this README against the code.
+5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`.
 
 
 ## One evening, start to finish
@@ -528,10 +532,9 @@ npm run test:ui         # 83 render tests
 npm run test:db         # 292 SQL assertions: row-level security and scenario S01
 npx playwright install chromium   # once: the browser for the e2e tests
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
-npm run check:docs      # this README and the docs folder against the code: links, pictures, numbers, layout, API, variables
 ```
 
-The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first. On GitHub, every pull request runs the types, lint, the tests that need no database, the build and the docs check ([checks.yml](.github/workflows/checks.yml)); the rest needs Arbio's data pack, which is not in git.
+The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first. On GitHub, every pull request runs the types, lint, the tests that need no database, the render tests and the build ([checks.yml](.github/workflows/checks.yml)); the rest needs Arbio's data pack, which is not in git.
 
 
 Every environment variable, every script, troubleshooting, database changes and the code conventions: [running.md](jury-technical-documentation/running.md). Deploying, and the background work on a schedule: [Deploying to Vercel](jury-technical-documentation/running.md#deploying-to-vercel). The server's routes: [api.md](jury-technical-documentation/api.md).

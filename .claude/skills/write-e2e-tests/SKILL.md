@@ -87,6 +87,9 @@ unit and reservation the scenario document names (`unt-04d1cfc2733a`,
 `rsv-198d6c3f0eda`). A test that changes data either resets what it touched in
 `beforeEach` through the shared helpers in `e2e/support/`, or works on rows no
 other test uses. Tests never depend on each other's order or leftovers.
+The whole run leaves the database as it found it: the web server is started by
+`e2e/support/clean-db-server.ts`, which saves the data before the app starts
+and puts it back after it stops. Within a run, tests still see each other's writes.
 
 **Time:** scenarios happen at a set time on the snapshot weekend (Saturday 28
 November 2026, Europe/Berlin). The browser gets that time with

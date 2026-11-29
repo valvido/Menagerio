@@ -57,7 +57,13 @@ const jobsOfCase = (pg: Pg, caseId: string) =>
     `select j.title, j.kind, j.handed_to_id, j.urgency, j.status from case_jobs cj join jobs j on j.id = cj.job_id where cj.case_id = $1 order by j.created_at`,
     [caseId],
   )
-const smsTo = (pg: Pg, personId: string) => query<{ to_address: string; body: string }>(pg, `select to_address, body from notifications where to_person_id = $1 order by created_at`, [personId])
+// Only what this test queued: its rows carry the transaction's start time (now()), the admin mock's and earlier runs' never do.
+const smsTo = (pg: Pg, personId: string) =>
+  query<{ to_address: string; body: string }>(
+    pg,
+    `select to_address, body from notifications where to_person_id = $1 and created_at = transaction_timestamp() order by created_at`,
+    [personId],
+  )
 
 describe('18:30, the lock reports battery critical', () => {
   it(

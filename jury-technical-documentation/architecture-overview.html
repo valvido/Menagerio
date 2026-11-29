@@ -289,7 +289,7 @@
           <div class="col">
             <h5>Server · src/server</h5>
             <div class="sub">Hono, one Vercel Function, holds every key</div>
-            <button class="node" data-id="routes">Routes<small>/api/events and 45 more</small><span class="n"></span></button>
+            <button class="node" data-id="routes">Routes<small>/api/events and 46 more</small><span class="n"></span></button>
             <button class="node" data-id="sessions">sessions · second factor<small>guest sign-in, SMS code</small><span class="n"></span></button>
             <button class="node core" data-id="casework">casework<small>handle(event) → outcome</small><span class="n"></span></button>
             <button class="node" data-id="agent">agent<small>decide(context, tools) → tool calls</small><span class="n"></span></button>
@@ -614,7 +614,6 @@
     <tr><td><span class="tag done">unit</span> <code>vitest --project unit</code></td><td>the tests that need no database</td></tr>
     <tr><td><span class="tag done">render</span> <code>npm run test:ui</code></td><td>components in jsdom</td></tr>
     <tr><td><span class="tag done">build</span> <code>npm run build</code></td><td>the web app builds as Vercel builds it</td></tr>
-    <tr><td><span class="tag check">docs</span> <code>npm run check:docs</code></td><td>the documentation matches the code: every link and picture, the README's test counts, every folder in the project layout, every route and event in <a href="api.md">api.md</a>, every variable and script in <a href="running.md">running.md</a></td></tr>
   </tbody>
 </table></div>
 <p>The tiers that need Arbio's data pack (database, SQL, browser) run locally; the pack is not in git. Migrations merged to <code>main</code> are applied to the online Supabase by <code>.github/workflows/migrate.yml</code>.</p>
@@ -629,7 +628,7 @@
   <div class="lane"><div class="kicker">Lane 2</div><h4>Screens and the copilot</h4><ol>
     <li><b>3</b>UI kit</li><li><b>5</b>Guest app</li><li><b>7</b>Management app</li><li><b>12b</b>Workflow canvas and builder chat</li><li><b>13</b>Conversations</li><li><b>14</b>Cases tracker</li><li><b>17</b>Agent live view</li><li><b>23</b>Agent control and design details</li><li><b>18</b>Guest Experience desk</li><li><b>28</b>Resolve case</li><li><b>32</b>Playbook brain eval</li></ol></div>
   <div class="lane"><div class="kicker">Lane 3</div><h4>Data, partners and the teams</h4><ol>
-    <li><b>2</b>Core data</li><li><b>6</b>Admin dashboard</li><li><b>9</b>Partners</li><li><b>24</b>Playbook: company knowledge</li><li><b>15</b>Live assist</li><li><b>22</b>Building management</li><li><b>19</b>Central Ops calendar</li><li><b>20</b>FinOps desk</li></ol></div>
+    <li><b>2</b>Core data</li><li><b>6</b>Admin dashboard</li><li><b>9</b>Partners</li><li><b>24</b>Playbook: company knowledge</li><li><b>15</b>Live assist</li><li><b>22</b>Building management</li><li><b>19</b>Central Ops calendar</li><li><b>20</b>FinOps desk</li><li><b>31</b>Guest photos</li></ol></div>
 </div>
 <p>Package 10, deploy, ran beside all three: the hosted database follows <code>main</code> on every merge. How each package was steered, tested and reviewed is in <a href="how-we-built-it.md">how-we-built-it.md</a>.</p>
 
@@ -644,6 +643,7 @@
 <tr><td>10</td><td>Deploy</td><td>The hosted Supabase, the server and web on Vercel, migrations applied on every merge</td><td><code>migrate.yml</code> in GitHub Actions; background work through Supabase <code>pg_cron</code></td></tr>
 <tr class="grp"><td colspan="4">The three layers of the brief</td></tr>
 <tr><td>5</td><td>Guest app</td><td>Your stay, Chat, Request status, voice-first phone navigation</td><td>Live rows from Supabase; every message is <code>guest.said</code> into casework <span class="pr">#12, #79</span></td></tr>
+<tr><td>31</td><td>Guest photos</td><td>Guests attach up to four photos in the chat; the agent looks at them to judge the damage and the urgency</td><td>A private Storage bucket written only by the server, the type read from the bytes, the images inline in the Gemini decision <span class="pr">#150</span></td></tr>
 <tr><td>6</td><td>Admin dashboard</td><td>Overview, Case with Take over and drafts, Work by team, Playbook</td><td>Who holds the conversation turns the same decision into a reply or a draft</td></tr>
 <tr><td>7</td><td>Management app</td><td>Decisions, My jobs, Team board, Job tracker and report</td><td>Every button is a <code>job.changed</code> event checked by the job rules in domain</td></tr>
 <tr><td>8</td><td>Locks and the outside world</td><td>The locks seam with a simulated adapter, the unlock rules, timers</td><td>Door rules as pure functions with table tests; time is an event, <code>time.passed</code></td></tr>
@@ -676,7 +676,7 @@
 
 <div class="cards">
   <div class="card"><h4>Beyond the plan</h4><p>Built once the planned packages were in: staff 2FA through Vonage Verify; <i>Can't get in?</i>, help without signing in; the voice call; the agent standing in for the desk at night (emails, booked technicians, wifi, compensation); the case brief; extra nights in another free flat; parking with a payment link; the Agents circuit and the Playbook brain in 3D; one-click demo sign-in.</p></div>
-  <div class="card"><h4>Planned, not shipped as planned</h4><p><b>25</b> the ▶ Demo player was built, then removed because it did not work reliably; the Demo sign-in button replaced it. <b>31</b> guest photo upload is still in progress. <b>33</b> a live <code>/architecture</code> route became this page instead.</p></div>
+  <div class="card"><h4>Planned, not shipped as planned</h4><p><b>25</b> the ▶ Demo player was built, then removed because it did not work reliably; the Demo sign-in button replaced it. <b>33</b> a live <code>/architecture</code> route became this page instead.</p></div>
 </div>
 
 <!-- ===================================================== docs -->
@@ -689,7 +689,7 @@
   <a href="api.md"><b>api.md</b><span>Every route under <code>/api</code>, who may call it, every event</span></a>
   <a href="data-and-security.md"><b>data-and-security.md</b><span>Tables, migrations, row-level security, sign-in, 2FA, limits, secrets, privacy</span></a>
   <a href="tech-stack.md"><b>tech-stack.md</b><span>Every API, framework and tool, and each hackathon partner</span></a>
-  <a href="testing.md"><b>testing.md</b><span>The four test tiers, CI, the docs check</span></a>
+  <a href="testing.md"><b>testing.md</b><span>The four test tiers, the brain eval, CI</span></a>
   <a href="running.md"><b>running.md</b><span>Setup, every variable and script, troubleshooting, deploying to Vercel</span></a>
   <a href="user-scenarios.md"><b>user-scenarios.md</b><span>Arbio's situations, step by step, per person</span></a>
   <a href="demo-guide.md"><b>demo-guide.md</b><span>Accounts and a live walkthrough of S01 and S02</span></a>
@@ -755,7 +755,7 @@ POST /api/session/second-factor/*
 GET  /api/voice-token       → Gradium pass
 /api/workflows · /api/calls · /api/night …
 GET  /api/timers/tick       → one background pass</pre>
-    <p>46 routes. Each verifies the Supabase token, checks the role may send this, and calls one module. Every route is listed in <code>api.md</code>, which the docs check keeps complete.</p>` },
+    <p>47 routes. Each verifies the Supabase token, checks the role may send this, and calls one module. Every route is listed in <code>api.md</code>.</p>` },
   sessions: { kicker: 'Server · modules', title: 'sessions · second factor', html: `
     <ul><li><b>Guest:</b> booking code and last name against a current reservation; five tries in 15 minutes per session; a miss never says which field was wrong.</li>
       <li><b>Second factor:</b> Vonage Verify sends the code; it lives 5 minutes, 5 tries, at most 3 codes in 15 minutes. The demo accounts skip it on purpose (<code>DEMO_SIGN_IN</code>).</li></ul>` },

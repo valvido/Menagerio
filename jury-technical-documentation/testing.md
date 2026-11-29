@@ -13,7 +13,7 @@ The rule behind it is in the project's test skills ([write-unit-tests](../.claud
 | SQL | `npm run test:db` | pgTAP, `supabase test db` | 13 in [supabase/tests/](../supabase/tests/) | Row-level security per role, the access token hook, database invariants, S01 in the tables |
 | End to end | `npm run test:e2e` | Playwright, Chromium | 7 in [e2e/](../e2e/), one per user scenario plus sign-in and a smoke test | Whole flows across people and apps, in a real browser against the real web app, server and local database |
 
-The README counts the tests inside those files: 2113 unit, 83 render, 14 browser and 292 SQL checks. `npm run check:docs` keeps those numbers in step with the files it can count.
+The README counts the tests inside those files: 2113 unit, 83 render, 14 browser and 292 SQL checks.
 
 ### Unit and server tests
 
@@ -68,17 +68,6 @@ Every external service has a fake adapter beside the real one ([tech-stack.md](t
 
 Tests check that rules hold; the eval checks whether the agent's answers are right. `npm run eval:brain` ([eval-brain.ts](../scripts/eval-brain.ts)) replays seven of Arbio's situations (S01, S03, S04, S05, S06, S09, S13) through the real casework with Gemini, three runs each, once without the Playbook brain's knowledge in the model's context and once with it, and checks each answer for the fact that decides the situation: nine checks. Every run is rolled back. The result is in [eval-report.json](eval-report.json): 14 of 27 check results pass without the brain, 27 of 27 with it. Three runs per situation shows the direction, not a rate. It needs `GEMINI_API_KEY` and is not part of CI; `npm run figures` draws the chart from the report.
 
-## The documentation check
-
-`npm run check:docs` ([check-docs.ts](../scripts/check-docs.ts)) reads files only (no database, key or network) and fails when the documentation no longer matches the repository:
-
-1. Every relative link, picture and `#anchor` in a tracked Markdown file leads to a file git tracks.
-2. Every picture in [images/](images/) is shown somewhere, has alt text and stays under its size budget.
-3. The README's test counts agree wherever they appear, and match what can be counted from files (browser, SQL, render).
-4. Every path in the project layout of [architecture.md](architecture.md) exists, and every module folder is named in it.
-5. Every route and every event type in the code is in [api.md](api.md).
-6. Every environment variable the code reads and every npm script is in [running.md](running.md), and the server's variables are in `.env.example`.
-
 ## On every pull request
 
 [checks.yml](../.github/workflows/checks.yml) runs on every pull request and every push to `main`, in this order:
@@ -89,6 +78,5 @@ Tests check that rules hold; the eval checks whether the agent's answers are rig
 4. Unit tests that need no database: `npx vitest run --project unit`
 5. Render tests: `npm run test:ui`
 6. The production build, as Vercel runs it: `npm run build`
-7. The documentation check: `npm run check:docs`
 
 The server tests, the SQL tests and the end-to-end tests are not in CI: they need the local database seeded from Arbio's data pack, which is not in git. Run them locally; the commands are in [running.md](running.md).

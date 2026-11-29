@@ -9,6 +9,7 @@ import { rolledBack } from '../../postgres/testing.ts'
 import { createSessions } from '../../sessions/index.ts'
 import { createServiceClient } from '../../supabase/index.ts'
 import { eventRoutes } from '../events.ts'
+import { staffToken } from './staff.ts'
 
 // Runs against the local Supabase with Arbio's data loaded (npm run db:reset).
 // Every request runs on a database that is rolled back afterwards.
@@ -44,9 +45,7 @@ beforeAll(async () => {
   await sessions.signInGuest({ accessToken: data.session!.access_token, bookingCode: DANIEL.bookingCode, lastName: DANIEL.lastName })
   guestToken = (await guest.auth.refreshSession()).data.session!.access_token
 
-  const staff = browserClient()
-  const signedIn = await staff.auth.signInWithPassword({ email: 'aylin.demir@arbio.example', password: 'menagerio-demo' })
-  aylinToken = signedIn.data.session!.access_token
+  aylinToken = await staffToken('aylin.demir@arbio.example')
 })
 afterAll(() => root.end())
 

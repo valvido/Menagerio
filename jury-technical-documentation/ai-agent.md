@@ -274,6 +274,10 @@ How to read it: three runs per situation is a small sample. It shows the directi
 
 [src/server/language](../src/server/language/index.ts) is a separate seam for what the case page and calls need besides decisions: `translate`, `shorten`, `rewrite` (`shorter` or `warmer`, in the draft's own language), `summarize` (a call, for the timeline) and `brief` (the case page's summary, key facts and next steps for the operator). Gemini with `GEMINI_MODEL` (default `gemini-3.8-flash`), low thinking, 8 s timeout. None of them throws: on failure the text comes back as it was. Without a key, a phrasebook stands in that knows the scripted demo call and passes everything else through. Routes: `POST /api/language/rewrite`, `/translate`, `/brief`. None of them stores anything.
 
+### Photos
+
+A guest can attach up to four photos to a chat message: a dirty flat, a leak, a boiler's error code. The guest app turns an iPhone's HEIC into JPEG and shrinks it, `POST /api/photos` stores each one, and `guest.said` carries their paths ([domain/photos](../src/domain/photos/index.ts)). When the agent decides, the server loads them and Gemini gets them inline, after the context ([gemini.ts](../src/server/agent/internal/gemini.ts), `photoParts`). Its instructions say to judge from them how bad it is and how urgent the job, to say in one phrase what it sees, to put what they show in the job's details, and to ask for a photo when one would help. A photo that cannot be loaded is skipped: the agent decides without it.
+
 ### Voice
 
 A spoken turn is the same event as a typed one: `guest.said` with `channel: 'voice'`, into the same `casework.handle`, decided by the Voice agent.

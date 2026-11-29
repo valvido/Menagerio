@@ -4,7 +4,8 @@
 import type { Database } from '../../../domain/db.types.ts'
 
 type Tables = Database['public']['Tables']
-export type MessageRow = Pick<Tables['messages']['Row'], 'id' | 'author_kind' | 'author_name' | 'body' | 'created_at' | 'visibility'>
+export type MessageRow = Pick<Tables['messages']['Row'], 'id' | 'author_kind' | 'author_name' | 'body' | 'created_at' | 'visibility'> &
+  Partial<Pick<Tables['messages']['Row'], 'photo_paths'>>
 /** kind: which step it was, e.g. door_unlock when the agent opened a door (package 17). */
 export type EventRow = Pick<Tables['events']['Row'], 'id' | 'guest_line' | 'occurred_at' | 'visibility'> & { kind?: string }
 
@@ -19,14 +20,18 @@ export type Pending = {
   waitsFor: number
   /** How the guest said it. Default chat. */
   channel?: 'chat' | 'voice'
+  /** The photos attached, as stored (sent with the message). */
+  photos?: string[]
+  /** The same photos as local previews, shown until the message arrives. */
+  previews?: string[]
 }
 
 export type ChatItem =
-  | { kind: 'message'; id: string; from: 'guest' | 'agent' | 'human'; author: string; text: string; at: string }
+  | { kind: 'message'; id: string; from: 'guest' | 'agent' | 'human'; author: string; text: string; at: string; photos: string[] }
   | { kind: 'line'; id: string; text: string; at: string }
   /** The agent opened a door, or gave the backup key: a card in the chat (design/screens/Demo-Chat). */
   | { kind: 'door'; id: string; text: string; at: string; how: 'remote' | 'backup_key' }
-  | { kind: 'pending'; id: string; text: string; state: Pending['state'] }
+  | { kind: 'pending'; id: string; text: string; state: Pending['state']; previews: string[] }
 
 /** The guest-visible events that are a door opening for the guest. */
 const DOOR_EVENTS: Record<string, 'remote' | 'backup_key'> = { door_unlock: 'remote', backup_key_given: 'backup_key' }
@@ -76,7 +81,7 @@ export function chatItems(messages: readonly MessageRow[], events: readonly Even
   const timed: (ChatItem & { at: string })[] = [
     ...messages
       .filter((m) => m.visibility === 'guest')
-      .map((m) => ({ kind: 'message' as const, id: m.id, ...fromOf(m), text: m.body, at: m.created_at })),
+      .map((m) => ({ kind: 'message' as const, id: m.id, ...fromOf(m), text: m.body, at: m.created_at, photos: m.photo_paths ?? [] })),
     ...events
       .filter((e) => e.visibility === 'guest' && e.guest_line)
       .map((e) =>
@@ -90,7 +95,7 @@ export function chatItems(messages: readonly MessageRow[], events: readonly Even
   timed.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || rank(a) - rank(b))
 
   const waiting = stillPending(messages, pending)
-  return [...timed, ...waiting.map((p) => ({ kind: 'pending' as const, id: p.id, text: p.text, state: p.state }))]
+  return [...timed, ...waiting.map((p) => ({ kind: 'pending' as const, id: p.id, text: p.text, state: p.state, previews: p.previews ?? [] }))]
 }
 
 /** The pending messages that have not arrived in the chat yet. */

@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fixedClock } from '../../clock/index.ts'
@@ -8,6 +7,7 @@ import { createServiceClient } from '../../supabase/index.ts'
 import { createWorkflowBuilder, scriptedBuilderModel } from '../../workflow-builder/index.ts'
 import { createWorkflows } from '../../workflows/index.ts'
 import { workflowRoutes } from '../workflows.ts'
+import { staffToken as tokenOf } from './staff.ts'
 
 // Runs against the local Supabase with the demo accounts (npm run db:reset).
 // Works on workflows of its own, removed afterwards.
@@ -18,16 +18,6 @@ try {
   // No .env: use the real environment.
 }
 
-const PASSWORD = 'menagerio-demo' // local demo accounts only, see supabase/seed_app.sql
-
-async function tokenOf(email: string) {
-  const browser = createClient(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_ANON_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const { data, error } = await browser.auth.signInWithPassword({ email, password: PASSWORD })
-  if (error || !data.session) throw new Error(`sign-in as ${email} failed: ${error?.message}`)
-  return data.session.access_token
-}
 
 const pg = createPg()
 const db = createServiceClient()

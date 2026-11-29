@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conversationCounts, conversations, filterConversations, guessLanguage, isLive } from '../conversations'
+import { conversationCounts, conversations, filterConversations, guessLanguage, hasConversation, isLive } from '../conversations'
 import { aCase, aMessage, AYLIN, LENA, NOW } from './rows'
 
 const ANNA = 'rsv-3eeb36b503f1'
@@ -166,5 +166,28 @@ describe('the guest’s language', () => {
     ['nothing written', [], null],
   ] as const)('%s', (_, texts, language) => {
     expect(guessLanguage(texts)).toBe(language)
+  })
+})
+
+// Urgent's double booking linked to the moving guest's conversation before they
+// had written, and the link opened "There is no such conversation".
+describe('whether a guest has a conversation to open', () => {
+  const ROBERT = 'rsv-e4c67947410e'
+  const AT = '2026-11-28T17:00:00+01:00'
+
+  it('a guest who has not written yet has none', () => {
+    expect(hasConversation([aMessage({ id: 'm1', created_at: AT, reservation_resource_id: ANNA })], ROBERT)).toBe(false)
+  })
+
+  it('a guest with only a draft or an internal note has none', () => {
+    const messages = [
+      aMessage({ id: 'm1', created_at: AT, reservation_resource_id: ROBERT, author_kind: 'agent', draft_status: 'open' }),
+      aMessage({ id: 'm2', created_at: AT, reservation_resource_id: ROBERT, author_kind: 'colleague', visibility: 'internal' }),
+    ]
+    expect(hasConversation(messages, ROBERT)).toBe(false)
+  })
+
+  it('a guest who was told about the move has one', () => {
+    expect(hasConversation([aMessage({ id: 'm1', created_at: AT, reservation_resource_id: ROBERT, author_kind: 'agent' })], ROBERT)).toBe(true)
   })
 })

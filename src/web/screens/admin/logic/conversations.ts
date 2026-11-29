@@ -37,6 +37,10 @@ const seenByGuest = (m: MessageRow) => m.visibility === 'guest' && m.draft_statu
 
 const newestFirst = (a: { at: string }, b: { at: string }) => new Date(b.at).getTime() - new Date(a.at).getTime()
 
+/** Whether a reservation has a conversation to open: a message the guest saw. Nobody writes to a guest before there is something to tell. */
+export const hasConversation = (messages: readonly MessageRow[], reservationId: string) =>
+  messages.some((m) => m.reservation_resource_id === reservationId && seenByGuest(m))
+
 function caseToOpen(cases: CaseRow[]): CaseRow | null {
   const byUpdate = [...cases].sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id.localeCompare(a.id))
   return byUpdate.find((c) => c.status === 'needs_you') ?? byUpdate.find((c) => c.status !== 'resolved') ?? byUpdate[0] ?? null
@@ -61,6 +65,9 @@ export function conversations(messages: readonly MessageRow[], cases: readonly C
     casesOf.set(c.reservation_resource_id, [...(casesOf.get(c.reservation_resource_id) ?? []), c])
   }
 
+  /** A message of only photos, as one line. */
+  const photoLine = (n: number) => (n === 0 ? '' : n === 1 ? 'Sent a photo' : `Sent ${n} photos`)
+
   const list = [...threads].map(([reservationId, thread]): Conversation => {
     const sorted = thread.map((m) => ({ m, at: m.created_at })).sort(newestFirst).map(({ m }) => m)
     const last = sorted[0]!
@@ -71,7 +78,7 @@ export function conversations(messages: readonly MessageRow[], cases: readonly C
       caseId: open?.id ?? null,
       needsYou: open?.status === 'needs_you',
       owner: open?.taken_over_by_id && open.status !== 'resolved' ? { kind: 'colleague', personId: open.taken_over_by_id } : { kind: 'agent' },
-      last: { body: last.body, at: last.created_at, from: last.author_kind },
+      last: { body: last.body || photoLine(last.photo_paths?.length ?? 0), at: last.created_at, from: last.author_kind },
       channel: CHANNEL[(fromGuest[0] ?? last).channel],
       language: guessLanguage(fromGuest.map((m) => m.body)),
     }

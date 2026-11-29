@@ -35,7 +35,7 @@ export function StayScreen() {
 
   // Messages on their way outlive the Chat tab: a failed send still offers Try again when the guest comes back.
   const [outbox] = useState(() =>
-    createOutbox({ send: (m) => send({ type: 'guest.said', reservationId, text: m.text, channel: m.channel ?? 'chat' }, { id: m.id }) }),
+    createOutbox({ send: (m) => send({ type: 'guest.said', reservationId, text: m.text, channel: m.channel ?? 'chat', ...(m.photos?.length ? { photos: m.photos } : {}) }, { id: m.id }) }),
   )
   const pending = useSyncExternalStore(outbox.subscribe, outbox.pending)
   // Realtime brings the reply; load once more in case the connection missed it.

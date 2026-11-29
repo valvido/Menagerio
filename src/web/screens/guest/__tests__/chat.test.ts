@@ -32,10 +32,10 @@ describe('the guest’s chat', () => {
       [],
     )
     expect(items).toEqual([
-      { kind: 'message', id: 'm1', from: 'guest', author: 'You', text: STUCK, at: '2026-11-28T23:47:00+01:00' },
+      { kind: 'message', id: 'm1', from: 'guest', author: 'You', text: STUCK, at: '2026-11-28T23:47:00+01:00', photos: [] },
       { kind: 'line', id: 'event-7', text: 'Request C-2041 opened', at: '2026-11-28T23:47:03+01:00' },
-      { kind: 'message', id: 'm2', from: 'agent', author: 'Arbio', text: 'I’m sorry, Daniel. Let me open the door for you.', at: '2026-11-28T23:47:05+01:00' },
-      { kind: 'message', id: 'm3', from: 'human', author: 'Marek', text: 'Hi Daniel, Marek here. I’m calling you now.', at: '2026-11-28T23:52:00+01:00' },
+      { kind: 'message', id: 'm2', from: 'agent', author: 'Arbio', text: 'I’m sorry, Daniel. Let me open the door for you.', at: '2026-11-28T23:47:05+01:00', photos: [] },
+      { kind: 'message', id: 'm3', from: 'human', author: 'Marek', text: 'Hi Daniel, Marek here. I’m calling you now.', at: '2026-11-28T23:52:00+01:00', photos: [] },
     ])
   })
 

@@ -1,9 +1,9 @@
-import { createClient } from '@supabase/supabase-js'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createPlaybook } from '../../playbook/index.ts'
 import { createServiceClient, type Db } from '../../supabase/index.ts'
 import { playbookRoutes } from '../playbook.ts'
+import { staffToken as tokenOf } from './staff.ts'
 
 // Runs against the local Supabase with Arbio's data and the demo accounts
 // loaded (npm run db:reset). Works on a rule of its own, removed afterwards.
@@ -14,16 +14,6 @@ try {
   // No .env: use the real environment.
 }
 
-const PASSWORD = 'menagerio-demo' // local demo accounts only, see supabase/seed_app.sql
-
-async function tokenOf(email: string) {
-  const browser = createClient(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_ANON_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const { data, error } = await browser.auth.signInWithPassword({ email, password: PASSWORD })
-  if (error || !data.session) throw new Error(`sign-in as ${email} failed: ${error?.message}`)
-  return data.session.access_token
-}
 
 let db: Db
 let app: Hono

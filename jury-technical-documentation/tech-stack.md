@@ -20,7 +20,7 @@ Two rules hold for all of it:
 | Vonage Verify v2 | The SMS code after a colleague's password | `@vonage/server-sdk` 3.31.1 | [second-factor/internal/vonage.ts](../src/server/second-factor/internal/vonage.ts) | `fake-codes`: the code is `123456` |
 | ClickHouse | The event log, and the Overview numbers queried from it | `@clickhouse/client` 1.25.0 | [insights/internal/clickhouse.ts](../src/server/insights/internal/clickhouse.ts) | An in-memory log, refilled from Postgres at start ([memory.ts](../src/server/insights/internal/memory.ts)) |
 | Resend | The emergency email to the building management | HTTPS `POST https://api.resend.com/emails` with `fetch` | [building/internal/email.ts](../src/server/building/internal/email.ts) | A fake outbox; the sender sees the reply link |
-| Supabase | Postgres, Auth, Realtime, row-level security, `pg_cron`, `pg_net`, Vault | `@supabase/supabase-js` 2.119.2, `postgres` 4.1.1, Supabase CLI | [server/supabase/](../src/server/supabase/), [server/postgres/](../src/server/postgres/), [web/session/](../src/web/session/), [web/live/](../src/web/live/) | No seam: tests run against the local Supabase in Docker |
+| Supabase | Postgres, Auth, Realtime, Storage, row-level security, `pg_cron`, `pg_net`, Vault | `@supabase/supabase-js` 2.119.2, `postgres` 4.1.1, Supabase CLI | [server/supabase/](../src/server/supabase/), [server/postgres/](../src/server/postgres/), [web/session/](../src/web/session/), [web/live/](../src/web/live/) | No seam: tests run against the local Supabase in Docker |
 | Smart locks | Reading and opening doors | none yet | [locks/internal/simulation.ts](../src/server/locks/internal/simulation.ts) | Only a simulated adapter exists, over the `smart_locks` table |
 | STUN / TURN | The direct voice line between a guest's and a colleague's browser (WebRTC) | WebRTC in the browser | [web/line/](../src/web/line/), `GET /api/calls/ice` | Google's public STUN server; TURN only with `TURN_URL` |
 | Vercel | Hosts the web app and runs the server as one Function | `hono/vercel`, [vercel.json](../vercel.json) | [api/index.ts](../api/index.ts) | Locally, `npm run dev` |
@@ -97,10 +97,11 @@ The database, sign-in and live updates. Local in Docker for development and test
 
 | Part | How Erio uses it |
 |---|---|
-| Postgres | 28 migrations in [supabase/migrations/](../supabase/migrations/). The server writes through `postgres` (postgres.js) in its own transactions ([server/postgres/](../src/server/postgres/)); prepared statements are turned off when `DATABASE_URL` points at Supabase's transaction pooler |
+| Postgres | 29 migrations in [supabase/migrations/](../supabase/migrations/). The server writes through `postgres` (postgres.js) in its own transactions ([server/postgres/](../src/server/postgres/)); prepared statements are turned off when `DATABASE_URL` points at Supabase's transaction pooler |
 | Auth | Email and password for colleagues and owners. **Anonymous sign-in** (`enable_anonymous_sign_ins = true`) for guests: the anonymous session becomes a guest of a reservation once booking code and last name match on the server. A **custom access token hook** (`private.custom_access_token_hook`) puts the role, team and the second-factor state into the token |
 | Row-level security | On every table. The web app reads Supabase directly with the anon key, filtered by the role in the token; it never writes. See [data-and-security.md](data-and-security.md) and [data-and-security.md](data-and-security.md) |
 | Realtime | `postgres_changes` subscriptions keep every screen live ([web/live/internal/realtime.ts](../src/web/live/internal/realtime.ts)). Realtime channels are also the meeting room for the direct WebRTC voice line |
+| Storage | The private `guest-photos` bucket for the photos guests attach in the chat, written only by the server ([server/photos/](../src/server/photos/)), read through signed URLs: a guest their own folder, admins all; an in-memory adapter in tests |
 | `pg_cron`, `pg_net`, Vault | Online, a `pg_cron` job calls `GET /api/timers/tick` every 30 seconds through `pg_net`; the URL and the secret live in Vault ([scheduled_tick migration](../supabase/migrations/20261128170000_scheduled_tick.sql), [Deploying to Vercel](running.md#deploying-to-vercel)) |
 | Service role | Server only ([server/supabase/](../src/server/supabase/)), for reads that must ignore row-level security |
 | pgTAP | The SQL tests in [supabase/tests/](../supabase/tests/), run with `supabase test db` |
@@ -117,7 +118,7 @@ The database, sign-in and live updates. Local in Docker for development and test
 
 | Workflow | When | Steps |
 |---|---|---|
-| [checks.yml](../.github/workflows/checks.yml) | Every pull request and every push to `main` | `npm ci`, types, lint, the unit tests that need no database, the render tests, the production build, the docs check. Node from [.nvmrc](../.nvmrc) (24) |
+| [checks.yml](../.github/workflows/checks.yml) | Every pull request and every push to `main` | `npm ci`, types, lint, the unit tests that need no database, the render tests, the production build. Node from [.nvmrc](../.nvmrc) (24) |
 | [migrate.yml](../.github/workflows/migrate.yml) | A push to `main` that changes `supabase/migrations/` | Supabase CLI 2.109.1: link the hosted project, list pending migrations, `supabase db push` |
 
 ## The hackathon partners
@@ -309,7 +310,6 @@ How the tiers fit together: [testing.md](testing.md).
 | Script | Command | What it does |
 |---|---|---|
 | [build-seed.ts](../scripts/build-seed.ts) | `npm run db:seed` (part of `db:reset`) | Builds `supabase/seed.sql` from Arbio's data pack in `data/data/` |
-| [check-docs.ts](../scripts/check-docs.ts) | `npm run check:docs` | Checks the documentation against the repository: links, pictures, test counts, the project layout, every route and event in [api.md](api.md), every variable and script in [running.md](running.md) |
 | [eval-brain.ts](../scripts/eval-brain.ts) | `npm run eval:brain` | Replays seven of Arbio's situations through casework with Gemini, with and without the Playbook brain, and writes [eval-report.json](eval-report.json) |
 | [make-figures.ts](../scripts/make-figures.ts) | `npm run figures` | Draws [brain-eval.svg](../brain-eval.svg) from the eval report |
 | [smoke-partners.ts](../scripts/smoke-partners.ts) | `npx tsx scripts/smoke-partners.ts` | Tries the real Tavily, ClickHouse and Vonage with the keys in `.env`, never prints them, and sends one SMS only to `DEMO_SMS_TO` |

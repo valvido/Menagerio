@@ -314,3 +314,99 @@ begin
   raise notice 'Guest Experience desk data loaded: 5 compensation requests (3 waiting), 2 refunds (M-9001, M-9002)';
 end
 $gx$;
+
+-- Emails to outside partners ------------------------------------------------
+-- What the agent emailed the cleaning partners and technicians about the mock
+-- cases, for the admin's Emails tab (notifications, channel 'email') and the
+-- case timelines (email_sent). A block of its own, so it also loads on a
+-- database that already has the mock cases. Fixed ids: running it twice
+-- changes nothing.
+
+do $emails$
+declare
+  t_sauber     text := 'fb7bdca5867c9faacdfdf684'; -- Sauber & Co Wien
+  t_cleancrew  text := '2aec7d45f8cb75e49400c780'; -- CleanCrew Berlin
+  p_wagner     text := '7e44e81f4cea178f780ffa7e'; -- Installateur Wagner
+  p_kowalczyk  text := 'b70fe5232d0d2703da973a5d'; -- Haustechnik Kowalczyk
+  p_elektro    text := 'dd54e7d341657b56b714fe19'; -- ElektroBlitz Berlin
+begin
+  if not exists (select 1 from cases where id = 'C-1970') then
+    raise exception 'The mock cases are not loaded: run the block above first';
+  end if;
+  if exists (select 1 from notifications where id = 'e0000000-0000-4000-8000-000000000001') then
+    raise notice 'Mock emails are already loaded; nothing to do';
+    return;
+  end if;
+
+  create temp table mock_emails (
+    id uuid, to_person_id text, to_name text, to_address text, case_id text, job_id text,
+    subject text, body text, status notification_status, attempts int, last_error text, at timestamptz
+  ) on commit drop;
+
+  insert into mock_emails values
+  -- C-1977: not clean on arrival, Hofgarten Family 7 (Wednesday)
+  ('e0000000-0000-4000-8000-000000000001', t_sauber, 'Sauber & Co Wien', 'team@sauberundco.example', 'C-1977', 'J-5105',
+   'Urgent: unit not clean on arrival · Hofgarten Family 7',
+   E'Hello Sauber & Co team,\n\nour guest Markus Hoffmann just arrived at Hofgarten Family 7 and the unit was not cleaned after the previous stay: used towels in the bathroom and crumbs all over the kitchen. The guest sent photos.\n\nPlease send someone right away. The guest is waiting and can leave their luggage inside.\n\nPlease bring:\n- fresh towels for 4 people\n- a full bathroom and kitchen clean\n\nWhen you are done, please reply with a short note so we can tell the guest.\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-25 16:15+01'),
+  ('e0000000-0000-4000-8000-000000000002', t_sauber, 'Sauber & Co Wien', 'team@sauberundco.example', 'C-1977', 'J-5105',
+   'Checklist reminder after today''s clean · Hofgarten Family 7',
+   E'Hello Sauber & Co team,\n\nthank you for coming quickly today, the guest confirmed the unit is clean now.\n\nThe turnover clean before this arrival was missed. Please make sure the checklist is signed off for every turnover at Hofgarten Residenz, bathroom and kitchen included. We will check the next turnover of Family 7 on Saturday.\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-25 18:34+01'),
+  -- C-1970: coffee machine, Kanalblick Work and Stay (yesterday)
+  ('e0000000-0000-4000-8000-000000000003', p_elektro, 'ElektroBlitz Berlin', 'info@elektroblitz.example', 'C-1970', 'J-5100',
+   'Availability today? Coffee machine does not heat · Kanalblick Work and Stay',
+   E'Hello ElektroBlitz team,\n\nthe coffee machine in Kanalblick Work and Stay (Berlin) turns on but does not heat the water. Our colleague Jonas Albrecht from Property Management Berlin will try descaling it first.\n\nIf that does not help, could you come by today or tomorrow? Please reply with a time and an estimate.\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-27 08:22+01'),
+  ('e0000000-0000-4000-8000-000000000004', p_elektro, 'ElektroBlitz Berlin', 'info@elektroblitz.example', 'C-1970', 'J-5100',
+   'No longer needed: coffee machine · Kanalblick Work and Stay',
+   E'Hello ElektroBlitz team,\n\nthe coffee machine works again after descaling, so we no longer need a visit. Thank you for keeping the slot open.\n\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-27 14:44+01'),
+  -- C-1973: dishwasher, Stadtbahn Studio
+  ('e0000000-0000-4000-8000-000000000005', p_wagner, 'Installateur Wagner', 'office@wagner-installateur.example', 'C-1973', 'J-5102',
+   'Repair request: dishwasher leaking · Stadtbahn Studio, Vienna',
+   E'Hello Mr Wagner,\n\nthe dishwasher in our Stadtbahn Studio leaks water onto the floor after every run, and a little into the cupboard below. The guest has closed the water tap under the sink.\n\nThe guest leaves tomorrow morning. Could you come today? If not, please give us your next free time.\n\nPlease reply with:\n- the times you can come\n- the cost, including any weekend surcharge\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-28 08:13+01'),
+  -- C-1971: wifi, Kanalblick Work and Stay (the building's line)
+  ('e0000000-0000-4000-8000-000000000006', p_kowalczyk, 'Haustechnik Kowalczyk', 'auftrag@kowalczyk-haustechnik.example', 'C-1971', 'J-5101',
+   'Please check the building''s internet line · Kanalblick',
+   E'Hello Haustechnik Kowalczyk,\n\nthe router in Kanalblick Work and Stay shows no internet light, also after a restart. Before our colleague comes tomorrow at 10:00, could you check whether the building''s line in the basement distribution room is working?\n\nThe guest works from the unit, so a quick answer helps a lot.\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'failed', 3, '552 Mailbox full: auftrag@kowalczyk-haustechnik.example', '2026-11-28 09:20+01'),
+  -- C-1974: towels and baby cot, Hofgarten Classic 3
+  ('e0000000-0000-4000-8000-000000000007', t_sauber, 'Sauber & Co Wien', 'team@sauberundco.example', 'C-1974', 'J-5103',
+   'Please bring 4 towels and a baby cot · Hofgarten Classic 3',
+   E'Hello Sauber & Co team,\n\nour guest Arjun Mehta in Hofgarten Classic 3 travels with a 1-year-old and asks for:\n- 4 extra towels\n- a baby cot, from the Hofgarten storage room (you have the code)\n\nPlease bring them by 9:30 this morning and reply when you are on the way, so we can tell the guest.\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-28 08:56+01'),
+  ('e0000000-0000-4000-8000-000000000008', t_sauber, 'Sauber & Co Wien', 'team@sauberundco.example', 'C-1974', 'J-5103',
+   'Overdue: towels and baby cot · Hofgarten Classic 3',
+   E'Hello Sauber & Co team,\n\nthe towels and the baby cot for Hofgarten Classic 3 were due at 9:30 and the guest has not received them yet. They just asked again.\n\nPlease reply with the time you can be there. If nobody can come this morning, tell us and we will find another way.\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-28 09:32+01'),
+  -- C-1975: turnover cleaning, Hofgarten Family 7 (early bag drop)
+  ('e0000000-0000-4000-8000-000000000009', t_sauber, 'Sauber & Co Wien', 'team@sauberundco.example', 'C-1975', 'J-5104',
+   'Turnover cleaning today · Hofgarten Family 7',
+   E'Hello Sauber & Co team,\n\nplease clean Hofgarten Family 7 today: Markus Hoffmann checks out at 11:00 and Emma Berger arrives today. The guest may drop their bags before check-in, so please start as soon as the unit is free.\n\nOn Wednesday this unit was not clean on arrival. Please check the bathroom and the kitchen carefully and sign off the checklist.\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-28 09:25+01'),
+  -- C-1976: luggage after check-out, Kanalblick Loft
+  ('e0000000-0000-4000-8000-000000000010', t_cleancrew, 'CleanCrew Berlin', 'dispo@cleancrew.example', 'C-1976', null,
+   'Departure clean after 17:00 · Kanalblick Loft',
+   E'Hello CleanCrew team,\n\nthe guest in Kanalblick Loft checks out today at 11:00 but keeps their luggage in the unit until 17:00. Please start the departure clean after 17:00; the next guest only arrives tomorrow.\n\nIf the bags are still there when you arrive, please do not move them and let us know.\n\nThank you,\nArbio Operations (sent by the Arbio agent)',
+   'sent', 1, null, '2026-11-28 09:09+01');
+
+  insert into notifications (id, channel, to_address, to_person_id, case_id, job_id, subject, body, dedupe_key,
+                             status, attempts, last_error, created_at, updated_at, sent_at)
+  select id, 'email', to_address, to_person_id, case_id, job_id, subject, body,
+         'email:' || case_id || ':' || to_person_id || ':' || subject,
+         status, attempts, last_error, at, at, case when status = 'sent' then at end
+  from mock_emails;
+
+  -- On each case's timeline, as the agent wrote them.
+  insert into events (case_id, job_id, kind, summary, actor_kind, visibility, data, occurred_at)
+  select case_id, job_id, 'email_sent', 'Email to ' || to_name || ': ' || subject, 'agent', 'internal',
+         jsonb_build_object('notificationId', id::text, 'to', to_name, 'toPersonId', to_person_id,
+                            'address', to_address, 'subject', subject, 'body', body),
+         at
+  from mock_emails where status = 'sent';
+
+  raise notice 'Mock emails loaded: 10 emails to cleaning partners and technicians';
+end
+$emails$;

@@ -66,13 +66,19 @@ export function ConversationsScreen() {
               ? 'Loading the conversation…'
               : current
                 ? `The agent answered ${guestOf(current, data)} without opening a case. Last message: “${current.last.body}”`
-                : 'There is no such conversation.'}
+                : silentGuest(reservationId, data)
+                  ? `${silentGuest(reservationId, data)} has not written yet.`
+                  : 'There is no such conversation.'}
           </Text>
         </div>
       )}
     </div>
   )
 }
+
+/** A known guest who has no conversation yet, e.g. the one who moves in a double booking. */
+const silentGuest = (reservationId: string, data: AdminData) =>
+  data.stays.get(reservationId)?.guestName ?? data.doubleBookings.flatMap((d) => d.bookings).find((b) => b.reservationId === reservationId)?.guestName
 
 const guestOf = (c: Conversation, data: AdminData) => data.stays.get(c.reservationId)?.guestName ?? 'the guest'
 

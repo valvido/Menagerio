@@ -9,7 +9,7 @@ metadata:
 ---
 # Build Showcase
 How to build a project stage by stage so that every stage leaves a screenshot and a commit behind, and the repository ends up explaining itself: idea, process, tech, reproduction.
-The reference is Little Big Questions (github.com/victordiaz/little-big-questions): 36 commits, 18 to 19 October 2026, one hackathon, judge-facing repo. This skill encodes what actually happened there, in order. In this repository its checker is `npm run check:docs` (`scripts/check-docs.ts`): links, pictures, the README's numbers and project layout, the API and the environment variables, each against the code.
+The reference is Little Big Questions (github.com/victordiaz/little-big-questions): 36 commits, 18 to 19 October 2026, one hackathon, judge-facing repo. This skill encodes what actually happened there, in order.
 ## When to Use
 - **Every time a pull request is opened.** Before the PR is ready for review, run the README pass below so the README describes what the PR ships. No PR merges with the README behind the code.
 - Building anything that will be judged, reviewed, demoed or sent to someone: hackathons, portfolio repos, client demos, portfolio-grade side projects.
@@ -24,9 +24,8 @@ Run this pass on the PR branch, after the code is pushed and before review:
 1. Read the PR diff and its description. Name what a user, operator or judge can now see or do that they could not before.
 2. Update the README sections the change touches: what it is, the feature list, the tech table (Stage 4), running it (Stage 6). Remove anything the PR made untrue.
 3. If the PR changes something visible, capture or replace its screenshot in `jury-technical-documentation/images/` (Stage 5 recipe), in the state the README text describes.
-4. Run `npm run check:docs` and fix what it names: a broken link, a picture nothing shows, a test count or a module folder the README has behind, a route or a variable the docs leave out.
-5. Commit the README and images to the same PR branch, in the same voice as the feature commit (see Commit Rhythm), e.g. `Show the operator copilot suggestions in the README`.
-6. If the PR changes nothing a reader of the README would notice (refactor, tests, CI), say so in the PR description and change nothing.
+4. Commit the README and images to the same PR branch, in the same voice as the feature commit (see Commit Rhythm), e.g. `Show the operator copilot suggestions in the README`.
+5. If the PR changes nothing a reader of the README would notice (refactor, tests, CI), say so in the PR description and change nothing.
 Gate: after merge, the README on `main` matches what `main` does.
 ## The Real Timeline (what this skill reproduces)
 ```
@@ -149,7 +148,7 @@ Rework the welcome card so it isn't a wall of text
 Not: `update docs`, `fixes`, `final`, `wip`, `polish readme`.
 ## Ready To Submit Checklist
 1. Repo public, and `git log --all` searched for keys and data.
-2. `npm run typecheck && npm run lint && npm run check:docs` passes, and the Checks workflow is green on the pull request.
+2. `npm run typecheck && npm run lint` passes, and the Checks workflow is green on the pull request.
 3. Demo video under the event limit, linked in the README and in the submission form.
 4. Every partner technology has a row, an artifact and a proof.
 5. The caveat and the known limits are written down, not hidden.

@@ -86,6 +86,7 @@ export function aMessage(fields: Partial<MessageRow> & Pick<MessageRow, 'id' | '
     body: 'The heating is off.',
     draft_status: null,
     draft_id: null,
+    photo_paths: [],
     ...fields,
   }
 }

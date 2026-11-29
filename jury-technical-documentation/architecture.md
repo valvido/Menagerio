@@ -176,7 +176,7 @@ The outbox pattern means an SMS is never sent for a job that was rolled back, an
 | Web app | Vercel, static files from `dist/` | [vercel.json](../vercel.json): framework `vite`, `npm run build` |
 | Server | One Vercel Function in Dublin (`dub1`), next to the online Supabase project | [api/index.ts](../api/index.ts) wraps the Hono app with `hono/vercel`; `vercel.json` rewrites `/api/*` to it and every other path to `index.html` |
 | Database, auth, realtime, schedule | Hosted Supabase | Migrations applied on every merge to `main` that touches `supabase/migrations/` ([migrate.yml](../.github/workflows/migrate.yml)) |
-| Checks | GitHub Actions on every pull request | [checks.yml](../.github/workflows/checks.yml): types, lint, the tests that need no database, the build, the docs check |
+| Checks | GitHub Actions on every pull request | [checks.yml](../.github/workflows/checks.yml): types, lint, the tests that need no database, the render tests, the build |
 
 Deploys are by hand (`git.deploymentEnabled: false`), so nothing builds on push. On Vercel the server talks to Postgres through Supabase's transaction pooler; [createPg](../src/server/postgres/index.ts) detects `pooler.supabase.com` and turns prepared statements off. Step by step: [Deploying to Vercel](running.md#deploying-to-vercel).
 
@@ -209,6 +209,7 @@ src/
 │   ├── night/              the night phone's hours and handover
 │   ├── building/           the building management's emergency email and its answer
 │   ├── parking/            garage space holds, payment links and booking once paid
+│   ├── photos/             photos a guest attaches: types, size, where each is stored
 │   ├── insights/           what the event log's numbers count (GET /api/insights/overview)
 │   └── time/               Berlin wall-clock time
 ├── server/                 Hono server, holds all secret keys
@@ -230,6 +231,7 @@ src/
 │   ├── building/           the building management's email (Resend, or the fake outbox) and reply form
 │   ├── helpdesk/           Can't get in?: help without signing in
 │   ├── lookup/             web lookups: Tavily, and a fake
+│   ├── photos/             guest photos: Supabase Storage, and an in-memory one
 │   ├── dispatch/           SMS and email to colleagues: Vonage for SMS, a fake outbox for email
 │   ├── insights/           the event log: ClickHouse, and an in-memory one
 │   ├── voice/              single-use passes for Gradium
@@ -248,6 +250,7 @@ src/
     ├── places/             every unit and building, for saying where a job is
     ├── voice/              microphone and speaker through Gradium
     ├── line/               a direct call: the guest's and the colleague's browsers, voice to voice (WebRTC)
+    ├── photos/             shrinking a photo to send, showing stored ones
     └── screens/            one folder per app and desk
         ├── login/          the sign-in page
         ├── help/           Can't get in?
@@ -263,7 +266,7 @@ src/
 api/index.ts                the same server as one Vercel Function
 supabase/                   migrations, seed, SQL tests (pgTAP)
 e2e/                        one Playwright file per user scenario
-scripts/                    seed builder, partner smoke check, brain eval, figures, docs check
+scripts/                    seed builder, partner smoke check, brain eval, figures
 design/                     the design system and the screen designs
 jury-technical-documentation/  every technical document: architecture, API, data model, security, stack, tests, plan, scenarios, and the README's images
 ```

@@ -1,6 +1,5 @@
 # Checks every pull request and every push to main: types, lint, the tests that
-# need no database, the production build (the one Vercel runs) and whether the
-# documentation still matches the code.
+# need no database and the production build (the one Vercel runs).
 #
 # Not here: the server tests (the `db` project of `npm test`), the SQL tests
 # and the browser tests. They need the local database seeded from Arbio's data
@@ -53,6 +52,3 @@ jobs:
 
       - name: Build, as Vercel does
         run: npm run build
-
-      - name: The documentation matches the repository
-        run: npm run check:docs

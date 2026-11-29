@@ -32,6 +32,7 @@ The role is in the token: `guest`, `admin` (Guest Communication and Guest Experi
 | Call | Who may call | What it does |
 |---|---|---|
 | `GET /api/stay` | A signed-in guest | The guest's own stay: dates, check-in steps, door codes only while they are valid, wifi. 401 `stay_ended` when the reservation was cancelled, expired or a no-show after sign-in |
+| `POST /api/photos` | A signed-in guest | Stores one photo (the body: a JPEG, PNG or WebP, at most 4 MB) in the guest's folder of the private `guest-photos` bucket and answers `201 { path }`. The guest then sends `guest.said` with up to four paths in `photos`; the agent looks at them. The type comes from the bytes, never the request: 415 `not_an_image`, 413 `too_large`, 403 for a colleague |
 | `GET /api/voice-token` | A signed-in guest, any admin (used for a call with a guest; the server does not check that a call is open), or an anonymous session (the *Can't get in?* chat) | A single-use pass for one Gradium socket. At most 60 passes in 10 minutes per reservation or colleague, 20 per anonymous session, then 429. 503 `voice_off` without a Gradium key |
 
 The guest sign-in, help and voice limits count on the server's clock. With `CLOCK_FIXED_AT` set that clock stands still, so their windows never move: the sign-in count clears only on a successful sign-in, and the help and voice counts only when the server restarts. The SMS code and reply form limits count on the real clock.
@@ -45,6 +46,8 @@ All for admins, except `GET /api/calls/mine` and `GET /api/calls/ice`, which a g
 | `POST /api/language/rewrite` | Admin | The agent's draft `{ text, how }` rewritten `shorter` or `warmer`, in its own language. Stores nothing |
 | `POST /api/language/translate` | Admin | 1 to 20 `texts` into the language `to`: the guest's messages into English, or the draft into the guest's language. Stores nothing |
 | `POST /api/language/brief` | Admin | The case `{ title, guestName, unit, holder, needsPerson, tickets, lines }` (at most 80 lines: the case page sends the newest 80, more is 400 `invalid`) summed up for the operator: `{ summary, facts, nextSteps }`. Stores nothing |
+| `GET /api/calls/mine` | A signed-in guest | The guest's own live call `{ line }`: the room to connect to, the mode and their colleague; `null` when there is none. Never cached |
+| `GET /api/calls/ice` | A signed-in guest or an admin | How the two browsers of a direct call reach each other `{ iceServers }`: a public STUN server, and the TURN relay when `TURN_URL` is set. Never cached |
 | `POST /api/calls` | Admin | Call guest: the colleague calls the guest of `{ caseId }`. The call is theirs, and they hold the conversation |
 | `GET /api/calls/:id/assist` | Admin | What Live assist shows for a call: the agent's draft to say next, the Playbook steps, the jobs the agent proposes, what it looked up, its tags |
 | `POST /api/calls/:id/answer` | Admin | The colleague answers a ringing call and takes the guest's conversation. The first to answer gets it |
@@ -52,8 +55,6 @@ All for admins, except `GET /api/calls/mine` and `GET /api/calls/ice`, which a g
 | `POST /api/calls/:id/shorter` | Admin, the colleague on the call | A shorter version of a suggestion `{ text }` |
 | `POST /api/calls/:id/end` | Admin: the colleague on the call, or any admin while it still rings | Ends the call `{ handBack }`. Its summary goes on the case; `handBack: true` gives the conversation back to the agent |
 | `POST /api/calls/:id/mode` | Admin, the colleague on the call | Switches the call `{ mode }`: `direct`, the guest's and the colleague's browsers talk voice to voice (WebRTC), or `relayed`, the colleague's words reach the guest in the agent's voice |
-| `GET /api/calls/mine` | A signed-in guest | The guest's own live call, or `null`: the room to connect to, the mode and the colleague. Any other sender 403 `forbidden` |
-| `GET /api/calls/ice` | A signed-in guest or an admin | How two browsers reach each other for a direct call: a public STUN server, plus the TURN relay from `TURN_URL` when one is set |
 | `GET /api/night/calls/:id` | Admin | What the night call screen shows for a call: who calls, what the locks did, what the agent warns about, the steps to do now, the other cases open tonight |
 | `POST /api/night/cases/:id/key-box` | Guest Communication | Sends the guest the key box code in the chat and by SMS, and opens the "Backup key must go back" job for Property Management. Only during the stay, and only for a stay with a backup key |
 | `POST /api/night/cases/:id/called` | Guest Communication | Records that the colleague called someone `{ personId }`, on the case and in the night log |
@@ -108,7 +109,7 @@ Every event carries an `id` and a `type`. The server adds the time from its cloc
 
 | Group | Events, and who may send them |
 |---|---|
-| Guest | `guest.said`, `guest.answered` (the guest; `guest.said` only for their own reservation) |
+| Guest | `guest.said`, `guest.answered` (the guest; `guest.said` only for their own reservation, and only with photos from its folder) |
 | Staff talking to the guest | `staff.said`, `staff.tookOver`, `staff.handedBack`, `draft.sent`, `draft.dismissed`, `staff.resolved` (`admin`) |
 | Agent control | `agent.paused`, `agent.resumed`, `agent.stoppedAll`, `agent.told`, `agent.levelSet`, `agent.switched`, `tool.set`, `action.approved`, `action.undone` (`admin`) |
 | Jobs and teams | `job.opened` (`admin`, `management`), `job.changed` (`admin`, `management`, `central_ops`), `move.held` (`central_ops`), `owner.answered` (`owner`) |

@@ -3,7 +3,7 @@
 Two halves of one question: where Erio keeps its data, and who may see or change it. The [data model](#data-model) comes first, then [security and privacy](#security-and-privacy).
 
 ## Data model
-Erio keeps everything in one Postgres database, run by Supabase: locally in Docker, online as a hosted project. The schema is built only by the migrations in [supabase/migrations/](../supabase/migrations/), 28 files. Nothing is changed by hand.
+Erio keeps everything in one Postgres database, run by Supabase: locally in Docker, online as a hosted project. The schema is built only by the migrations in [supabase/migrations/](../supabase/migrations/), 29 files. Nothing is changed by hand.
 
 Three rules hold for the whole schema:
 
@@ -329,6 +329,7 @@ Full detail in [the agent's 27 tools](ai-agent.md#11-the-agents-27-tools) and [a
 
 ### Privacy
 
+- **Guest photos stay private.** They live in the private `guest-photos` Storage bucket, one folder per reservation. Only the server writes, with the service role ([server/photos](../src/server/photos/index.ts)). The browser reads a photo through a signed URL, and a storage policy lets a guest read only their own reservation's folder and admins every folder ([migration](../supabase/migrations/20261129130000_guest_photos.sql)). The database also holds at most four photo paths per message, and only on a guest's message. The type comes from the file's bytes, never from what the request claims: only JPEG, PNG or WebP, at most 4 MB, at most four per message. A guest may send `guest.said` only with photos from their own folder ([api.md](api.md)).
 - **Guests are kept apart.** About a neighbour's case the agent sees only the unit, a short title and the kind of work open, never the neighbour's words. RLS lets a guest read only the guest-visible rows of their own reservation ([access.test.sql](../supabase/tests/access.test.sql)).
 - **Guests hear only what they need.** Every message and event is `guest` or `internal`. A guest-visible event must carry no internal reason, rule or data (`events_guest_safe` constraint). Guests read their requests through `guest_requests()`, which leaves out the colleagues' fields.
 - **Management does not read guest messages.** Property Management reads its jobs, never the guest's `messages` or booking-channel `conversations`. Owners read no table, only four functions limited to their own flats, with how many guests stay but not who.
