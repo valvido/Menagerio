@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(59);
+select plan(62);
 
 -- Fixtures ------------------------------------------------------------------------
 -- Guest A: rsv-198d6c3f0eda (Daniel, Lindenhof Studio 11). Guest B: another reservation.
@@ -48,6 +48,9 @@ select rsv_a, 'C-1', 'agent'::actor_kind, 'internal'::visibility, 'Draft: offer 
 
 insert into notifications (channel, to_address, body, job_id)
 values ('sms', '+4917139200530', 'Urgent job J-1', 'J-1');
+-- The emails the agent sends (package 31): admins read them, nobody else.
+insert into notifications (channel, to_address, subject, body, job_id)
+values ('email', 'dispo@cleancrew.example', 'Job J-1', 'Please bring towels', 'J-1');
 
 create function pg_temp.as_user(claims jsonb) returns void language sql as $$
   select set_config('request.jwt.claims', claims::text, true);
@@ -71,7 +74,7 @@ select is((select count(*) from rules)::int, 0, 'guest: no rules');
 select is((select count(*) from people)::int, 0, 'guest: no people');
 select is((select count(*) from reservations)::int, 0, 'guest: no reservations');
 select is((select count(*) from access_codes)::int, 0, 'guest: no access codes');
-select throws_ok($$select * from notifications$$, '42501', null, 'guest: notifications are server only');
+select is((select count(*) from notifications)::int, 0, 'guest: no notifications, not even an email');
 
 -- Anonymous session, before the server upgrades it ---------------------------------
 
@@ -101,6 +104,7 @@ select is((select count(*) from rules)::int, 7, 'management: reads the playbook'
 select ok((select count(*) from access_codes) > 0, 'management: reads access codes');
 select ok((select count(*) from people) > 0, 'management: reads people');
 select is((select count(*) from job_members)::int, 1, 'management Berlin: members of her jobs');
+select is((select count(*) from notifications)::int, 0, 'management: no notifications, some emails go to guests');
 
 -- Management: Katharina, Vienna ---------------------------------------------------
 
@@ -122,6 +126,8 @@ select is((select count(*) from cases)::int, 2, 'admin: every case');
 select is((select count(*) from jobs)::int, 3, 'admin: every job');
 select is((select count(*) from messages)::int, 2, 'admin: every message, drafts too');
 select ok((select count(*) from conversations) > 0, 'admin: guest conversations');
+select is((select count(*) from notifications where channel = 'email')::int, 1, 'admin: the emails sent');
+select is((select count(*) from notifications where channel = 'sms')::int, 0, 'admin: no texts, they carry phone numbers');
 select throws_ok($$insert into rules (category, title, applies_when, agent_does) values ('stay', 't', 'w', 'd')$$,
   '42501', null, 'admin: reads only, the server writes');
 

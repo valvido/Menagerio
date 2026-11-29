@@ -132,6 +132,30 @@ export function compensationOptions(facts: CompensationFacts, stay: Compensation
 
 const formatPercent = (p: number) => `${Number.isInteger(p) ? p : p.toFixed(1)}%`
 
+/** What the agent does with a request, standing in for Guest Communication. */
+export type AgentCompensation = { give: CompensationOption } | { toDesk: string }
+
+/**
+ * The agent stands in for Guest Communication, which decides within its own
+ * limits (HOW_WE_WORK: "Guest Communication decides within set limits. Above
+ * them Guest Experience approves."):
+ *   - the guest named an amount: given when it is within Guest Communication's
+ *     limits, else the case goes to Guest Experience (the agent never bargains
+ *     a named amount down);
+ *   - otherwise the nights affected refunded, else the voucher, whichever is
+ *     within the limits first; above them, Guest Experience.
+ */
+export function agentCompensation(options: readonly CompensationOption[]): AgentCompensation {
+  const within = (o: CompensationOption | undefined) => o && o.level === 'guest_communication'
+  const asked = options.find((o) => o.id === 'asked')
+  if (asked) return within(asked) ? { give: asked } : { toDesk: 'the guest asks more than Guest Communication may give' }
+  const nights = options.find((o) => o.id === 'nights')
+  if (within(nights)) return { give: nights! }
+  const voucher = options.find((o) => o.id === 'voucher')
+  if (within(voucher)) return { give: voucher! }
+  return { toDesk: options.length ? 'every option is above Guest Communication limits' : 'nothing to offer from the facts given' }
+}
+
 /**
  * Fix first, compensate second: a request handed over to "decide after the
  * fix" waits until the problem is fixed (or its case resolved).

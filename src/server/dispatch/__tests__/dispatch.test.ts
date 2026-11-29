@@ -18,7 +18,7 @@ const query = <T = Record<string, unknown>>(pg: Pg, text: string, params: unknow
 const alertsFor = (pg: Pg, jobIds: string[]) =>
   query<{ channel: string; to_address: string; to_person_id: string; status: string }>(
     pg,
-    `select channel, to_address, to_person_id, status from notifications where job_id = any($1) order by created_at`,
+    `select channel, to_address, to_person_id, status from notifications where job_id = any($1) and channel = 'sms' order by created_at`,
     [jobIds],
   )
 

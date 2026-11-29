@@ -116,6 +116,21 @@ describe('what a change does', () => {
     expect(applyChange(job(), { kind: 'take' }, sophie, AT)).toMatchObject({ ok: true, patch: { heldById: SOPHIE, stage: 'accepted' } })
   })
 
+  it('the guest hears when someone takes the job, is on the way, is there and starts, never at accepted twice', () => {
+    const lineOf = (change: Parameters<typeof applyChange>[1], from = job()) => {
+      const result = applyChange(from, change, sophie, AT)
+      return result.ok ? (result.line.guestLine ?? null) : result.refusal.code
+    }
+    const held = heldBy(SOPHIE)
+    expect([
+      lineOf({ kind: 'take' }),
+      lineOf({ kind: 'stage', stage: 'en_route' }, held),
+      lineOf({ kind: 'stage', stage: 'on_site' }, held),
+      lineOf({ kind: 'stage', stage: 'in_progress' }, held),
+      lineOf({ kind: 'stage', stage: 'accepted' }, held),
+    ]).toEqual([expect.stringMatching(/taken on/), expect.stringMatching(/on the way/), expect.stringMatching(/on site/), expect.stringMatching(/started/), null])
+  })
+
   it('choosing an option books the technician for its time, the chooser holds the job, and the guest is told when', () => {
     expect(applyChange(decisionJob(), { kind: 'choose', optionId: 'today' }, jonas, AT)).toEqual({
       ok: true,

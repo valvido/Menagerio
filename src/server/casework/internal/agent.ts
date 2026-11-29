@@ -16,6 +16,7 @@ import { loadControls } from './control.ts'
 import { whenOff } from './supervision.ts'
 import { refreshCase } from './jobs.ts'
 import { knowledgeFor } from './knowledge.ts'
+import { directoryFor } from './email.ts'
 import { loadStay, partnersIn } from './stay.ts'
 import { insertEvent, lockCase, lockOpenCase, lockReservation, type CaseRow } from './store.ts'
 import { withCaseOpening, type Planned } from './opening.ts'
@@ -203,6 +204,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
     void caseId
     return rest
   }
+  const directory = stay ? await directoryFor(tx, stay) : []
   const knowledge = stay ? await knowledgeFor(tx, stay.unitId, [caseRow?.title ?? '', wake.trigger.kind === 'guest_message' ? wake.trigger.text : '']) : null
   return {
     partnerIds: partners.map((p) => p.id),
@@ -221,6 +223,7 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
       voice: voice?.body ?? null,
       rules,
       partners,
+      ...(directory.length ? { directory } : {}),
       ...(knowledge ? { knowledge } : {}),
       ...(offered.length ? { workflows: offered } : {}),
       ...(instructions.length ? { instructions } : {}),

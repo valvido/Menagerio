@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  agentCompensation,
   compensationOptions,
   COMPENSATION_LIMITS,
   levelFor,
@@ -121,5 +122,25 @@ describe('fix first, compensate second', () => {
     ['a guest who left the flat', 'left_flat', null, false],
   ] as const)('%s', (_, reason, fixedAt, waits) => {
     expect(waitsForFix(reason, fixedAt)).toBe(waits)
+  })
+})
+
+describe('what the agent gives, standing in for Guest Communication', () => {
+  const decide = (facts: Partial<CompensationFacts>, stay: CompensationStay = OWEN) => {
+    const result = agentCompensation(compensationOptions({ ...coldNight, ...facts }, stay))
+    return 'give' in result ? { give: result.give.id, amountEur: result.give.amountEur } : 'toDesk'
+  }
+
+  it.each([
+    ['a named amount within the limits is given as asked', { askedPercent: null, askedEur: 60 }, { give: 'asked', amountEur: 60 }],
+    ['a named amount above the limits goes to Guest Experience, never bargained down', { askedPercent: 40 }, 'toDesk'],
+    ['nothing named: the nights affected, refunded within the limits', { askedPercent: null }, { give: 'nights', amountEur: 121 }],
+    ['nights above the limits, nothing named: the voucher within them', { askedPercent: null, nightsAffected: 3 }, { give: 'voucher', amountEur: 121 }],
+  ])('%s', (_, facts, expected) => {
+    expect(decide(facts)).toEqual(expected)
+  })
+
+  it('a stay so expensive a night is above the limits goes to Guest Experience', () => {
+    expect(decide({ askedPercent: null }, { totalPaid: 2000, nightlyRate: 400, arrival: '2026-11-10', departure: '2026-11-15' })).toBe('toDesk')
   })
 })
