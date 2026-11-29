@@ -8,7 +8,7 @@
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
-**[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign in as a guest with booking code `5173388875` and last name `Okafor` · team accounts in the [demo guide](documentation/demo-guide.md#3-signing-in)
+**[▶ Watch the 2-minute demo](https://youtu.be/bK7oyqg7cXU)** · **[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign in as a guest with booking code `5173388875` and last name `Okafor` · team accounts in the [demo guide](documentation/demo-guide.md#3-signing-in)
 
 <sub>The live app's clock stands at the moment Arbio's data pack was taken, Saturday 28 November 2026, 10:00 in Berlin.</sub>
 
@@ -81,6 +81,10 @@ Arbio's brief names the hard part: the knowledge of what to do in a case, which 
 
 
 ## For the judges
+
+<a href="https://youtu.be/bK7oyqg7cXU"><img src="https://img.youtube.com/vi/bK7oyqg7cXU/maxresdefault.jpg" alt="The 2-minute demo on YouTube: Daniel's late check-out, booked by the agent alone; Anna's heating, from her first message through Guest Communication and the field team to fixed; then the rules, workflows and Playbook brain behind it, and the Agents view where admins see every case and can take over" width="640"></a>
+
+**[▶ Watch the 2-minute demo on YouTube](https://youtu.be/bK7oyqg7cXU)**: the three layers on two real cases, how the agent is taught, and how admins stay in control.
 
 The Arbio track is judged on how it works, how it looks and feels ("counts as much as what it does"), creativity and technical complexity, with a bonus for partner technology.
 
