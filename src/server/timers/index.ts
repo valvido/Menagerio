@@ -1,17 +1,18 @@
 // timers: time passing is an event too. On an interval, finds the jobs past
 // their due time, urgent jobs nobody took, and cases waiting on the guest too
-// long, and workflow runs whose wait ran out or that ran past their limit,
-// and sends each one time.passed into casework, once. Reads the time
+// long, workflow runs whose wait ran out or that ran past their limit, and
+// garage spaces held for a payment that need a reminder or a release. It
+// sends each one time.passed into casework, once. Reads the time
 // from the clock seam, so under the world player's clock the demo's evening
 // runs its timers at the demo's time.
 import type { CaseEvent, CaseOutcome } from '../../domain/events/index.ts'
 import { modelStepGivenUpAt } from '../../domain/workflows/index.ts'
-import { runOutWaits, type Casework } from '../casework/index.ts'
+import { holdsWaiting, runOutWaits, type Casework } from '../casework/index.ts'
 import type { Clock } from '../clock/index.ts'
 import type { Pg } from '../postgres/index.ts'
 import { timersDue, type OpenJob, type OpenOffer, type RunningRun, type WaitingCase } from './internal/due.ts'
 
-export { GUEST_WAIT_MS, TAKE_WITHIN_MS, timersDue, type OpenJob, type OpenOffer, type RunningRun, type Timer, type WaitingCase } from './internal/due.ts'
+export { GUEST_WAIT_MS, TAKE_WITHIN_MS, timersDue, type OpenJob, type OpenOffer, type RunningRun, type Timer, type WaitingCase, type WaitingHold } from './internal/due.ts'
 
 export type Timers = {
   /** Sends every timer that ran out by now, in order; answers what casework made of each. */
@@ -28,7 +29,7 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
 
   async function tick(): Promise<CaseOutcome[]> {
     const now = clock.now()
-    const { jobs, cases, runs, offers, waits } = await pg.transaction(async (tx) => {
+    const { jobs, cases, runs, offers, waits, holds } = await pg.transaction(async (tx) => {
       // handedAt: when the team that has the job got it, so a job handed on is "not taken" again for the new team.
       const jobs = await tx<(Omit<OpenJob, 'sent'> & { sentDue: boolean; sentWait: boolean })[]>`
         select j.id, j.status::text, j.urgency::text, j.held_by_id as "heldById", j.due_at as "dueAt", h.handed_at as "handedAt",
@@ -59,13 +60,16 @@ export function createTimers(deps: { pg: Pg; casework: Pick<Casework, 'handle'>;
       }))
       // The agent waited for the guest to say they are inside, and the time ran out (package 17).
       const waits = await runOutWaits(tx, now)
-      return { jobs, cases, runs, offers, waits }
+      // Garage spaces held for a payment (src/domain/parking): the reminder, then the release.
+      const holds = await holdsWaiting(tx)
+      return { jobs, cases, runs, offers, waits, holds }
     })
     const due = timersDue({
       jobs: jobs.map(({ sentDue, sentWait, ...job }) => ({ ...job, sent: { due: sentDue, waitOver: sentWait } })),
       cases,
       runs,
       offers,
+      holds,
       now,
     })
     for (const wait of waits) due.push({ caseId: wait.caseId, reason: 'wait_over', key: `${wait.caseId}:inside_wait:${wait.id}` })

@@ -56,6 +56,7 @@ export const AGENT_TOOLS = [
   'askForCompensation',
   'lateCheckOut',
   'extendStay',
+  'bookParking',
   'findAnotherPlace',
   'emailBuildingManagement',
 ] as const

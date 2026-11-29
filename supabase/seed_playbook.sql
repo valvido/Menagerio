@@ -75,9 +75,10 @@ The agent does this with extendStay: it checks the calendar, offers the nights w
   '1. Check the parking calendar. If it is full, tell the guest and recommend the nearest other garage.
 2. If a space is free, hold it with the reservation number and send the guest a payment link.
 3. When the payment arrives, the hold becomes a booking and the guest sees how to get into the garage. If the guest does not pay, they get a reminder, and then the hold is released.
-Never book before the payment: the guest would see the access instructions and could park without paying.',
+Never book before the payment: the guest would see the access instructions and could park without paying.
+The agent does this with bookParking: it checks the parking calendar, offers the nights and the price, holds the space and sends the payment link once the guest says yes. FinOps marking the payment done books the space and sends the garage instructions; without it the guest gets one reminder and the hold is released.',
   'Say whether a space is free, the payment link, and the garage instructions only once it is paid.',
-  'A space has to be held, paid and booked: the agent has no tool for the parking calendar yet.',
+  'The space has no price per night. The guest wants other nights than the rest of the stay, or insists after a no.',
   'active', 'written'
 ),
 (
@@ -1139,3 +1140,63 @@ update workflows set live_version_id = '8a0c1f3e-5b1d-4c2a-9f00-000000000205'
 where id = '8a0c1f3e-5b1d-4c2a-9f00-000000000005'
   and (live_version_id is null or live_version_id = '8a0c1f3e-5b1d-4c2a-9f00-000000000105')
   and exists (select 1 from workflow_versions x where x.id = '8a0c1f3e-5b1d-4c2a-9f00-000000000205' and x.status = 'published');
+
+-- Parking space, version 2 (package 32): the agent books the garage space
+-- itself with bookParking: it holds the space and sends the payment link, the
+-- space is booked and the guest gets the garage instructions only once FinOps
+-- sees the payment, and an unpaid hold gets one reminder and is released. Made
+-- live only while the live version is still the seeded first one.
+insert into workflow_versions (id, workflow_id, number, status, trigger, graph, level, time_budget_seconds, limits, note, created_by_id, published_by_id, published_at)
+select v.id::uuid, v.workflow_id::uuid,
+       coalesce((select max(x.number) from workflow_versions x where x.workflow_id = v.workflow_id::uuid), 0) + 1,
+       'published', d.doc -> 'trigger', d.doc -> 'graph', (d.doc ->> 'level')::agent_level,
+       (d.doc ->> 'time_budget_seconds')::integer, d.doc -> 'limits', v.note,
+       (select id from people where type = 'Employee' and name = 'Lena Hartmann' limit 1),
+       (select id from people where type = 'Employee' and name = 'Lena Hartmann' limit 1), now()
+from (values
+  ('8a0c1f3e-5b1d-4c2a-9f00-000000000206', '8a0c1f3e-5b1d-4c2a-9f00-000000000006', 'HOW_WE_WORK 4 with bookParking: the agent holds the space and sends the payment link; paid, it is booked (S05, S14)', $workflow$
+{
+  "trigger": { "event": "guest.said", "topic": "parking", "condition": "The guest asks for a parking space or a garage for their car during the stay." },
+  "level": "fast",
+  "time_budget_seconds": 10,
+  "limits": { "unlocksPerStay": 0, "maxCompensationEur": 0, "handToPersonAfterMinutes": 360 },
+  "graph": {
+    "start": "check",
+    "steps": [
+      { "id": "check", "type": "agent_decides", "title": "Check the parking calendar, offer the space",
+        "fields": { "goal": "Call bookParking. In code it checks whether the apartment has a garage space of ours and whether it is free for the nights left of the stay, and tells the guest the price; with no space, or a full garage, it tells the guest where else to park. Do not reply yourself. stepDone worked when the guest got an offer; failed when there is no space for them.",
+                    "tools": ["bookParking"] },
+        "next": { "worked": "answer", "failed": "elsewhere" } },
+      { "id": "elsewhere", "type": "agent_decides", "title": "Recommend the nearest garage",
+        "fields": { "goal": "bookParking told the guest there is no space of ours for them. Only when it named no other place to park: look up a public parking garage near the apartment's street (webLookup, no personal data in the query) and tell the guest the nearest one in one or two sentences.",
+                    "tools": ["webLookup", "reply"] },
+        "next": { "worked": "resolve", "failed": "resolve" } },
+      { "id": "answer", "type": "wait", "title": "Guest answers the offer",
+        "fields": { "for": "guest.said", "what": "the guest answers whether they want the garage space", "minutes": 240 },
+        "next": { "worked": "accepted", "timed_out": "no_answer" } },
+      { "id": "accepted", "type": "branch", "title": "Guest says yes?",
+        "fields": { "condition": "The guest says yes to the parking offer." },
+        "next": { "worked": "hold", "failed": "declined" } },
+      { "id": "hold", "type": "agent_decides", "title": "Hold the space, send the payment link",
+        "fields": { "goal": "The guest said yes: call bookParking with accept: true. It holds the space with the reservation number, opens the payment for FinOps and emails the payment link. Once FinOps sees the payment the space is booked and the guest gets the garage instructions; without it the guest gets one reminder and the hold is released. Never give the garage instructions yourself. Do not reply yourself. stepDone failed only when it could not be held.",
+                    "tools": ["bookParking"] },
+        "next": { "worked": "resolve", "failed": "hand_over" } },
+      { "id": "declined", "type": "resolve_case", "title": "Resolve: the guest does not want it",
+        "fields": { "guestLine": "All right, nothing is held. Write here if you need a parking space after all." }, "next": {} },
+      { "id": "no_answer", "type": "resolve_case", "title": "Resolve: no answer",
+        "fields": { "guestLine": "I have not heard back, so nothing is held. Write here if you still need a parking space." }, "next": {} },
+      { "id": "resolve", "type": "resolve_case", "title": "Resolve the case", "fields": {}, "next": {} },
+      { "id": "hand_over", "type": "hand_to_person", "title": "Hand to a person",
+        "fields": { "reason": "rule", "note": "the space could not be held in code: hold it with the reservation number and send the payment link by hand; the garage instructions only once paid" }, "next": {} }
+    ]
+  }
+}
+$workflow$)
+) as v (id, workflow_id, note, doc)
+cross join lateral (select v.doc::jsonb as doc) d
+on conflict (id) do update set note = excluded.note;
+
+update workflows set live_version_id = '8a0c1f3e-5b1d-4c2a-9f00-000000000206'
+where id = '8a0c1f3e-5b1d-4c2a-9f00-000000000006'
+  and (live_version_id is null or live_version_id = '8a0c1f3e-5b1d-4c2a-9f00-000000000106')
+  and exists (select 1 from workflow_versions x where x.id = '8a0c1f3e-5b1d-4c2a-9f00-000000000206' and x.status = 'published');

@@ -1,5 +1,6 @@
 // Which timers have run out. Pure: what is open, and the time, in; the
 // time.passed events to send out.
+import { holdTimer } from '../../../domain/parking/index.ts'
 
 export type OpenJob = {
   id: string
@@ -34,6 +35,9 @@ export type RunningRun = {
 /** An offer the guest has not answered yet (src/domain/moves). */
 export type OpenOffer = { id: string; caseId: string; answerBy: Date }
 
+/** A garage space held for a payment (src/domain/parking): when the guest is reminded, and when it is released. */
+export type WaitingHold = { id: string; caseId: string; remindAt: Date; expiresAt: Date; reminded: boolean }
+
 export type Timer = { jobId: string; reason: 'due' | 'wait_over'; key: string } | { caseId: string; reason: 'wait_over'; key: string }
 
 /** An urgent or high job nobody took this long after it opened: the wait is over, someone must look. */
@@ -44,9 +48,10 @@ export const GUEST_WAIT_MS = 24 * 3_600_000
 /**
  * The timers that ran out at `now`, each once: a job past its due time, an
  * urgent or high job not taken within 15 minutes of reaching its team, a case waiting on the guest
- * for a day, an offer the guest did not answer by its time. Each has a key that names it exactly, so sending it twice is one event.
+ * for a day, an offer the guest did not answer by its time, a garage space
+ * held for a payment that needs its reminder or its release. Each has a key that names it exactly, so sending it twice is one event.
  */
-export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?: RunningRun[]; offers?: OpenOffer[]; now: Date }): Timer[] {
+export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?: RunningRun[]; offers?: OpenOffer[]; holds?: WaitingHold[]; now: Date }): Timer[] {
   const { now } = input
   const timers: Timer[] = []
   for (const job of input.jobs) {
@@ -75,6 +80,11 @@ export function timersDue(input: { jobs: OpenJob[]; cases: WaitingCase[]; runs?:
   // An offer not answered in time runs out: no answer is not a yes. Once per offer.
   for (const offer of input.offers ?? []) {
     if (offer.answerBy <= now) timers.push({ caseId: offer.caseId, reason: 'wait_over', key: `offer:${offer.id}` })
+  }
+  // A garage space held for a payment: the reminder once, then the release (never a reminder after it ran out).
+  for (const hold of input.holds ?? []) {
+    const due = holdTimer(hold, now)
+    if (due) timers.push({ caseId: hold.caseId, reason: 'wait_over', key: `parking:${hold.id}:${due}` })
   }
   return timers
 }
