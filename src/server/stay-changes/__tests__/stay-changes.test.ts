@@ -158,6 +158,83 @@ describe('a guest asks to stay longer', () => {
   )
 })
 
+describe('staying longer when the next guest is in the way (S07)', () => {
+  // Arjun stays in Hofgarten Top 3 until Mon 30 Nov; Laura arrives there on Wed 2 Dec. He asks for a week more.
+  // No Vienna apartment is free all week; the Penthouse is, from 30 Nov until the next guest on 5 Dec.
+  const ARJUN = 'rsv-42e3c5922f83'
+  const PENTHOUSE = 'unt-f7264edf7620'
+  const WEEK = 'Could I stay longer, until 2026-12-07? Invoice to my company again.'
+  const hisBookings = (pg: Pg) =>
+    query<{ unit: string; arrival: string; departure: string; payment: string; channel: string }>(
+      pg,
+      `select unit_resource_id as unit, arrival_date::text as arrival, departure_date::text as departure, payment_state as payment, channel_name as channel
+       from reservations where guest_full_name = (select guest_full_name from reservations where resource_id = $1) order by arrival_date`,
+      [ARJUN],
+    )
+
+  it(
+    'the longest stretch another apartment has free is offered, from the day he leaves, and nothing is booked before his yes',
+    scenario(async (casework, pg) => {
+      const before = await hisBookings(pg)
+      const asked = await casework.handle(said(ARJUN, WEEK))
+      const [offered] = (await changes(pg, ARJUN)).map((e) => e.data)
+      expect({ reply: /Shall I book it/.test(asked.replies[0]?.text ?? ''), offered, bookings: await hisBookings(pg) }).toEqual({
+        reply: true,
+        offered: expect.objectContaining({ change: 'extension', from: '2026-11-30', until: '2026-12-05', priceEur: 5 * 129, unitId: PENTHOUSE }),
+        bookings: before,
+      })
+    }),
+  )
+
+  it(
+    'after his yes the nights are booked there by hand: the payment and the invoice reach FinOps, the cleaning partner and Central Ops are emailed',
+    scenario(async (casework, pg) => {
+      await casework.handle(said(ARJUN, WEEK))
+      const [{ unitId }] = (await changes(pg, ARJUN)).map((e) => e.data as { unitId: string })
+      const booked = await casework.handle(said(ARJUN, 'Yes please'))
+      const bookings = await hisBookings(pg)
+      const made = await query<{ id: string }>(pg, `select resource_id as id from reservations where unit_resource_id = $1 and arrival_date = '2026-11-30'`, [unitId])
+      expect({
+        told: /Done/.test(booked.replies[0]?.text ?? ''),
+        bookings: bookings.map((b) => [b.unit, b.arrival, b.departure]),
+        money: await query(pg, `select kind::text, amount_eur::float8 as amount from money_items where reservation_resource_id = $1 order by kind`, [made[0]?.id]),
+        emails: (await emails(pg)).map((e) => e.to_address),
+        kase: await caseOf(pg, ARJUN),
+      }).toEqual({
+        told: true,
+        bookings: [
+          ['unt-a3bd2dc97b50', '2026-11-23', '2026-11-30'],
+          [unitId, '2026-11-30', '2026-12-05'],
+        ],
+        money: [
+          { kind: 'invoice', amount: 5 * 129 },
+          { kind: 'payment', amount: 5 * 129 },
+        ],
+        emails: expect.arrayContaining(['team@sauberundco.example', 'felix.brandt@arbio.example']),
+        kase: { status: 'resolved', needs_you_reason: null },
+      })
+    }),
+  )
+
+  it(
+    'a yes after he checked out books nothing',
+    scenario(async (casework, pg) => {
+      await casework.handle(said(ARJUN, WEEK, '2026-11-28T12:00:00+01:00'))
+      const before = await hisBookings(pg)
+      await casework.handle(said(ARJUN, 'Yes please', '2026-11-30T12:00:00+01:00'))
+      expect(await hisBookings(pg)).toEqual(before)
+    }),
+  )
+
+  it(
+    'a date the apartment is free for stays in the apartment',
+    scenario(async (casework, pg) => {
+      await casework.handle(said(ARJUN, 'Could I stay longer, until 2026-12-01?'))
+      expect((await changes(pg, ARJUN)).map((e) => [e.data.until, e.data.unitId ?? null])).toEqual([['2026-12-01', null]])
+    }),
+  )
+})
+
 describe('who holds the conversation', () => {
 
   it(

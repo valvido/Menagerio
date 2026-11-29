@@ -9,8 +9,8 @@ const seeded = [...seed.matchAll(/\$workflow\$([\s\S]*?)\$workflow\$/g)].map((m)
 const topicOf = (w: VersionColumns) => (w.trigger as { topic: string }).topic
 
 describe('the seeded workflows', () => {
-  it('cover each process of HOW_WE_WORK and the situations it leaves out, once each', () => {
-    expect(seeded.map(topicOf)).toEqual([
+  it('cover each process of HOW_WE_WORK and the situations it leaves out (a later version of one shares its topic)', () => {
+    expect([...new Set(seeded.map(topicOf))]).toEqual([
       'access',
       'heating, hot water',
       'check-out time',

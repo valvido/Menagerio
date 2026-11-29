@@ -3,13 +3,33 @@
 // tells the guest what is possible and what it costs, and books only what the
 // guest accepted. A booked change moves the cleaning and the door codes with it.
 import { z } from 'zod'
-import { addToTimeline, ensureCase, handCaseToPerson, note, requestDone, sayToGuest, teamFor, tool, type ActorRow, type Tool, type ToolCtx } from '../../casework/index.ts'
+import {
+  addToTimeline,
+  emailFor,
+  ensureCase,
+  freeFlats,
+  handCaseToPerson,
+  loadMoveStay,
+  note,
+  requestDone,
+  sayToGuest,
+  teamFor,
+  tool,
+  type ActorRow,
+  type Tool,
+  type ToolCtx,
+} from '../../casework/index.ts'
+import { downgradeOf, rankFlats } from '../../../domain/moves/index.ts'
 import type { Tx } from '../../postgres/index.ts'
 import {
+  addDays,
   decideExtension,
   decideLateCheckOut,
+  extensionElsewhere,
   LATE_CHECK_OUT_EUR_PER_HOUR,
   LONG_STAY_NIGHTS,
+  type Elsewhere,
+  type ExtensionDecision,
   type WhoRefusal,
 } from './rules.ts'
 import { LATE_CHECK_OUT_EXTRA, loadStayCalendar, lockUnitCalendar, writeStayChange, type StayCalendar } from './stay-calendar.ts'
@@ -17,7 +37,8 @@ import { LATE_CHECK_OUT_EXTRA, loadStayCalendar, lockUnitCalendar, writeStayChan
 const AGENT: ActorRow = { kind: 'agent' }
 
 type Change = 'late_check_out' | 'extension'
-type Offer = { change: Change; until: string | null; priceEur: number | null; ownCase: boolean }
+/** What the guest was offered. An extension in another apartment also names it (unitId) and the first night there (from). */
+type Offer = { change: Change; until: string | null; priceEur: number | null; ownCase: boolean; unitId?: string | null; unitName?: string | null; from?: string | null }
 type Kase = NonNullable<Awaited<ReturnType<typeof ensureCase>>>
 
 const WHO_TEXT: Record<WhoRefusal, string> = {
@@ -246,7 +267,7 @@ const lateCheckOut = tool({
 const extendStay = tool({
   name: 'extendStay',
   description:
-    'The guest wants to stay longer in the same apartment. Checks in code whether the apartment is free, tells the guest until when it is free and what a night costs, and books the nights once they accept. Call it with the new departure date the guest named (until, "YYYY-MM-DD"; work it out from "two more nights" with the stay\'s departureDate) or with nothing when they named none; when the guest says yes to the offer, call it again with accept: true. Booked nights move the departure cleaning and the door codes with them. The guest is told the result, so do not reply about it yourself, and do not hand it to a person or open a job.',
+    'The guest wants to stay longer. Checks in code whether the apartment is free, tells the guest until when it is free and what a night costs, and books the nights once they accept. When the next guest is in the way, it offers the nights asked in another free apartment instead (same building first), and books it there once they accept. Call it with the new departure date the guest named (until, "YYYY-MM-DD"; work it out from "two more nights" with the stay\'s departureDate) or with nothing when they named none; when the guest says yes to the offer, call it again with accept: true. Booked nights move the departure cleaning and the door codes with them. The guest is told the result, so do not reply about it yourself, and do not hand it to a person or open a job.',
   parameters: z.object({
     until: z
       .string()
@@ -271,10 +292,22 @@ const extendStay = tool({
     })
     const firstName = stay.guestName.split(/\s+/)[0]
 
+    // Yes to nights in another apartment: booked there, by hand. Only for this stay's guest, before they check out.
+    const whoRefused = decision.do === 'refuse' && decision.reason !== 'unit_taken'
+    if (accepted && open?.unitId && !whoRefused) return bookElsewhere(ctx, stay, kase, open)
+
+    // The next guest is in the way: the nights asked, in another apartment (HOW_WE_WORK 3).
+    const away = extensionElsewhere({ decision, stay, until: args.until ?? null })
+    const offeredAway = away ? await offerElsewhere(ctx, stay, kase, decision, away) : false
+    if (offeredAway) return
+    const noneFree = away ? ` I also looked for another of our apartments from ${day(away.from)} to ${day(away.to)}, but none is free for those nights.` : ''
+
     if (decision.do === 'refuse') {
       const text =
         decision.reason === 'unit_taken'
-          ? `I am sorry, ${stay.unitName} is booked from ${day(stay.departureDate)}, the day you leave, so I cannot add nights there. If you like, I can ask a colleague to look for another apartment for you.`
+          ? away
+            ? `I am sorry, ${stay.unitName} is booked from ${day(stay.departureDate)}, the day you leave.${noneFree} A shorter extension may work: tell me another date and I check again.`
+            : `I am sorry, ${stay.unitName} is booked from ${day(stay.departureDate)}, the day you leave, so I cannot add nights there. Until which day would you like to stay? Then I look for another of our apartments for those nights.`
           : decision.reason === 'stay_over'
             ? 'Your stay has already ended, so I cannot add nights to it.'
             : null
@@ -301,7 +334,7 @@ const extendStay = tool({
       const limit = decision.nextGuestArrives ? 'the next guest arrives that day' : 'longer stays are set up by a colleague'
       const lead =
         decision.because === 'asked_too_long'
-          ? `${stay.unitName} is not free until ${day(args.until!)}: ${limit}. You can stay until ${day(decision.freeUntil)} at the latest, ${plural(decision.nights, 'more night')}.`
+          ? `${stay.unitName} is not free until ${day(args.until!)}: ${limit}. You can stay until ${day(decision.freeUntil)} at the latest, ${plural(decision.nights, 'more night')}.${noneFree}`
           : `Yes, ${stay.unitName} is free after your stay: you can stay until ${day(decision.freeUntil)} at the latest, ${plural(decision.nights, 'more night')}.`
       return offer(
         ctx,
@@ -370,6 +403,128 @@ const extendStay = tool({
     })
   },
 })
+
+/**
+ * The best free apartment for the nights, in Arbio's order for a move
+ * (HOW_WE_WORK 10: same building first, then nearby, then the city; enough
+ * room for the guests, never a building with an open problem).
+ */
+async function bestFlatFor(ctx: ToolCtx, stay: StayCalendar, away: Elsewhere) {
+  const moving = await loadMoveStay(ctx.tx, stay.reservationId)
+  if (!moving) return null
+  // All the nights asked if one apartment has them; else the longest stretch one has, from the day the guest leaves.
+  for (let to = away.to; to > away.from; to = addDays(to, -1)) {
+    const [flat] = rankFlats(moving, await freeFlats(ctx.tx, moving, { from: away.from, to }))
+    if (!flat) continue
+    const nights = Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${away.from}T12:00:00Z`)) / 86_400_000)
+    const nightly = away.priceEur / away.nights
+    return {
+      flat,
+      downgrade: downgradeOf(moving, flat),
+      sameBuilding: flat.buildingId !== null && flat.buildingId === moving.buildingId,
+      nights: { ...away, to, nights, priceEur: Math.round(nights * nightly * 100) / 100 },
+    }
+  }
+  return null
+}
+
+/**
+ * Offers the nights in another apartment: one option, the price, any
+ * downgrade said plainly, and when the guest moves. Answers false when no
+ * apartment is free for those nights (the unit's own answer stands).
+ */
+async function offerElsewhere(ctx: ToolCtx, stay: StayCalendar, kase: Kase, decision: ExtensionDecision, asked: Elsewhere): Promise<boolean> {
+  let away = asked
+  const best = await bestFlatFor(ctx, stay, asked)
+  if (!best) {
+    await addToTimeline(ctx.tx, { caseId: kase.id, kind: 'stay_change_refused', actor: AGENT, visibility: 'internal', summary: `No other apartment free from ${away.from} to ${away.to}`, data: { change: 'extension', reason: 'none_free_elsewhere', until: away.to } }, ctx.stamp())
+    return false
+  }
+  const { flat, downgrade, sameBuilding } = best
+  const all = best.nights.to === away.to
+  away = best.nights
+  const price = money(away.priceEur, stay.currency)
+  const perNight = `${money(stay.nightlyRate!, stay.currency)} per night`
+  const lead =
+    decision.do === 'offer'
+      ? `${stay.unitName} is free only until ${day(decision.freeUntil)}: the next guest arrives that day.`
+      : `${stay.unitName} is booked from ${day(stay.departureDate)}, the day you leave.`
+  const where = `${flat.unitName}${sameBuilding ? ', in the same building,' : ''} is free`
+  const stayHere = decision.do === 'offer' ? ` Or you stay here until ${day(decision.freeUntil)}.` : ''
+  await offer(
+    ctx,
+    kase,
+    { change: 'extension', until: away.to, priceEur: away.priceEur, unitId: flat.unitId, unitName: flat.unitName, from: away.from },
+    `Offered ${plural(away.nights, 'night')} in ${flat.unitName} (${away.from} to ${away.to}) for ${price}: ${stay.unitName} is taken`,
+    `${lead} ${all ? `For all ${plural(away.nights, 'night')} until ${day(away.to)}, ${where}` : `No apartment of ours is free for all the nights you asked; ${where} for ${plural(away.nights, 'night')}, until ${day(away.to)}`}${downgrade ? ` (${downgrade})` : ''}: ${price} (${perNight}), paid by payment link. You would move there on ${day(away.from)}, the day you leave ${stay.unitName}. Shall I book it?${stayHere}`,
+  )
+  return true
+}
+
+/**
+ * The guest said yes to nights in another apartment: a new booking by hand
+ * (HOW_WE_WORK 3), right after this stay, at the same price per night, if the
+ * apartment is still free. The booking's payment (and invoice, for a company)
+ * reaches FinOps by itself; the cleaning partner and Central Ops are emailed
+ * (the new departure cleaning, the check-in details for a booking made by
+ * hand); the guest's own stay and its cleaning stay as they are.
+ */
+async function bookElsewhere(ctx: ToolCtx, stay: StayCalendar, kase: Kase, open: Offer) {
+  const unitId = open.unitId!
+  const from = open.from ?? stay.departureDate
+  const until = open.until!
+  // One change to a flat's nights at a time (the same lock as a move).
+  await ctx.tx`select pg_advisory_xact_lock(hashtext(${'flat:' + unitId}))`
+  const moving = await loadMoveStay(ctx.tx, stay.reservationId)
+  const stillFree = moving ? (await freeFlats(ctx.tx, moving, { from, to: until })).some((f) => f.unitId === unitId) : false
+  if (!stillFree) {
+    return refused(
+      ctx,
+      kase,
+      'extension',
+      'flat_gone',
+      `Not booked: ${open.unitName ?? unitId} was booked meanwhile for ${from} to ${until}`,
+      `I am sorry: ${open.unitName ?? 'that apartment'} was booked meanwhile, so nothing was changed. Tell me if I should look again.`,
+      until,
+    )
+  }
+  const nights = Math.round((Date.parse(`${until}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000)
+  const priceEur = open.priceEur!
+  const [made] = await ctx.tx<{ id: string; code: string; unit_name: string }[]>`
+    with ids as (select 'rsv-' || substr(md5(${stay.reservationId}::text || ':' || ${unitId}::text || ':' || ${from}::text || ':' || ${until}::text), 1, 12) as id)
+    insert into reservations (resource_id, unit_resource_id, external_id, channel_name, channel_reservation_id, lifecycle_state, payment_state,
+                              arrival_date, departure_date, guest_full_name, guest_last_name, doc)
+    select ids.id, ${unitId}::text, 'ext-' || ids.id, 'direct', 'DIR-' || upper(substr(ids.id, 5, 6)), 'confirmed', 'awaiting_charge',
+           ${from}::date, ${until}::date, r.guest_full_name, r.guest_last_name,
+           r.doc || jsonb_build_object(
+             'resourceId', ids.id, 'unitResourceId', ${unitId}::text, 'listingName', u.name, 'arrivalDate', ${from}::text, 'departureDate', ${until}::text,
+             'channelName', 'direct', 'externalId', 'ext-' || ids.id, 'channelReservationId', 'DIR-' || upper(substr(ids.id, 5, 6)),
+             'lifecycleState', 'confirmed', 'paymentState', 'awaiting_charge', 'isCurrent', true, 'totalPrice', ${priceEur}::numeric, 'totalPaid', 0,
+             'pricing', coalesce(r.doc -> 'pricing', '{}'::jsonb) || jsonb_build_object('accommodation', ${priceEur}::numeric, 'nightlyRate', ${stay.nightlyRate}::numeric, 'extras', '[]'::jsonb, 'cleaningFee', 0),
+             'operationalData', coalesce(r.doc -> 'operationalData', '{}'::jsonb) || jsonb_build_object('guestNotes', 'Extension of ' || r.resource_id || ' in another apartment, booked by Erio'))
+    from reservations r, ids, units u
+    where r.resource_id = ${stay.reservationId}::text and u.resource_id = ${unitId}::text
+    on conflict (resource_id) do nothing
+    returning resource_id as id, channel_reservation_id as code, (select name from units where resource_id = ${unitId}::text) as unit_name`
+  if (!made) return note(ctx, 'agent_tool_refused', 'Extension elsewhere already booked', { call: 'extendStay', unitId, until })
+
+  const caseStay = ctx.session.stay
+  if (caseStay) {
+    const body = `Booked by hand, as an extension of ${stay.reservationId}: ${made.unit_name}, ${from} to ${until} (${plural(nights, 'night')}), booking ${made.code}.`
+    await emailFor(ctx, { stay: caseStay, caseId: kase.id, to: 'cleaning_partner', subject: `New booking ${made.code}: departure clean ${made.unit_name} on ${until}`, body: `${body}\nPlease plan the departure cleaning of ${made.unit_name} on ${until}. The departure cleaning of ${stay.unitName} on ${from} stays.` })
+    await emailFor(ctx, { stay: caseStay, caseId: kase.id, to: 'central_ops', subject: `Booking made by hand: ${made.code} · ${made.unit_name}`, body: `${body}\nA booking made by hand gets no automatic messages: please send the check-in details of ${made.unit_name} before ${from}, and check the cleanings of both flats.` })
+  }
+  const price = money(priceEur, stay.currency)
+  await booked(ctx, stay, kase, {
+    change: 'extension',
+    data: { until, from, nights, priceEur, unitId, reservationId: made.id },
+    summary: `Extension booked in ${made.unit_name}: ${from} to ${until} (${plural(nights, 'night')}), ${price}, booking ${made.id} (${made.code}). Cleaning partner and Central Ops emailed.`,
+    guestLine: `Stay extended in ${made.unit_name}: you move there on ${day(from)} and leave on ${day(until)}.`,
+    pay: { what: `${plural(nights, 'night')} in ${made.unit_name} until ${day(until)}`, amount: priceEur },
+    ownCase: open.ownCase,
+    text: `Done. From ${day(from)} you stay in ${made.unit_name} until ${day(until)}; your booking there is ${made.code}. You check out of ${stay.unitName} as planned and get the check-in details for ${made.unit_name} before you move. You pay the ${price} with a payment link we send to your email.`,
+  })
+}
 
 /** The stay-change tools for createCasework({ tools }). */
 export function stayChangeTools(): Tool[] {

@@ -1080,3 +1080,62 @@ from (values
 ) as v (workflow_id, version_id)
 where w.id = v.workflow_id::uuid and w.live_version_id is null
   and exists (select 1 from workflow_versions x where x.id = v.version_id::uuid and x.status = 'published');
+
+-- Stay longer, version 2 (package 32): when the next guest is in the way,
+-- extendStay offers the nights in another free apartment itself (same
+-- building first) and books it there on the guest's yes, instead of handing
+-- over. A guest who names another date is asked again. Made live only while
+-- the live version is still the seeded first one: an admin's own choice stays.
+insert into workflow_versions (id, workflow_id, number, status, trigger, graph, level, time_budget_seconds, limits, note, created_by_id, published_by_id, published_at)
+select v.id::uuid, v.workflow_id::uuid,
+       coalesce((select max(x.number) from workflow_versions x where x.workflow_id = v.workflow_id::uuid), 0) + 1,
+       'published', d.doc -> 'trigger', d.doc -> 'graph', (d.doc ->> 'level')::agent_level,
+       (d.doc ->> 'time_budget_seconds')::integer, d.doc -> 'limits', v.note,
+       (select id from people where type = 'Employee' and name = 'Lena Hartmann' limit 1),
+       (select id from people where type = 'Employee' and name = 'Lena Hartmann' limit 1), now()
+from (values
+  ('8a0c1f3e-5b1d-4c2a-9f00-000000000205', '8a0c1f3e-5b1d-4c2a-9f00-000000000005', 'HOW_WE_WORK 3: a guest wants to stay longer (S07); another apartment when the flat is taken', $workflow$
+{
+  "trigger": { "event": "guest.said", "topic": "extension", "condition": "The guest wants to stay longer than booked: more nights or a later departure date." },
+  "level": "fast",
+  "time_budget_seconds": 10,
+  "limits": { "unlocksPerStay": 0, "maxCompensationEur": 0, "handToPersonAfterMinutes": 360 },
+  "graph": {
+    "start": "check",
+    "steps": [
+      { "id": "check", "type": "agent_decides", "title": "Check availability, offer the nights",
+        "fields": { "goal": "Call extendStay with the new departure date the guest named, or with nothing when they named none. In code it checks whether the apartment is free and tells the guest until when and what a night costs; when the next guest is in the way, it offers the nights in another free apartment itself, or says none is free. Do not reply yourself. stepDone worked when the guest got an answer from the tool; failed only when the tool handed the case to a person (a stay too long for the agent).",
+                    "tools": ["extendStay"] },
+        "next": { "worked": "answer", "failed": "hand_over" } },
+      { "id": "answer", "type": "wait", "title": "Guest answers",
+        "fields": { "for": "guest.said", "what": "the guest answers the offer, or names another date", "minutes": 240 },
+        "next": { "worked": "accepted", "timed_out": "no_answer" } },
+      { "id": "accepted", "type": "branch", "title": "Yes to the offer?",
+        "fields": { "condition": "The guest says yes to the nights offered, in their apartment or in the other one." },
+        "next": { "worked": "book", "failed": "other_date" } },
+      { "id": "other_date", "type": "branch", "title": "Another date?",
+        "fields": { "condition": "The guest asks for other dates or another number of nights instead." },
+        "next": { "worked": "check", "failed": "declined" } },
+      { "id": "book", "type": "agent_decides", "title": "Book the nights",
+        "fields": { "goal": "The guest said yes: call extendStay with accept: true. In their apartment it books the nights and moves the departure cleaning and the door codes; in another apartment it makes the new booking by hand, emails the cleaning partner and Central Ops (check-in details, cleanings) and sends the payment link. Do not reply yourself. stepDone failed only when it could not be booked.",
+                    "tools": ["extendStay"] },
+        "next": { "worked": "booked", "failed": "hand_over" } },
+      { "id": "booked", "type": "resolve_case", "title": "Resolve the case", "fields": {}, "next": {} },
+      { "id": "declined", "type": "resolve_case", "title": "Booking stays",
+        "fields": { "guestLine": "All right, your booking stays as it is. Enjoy the rest of your stay!" }, "next": {} },
+      { "id": "no_answer", "type": "resolve_case", "title": "No answer",
+        "fields": { "guestLine": "I have not heard back, so your booking stays as it is. Write here if you still want to stay longer." }, "next": {} },
+      { "id": "hand_over", "type": "hand_to_person", "title": "Hand to a person",
+        "fields": { "reason": "rule", "note": "the extension could not be booked in code (a stay longer than the agent may book, or the apartment was taken meanwhile): set it up by hand, and remove the old departure cleaning" }, "next": {} }
+    ]
+  }
+}
+$workflow$)
+) as v (id, workflow_id, note, doc)
+cross join lateral (select v.doc::jsonb as doc) d
+on conflict (id) do update set note = excluded.note;
+
+update workflows set live_version_id = '8a0c1f3e-5b1d-4c2a-9f00-000000000205'
+where id = '8a0c1f3e-5b1d-4c2a-9f00-000000000005'
+  and (live_version_id is null or live_version_id = '8a0c1f3e-5b1d-4c2a-9f00-000000000105')
+  and exists (select 1 from workflow_versions x where x.id = '8a0c1f3e-5b1d-4c2a-9f00-000000000205' and x.status = 'published');
