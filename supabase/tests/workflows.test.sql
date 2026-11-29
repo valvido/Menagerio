@@ -69,7 +69,7 @@ reset role;
 select pg_temp.as_user(jsonb_build_object('role', 'authenticated', 'app_metadata', jsonb_build_object(
   'role', 'management', 'person_id', 'ee1603d1d91df0af67ac0065', 'team_id', '9b16942684b928b98f33f5f4')));
 set local role authenticated;
-select is((select count(*) from workflow_versions)::int, 18, 'management: reads the playbook''s workflows (16 workflows, Stay longer in two versions, and the one this test publishes)');
+select is((select count(*) from workflow_versions)::int, 19, 'management: reads the playbook''s workflows (16 workflows, Stay longer and Parking space in two versions each, and the one this test publishes)');
 select is((select count(*) from workflow_versions where source = 'drafted_by_agent')::int, 0,
   'management: not a version the agent drafted from a case');
 select is((select count(*) from workflows)::int, 16, 'management: not the workflow the agent drafted, named after its case');
