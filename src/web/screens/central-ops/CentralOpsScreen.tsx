@@ -3,7 +3,6 @@ import { signOut } from '../../session'
 import { Button, DeskLayout, type NavEntry } from '../../ui'
 import { CalendarScreen } from './CalendarScreen'
 import { MovesScreen } from './MovesScreen'
-import { DemoLauncher } from '../../demo'
 
 const NAV: NavEntry[] = [
   { to: '/central-ops', label: 'Calendar', icon: 'clock', end: true },
@@ -19,12 +18,9 @@ const NAV: NavEntry[] = [
 export function CentralOpsScreen() {
   return (
     <DeskLayout nav={NAV} team="Central Ops" tools={
-        <>
-          <DemoLauncher />
-          <Button size="sm" variant="ghost" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </>
+        <Button size="sm" variant="ghost" onClick={() => void signOut()}>
+          Sign out
+        </Button>
       }>
       <Routes>
         <Route path="moves" element={<MovesScreen />} />

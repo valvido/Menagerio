@@ -33,7 +33,6 @@ import { PlaybookScreen } from './PlaybookScreen'
 import { WorkByTeamScreen } from './WorkByTeamScreen'
 import { WorkflowScreen } from './workflows/WorkflowScreen'
 import { WorkflowsScreen } from './workflows/WorkflowsScreen'
-import { DemoLauncher } from '../../demo'
 import { useRun } from './useRun'
 
 /**
@@ -119,7 +118,6 @@ function AdminShell() {
     <AdminLayout
       nav={nav}
       sections={sections}
-      tools={<DemoLauncher opens="up" />}
       sidebarTop={
         controlsAgent ? (
           <AgentNavCard
@@ -135,7 +133,8 @@ function AdminShell() {
       user={{ name: me.name, detail: team ? teamLabel(team.name) : undefined }}
       sidebarFooter={
         <div className="adm-foot">
-          <Text size="xs" tone="muted" role="status">
+          <Text size="xs" tone="muted" role="status" className="adm-conn">
+            <span className={connection === 'live' ? 'adm-conn-dot is-live' : 'adm-conn-dot'} aria-hidden="true" />
             {connection === 'live' ? 'Live' : connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
           </Text>
           <Button size="sm" variant="ghost" onClick={() => void signOut()}>

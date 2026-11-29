@@ -26,8 +26,6 @@ export interface AdminLayoutProps {
   /** Above the user at the bottom of the sidebar. */
   sidebarFooter?: ReactNode
   user?: LayoutUser
-  /** Small controls next to the theme switch, e.g. the Demo button. */
-  tools?: ReactNode
   children: ReactNode
 }
 
@@ -159,7 +157,7 @@ function MenuSheet({ open, onClose, children }: { open: boolean; onClose: () => 
   )
 }
 
-function SidebarBody({ nav, sections = [], sidebarTop, sidebarFooter, user, tools, phone }: Omit<AdminLayoutProps, 'children'> & { phone: boolean }) {
+function SidebarBody({ nav, sections = [], sidebarTop, sidebarFooter, user, phone }: Omit<AdminLayoutProps, 'children'> & { phone: boolean }) {
   const shown = phone ? nav.filter((e) => !e.desktopOnly) : nav
   const shownSections = phone ? sections.filter((s) => !s.desktopOnly) : sections
   return (
@@ -200,7 +198,6 @@ function SidebarBody({ nav, sections = [], sidebarTop, sidebarFooter, user, tool
               </span>
             </>
           )}
-          {tools}
           <ThemeToggle />
         </div>
       </div>
