@@ -39,7 +39,7 @@ The guest sign-in, help and voice limits count on the server's clock. With `CLOC
 
 ## Case page, calls and night phone
 
-All for admins. Casework and the night module decide who may talk to the guest: only Guest Communication. The calls and night phone routes answer a refusal as `{ error, reason }`: 403 `not_allowed` (an admin outside Guest Communication, or not the colleague on the call), 404 `not_found`, 409 `conflict`.
+All for admins, except `GET /api/calls/mine` and `GET /api/calls/ice`, which a guest calls too. Casework and the night module decide who may talk to the guest: only Guest Communication. The calls and night phone routes answer a refusal as `{ error, reason }`: 403 `not_allowed` (an admin outside Guest Communication, or not the colleague on the call), 404 `not_found`, 409 `conflict`.
 
 | Call | Who may call | What it does |
 |---|---|---|
@@ -54,6 +54,7 @@ All for admins. Casework and the night module decide who may talk to the guest: 
 | `POST /api/calls/:id/say` | Admin, the colleague on the call | What the colleague says, in English `{ id, text, draftId? }`: their own words or the agent's draft. The guest gets it in their language. Once per `id` |
 | `POST /api/calls/:id/shorter` | Admin, the colleague on the call | A shorter version of a suggestion `{ text }` |
 | `POST /api/calls/:id/end` | Admin: the colleague on the call, or any admin while it still rings | Ends the call `{ handBack }`. Its summary goes on the case; `handBack: true` gives the conversation back to the agent |
+| `POST /api/calls/:id/mode` | Admin, the colleague on the call | Switches the call `{ mode }`: `direct`, the guest's and the colleague's browsers talk voice to voice (WebRTC), or `relayed`, the colleague's words reach the guest in the agent's voice |
 | `GET /api/night/calls/:id` | Admin | What the night call screen shows for a call: who calls, what the locks did, what the agent warns about, the steps to do now, the other cases open tonight |
 | `POST /api/night/cases/:id/key-box` | Guest Communication | Sends the guest the key box code in the chat and by SMS, and opens the "Backup key must go back" job for Property Management. Only during the stay, and only for a stay with a backup key |
 | `POST /api/night/cases/:id/called` | Guest Communication | Records that the colleague called someone `{ personId }`, on the case and in the night log |

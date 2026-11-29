@@ -1,6 +1,6 @@
 -- S01, heating stops on a cold Saturday, stored step by step the way our server
 -- will store it (as service_role), and read back as each person in the scenario.
--- Steps follow section 5 of documentation/implementation-status.html.
+-- Steps follow scenario 2 in jury-technical-documentation/user-scenarios.md.
 -- Run with `npm run test:db` after `npm run db:reset` (needs data/ loaded).
 --
 -- Anna Zielińska, Lindenhof Loft 31: rsv-3eeb36b503f1, unt-a80ad179fd0b.

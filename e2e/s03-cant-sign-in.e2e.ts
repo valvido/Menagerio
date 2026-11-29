@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Scenario 3 (documentation/user-scenarios.md): can't sign in, and still gets
+// Scenario 3 (jury-technical-documentation/user-scenarios.md): can't sign in, and still gets
 // help. Runs against the real app, server and local Supabase (npm run db:reset),
 // with the server's scripted agent.
 

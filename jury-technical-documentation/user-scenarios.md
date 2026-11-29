@@ -1,6 +1,6 @@
 # User scenarios
 
-How Menagerio handles real situations from Arbio's data pack, step by step: what happens, what the agent does, and what each person sees. Each scenario is based on a situation in `data/SITUATIONS.md`, in Arbio's data pack (the pack is not part of this repository). The words follow [GLOSSARY.md](../GLOSSARY.md).
+How Erio handles real situations from Arbio's data pack, step by step: what happens, what the agent does, and what each person sees. Each scenario is based on a situation in `data/SITUATIONS.md`, in Arbio's data pack (the pack is not part of this repository). The words follow [GLOSSARY.md](../GLOSSARY.md).
 
 ---
 
@@ -22,7 +22,7 @@ Daniel arrives tonight at around 23:30 for self check-in. One personal code open
 | Sat 23:46 | At the apartment door: "code entered, **lock not reachable**". The battery is dead, so remote unlock fails too. |
 | Sat 23:47 | Daniel is stuck in the staircase with his suitcase, and his phone is at 8%. |
 
-### What Menagerio does
+### What Erio does
 
 1. **18:30, prevention.** The battery event goes to the agent like any guest message would. The agent sees that a guest arrives tonight at a lock that will die, and opens an **urgent job for Property Management Berlin**: "change lock batteries, must be done before 23:30". The job lands on Sophie's **field route**.
 2. **If the guest is stuck anyway: open remotely.** The agent checks the lock (reachable, battery, which doors belong to this stay) and **unlocks it remotely**, without a person. This is step 1 of Arbio's own process for a guest who can't get in, done instantly.
@@ -92,7 +92,7 @@ Anna, her partner and their two year old son stay in Lindenhof Loft 31 until Tue
 - **The repair is fixed on Saturday.** In the data the technician finds a broken ignition electrode and the part comes on Monday (16:45). Here the repair is done and checked on Saturday, so the case can be resolved.
 - **The owner is left out.** The owner's out-of-office (12:10) and Monday's call about a new boiler (09:15) only happen if the owner is asked; nothing here asks the owner.
 
-### What Menagerio does
+### What Erio does
 
 1. **The agent follows the playbook.** It reads what Anna already wrote on the channel, follows "No heating or hot water in the unit", and opens an urgent case and a **repair job** for Property Management Berlin, dispatched to the heating technician, with **decision options**: today 16:00 with the surcharge, or Monday 08:00. Anna reads "We are booking a heating technician."
 2. **Property Management decides.** Jonas chooses today 16:00 in *Decisions*. The technician is booked and Anna is told when he comes. If the options only come with the technician's call, the agent puts them on the job then.
@@ -144,7 +144,7 @@ The heating is still off. At 13:30 Anna writes that their son has a runny nose a
 
 **Who decides what** (GLOSSARY: Move, Offer). Central Ops decides moves: which one option the guest gets. A refund the guest accepts goes to Guest Experience, who sends it. Guest Communication stays responsible for the guest and sees every step on the case.
 
-### What Menagerio does
+### What Erio does
 
 1. **The agent asks Central Ops for another place.** It opens a **move job** for Central Ops with options prepared in code, never by the model: the best free flat in Arbio's order (same building, then the same address, then the city; it must fit everyone; never a flat another guest holds or one in a building with an open problem), a hotel nearby up to 150 € a night, and cancelling the nights with a refund of the nightly rate (never more than was paid). It tells Anna honestly what happens next and promises nothing.
 2. **Central Ops offers one option.** Felix, on *Moves* in the Central Ops app, offers the hotel for tonight. Anna reads it on her request: what it is, any downgrade said plainly, and by when to answer (one hour). While she has an offer to answer, nothing else can be offered.
@@ -182,7 +182,7 @@ Sending the new check-in details for a move by hand; blocking the empty flat and
 
 On Thursday night a new Expedia booking came in for Kanalblick Work and Stay that overlaps a paid Airbnb booking. Nobody has noticed. Robert arrives in five days.
 
-### What Menagerio does
+### What Erio does
 
 1. **The calendar shows it.** Felix opens the Central Ops calendar (`/central-ops`): every flat in Berlin and Vienna, the next 11 days, each booking as a bar with the guest's name. Both bookings on Kanalblick Work and Stay are red (clash). The title counts the double bookings of this week where both guests paid, and *Needs you* lists it first: "Hold a replacement before telling anyone."
 2. **Who moves.** The booking that came in last moves (Robert), unless that guest is already in the flat. Felix can choose the other guest.
@@ -220,7 +220,7 @@ Blocking the empty flat and moving the cleanings of both flats (§10 step 6) by 
 
 The guest is standing outside or has a problem, and the sign-in form does not let them in: a typo in the booking code, the booking is under someone else's name, the confirmation email is not at hand. On the sign-in page they tap **Can't get in? Talk to us now**.
 
-### What Menagerio does
+### What Erio does
 
 1. **The agent asks what is wrong**, then for the last name on the booking and the booking code. A code in the first message is picked up; "I don't have it" skips the code.
 2. **Booking code and last name check out:** the server checks them the way sign-in does (same limit on tries), signs the guest in and puts their problem into their chat. The agent works the case as for any guest message: it can open jobs, unlock doors, hand to a person. The guest lands in their chat with the agent's answer.

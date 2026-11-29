@@ -87,5 +87,5 @@
 <g><title>S01 opens a job or hands the case to a person, with the brain: 3 of 3 runs</title><path d="M1010 912h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
 <text x="1480" y="925" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
 <text x="64" y="1028" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" fill="#f2f2ee">14 of 27 runs passed without the brain, 27 of 27 with it.</text>
-<text x="1536" y="1028" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#6e6e69">documentation/eval-report.json · npm run eval:brain</text>
+<text x="1536" y="1028" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#6e6e69">jury-technical-documentation/eval-report.json · npm run eval:brain</text>
 </svg>

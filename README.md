@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/erio-hero.jpg" alt="Erio, built at Big Berlin Hack by {Tech: Europe}, Arbio track. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, one screen per layer of the brief. Layer 1, the guest: a late check-out booked in the chat in two messages. Layer 2, Guest Communication: the case No heating in Lindenhof Loft 31, needs you, with the conversation, the workflow steps already run and Take over. Layer 3, the field team: the job Heating technician for Lindenhof Loft 31, urgent, with the case it serves. And the SMS that same job sent to the colleague on call, on the lock screen of the phone it reached: (for the on-call colleague's number) Erio: URGENT J-5205 Heating technician for Lindenhof Loft 31 - Lindenhof Loft 31 - due 19:30. Open the management app. Powered by Google Gemini 4 Neon, Gradium, Tavily, Vonage and ClickHouse, on Supabase, React, Vite, Hono, TypeScript and Vercel, built with Claude Code" width="100%">
+<img src="erio-hero.jpg" alt="Erio, built at Big Berlin Hack by {Tech: Europe}, Arbio track. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, one screen per layer of the brief. Layer 1, the guest: a late check-out booked in the chat in two messages. Layer 2, Guest Communication: the case No heating in Lindenhof Loft 31, needs you, with the conversation, the workflow steps already run and Take over. Layer 3, the field team: the job Heating technician for Lindenhof Loft 31, urgent, with the case it serves. And the SMS that same job sent to the colleague on call, on the lock screen of the phone it reached: (for the on-call colleague's number) Erio: URGENT J-5205 Heating technician for Lindenhof Loft 31 - Lindenhof Loft 31 - due 19:30. Open the management app. Powered by Google Gemini 4 Neon, Gradium, Tavily, Vonage and ClickHouse, on Supabase, React, Vite, Hono, TypeScript and Vercel, built with Claude Code" width="100%">
 
 [![Checks](https://github.com/valvido/Menagerio/actions/workflows/checks.yml/badge.svg)](https://github.com/valvido/Menagerio/actions/workflows/checks.yml)
 ![Tests](https://img.shields.io/badge/tests-2113%20unit%20%C2%B7%2083%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
@@ -8,7 +8,7 @@
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
-**[▶ Watch the 2-minute demo](https://youtu.be/bK7oyqg7cXU)** · **[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign in as a guest with booking code `5173388875` and last name `Okafor` · team accounts in the [demo guide](documentation/demo-guide.md#3-signing-in)
+**[▶ Watch the 2-minute demo](https://youtu.be/bK7oyqg7cXU)** · **[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign in as a guest with booking code `5173388875` and last name `Okafor` · team accounts in the [demo guide](jury-technical-documentation/demo-guide.md#3-signing-in)
 
 <sub>The live app's clock stands at the moment Arbio's data pack was taken, Saturday 28 November 2026, 10:00 in Berlin.</sub>
 
@@ -30,8 +30,8 @@ Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 1
     <th width="38%">The real thing, on a phone</th>
   </tr>
   <tr>
-    <td><img src="docs/images/app-tour.gif" alt="A 24 second tour of the running app: Aylin from Guest Communication signs in, the Overview with the urgent heating case at the top, the case with its conversation and workflow, one case in Agents with every step the agent took, the cases board, the Playbook brain's 3D knowledge sectors around the Helios core, the workflows, and Central Ops' calendar with a double booking"></td>
-    <td><img src="docs/images/guest-late-checkout-top.jpg" alt="The guest chat: the agent offers a 13:00 check-out on Tuesday for 30 euros, Daniel says yes, the agent confirms that the cleaning and the door code moved with it, and the request is resolved"></td>
+    <td><img src="app-tour.gif" alt="A 24 second tour of the running app: Aylin from Guest Communication signs in, the Overview with the urgent heating case at the top, the case with its conversation and workflow, one case in Agents with every step the agent took, the cases board, the Playbook brain's 3D knowledge sectors around the Helios core, the workflows, and Central Ops' calendar with a double booking"></td>
+    <td><img src="jury-technical-documentation/images/guest-late-checkout-top.jpg" alt="The guest chat: the agent offers a 13:00 check-out on Tuesday for 30 euros, Daniel says yes, the agent confirms that the cleaning and the door code moved with it, and the request is resolved"></td>
   </tr>
   <tr>
     <td>Aylin from Guest Communication signs in. The <b>Overview</b> puts the urgent heating case first, with a reply already drafted. The <b>case</b> shows the conversation and the workflow steps already run, <b>Agents</b> every step the agent took, then the <b>cases board</b>, the <b>Playbook brain</b> and the <b>workflows</b>. Last, <b>Central Ops</b> and the double booking it must solve. Recorded from the app in this repository, on the data of the evening below.</td>
@@ -53,7 +53,7 @@ Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 1
 10. [Status](#status)
 11. [Team](#team) · [License and credits](#license-and-credits)
 
-More in [docs/](docs/README.md): [running it in detail](docs/running.md) · [deploying](docs/deploy.md) · [the server's API](docs/api.md) · [the agent's tools](docs/agent-tools.md) · [each partner](documentation/partner-technologies.md) · [the user scenarios](documentation/user-scenarios.md)
+**Technical documentation for the jury: [jury-technical-documentation/](#technical-documentation)**, one folder, ten pages: [architecture](jury-technical-documentation/architecture.md) · [the AI agent and its tools](jury-technical-documentation/ai-agent.md) · [the API](jury-technical-documentation/api.md) · [data and security](jury-technical-documentation/data-and-security.md) · [every API, framework and tool](jury-technical-documentation/tech-stack.md) · [testing](jury-technical-documentation/testing.md) · [running and deploying](jury-technical-documentation/running.md) · [how we built it: Claude Code, Gemini and our skills](jury-technical-documentation/how-we-built-it.md) · [the visual overview](jury-technical-documentation/architecture-overview.html)
 
 ## What it does
 
@@ -96,12 +96,43 @@ The Arbio track is judged on how it works, how it looks and feels ("counts as mu
 | **Would Arbio use it on Monday** | It runs on Arbio's data, words and written processes, and says what is simulated. With the Playbook brain the agent passes all 27 check results against Arbio's situations (nine checks, three runs each), without it 14 | [What is real](#what-is-real-and-what-arbio-would-connect) · [The eval](#does-the-playbook-brain-help) · [Status](#status) |
 | **Partner technology** | Gemini decides every event, Gradium is the voice, Tavily answers what the data does not, Vonage texts the colleague on call, ClickHouse keeps the event log. Aikido: no scan yet | [Built with](#built-with) |
 
+### Technical documentation
+
+Everything technical is in one folder, [jury-technical-documentation/](jury-technical-documentation/). Every number and rule in it was checked against the code.
+
+**See the architecture as an interactive page.** [architecture-overview.html](jury-technical-documentation/architecture-overview.html) draws the whole system on one page: click any box for its interface, or follow a request through the system step by step, with what we built package by package below. GitHub shows an HTML file only as source, so open it from a clone of the repository:
+
+```bash
+open jury-technical-documentation/architecture-overview.html       # macOS
+xdg-open jury-technical-documentation/architecture-overview.html   # Linux
+start jury-technical-documentation\architecture-overview.html      # Windows
+```
+
+Or paste the file's full path into your browser's address bar, for example `file:///path/to/Menagerio/jury-technical-documentation/architecture-overview.html`. It is one self-contained file: no server, no build step and no internet connection needed.
+
+| The submission asks for | Where it is |
+|---|---|
+| Public repository with the full source code | This repository, MIT licensed. Live app: [menagerio.vercel.app](https://menagerio.vercel.app) |
+| README with setup and installation steps | [Run it](#run-it) below; every variable, script, fix and the Vercel deploy in [running.md](jury-technical-documentation/running.md) |
+| Documentation of all APIs, frameworks and tools used | [tech-stack.md](jury-technical-documentation/tech-stack.md): every external API, every dependency with its version, every tool, and each hackathon partner. [api.md](jury-technical-documentation/api.md): every route and event of our own server |
+| Technical docs for a thorough evaluation | The reading order below |
+
+Suggested reading order:
+
+1. [architecture.md](jury-technical-documentation/architecture.md): the one write path `casework.handle(event)`, the two transactions around the model call, seams and adapters, background work, deployment, every folder.
+2. [ai-agent.md](jury-technical-documentation/ai-agent.md): one decision end to end, Agent control, workflows, the Playbook brain and its eval, voice and live assist, and the 27 tools with what each enforces in code.
+3. [data-and-security.md](jury-technical-documentation/data-and-security.md): the tables and who reads what, sign-in and 2FA, row-level security, rate limits, secrets and privacy.
+4. [api.md](jury-technical-documentation/api.md) and [tech-stack.md](jury-technical-documentation/tech-stack.md): our server's routes and events, and everything we build on.
+5. [testing.md](jury-technical-documentation/testing.md): the four test tiers, Arbio's situations replayed as tests, CI.
+6. [how-we-built-it.md](jury-technical-documentation/how-we-built-it.md): how we built it with Claude Code and Gemini 4 Neon, our workflow from plan to merge, the seven skills that steer the agents, and the build hour by hour.
+7. [user-scenarios.md](jury-technical-documentation/user-scenarios.md) and [demo-guide.md](jury-technical-documentation/demo-guide.md): the scenarios everything was built against, and how to run the demo.
+
 **Reading this repo as an AI agent?** Start here, in this order:
 
 1. [CLAUDE.md](CLAUDE.md): the domain in ten lines, the architecture, the commands.
 2. [GLOSSARY.md](GLOSSARY.md): the words for stays, teams, cases, jobs and the agent, and the words we avoid.
 3. [src/server/casework/index.ts](src/server/casework/index.ts): the one entry point, with its guarantees in the doc comment.
-4. [documentation/user-scenarios.md](documentation/user-scenarios.md) and [documentation/implementation-plan.md](documentation/implementation-plan.md).
+4. [jury-technical-documentation/](jury-technical-documentation/): the technical documentation, starting with [architecture.md](jury-technical-documentation/architecture.md), [ai-agent.md](jury-technical-documentation/ai-agent.md) and [user-scenarios.md](jury-technical-documentation/user-scenarios.md); what was built, package by package, is in [architecture-overview.html](jury-technical-documentation/architecture-overview.html#built).
 5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`.
 
 
@@ -111,10 +142,10 @@ One guest, four requests: Daniel Okafor in Lindenhof Studio 11. This is a real r
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/images/guest-stay.jpg" alt="Step 1, Your stay: the studio's photo, night 1 of 3, the door code, the wifi, the card of a request from later that evening, and the quick requests Extend stay, Late check-out and Report issue"></td>
-    <td width="25%"><img src="docs/images/guest-late-checkout.jpg" alt="Step 2, the chat: the agent offers a 13:00 check-out for 30 euros, Daniel says yes, the agent confirms and the request is resolved"></td>
-    <td width="25%"><img src="docs/images/guest-heating.jpg" alt="Step 3, the chat: Daniel says the heating is off, the agent asks him to hold the boiler's reset button, he asks for a person, and the agent passes the case on"></td>
-    <td width="25%"><img src="docs/images/guest-requests.jpg" alt="Step 4, Your requests: the late check-out marked done, and the open request with the line A colleague is on it"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/guest-stay.jpg" alt="Step 1, Your stay: the studio's photo, night 1 of 3, the door code, the wifi, the card of a request from later that evening, and the quick requests Extend stay, Late check-out and Report issue"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/guest-late-checkout.jpg" alt="Step 2, the chat: the agent offers a 13:00 check-out for 30 euros, Daniel says yes, the agent confirms and the request is resolved"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/guest-heating.jpg" alt="Step 3, the chat: Daniel says the heating is off, the agent asks him to hold the boiler's reset button, he asks for a person, and the agent passes the case on"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/guest-requests.jpg" alt="Step 4, Your requests: the late check-out marked done, and the open request with the line A colleague is on it"></td>
   </tr>
   <tr>
     <td><b>1. He signs in</b> with booking code and last name. The door code is there because check-in time has passed.</td>
@@ -139,8 +170,8 @@ What could not happen: a booking the guest did not agree to (an accept needs an 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/admin-overview.jpg" alt="Guest Communication's Overview that evening: Urgent now shows the heating case in Lindenhof Loft 31 with Take over and a drafted reply; Needs you today shows Daniel's case, tagged Asked for a person, due in 2 hours, next to a double booking Central Ops must solve; below, the cases the agent is handling on its own"></td>
-    <td width="50%"><img src="docs/images/admin-case.jpg" alt="Daniel's case as Guest Communication sees it: the whole conversation, the internal timeline, the workflow steps already run (reset tried already: no; walk through the reset: worked), what the guest sees, and the buttons Call guest and Take over"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/admin-overview.jpg" alt="Guest Communication's Overview that evening: Urgent now shows the heating case in Lindenhof Loft 31 with Take over and a drafted reply; Needs you today shows Daniel's case, tagged Asked for a person, due in 2 hours, next to a double booking Central Ops must solve; below, the cases the agent is handling on its own"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/admin-case.jpg" alt="Daniel's case as Guest Communication sees it: the whole conversation, the internal timeline, the workflow steps already run (reset tried already: no; walk through the reset: worked), what the guest sees, and the buttons Call guest and Take over"></td>
   </tr>
   <tr>
     <td><b>Overview.</b> At the top, <i>Urgent now</i>: another guest's heating case with a two-year-old in the flat, the reply already drafted. Daniel's case is in <i>Needs you today</i>, tagged <i>Asked for a person</i>, with what he said and what the agent tried. Next to it, a double booking the system found by itself before the guest arrives.</td>
@@ -156,8 +187,8 @@ What could not happen: a booking the guest did not agree to (an accept needs an 
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/images/mgmt-team.jpg" alt="Property Management's team board on a phone: the urgent heating repair for Lindenhof Garden Flat 02, not taken yet, with Open job and Take; below, who holds what, and the partner company it was dispatched to"></td>
-    <td width="25%"><img src="docs/images/mgmt-job.jpg" alt="The job tracker: Heating repair, urgent, to do, what the guest reported, held by nobody yet, dispatched to Haustechnik Kowalczyk, the buttons Take this job and Checked: the work is done, and the case it serves"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/mgmt-team.jpg" alt="Property Management's team board on a phone: the urgent heating repair for Lindenhof Garden Flat 02, not taken yet, with Open job and Take; below, who holds what, and the partner company it was dispatched to"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/mgmt-job.jpg" alt="The job tracker: Heating repair, urgent, to do, what the guest reported, held by nobody yet, dispatched to Haustechnik Kowalczyk, the buttons Take this job and Checked: the work is done, and the case it serves"></td>
     <td width="50%">
       <b>Team board and job tracker</b>, on the phone of the colleague in the field. The job says what the guest reported, who holds it, which company it went to and which case it serves. A dispatched job is done only once Property Management has checked it, and that check is what tells the guest.<br><br>
       The text that reached our phone at 00:12 on 29 November, after a prefix that names the colleague it was meant for: <i>Erio: URGENT J-5169 Heating repair - Lindenhof Garden Flat 02 - Lindenhof Garden Flat 02 - due 00:11. Open the management app.</i> It names the job, the place and the due time; the code that writes it reads nothing about the guest. This case ran with the clock not set, so the job was due the moment it opened; the two pictures were taken afterwards with the clock back at 19:30.
@@ -165,7 +196,7 @@ What could not happen: a booking the guest did not agree to (an accept needs an 
   </tr>
 </table>
 
-Arbio's situations S01 and S02 go further (a building job shared by two flats, a lock that dies before a late arrival): [Arbio's situations, replayed](#arbios-situations-replayed), and step by step in [documentation/user-scenarios.md](documentation/user-scenarios.md).
+Arbio's situations S01 and S02 go further (a building job shared by two flats, a lock that dies before a late arrival): [Arbio's situations, replayed](#arbios-situations-replayed), and step by step in [user-scenarios.md](jury-technical-documentation/user-scenarios.md).
 
 ## The apps
 
@@ -175,9 +206,9 @@ One sign-in page sends each role to its own app. Everything updates live. Light 
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/images/login-phone.jpg" alt="The sign-in page on a phone: Welcome home, booking code and last name, a switch to the Arbio team sign-in, and the pill Can't get in? Talk to us now"></td>
-    <td width="25%"><img src="docs/images/guest-voice.jpg" alt="The voice call: Hi Daniel, I'm Arbio. What can I help you with? above the orb, with Press to start speaking, Type instead and Talk to a person"></td>
-    <td width="25%"><img src="docs/images/guest-help.jpg" alt="Can't get in?: the agent's chat without signing in"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/login-phone.jpg" alt="The sign-in page on a phone: Welcome home, booking code and last name, a switch to the Arbio team sign-in, and the pill Can't get in? Talk to us now"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/guest-voice.jpg" alt="The voice call: Hi Daniel, I'm Arbio. What can I help you with? above the orb, with Press to start speaking, Type instead and Talk to a person"></td>
+    <td width="25%"><img src="jury-technical-documentation/images/guest-help.jpg" alt="Can't get in?: the agent's chat without signing in"></td>
     <td width="25%">
       <b>Sign in</b> with booking code and last name. Colleagues use their work email and password, and with <code>STAFF_2FA=on</code> an SMS code after it.<br><br>
       <b>Voice.</b> Arbio greets first; the guest presses the orb to speak. Its words are heard, not shown, and it shows <i>Thinking…</i> until the reply can be heard. <i>Talk to a person</i> appears once the guest asks for one or the conversation is not going well.<br><br>
@@ -192,29 +223,29 @@ Your stay, the chat and the requests are in [One evening, start to finish](#one-
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/agents-circuit.jpg" alt="The Agents overview: the Helios orb at the centre of a dark circuit, each case the agents work on as a node on its own line, two working and one solved, and Anna Zielińska's heating case opened on the right with her unit, booking and channel, what the agent is doing now, the conversation and every tool call, and the buttons Pause and I will take over this issue"></td>
-    <td width="50%"><img src="docs/images/admin-tracker.jpg" alt="The cases tracker: a board with the columns Agent handling, Needs you, Waiting on a team, Waiting on the guest and Resolved today, with filters by team, building, apartment, urgency and conversation"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/agents-circuit.jpg" alt="The Agents overview: the Helios orb at the centre of a dark circuit, each case the agents work on as a node on its own line, two working and one solved, and Anna Zielińska's heating case opened on the right with her unit, booking and channel, what the agent is doing now, the conversation and every tool call, and the buttons Pause and I will take over this issue"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/admin-tracker.jpg" alt="The cases tracker: a board with the columns Agent handling, Needs you, Waiting on a team, Waiting on the guest and Resolved today, with filters by team, building, apartment, urgency and conversation"></td>
   </tr>
   <tr>
     <td><b>Agents.</b> Every case the agents work on is a node on a circuit around the orb, filtered by <i>Needs takeover</i>, <i>Needs approval</i>, <i>Working</i> and <i>Solved</i>. A node opens the case: what the agent does now, the conversation and every tool call. <i>Switches</i> turns each agent on or off and each tool on, off or to <i>ask first</i>; <i>Pause all</i> in it pauses every agent.</td>
     <td><b>Cases.</b> Every guest problem by stage, grouped by building when one cause is behind several. The Overview and a single case are shown <a href="#one-evening-start-to-finish">above</a>.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/admin-playbook.jpg" alt="The Playbook: 17 active rules, a learned rule waiting for approval with Approve rule and Reject, the rules by category, and the rule Baby cot or another item with its when, what the agent does, what the guest is told and the workflow it runs as"></td>
-    <td><img src="docs/images/admin-workflow-canvas.jpg" alt="The workflow No heating or hot water on its canvas: the trigger, a branch on whether the reset was tried, a step that walks the guest through it, waits, a repair job for a heating technician, and the builder chat on the right"></td>
+    <td><img src="jury-technical-documentation/images/admin-playbook.jpg" alt="The Playbook: 17 active rules, a learned rule waiting for approval with Approve rule and Reject, the rules by category, and the rule Baby cot or another item with its when, what the agent does, what the guest is told and the workflow it runs as"></td>
+    <td><img src="jury-technical-documentation/images/admin-workflow-canvas.jpg" alt="The workflow No heating or hot water on its canvas: the trigger, a branch on whether the reset was tried, a step that walks the guest through it, waits, a repair job for a heating technician, and the builder chat on the right"></td>
   </tr>
   <tr>
     <td><b>Playbook.</b> The rules the agent follows, in words people can read. A learned rule waits here for <i>Approve</i> or <i>Reject</i>; the one in the picture comes with the demo data.</td>
     <td><b>Workflows.</b> The steps of a case as a graph: branch, ask, wait, act. A builder chat changes the canvas, versions can be rolled back, and <i>Try it</i> plays a draft against S01 or S02 in a sandbox that is rolled back. This is the workflow that asked Daniel about the reset.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/brain-ontology.gif" alt="A 15 second recording of the Playbook brain and its ontology: 247 entries organized into six extruded 3D obsidian sectors around the central Helios core with drag-to-orbit navigation, crimson conflict links and Needs checking beside it, selecting Lindenhof Loft 31 to fire 3D beams to its linked records and open its Place AI brief, Ask the AI Brain illuminating 14 connected nodes in 3D, a fullscreen 3D overview, then the Ontology tab blueprint of six building blocks and their link rules" width="100%"></td>
+    <td colspan="2"><img src="brain-ontology.gif" alt="A 15 second recording of the Playbook brain and its ontology: 247 entries organized into six extruded 3D obsidian sectors around the central Helios core with drag-to-orbit navigation, crimson conflict links and Needs checking beside it, selecting Lindenhof Loft 31 to fire 3D beams to its linked records and open its Place AI brief, Ask the AI Brain illuminating 14 connected nodes in 3D, a fullscreen 3D overview, then the Ontology tab blueprint of six building blocks and their link rules" width="100%"></td>
   </tr>
   <tr>
     <td colspan="2"><b>The brain and its ontology.</b> What Arbio knows about each place, organized into six extruded 3D sectors around the central Helios core (<i>Places</i>, <i>Knowledge</i>, <i>People</i>, <i>Topics</i>, <i>Equipment</i>, <i>Rules</i>) with drag-to-orbit navigation. Picking a place fires 3D beams to its linked records and opens the <i>AI brief</i> the agent reads before deciding; <i>Ask Brain</i> queries company knowledge and illuminates matching sources in 3D; crimson links mark conflicts listed under <i>Needs checking</i> (here, a double booking and two key box codes for one studio). The <i>Ontology</i> tab is the blueprint every record fits: 6 building blocks, 21 types and 15 link rules. Two links are never written by hand, <i>is newer than</i> and <i>disagrees with</i>: the brain works them out, so a conflict shows before a guest gets the wrong code.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/admin-agent-live.jpg" alt="One case in Agents, Anna Zielińska's heating case: what the agent did, step by step (openCase, followWorkflow, the Playbook brain entries it read, openJob, reply), why it is doing it, the limits used on this stay, the workflow's steps, and the buttons Pause, Undo cancel J-5205 and Stop, I take over"></td>
+    <td><img src="jury-technical-documentation/images/admin-agent-live.jpg" alt="One case in Agents, Anna Zielińska's heating case: what the agent did, step by step (openCase, followWorkflow, the Playbook brain entries it read, openJob, reply), why it is doing it, the limits used on this stay, the workflow's steps, and the buttons Pause, Undo cancel J-5205 and Stop, I take over"></td>
     <td><b>One case in Agents.</b> The case as the agent works it: each tool call with its result, the Playbook brain entries it read, why it does what it does, the limits it has used on this stay. <i>Undo</i> cancels the last job it opened while that job is still open; a sent message cannot be unsent. <i>Stop, I take over</i> hands the case to the colleague. On the case page, the <i>Agent live</i> tab shows the same steps with each brain entry as a link into the brain.<br><br><b>Resolve case.</b> A colleague can close a case the guest no longer needs, for example after a phone call. A reason is required, it goes on the timeline, and the guest sees that the request is closed.</td>
   </tr>
 </table>
@@ -229,8 +260,8 @@ The same events reach the people behind the problem. **Live assist** for a colle
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/central-ops-calendar.jpg" alt="Central Ops' calendar: every flat as a row and the days of the week as columns, a double booking at Kanalblick Work and Stay marked in red, and the card Find replacement for Mei Tanaka and Robert Kline"></td>
-    <td width="50%"><img src="docs/images/finops-desk.jpg" alt="The FinOps desk: Not charged yet, ten guests with their flat, what is open and when they arrive, each with a Mark charged button; tabs for Payments, Refunds, Deposits and Invoices, and the line 11 money things to close"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/central-ops-calendar.jpg" alt="Central Ops' calendar: every flat as a row and the days of the week as columns, a double booking at Kanalblick Work and Stay marked in red, and the card Find replacement for Mei Tanaka and Robert Kline"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/finops-desk.jpg" alt="The FinOps desk: Not charged yet, ten guests with their flat, what is open and when they arrive, each with a Mark charged button; tabs for Payments, Refunds, Deposits and Invoices, and the line 11 money things to close"></td>
   </tr>
   <tr>
     <td><b>Central Ops.</b> The calendar finds the double booking before anyone arrives and offers one replacement at a time.</td>
@@ -240,8 +271,8 @@ The same events reach the people behind the problem. **Live assist** for a colle
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/owner-app.jpg" alt="The owner app on a phone: Guten Abend, Frau Weiß, the two jobs in her flats for her information, occupancy 74 percent across four flats, four repairs within budget, and her contact at Property Management"></td>
-    <td width="50%"><img src="docs/images/admin-phone.jpg" alt="The admin dashboard on a phone: Urgent now with the heating case in Lindenhof Loft 31, Take over and a drafted reply, then Needs you today, and tabs for Overview, Needs you, Chats, Calls and Menu"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/owner-app.jpg" alt="The owner app on a phone: Guten Abend, Frau Weiß, the two jobs in her flats for her information, occupancy 74 percent across four flats, four repairs within budget, and her contact at Property Management"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/admin-phone.jpg" alt="The admin dashboard on a phone: Urgent now with the heating case in Lindenhof Loft 31, Take over and a drafted reply, then Needs you today, and tabs for Overview, Needs you, Chats, Calls and Menu"></td>
   </tr>
   <tr>
     <td><b>The owner</b> is greeted in German, sees the work in her flats and gives written consent from the same app.</td>
@@ -293,7 +324,7 @@ sequenceDiagram
 
 ### The agent's tools
 
-The model never writes to the database. It proposes tool calls, and each of its 27 tools checks its own rules in code: a door opens only for the signed-in guest, during the stay, at most twice; a late check-out or extra nights are booked only after an offer the guest accepted with the same time and price; a web lookup leaves with names, codes and phone numbers removed. **[All 27 tools and what each one enforces →](docs/agent-tools.md)**
+The model never writes to the database. It proposes tool calls, and each of its 27 tools checks its own rules in code: a door opens only for the signed-in guest, during the stay, at most twice; a late check-out or extra nights are booked only after an offer the guest accepted with the same time and price; a web lookup leaves with names, codes and phone numbers removed. **[All 27 tools and what each one enforces →](jury-technical-documentation/ai-agent.md#11-the-agents-27-tools)**
 
 ### The agents and their workflows
 
@@ -320,8 +351,8 @@ flowchart TD
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/agent-switches.jpg" alt="The Switches panel beside the agents circuit: Pause all, a switch each for the Guest agent, Voice agent, Ticket agent and Workflow runner, and for every tool On, Ask or Off with a limit per stay; reply has no Off, so no guest is left without an answer"></td>
-    <td width="50%"><img src="docs/images/workflow-agent-step.jpg" alt="The workflow No heating or hot water on its canvas with the step Repair job for a heating technician selected: an Agent decides step, its goal, the tools it may use ticked, openJob, offerDecision and reply, out of the 23 a step may use, and its outcomes"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/agent-switches.jpg" alt="The Switches panel beside the agents circuit: Pause all, a switch each for the Guest agent, Voice agent, Ticket agent and Workflow runner, and for every tool On, Ask or Off with a limit per stay; reply has no Off, so no guest is left without an answer"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/workflow-agent-step.jpg" alt="The workflow No heating or hot water on its canvas with the step Repair job for a heating technician selected: an Agent decides step, its goal, the tools it may use ticked, openJob, offerDecision and reply, out of the 23 a step may use, and its outcomes"></td>
   </tr>
   <tr>
     <td><b>Agent control.</b> The <i>Switches</i> panel beside the circuit: every agent and every tool, switched live. <code>reply</code> and <code>handToPerson</code> cannot be switched off, so a guest is never left without an answer.</td>
@@ -370,7 +401,7 @@ supabase/      migrations, seeds and SQL tests (pgTAP)
 e2e/           Playwright tests in a real browser: sign-in, the user scenarios, takeover
 ```
 
-ESLint enforces the borders: `web/` never imports `server/`, `domain/` imports neither, and nothing reaches into another module's `internal/` folder. Every folder, one line each: **[docs/architecture.md](docs/architecture.md)**
+ESLint enforces the borders: `web/` never imports `server/`, `domain/` imports neither, and nothing reaches into another module's `internal/` folder. Every folder, one line each: **[architecture.md](jury-technical-documentation/architecture.md)**
 
 ## Why you can trust the agent
 
@@ -384,6 +415,7 @@ An agent that opens doors and changes bookings has to be safe by construction, n
 - **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 37 tables, and the access rules are checked by SQL tests ([access.test.sql](supabase/tests/access.test.sql)).
 - **It never goes silent.** If Gemini fails or takes longer than its time budget (30 seconds outside a workflow), a scripted agent answers; a workflow step that runs out of time ends as timed out and follows that arrow. While a case waits for a person, the agent keeps answering the guest, unless a colleague paused the agent, switched it off or set the case to *Careful*.
 - **Guest sign-in is limited.** Each anonymous session has five tries in 15 minutes, counted in the server's memory, and a wrong code never says which field was wrong.
+- **The Demo button skips the SMS code on purpose.** Seeded `@arbio.example` colleagues sign in with one click and the public demo password, so judges get in without a phone. The server refuses the skip for any other account and with `DEMO_SIGN_IN=off`; production runs `DEMO_SIGN_IN=off` and `STAFF_2FA=on` ([why, and the guards](jury-technical-documentation/data-and-security.md#demo-sign-in-no-sms-code-on-purpose)).
 - **Can't sign in is not a back door.** The *Can't get in?* chat checks booking code and last name exactly like the form, under the same limit. Someone who does not check out goes to a person as an unverified contact and never gets door codes; why their sign-in failed is shown only to Guest Communication, so the chat never tells whether a booking code exists.
 - **Nothing personal leaves for the web.** A lookup's query is scrubbed in code, and a web finding is never treated as a Playbook rule.
 - **No key in the browser, no text to a stranger.** Voice uses single-use passes, so the Gradium key stays on the server. SMS reach real phones only with `DEMO_SMS_TO` or `VONAGE_REAL_RECIPIENTS=true`: the data pack's numbers are invented.
@@ -406,8 +438,8 @@ The Playbook brain is what Arbio knows about each place, organized into six 3D k
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/admin-brain.jpg" alt="The Playbook brain in 3D: 247 entries organized into six extruded obsidian sectors (Places, Equipment, Knowledge, People and teams, Rules and workflows, Topics) around the central Helios core, with monochrome sector controls, crimson conflict links across Knowledge and Equipment, and the Needs checking drawer listing eight findings beside it"></td>
-    <td width="50%"><img src="docs/images/admin-brain-brief.jpg" alt="Lindenhof Loft 31 selected in the Playbook brain: golden 3D beams arc from the unit node to its linked equipment and knowledge records across the 3D decks, and the AI brief drawer shows 14 facts, 1 ops mailbox email (the Vaillant ecoTEC gas boiler replacement quote), the boiler F.28 reset note, past repair jobs, and the electric heater"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/admin-brain.jpg" alt="The Playbook brain in 3D: 247 entries organized into six extruded obsidian sectors (Places, Equipment, Knowledge, People and teams, Rules and workflows, Topics) around the central Helios core, with monochrome sector controls, crimson conflict links across Knowledge and Equipment, and the Needs checking drawer listing eight findings beside it"></td>
+    <td width="50%"><img src="jury-technical-documentation/images/admin-brain-brief.jpg" alt="Lindenhof Loft 31 selected in the Playbook brain: golden 3D beams arc from the unit node to its linked equipment and knowledge records across the 3D decks, and the AI brief drawer shows 14 facts, 1 ops mailbox email (the Vaillant ecoTEC gas boiler replacement quote), the boiler F.28 reset note, past repair jobs, and the electric heater"></td>
   </tr>
   <tr>
     <td><b>Six 3D sectors around Helios.</b> All 247 entries grouped by sector with drag-to-orbit navigation, crimson conflict links and the eight <i>Needs checking</i> findings beside them.</td>
@@ -415,11 +447,11 @@ The Playbook brain is what Arbio knows about each place, organized into six 3D k
   </tr>
 </table>
 
-<img src="docs/images/brain-eval.svg" alt="Bar chart of the Playbook brain eval: nine checks over seven of Arbio's situations, three runs each. Without the brain 14 of the 27 check results pass, with it 27 of 27. Without it the agent never mentions the planned heating work in flat 21, the broken washing machine or the no-pets rule, and names the right router or the smoke detector fix once in three runs" width="100%">
+<img src="brain-eval.svg" alt="Bar chart of the Playbook brain eval: nine checks over seven of Arbio's situations, three runs each. Without the brain 14 of the 27 check results pass, with it 27 of 27. Without it the agent never mentions the planned heating work in flat 21, the broken washing machine or the no-pets rule, and names the right router or the smoke detector fix once in three runs" width="100%">
 
 Without the brain the agent gives a sensible answer that is wrong for this flat: it does not know the building's heating pump is being replaced today, that the washing machine is broken, or that the Lindenhof takes no pets. With it, every run gets the deciding fact. S01 is the control: the written rules already cover it, so both columns pass. S03 passes in both columns too: the agent did not tell the family to air the bathroom, with or without the brain.
 
-The numbers are from [documentation/eval-report.json](documentation/eval-report.json), with a sample answer for each column; [scripts/eval-brain.ts](scripts/eval-brain.ts) holds the situations and the checks, and `npm run figures` draws the chart from the report. Every run happens in a transaction that is rolled back. Three runs per situation is a small sample: it shows the direction, not a rate.
+The numbers are from [eval-report.json](jury-technical-documentation/eval-report.json), with a sample answer for each column; [scripts/eval-brain.ts](scripts/eval-brain.ts) holds the situations and the checks, and `npm run figures` draws the chart from the report. Every run happens in a transaction that is rolled back. Three runs per situation is a small sample: it shows the direction, not a rate.
 
 
 ## Built with
@@ -435,7 +467,7 @@ The numbers are from [documentation/eval-report.json](documentation/eval-report.
 | [ClickHouse](https://clickhouse.com/) | The event log: every timeline event and message, and one query over it for three numbers (handled by the agent, first reply, time to fix) | [src/server/insights/](src/server/insights/) | **In use.** `insights: clickhouse` in `/api/health`, and `GET /api/insights/overview` answers `source: clickhouse`. Every row of a case is in the `menagerio_log` table (ReplacingMergeTree) seconds after it commits. The cards that showed the numbers were taken off the Overview in [#108](https://github.com/valvido/Menagerio/pull/108) |
 | [Aikido](https://www.aikido.dev/) | Security scan of this repository | on GitHub, nothing in the code | Not counted as in use: no scan report is in this repository yet. What a scan looks for, checked by hand on 29 Nov: no key in any commit of any branch, `npm audit --omit=dev` finds 0 vulnerabilities |
 
-Every partner sits behind its own seam with a fake adapter. Without a key the server runs the fake, and the tests always do, so nothing in this repo needs a key to run. A fake starts without an error, so "the app works" proves nothing: `GET /api/health` names the adapter the server built behind every seam (names only, never a key; it shows which adapter runs, not that the partner answered), and `npx tsx scripts/smoke-partners.ts` tries the real Tavily, ClickHouse and Vonage with the keys in `.env` and sends one SMS to `DEMO_SMS_TO`. More per partner, with the side challenge each one belongs to: [documentation/partner-technologies.md](documentation/partner-technologies.md).
+Every partner sits behind its own seam with a fake adapter. Without a key the server runs the fake, and the tests always do, so nothing in this repo needs a key to run. A fake starts without an error, so "the app works" proves nothing: `GET /api/health` names the adapter the server built behind every seam (names only, never a key; it shows which adapter runs, not that the partner answered), and `npx tsx scripts/smoke-partners.ts` tries the real Tavily, ClickHouse and Vonage with the keys in `.env` and sends one SMS to `DEMO_SMS_TO`. More per partner, with the side challenge each one belongs to: [the hackathon partners](jury-technical-documentation/tech-stack.md#the-hackathon-partners).
 
 **The model.** One request per decision with `@google/genai`: the context as JSON (the stay, the case, its jobs, the last 20 messages, the Playbook rules, what the Playbook brain knows about the place, the neighbours' open cases without their words), the tools as function declarations generated from their zod schemas, function calling forced, temperature 0.3. Thinking follows the agent level: minimal for *Fast*, low for *Balanced* (the default), high for *Careful*. A decision may take 30 seconds; a workflow step gets its workflow's time budget instead. The model is `gemini-4-neon` (Gemini 4), the default in [agent/index.ts](src/server/agent/index.ts); `GEMINI_MODEL` picks another. The screenshots and timings on this page were made with it. If the call fails or times out, the scripted agent answers instead. The instructions and the call are in [gemini.ts](src/server/agent/internal/gemini.ts). No key is in the repository: every key is read from `.env` on the server, which git ignores.
 
@@ -502,10 +534,10 @@ npx playwright install chromium   # once: the browser for the e2e tests
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
 ```
 
-The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first. On GitHub, every pull request runs the types, lint, the tests that need no database, the build and the docs check ([checks.yml](.github/workflows/checks.yml)); the rest needs Arbio's data pack, which is not in git.
+The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first. On GitHub, every pull request runs the types, lint, the tests that need no database, the render tests and the build ([checks.yml](.github/workflows/checks.yml)); the rest needs Arbio's data pack, which is not in git.
 
 
-Every environment variable, every script, troubleshooting, database changes and the code conventions: [docs/running.md](docs/running.md). Deploying, and the background work on a schedule: [docs/deploy.md](docs/deploy.md). The server's routes: [docs/api.md](docs/api.md).
+Every environment variable, every script, troubleshooting, database changes and the code conventions: [running.md](jury-technical-documentation/running.md). Deploying, and the background work on a schedule: [Deploying to Vercel](jury-technical-documentation/running.md#deploying-to-vercel). The server's routes: [api.md](jury-technical-documentation/api.md).
 
 ## Status
 
@@ -525,7 +557,7 @@ Honest, as of 29 November 2026.
 | Another apartment when the guest's own cannot be used: a free flat, a hotel or the nights refunded, chosen by Central Ops (`findAnotherPlace`), and extra nights in another free flat (`extendStay`) | |
 | Web lookups, urgent-job SMS, the event log, each behind a seam with a fake | |
 | Simulated locks and timers for S01 and S02 | |
-| The Vercel setup: web as static files, server as one Function, background work on a schedule, deployed by hand ([docs/deploy.md](docs/deploy.md)) | A demo that plays a case without signing in: the ▶ Demo button was removed because it did not work reliably |
+| The Vercel setup: web as static files, server as one Function, background work on a schedule, deployed by hand ([Deploying to Vercel](jury-technical-documentation/running.md#deploying-to-vercel)) | A demo that plays a case without signing in: the ▶ Demo button was removed because it did not work reliably |
 
 Two things to know before relying on it. Three amounts are our assumptions, because Arbio's data names none: the price of a late check-out (one constant in [rules.ts](src/server/stay-changes/internal/rules.ts)), the hotel cap of 150 € a night ([moves](src/domain/moves/index.ts)) and the compensation limits ([compensation](src/domain/compensation/index.ts)). And the messages that tools write themselves are in English only, while the agent's own replies follow the guest's language.
 
@@ -539,11 +571,11 @@ Team **The PowerCouple**, at Big Berlin Hack:
 | **Valentina Vidović** · [valvido](https://github.com/valvido) | The architecture and most of the code: casework and its events, the agent's tools, agent control and Agent live, sign-in and *Can't get in?*, the guest app and the voice call with Gradium, the Tavily, Vonage and ClickHouse seams and their smoke script, doors and locks, timers, workflows and their runtime, live assist, the night phone, Conversations and the cases tracker, another flat or a hotel when a unit cannot be used, parking, the agent's emails, the desks for Central Ops, FinOps and Guest Experience, the owner app, building management, staff 2FA, the design system and screens, the 3D architectural rework of the Playbook brain, the Overview's *Urgent now* and the dashboard on a phone, the Demo button (since removed), the Vercel and Supabase setup, and the review of the pull requests |
 | **Jure Čerkez** · [jurecerkez-code](https://github.com/jurecerkez-code) | Late check-out and longer stays without a person, the agent that keeps answering while a case waits for a colleague, the Playbook brain (ontology, knowledge graph, the brief the agent reads) and its views, double-booking alerts, the brain eval, the brain's citations on the case and in Agent live, *Resolve case* with a reason, the voice orb and press-to-speak, the check that every partner runs for real (the adapter names in `/api/health`, the live runs in [Built with](#built-with)), this README, its docs check and the Checks workflow, and the submission |
 
-Both worked with Claude Code throughout: the plan, the code and the tests were written with it, each package as its own pull request. The [pull requests](https://github.com/valvido/Menagerio/pulls?q=is%3Apr+is%3Amerged) and `git shortlog -sn --no-merges HEAD` show who did what; each of us commits under two names (valvido and Valentina, Jure Čerkez and jurecerkez-code).
+Both worked with Claude Code throughout: the plan, the code and the tests were written with it, each package as its own pull request. The interactive visualizations, such as the 3D Playbook brain and the Agents circuit, were built with Gemini 4 Neon, which we found very strong at that kind of interactive, animated work. The work was very agentic, but steered and checked: seven skills we wrote in [.claude/skills/](.claude/skills/) make every agent design, test, review and document the same way, GitHub runs the checks on every pull request, and we reviewed, ran and improved each change by hand: [how-we-built-it.md](jury-technical-documentation/how-we-built-it.md). The [pull requests](https://github.com/valvido/Menagerio/pulls?q=is%3Apr+is%3Amerged) and `git shortlog -sn --no-merges HEAD` show who did what; each of us commits under two names (valvido and Valentina, Jure Čerkez and jurecerkez-code).
 
 ### How it was built
 
-Between Saturday 12:28 and Sunday morning, as one pull request per package, each on its own branch with its own tests. The agent answered its first guest message end to end at 16:02; all three layers of the brief were on screen by 17:03. **[The timeline, from `git log` →](docs/how-it-was-built.md)**
+Between Saturday 12:28 and Sunday morning, as one pull request per package, each on its own branch with its own tests. The agent answered its first guest message end to end at 16:02; all three layers of the brief were on screen by 17:03. **[The timeline, from `git log` →](jury-technical-documentation/how-we-built-it.md#the-build-hour-by-hour)**
 
 
 ## License and credits
@@ -556,4 +588,4 @@ The code is [MIT licensed](LICENSE).
 - **Logos** in the header image: from [Simple Icons](https://simpleicons.org/) and [LobeHub Icons](https://lobehub.com/icons), Gradium's monogram from [gradium.ai](https://gradium.ai/), and the ring of stars of [{Tech: Europe}](https://techeurope.io/), who run Big Berlin Hack, from their site. Arbio's wordmark is from [arbio.com](https://arbio.com/) and marks the track, not the author. Google Gemini, Gradium, Tavily, Vonage, ClickHouse, Supabase, React, Vite, Hono, TypeScript, Vercel and Claude are trademarks of their owners, shown here only to say what Erio runs on.
 - The lock screen in the header image is a real screenshot of Jure's phone at 01:02 on 29 November: the SMS on it is the one Erio sent through Vonage for job J-5205. Two unrelated notifications were removed; the SMS was not changed.
 - Every screenshot on this page is the running app, on the data pack. Nothing is mocked up. The evening's pictures come from the run above. The others were recorded on 29 November from the app in this repository with the partners on their fakes (a screen shows what is in the database; no partner is called to draw it).
-- The eval chart is drawn by [scripts/make-figures.ts](scripts/make-figures.ts) from [documentation/eval-report.json](documentation/eval-report.json); its two colours were checked for colour-blind separation and contrast on the dark surface.
+- The eval chart is drawn by [scripts/make-figures.ts](scripts/make-figures.ts) from [eval-report.json](jury-technical-documentation/eval-report.json); its two colours were checked for colour-blind separation and contrast on the dark surface.

@@ -6,7 +6,7 @@ import { Avatar, Button, Text } from '../../ui'
  * One click into the app as a seeded demo person, locally and on Vercel. Uses
  * the demo accounts from supabase/seed_app.sql, whose password is public
  * there; the server lets them skip the SMS code (DEMO_SIGN_IN). The full list
- * of people is in documentation/demo-guide.md.
+ * of people is in jury-technical-documentation/demo-guide.md.
  */
 type Persona =
   | { id: string; name: string; role: string; sees: string; kind: 'staff'; email: string }

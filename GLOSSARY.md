@@ -1,6 +1,6 @@
 # Glossary
 
-The words we use in code, on screens and when we talk about Menagerio. Arbio's own words come first, from `data/README.md` and `data/HOW_WE_WORK.md` in Arbio's data pack (the pack is not part of this repository). Where Arbio has no word, we picked the one that makes the most sense, mostly from the design.
+The words we use in code, on screens and when we talk about Erio. Arbio's own words come first, from `data/README.md` and `data/HOW_WE_WORK.md` in Arbio's data pack (the pack is not part of this repository). Where Arbio has no word, we picked the one that makes the most sense, mostly from the design.
 
 Code uses the same words: `snake_case` in the database, `camelCase` in TypeScript. Words for code design (module, interface, seam, adapter) are in [.claude/skills/codebase-design/SKILL.md](.claude/skills/codebase-design/SKILL.md).
 
@@ -42,7 +42,7 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 | **Auto-reply** | Arbio's existing automatic replies. Not our agent. |
 | **On call** | Who is reachable at night and at weekends: the night phone in Guest Communication, the Property Management lead for emergencies. |
 
-## Who uses Menagerio
+## Who uses Erio
 
 | Term | Meaning |
 |---|---|
@@ -85,7 +85,7 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 
 | Term | Meaning |
 |---|---|
-| **Agent** | Menagerio's AI. It talks to guests and works on cases; on screen it is the orb. |
+| **Agent** | Erio's AI. It talks to guests and works on cases; on screen it is the orb. |
 | **Needs you** | Guest Communication's queue: cases the agent hands to a person because the guest asked for one, the agent is unsure, a rule says so, or the contact is unverified. |
 | **Take over, hand back** | A Guest Communication colleague takes the conversation from the agent, or gives it back. |
 | **Handover note** | The agent's summary when it hands a case to a person: what it tried, what it opened, why it stopped. |

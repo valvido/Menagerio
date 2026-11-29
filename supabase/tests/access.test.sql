@@ -1,7 +1,7 @@
 -- Who reads what, the job invariants and the access token hook.
 -- Run with `npx supabase test db` against the local stack after `npm run db:reset`
 -- (needs data/ loaded: it uses Arbio's people, units and reservations).
--- Mirrors the access table in documentation/implementation-plan.html.
+-- Mirrors "What each role reads" in jury-technical-documentation/data-and-security.md.
 
 begin;
 create extension if not exists pgtap with schema extensions;

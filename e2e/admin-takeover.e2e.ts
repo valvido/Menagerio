@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seedNeedsYouCase } from './support/cases.ts'
 
-// Takeover (documentation/implementation-plan.html, flow "Takeover"): the agent
+// Takeover (jury-technical-documentation/architecture-overview.html, flow "Takeover"): the agent
 // handed a case to a person; Aylin in Guest Communication takes over and sends
 // the agent's draft. Runs against the real app, server and local Supabase
 // (npm run db:reset), with the server's scripted agent.

@@ -1,5 +1,5 @@
 // doors: getting a guest in. The rules for opening doors remotely and giving
-// out the backup key live here, in code (documentation/user-scenarios.md,
+// out the backup key live here, in code (jury-technical-documentation/user-scenarios.md,
 // scenario 1), and the agent reaches the locks only through these tools:
 //
 //   unlockDoor({ door })   the signed-in guest, during the stay, a door of the

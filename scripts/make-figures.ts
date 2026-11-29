@@ -2,8 +2,8 @@
 //
 //   npm run figures
 //
-// docs/images/brain-eval.svg: the Playbook brain eval, from
-// documentation/eval-report.json (written by npm run eval:brain). Run this
+// brain-eval.svg: the Playbook brain eval, from
+// jury-technical-documentation/eval-report.json (written by npm run eval:brain). Run this
 // again after a new eval, so the picture and the report never disagree.
 //
 // Colours: one per series, checked with the dataviz palette validator against
@@ -17,7 +17,7 @@ const ROOT = resolve(import.meta.dirname, '..')
 type Row = { id: string; title: string; check: string; without: number; withoutRuns: number; with: number; withRuns: number }
 type Report = { model: string; at: string; runsPerSituation: number; checks: number; passed: { withoutBrain: string; withBrain: string }; rows: Row[] }
 
-const report = JSON.parse(readFileSync(join(ROOT, 'documentation/eval-report.json'), 'utf8')) as Report
+const report = JSON.parse(readFileSync(join(ROOT, 'jury-technical-documentation/eval-report.json'), 'utf8')) as Report
 
 const SURFACE = '#161616'
 const CARD = '#1e1e1e'
@@ -101,7 +101,7 @@ parts.push(
   `<text x="${PAD}" y="${H - 60}" font-family="${FONT}" font-size="22" fill="${INK}">${wo} of ${woAll} runs passed without the brain, ${wi} of ${wiAll} with it.</text>`,
 )
 parts.push(
-  `<text x="${W - PAD}" y="${H - 60}" text-anchor="end" font-family="${MONO}" font-size="15" fill="${INK_3}">documentation/eval-report.json · npm run eval:brain</text>`,
+  `<text x="${W - PAD}" y="${H - 60}" text-anchor="end" font-family="${MONO}" font-size="15" fill="${INK_3}">jury-technical-documentation/eval-report.json · npm run eval:brain</text>`,
 )
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="t d">
@@ -110,5 +110,5 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
 ${parts.join('\n')}
 </svg>
 `
-writeFileSync(join(ROOT, 'docs/images/brain-eval.svg'), svg)
-console.log(`Wrote docs/images/brain-eval.svg: ${report.rows.length} checks, ${report.passed.withoutBrain} without, ${report.passed.withBrain} with`)
+writeFileSync(join(ROOT, 'brain-eval.svg'), svg)
+console.log(`Wrote brain-eval.svg: ${report.rows.length} checks, ${report.passed.withoutBrain} without, ${report.passed.withBrain} with`)

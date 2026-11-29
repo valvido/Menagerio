@@ -33,7 +33,7 @@ export type TryResult = {
   issues: Issue[]
 }
 
-// The people and places of the scenarios (data pack, documentation/user-scenarios.md).
+// The people and places of the scenarios (data pack, jury-technical-documentation/user-scenarios.md).
 const ANNA = 'rsv-3eeb36b503f1'
 const CAMILLE = 'rsv-02979f46a940'
 const DANIEL = 'rsv-198d6c3f0eda'
