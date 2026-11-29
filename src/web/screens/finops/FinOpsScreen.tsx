@@ -6,7 +6,6 @@ import { ApiError, send, useServerNow } from '../../api'
 import { useLiveQuery } from '../../live'
 import { signOut, supabase } from '../../session'
 import { Button, DeskLayout, type NavEntry } from '../../ui'
-import { DemoLauncher } from '../../demo'
 import { MoneyDeskView, type DeskItem } from './MoneyDeskView'
 import './finops.css'
 
@@ -65,7 +64,7 @@ export function FinOpsScreen() {
   )
 
   return (
-    <DeskLayout nav={nav} team="FinOps" tools={<DemoLauncher />}>
+    <DeskLayout nav={nav} team="FinOps">
       <Routes>
         {MONEY_TABS.map((t) => (t.path ? <Route key={t.kind} path={t.path} element={desk(t.kind)} /> : <Route key={t.kind} index element={desk(t.kind)} />))}
       </Routes>

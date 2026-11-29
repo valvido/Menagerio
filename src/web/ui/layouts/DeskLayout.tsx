@@ -12,7 +12,7 @@ export interface DeskLayoutProps {
   /** The team this desk belongs to, e.g. "Property Management · Berlin". */
   team?: string
   user?: LayoutUser
-  /** Small controls next to the theme switch, e.g. the Demo button. */
+  /** Small controls next to the theme switch, e.g. Sign out. */
   tools?: ReactNode
   children: ReactNode
 }

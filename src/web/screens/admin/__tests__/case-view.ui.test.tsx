@@ -199,6 +199,7 @@ describe('a case', () => {
             onReply={() => {}}
             onCallGuest={() => {}}
             onChangeDraft={async () => null}
+            onResolve={() => {}}
           />
         </ThemeProvider>
       </MemoryRouter>,
