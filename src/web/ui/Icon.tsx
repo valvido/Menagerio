@@ -22,6 +22,7 @@ const PATHS = {
   flag: 'M5 21V4h11l-2 4 2 4H5',
   send: 'M4 12l16-8-6 16-2-6z',
   key: 'M7 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M10 12h11M18 12v3M21 12v3',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
 } as const
 
 export type IconName = keyof typeof PATHS
