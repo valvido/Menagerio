@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Pending } from '../chat.ts'
 import { createOutbox } from '../outbox.ts'
 
-const message = (id: string, text: string): Pending => ({ id, text, state: 'sending', waitsFor: 1 })
+const message = (id: string, text: string): Pending => ({ id, text, state: 'sending', waitsFor: 1, repliesBefore: 0 })
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** An outbox whose sends the test answers by hand, recording the ids sent. */
