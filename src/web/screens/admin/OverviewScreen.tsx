@@ -77,7 +77,7 @@ export function OverviewScreen() {
           <Display size={32} id="needs-you-today" as="h2">
             Needs you today
           </Display>
-          <TextLink to="/admin/cases">Open queue</TextLink>
+          <TextLink to="/admin/conversations">Open the Inbox</TextLink>
         </div>
         {nothingToday ? (
           <Text tone="sec">{urgent.length ? 'Nothing else needs you today.' : 'Nothing needs you today. The agent is handling everything.'}</Text>
@@ -250,7 +250,7 @@ function DoubleBookingCard({ a }: { a: DoubleBookingAlert }) {
       text={doubleBookingLine(a)}
       meta={`${a.unitName} · ${a.movesGuestName} moves`}
       pill={<UrgencyPill urgency="high" />}
-      open="Open moves"
+      open="Open"
     />
   )
 }

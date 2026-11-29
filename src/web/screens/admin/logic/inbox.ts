@@ -1,6 +1,6 @@
-// The Inbox's Urgent tab, without React: what needs a person now, as the
+// Urgent (/admin/urgent), without React: what needs a person now, as the
 // Overview shows it. One list for both, so the Overview's cards, the Urgent
-// tab and the sidebar's Inbox count always agree.
+// page and its count in the sidebar always agree.
 import { mayTalkToGuests, type AdminDesk } from '../../../../domain/teams'
 import { urgentNow, type CaseJobRow, type CaseRow, type JobRow } from './cases'
 import type { DoubleBookingAlert } from './doubleBookings'
@@ -42,13 +42,4 @@ export function urgentItems(input: {
     ...input.doubleBookings.map((a): UrgentItem => ({ kind: 'double', key: `double:${a.id}`, alert: a })),
     ...lateJobsFor(input.jobs, input.desk, input.teamId, input.now).map((j): UrgentItem => ({ kind: 'job', key: `job:${j.id}`, job: j, caseId: caseOf.get(j.id) ?? null })),
   ]
-}
-
-/**
- * The sidebar's Inbox count: every case waiting for a person, plus the tickets
- * and double bookings in Urgent (urgent cases already wait for a person). The
- * same number as the cards on the Overview.
- */
-export function inboxCount(needsYou: number, urgent: readonly UrgentItem[]): number {
-  return needsYou + urgent.filter((i) => i.kind !== 'case').length
 }

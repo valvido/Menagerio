@@ -90,7 +90,7 @@ export interface NavItemProps {
 export function NavItem({ to, children, icon, count, countTone = 'muted', end, except, also, className, style }: NavItemProps) {
   const { pathname } = useLocation()
   const elsewhere = except?.some((p) => isUnder(pathname, p)) ?? false
-  const here = also?.some((p) => isUnder(pathname, p)) ?? false
+  const here = !elsewhere && (also?.some((p) => isUnder(pathname, p)) ?? false)
   return (
     <NavLink
       to={to}

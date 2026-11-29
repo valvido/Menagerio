@@ -573,3 +573,52 @@
 /* App shell (layouts.css): the stage fills the page area exactly, whatever the shell's padding. */
 .ar .ui-admin > .ui-admin-main:has(> .agt-cb-stage) { padding: 0; overflow: hidden; }
 .ar .ui-admin > .ui-admin-main > .agt-cb-stage { margin: 0; width: 100%; height: 100%; min-height: 0; flex: 1 1 auto; }
+
+/* ================================================================
+   LIGHT MODE: the same board on pale paper. The canvas switches its inks
+   (AgentCircuitCanvas: olive traces, dark substrate); here the stage and its
+   glass chips, drawer and popovers turn light. Dark mode is unchanged above.
+   ================================================================ */
+.ar:not(.dark) .agt-cb-stage {
+  color: #18181b;
+  background: radial-gradient(ellipse 74% 68% at 52% 40%, #ffffff 0%, #f6f7f2 50%, #eceee6 100%);
+  --background: #ffffff;
+  --background-secondary: rgba(18, 18, 22, 0.05);
+  --background-foreground: rgba(18, 18, 22, 0.05);
+  --background-button-primary: #121212;
+  --background-button-secondary: rgba(18, 18, 22, 0.08);
+  --background-hover: rgba(18, 18, 22, 0.06);
+  --text-default: #18181b;
+  --text-secondary: #55555c;
+  --text-muted: #85858c;
+  --text-inverse: #ffffff;
+  --divider: rgba(18, 18, 22, 0.1);
+  --danger: #d9362b;
+  --danger-bg: #fbe9e7;
+}
+/* Glass on paper: white, a hairline, a soft shadow. */
+.ar:not(.dark) :is(.agt-cb-whisper, .agt-cb-brand, .agt-cb-filters, .agt-cb-ctrl, .agt-cb-popover, .agt-cb-hover, .agt-cb-drawer) {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(18, 18, 22, 0.1);
+  color: #18181b;
+  box-shadow: 0 10px 28px rgba(18, 18, 24, 0.1), inset 0 0 0 1px rgba(18, 18, 22, 0.06);
+}
+.ar:not(.dark) .agt-cb-whisper { border-color: rgba(96, 128, 16, 0.35); }
+.ar:not(.dark) .agt-cb-fchip { color: #55555c; }
+.ar:not(.dark) .agt-cb-fchip:hover { color: #18181b; background: rgba(18, 18, 22, 0.05); }
+.ar:not(.dark) .agt-cb-fchip.on { background: #121212; color: #ffffff; box-shadow: none; }
+.ar:not(.dark) .agt-cb-fchip.agt-cb-ftakeover.on { background: #fbe9e7; color: #b3261e; box-shadow: inset 0 0 0 1px rgba(217, 54, 43, 0.4); }
+.ar:not(.dark) .agt-cb-fchip.agt-cb-fapproval.on { background: var(--color-brand); color: #121212; box-shadow: none; }
+.ar:not(.dark) .agt-cb-ctrl { color: #3a3a40; }
+.ar:not(.dark) .agt-cb-ctrl:hover { color: #121212; background: #ffffff; }
+.ar:not(.dark) .agt-cb-ctrl.is-on { background: var(--color-brand); color: #121212; }
+.ar:not(.dark) :is(.agt-cb-pop-sec + .agt-cb-pop-sec, .agt-cb-pop-tool, .agt-cb-drawer-foot) { border-top-color: rgba(18, 18, 22, 0.08); }
+.ar:not(.dark) .agt-cb-drawer-head { border-bottom-color: rgba(18, 18, 22, 0.08); }
+.ar:not(.dark) .agt-cb-drawer-foot { background: rgba(246, 247, 242, 0.9); }
+.ar:not(.dark) :is(.agt-cb-meta-cell, .agt-cb-callout, .agt-cb-tool-row, .agt-cb-ask-msg.is-sup) { background: rgba(18, 18, 22, 0.035); border-color: rgba(18, 18, 22, 0.08); }
+.ar:not(.dark) .agt-cb-callout.is-takeover, .ar:not(.dark) .agt-cb-tool-row.is-fail { background: #fbe9e7; border-color: rgba(217, 54, 43, 0.3); }
+.ar:not(.dark) .agt-cb-callout.is-approval, .ar:not(.dark) .agt-cb-tool-row.is-hold { background: rgba(188, 219, 86, 0.18); border-color: rgba(96, 128, 16, 0.35); }
+.ar:not(.dark) .agt-cb-held-draft { color: #18181b; background: rgba(188, 219, 86, 0.14); border-color: rgba(96, 128, 16, 0.3); }
+.ar:not(.dark) .agt-cb-ask-msg.is-user { background: #121212; color: #ffffff; }
+.ar:not(.dark) .agt-cb-empty-hint { color: #55555c; }
+.ar:not(.dark) .agt-cb-pip-green { background: #7a9c1c; box-shadow: 0 0 6px rgba(122, 156, 28, 0.5); }

@@ -1343,3 +1343,76 @@
 .ar.dark .adm-move-notice { color: var(--text-default); }
 .ar .adm-resolve-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .45); }
 .ar .adm-resolve { width: min(460px, 100%); padding: 22px; }
+
+/* ================================================================
+   PLAYBOOK BRAIN, LIGHT MODE: the same model on pale paper. The 3D board
+   is painted for obsidian, so in light mode its canvas is inverted with the
+   hues kept (lime light becomes olive, red stays red, silver lines turn
+   graphite); the Helios orb above it stays as it is. The HUD, tags and the
+   drawer turn white. Dark mode is unchanged.
+   ================================================================ */
+.ar:not(.dark) .brn-stage {
+  color: #18181b;
+  background: radial-gradient(ellipse 76% 68% at 48% 46%, #ffffff 0%, #f6f7f2 52%, #eceee6 100%);
+  --background: #ffffff;
+  --background-secondary: rgba(18, 18, 22, 0.05);
+  --background-foreground: rgba(18, 18, 22, 0.05);
+  --background-button-primary: #121212;
+  --background-button-secondary: rgba(18, 18, 22, 0.08);
+  --background-hover: rgba(18, 18, 22, 0.06);
+  --text-default: #18181b;
+  --text-secondary: #55555c;
+  --text-muted: #85858c;
+  --text-inverse: #ffffff;
+  --divider: rgba(18, 18, 22, 0.1);
+  --danger: #d9362b;
+  --danger-bg: #fbe9e7;
+  --brain-place: #3a3a42; --brain-knowledge: #3a3a42; --brain-actor: #3a3a42; --brain-topic: #3a3a42; --brain-equipment: #3a3a42; --brain-guidance: #3a3a42;
+}
+.ar:not(.dark) .brn-canvas { filter: invert(1) hue-rotate(180deg) saturate(1.15); }
+/* Glass on paper: white, a hairline, a soft shadow. */
+.ar:not(.dark) :is(.brn-core-whisper, .brn-sector-tag, .brn-brand, .brn-filters, .brn-ctrl, .brn-clear-btn, .brn-live-pill, .brn-ticker, .brn-hover-card, .brn-cam-pill, .brn-drawer, .brn-view-switch .seg) {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(18, 18, 22, 0.1);
+  color: #18181b;
+  box-shadow: 0 8px 24px rgba(18, 18, 24, 0.08), inset 0 0 0 1px rgba(18, 18, 22, 0.06);
+}
+.ar:not(.dark) .brn-sector-tag[data-hover] { background: #ffffff; }
+.ar:not(.dark) .brn-sector-tag[data-selected] { background: #f4f9e4; border-color: rgba(96, 128, 16, 0.45); }
+.ar:not(.dark) .brn-sector-count, .ar:not(.dark) .brn-fchip .n { color: #85858c; }
+.ar:not(.dark) .brn-sector-alert { background: #fbe9e7; border-color: rgba(217, 54, 43, 0.4); color: #b3261e; }
+.ar:not(.dark) :is(.brn-fchip:hover, .brn-link-chip:hover) .brn-grp-ico, .ar:not(.dark) .brn-sector-tag:hover .brn-grp-ico { color: #18181b; }
+.ar:not(.dark) .brn-fchip { color: #55555c; }
+.ar:not(.dark) .brn-fchip:hover { color: #18181b; background: rgba(18, 18, 22, 0.05); }
+.ar:not(.dark) .brn-fchip.on { background: #121212; color: #ffffff; }
+.ar:not(.dark) .brn-fchip.on .n { color: rgba(255, 255, 255, 0.65); }
+.ar:not(.dark) .brn-ctrl { color: #3a3a40; }
+.ar:not(.dark) .brn-ctrl:hover { color: #121212; background: #ffffff; }
+.ar:not(.dark) .brn-ctrl.is-on { background: var(--color-brand); color: #121212; }
+.ar:not(.dark) .brn-ctrl.has-alert { color: #b3261e; box-shadow: inset 0 0 0 1px rgba(217, 54, 43, 0.4); }
+.ar:not(.dark) .brn-ctrl.is-alert-on { background: #fbe9e7; color: #b3261e; }
+.ar:not(.dark) .brn-view-switch .ui-seg > [aria-checked='true'] { color: #121212; }
+.ar:not(.dark) .brn-pick .ui-select { color: #18181b; }
+.ar:not(.dark) .brn-stage select option { background: #ffffff; color: #18181b; }
+.ar:not(.dark) .brn-live-pill { color: #18181b; }
+.ar:not(.dark) .brn-ticker { color: #4d6a0a; }
+.ar:not(.dark) .brn-ticker[data-kind='conflict'] { color: #b3261e; }
+.ar:not(.dark) .brn-orbit-hint { color: rgba(60, 60, 68, 0.6); }
+.ar:not(.dark) .brn-cam-pill .btn-ghost { color: #3a3a40; }
+.ar:not(.dark) .brn-cam-pill .btn-ghost:hover { background: rgba(18, 18, 22, 0.06); color: #121212; }
+.ar:not(.dark) .brn-cam-sep { background: rgba(18, 18, 22, 0.12); }
+.ar:not(.dark) .brn-drawer-head { border-bottom-color: rgba(18, 18, 22, 0.08); }
+.ar:not(.dark) .brn-drawer-foot { border-top-color: rgba(18, 18, 22, 0.08); background: rgba(246, 247, 242, 0.92); }
+.ar:not(.dark) :is(.brn-finding, .brn-meta-cell, .brn-list-card, .brn-entry-body, .brn-link-chip, .brn-subchip) { background: rgba(18, 18, 22, 0.035); border-color: rgba(18, 18, 22, 0.08); color: #18181b; }
+.ar:not(.dark) .brn-list-card:hover { background: rgba(18, 18, 22, 0.06); }
+.ar:not(.dark) .brn-list-title { color: #18181b; }
+.ar:not(.dark) .brn-meta-cell[data-alert] { background: #fbe9e7; }
+.ar:not(.dark) .brn-subchip { color: #55555c; }
+.ar:not(.dark) .brn-subchip.on { background: rgba(188, 219, 86, 0.3); color: #2f420a; }
+.ar:not(.dark) .brn-subchip.is-danger.on { background: #fbe9e7; color: #b3261e; }
+.ar:not(.dark) .brn-link-chip:hover { background: rgba(188, 219, 86, 0.25); }
+.ar:not(.dark) .brn-ai-badge { color: #4d6a0a; }
+.ar:not(.dark) .brn-pick .ui-select { background-color: rgba(255, 255, 255, 0.9); border-color: rgba(18, 18, 22, 0.12); box-shadow: 0 6px 18px rgba(18, 18, 24, 0.06); }
+.ar:not(.dark) .brn-grp-ico { color: rgba(40, 40, 48, 0.6); }
+.ar:not(.dark) .brn-view-switch .seg > * { color: #55555c; }
+.ar:not(.dark) .brn-view-switch .ui-seg > .ui-seg-thumb { background: #ffffff; box-shadow: 0 1px 3px rgba(18, 18, 22, 0.14); }

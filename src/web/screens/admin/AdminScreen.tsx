@@ -24,7 +24,8 @@ import { AdminDataProvider } from './AdminDataProvider'
 import { useAdmin } from './data'
 import { casesForDesk, overviewCounts } from './logic/cases'
 import { DEFAULT_FILTER, workByTeam } from './logic/jobs'
-import { inboxCount, urgentItems } from './logic/inbox'
+import { urgentItems } from './logic/inbox'
+import { UrgentScreen } from './UrgentScreen'
 import { openCaseCount } from './logic/tracker'
 import { movesFor } from '../moves/moves'
 import { MovesScreen } from './MovesScreen'
@@ -40,7 +41,8 @@ import { useRun } from './useRun'
 /**
  * The admin dashboard, for Guest Communication and Guest Experience:
  *   /admin              Overview (Needs you, cases in progress)
- *   /admin/cases        Inbox: Urgent, Needs you, Open, Resolved (?queue=), the open case beside it
+ *   /admin/urgent       Urgent (in the sidebar only while something is): each item with the button that handles it (?item=)
+ *   /admin/cases        Inbox: Needs you, Open, Resolved (?queue=), the open case beside it
  *   /admin/cases/all    Cases tracker: every case by stage, board or list
  *   /admin/cases/:id    One case: conversation, timeline, jobs
  *   /admin/conversations[/:reservationId]  Every guest conversation, opened on its case
@@ -84,17 +86,19 @@ function AdminShell() {
 
   const callDot = callIsOn(data.calls, me.personId) || data.calls.some((c) => c.status === 'ringing' && c.routed_to_id === me.personId)
   const backOffice = backOfficeTabs(me.desk, data.now, movesFor(data.jobs, me.teamId).length)
-  // The Inbox counts what the Overview shows: cases waiting for a person, plus overdue tickets and double bookings.
+  // Urgent: guests blocked or past due, overdue tickets, double bookings (the same as the Overview's).
   const urgent = urgentItems({ cases: mine, jobs: data.jobs, caseJobs: data.caseJobs, doubleBookings: data.doubleBookings, desk: me.desk, teamId: me.teamId, now: data.now })
-  const inbox = inboxCount(counts.needsYou, urgent)
 
   // Two groups, short enough to never scroll: Workspace is talking to guests and following
   // their cases; Operations is the work behind it. A grouped item opens a page with tabs (SectionTabs).
   const nav: NavEntry[] = [
     // `tab`: also a bottom tab on a phone. `desktopOnly`: left out of the phone's menu (see BigScreenOnly).
     { to: '/admin', label: 'Overview', icon: 'overview', end: true, tab: 'Overview' },
+    // Only while something is urgent: one clean list, each item with the button that handles it.
+    ...(urgent.length > 0 ? [{ to: '/admin/urgent', label: 'Urgent', icon: 'needs', count: urgent.length, countTone: 'hl' } as const] : []),
     me.desk === 'guest_communication'
-      ? { to: '/admin/cases', label: 'Inbox', icon: 'chat', count: inbox, countTone: inbox > 0 ? 'hl' : 'muted', except: [TRACKER], also: ['/admin/conversations'], tab: 'Inbox' }
+      ? // The guests' conversations; a case opened from the board, Urgent or the Overview is part of it.
+        { to: '/admin/conversations', label: 'Inbox', icon: 'chat', count: counts.needsYou, countTone: counts.needsYou > 0 ? 'hl' : 'muted', except: [TRACKER], also: ['/admin/cases'], tab: 'Inbox' }
       : { to: '/admin/cases', label: 'Our cases', icon: 'cases', count: counts.open, except: [TRACKER], also: ['/admin/conversations'], tab: 'Cases' },
     { to: TRACKER, label: me.desk === 'guest_experience' ? 'All cases' : 'Cases', icon: 'cases', count: openCaseCount(data.cases), desktopOnly: true },
     // Live assist and the night phone. The dot while a call rings for you or you are on one.
@@ -108,8 +112,9 @@ function AdminShell() {
         { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs, desktopOnly: true },
         // Compensation, refunds, reviews and moves (for the desk that decides them), and the agent's emails, as tabs.
         { to: backOffice[0]!.to, label: 'Back office', icon: 'flag', also: backOffice.map((t) => t.to) },
-        // Rules and workflows, as tabs.
-        { to: '/admin/playbook', label: 'Playbook', icon: 'playbook', also: ['/admin/workflows'], desktopOnly: true },
+        // The rules the agent follows, and the workflows it runs.
+        { to: '/admin/playbook', label: 'Playbook', icon: 'playbook', desktopOnly: true },
+        { to: '/admin/workflows', label: 'Workflows', icon: 'workflows', desktopOnly: true },
       ] satisfies NavEntry[],
     },
   ]
@@ -122,10 +127,6 @@ function AdminShell() {
   const calls: SectionTab[] = [
     { to: '/admin/assist', label: 'Live assist' },
     { to: '/admin/night', label: 'Night phone' },
-  ]
-  const playbook: SectionTab[] = [
-    { to: '/admin/playbook', label: 'Playbook' },
-    { to: '/admin/workflows', label: 'Workflows' },
   ]
 
   return (
@@ -161,6 +162,7 @@ function AdminShell() {
     >
       <Routes>
         <Route index element={<OverviewScreen />} />
+        <Route path="urgent" element={<UrgentScreen />} />
         <Route path="cases" element={<CaseScreen />} />
         <Route path="cases/all" element={<BigScreenOnly><CasesTrackerScreen /></BigScreenOnly>} />
         <Route path="cases/:id" element={<CaseScreen />} />
@@ -175,9 +177,9 @@ function AdminShell() {
         <Route path="emails" element={tabbed('Back office', backOffice, <EmailsScreen />)} />
         <Route path="work" element={<BigScreenOnly><WorkByTeamScreen /></BigScreenOnly>} />
         <Route path="work/:teamId" element={<BigScreenOnly><WorkByTeamScreen /></BigScreenOnly>} />
-        <Route path="workflows" element={<BigScreenOnly>{tabbed('Playbook', playbook, <WorkflowsScreen />)}</BigScreenOnly>} />
+        <Route path="workflows" element={<BigScreenOnly><WorkflowsScreen /></BigScreenOnly>} />
         <Route path="workflows/:id" element={<BigScreenOnly><WorkflowScreen /></BigScreenOnly>} />
-        <Route path="playbook" element={<BigScreenOnly>{tabbed('Playbook', playbook, <PlaybookScreen />)}</BigScreenOnly>} />
+        <Route path="playbook" element={<BigScreenOnly><PlaybookScreen /></BigScreenOnly>} />
         <Route path="night" element={tabbed('Calls', calls, <NightScreen />)} />
         <Route path="night/handover" element={<NightHandoverScreen />} />
         <Route path="night/:id" element={tabbed('Calls', calls, <NightScreen />)} />

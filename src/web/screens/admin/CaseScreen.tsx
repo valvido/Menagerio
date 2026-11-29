@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError, send, type EventToSend } from '../../api'
 import { useLive } from '../../live'
-import { Attn, Avatar, Button, ButtonLink, CaseStatusPill, Display, Icon, Mono, Pill, Row, SegmentedToggle, Text, TextLink, UrgencyPill, usePhone } from '../../ui'
+import { Attn, Avatar, Button, ButtonLink, CaseStatusPill, Display, Icon, Mono, Row, SegmentedToggle, Text, TextLink, UrgencyPill, usePhone } from '../../ui'
 import { callsApi } from './callsApi'
 import { CaseBrief } from './CaseBrief'
 import { CaseJobs } from './CaseJobs'
@@ -13,17 +13,15 @@ import { useAdmin, useCaseThread, type AdminData } from './data'
 import { briefInput } from './logic/brief'
 import { caseActions } from './logic/caseActions'
 import { casesForDesk, casesInProgress, needsYouQueue, type CaseRow } from './logic/cases'
-import { doubleBookingLine, nightsRange, shortDay } from './logic/doubleBookings'
-import { urgentItems, type UrgentItem } from './logic/inbox'
 import { signInTrouble } from './logic/signIn'
 import { JOB_KIND } from './logic/labels'
-import { ago, clockTime, dueLabel } from './logic/time'
+import { ago, clockTime } from './logic/time'
 import { guestLanguage, messagesToTranslate, translatedById } from './logic/language'
 import { caseTimeline, openDraft, splitPriorCases, type MessageRow } from './logic/timeline'
 import { languageApi } from './languageApi'
 
-type Queue = 'urgent' | 'needs' | 'open' | 'resolved'
-const QUEUES: readonly Queue[] = ['urgent', 'needs', 'open', 'resolved']
+type Queue = 'needs' | 'open' | 'resolved'
+const QUEUES: readonly Queue[] = ['needs', 'open', 'resolved']
 type SideTab = 'summary' | 'details'
 
 /**
@@ -39,24 +37,19 @@ export function CaseScreen() {
   const needs = needsYouQueue(mine)
   const open = [...needs, ...casesInProgress(mine)]
   const resolved = mine.filter((c) => c.status === 'resolved').sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
-  // What needs a person now, as the Overview shows it: urgent cases, overdue tickets, double bookings.
-  const urgent = urgentItems({ cases: mine, jobs: data.jobs, caseJobs: data.caseJobs, doubleBookings: data.doubleBookings, desk: data.me.desk, teamId: data.me.teamId, now: data.now })
   // The tab is in the address (?queue=), so the Overview's cards open it and Back returns to it.
-  // Without one: Urgent when something is, else Needs you for Guest Communication, else Open.
+  // Without one: Needs you for Guest Communication, else Open. (Urgent things have their own page, /admin/urgent.)
   const [params, setParams] = useSearchParams()
   const asked = params.get('queue') as Queue | null
-  const queue: Queue = asked && QUEUES.includes(asked) ? asked : urgent.length > 0 ? 'urgent' : data.me.desk === 'guest_communication' ? 'needs' : 'open'
+  const queue: Queue = asked && QUEUES.includes(asked) ? asked : data.me.desk === 'guest_communication' ? 'needs' : 'open'
   const setQueue = (next: Queue) =>
     setParams(
       (p) => {
         p.set('queue', next)
-        p.delete('item')
         return p
       },
       { replace: true },
     )
-  const itemKey = params.get('item')
-  const item = itemKey ? urgent.find((i): i is Exclude<UrgentItem, { kind: 'case' }> => i.key === itemKey && i.kind !== 'case') : undefined
   const suffix = `?queue=${queue}`
   const [drawerOpen, setDrawerOpen] = useState(false)
   const current = data.cases.find((c) => c.id === id)
@@ -71,7 +64,7 @@ export function CaseScreen() {
     return () => window.removeEventListener('keydown', onKey)
   }, [drawerOpen])
 
-  const queueItems = queue === 'needs' ? needs : queue === 'resolved' ? resolved : queue === 'urgent' ? urgent.flatMap((i) => (i.kind === 'case' ? [i.case] : [])) : open
+  const queueItems = queue === 'needs' ? needs : queue === 'resolved' ? resolved : open
   const activeList = id && needs.some((c) => c.id === id) ? needs : id && resolved.some((c) => c.id === id) ? resolved : open
   const currentIdx = id ? activeList.findIndex((c) => c.id === id) : -1
 
@@ -89,7 +82,7 @@ export function CaseScreen() {
         <section aria-label="Queue" className="adm-queue">
           <div className="adm-between">
             <Display size={24} as="h2">
-              {queue === 'urgent' ? 'Urgent' : queue === 'needs' ? 'Needs you' : queue === 'resolved' ? 'Resolved' : 'Open cases'}
+              {queue === 'needs' ? 'Needs you' : queue === 'resolved' ? 'Resolved' : 'Open cases'}
             </Display>
             <ButtonLink to="/admin/conversations" size="sm" variant="ghost">
               Chats
@@ -102,17 +95,14 @@ export function CaseScreen() {
             onChange={setQueue}
             className="adm-queue-seg"
             options={[
-              { value: 'urgent', label: `Urgent ${urgent.length}` },
               { value: 'needs', label: `Needs ${needs.length}` },
               { value: 'open', label: `Open ${open.length}` },
               { value: 'resolved', label: `Resolved ${resolved.length}` },
             ]}
           />
-          {queue === 'urgent' ? <UrgentList items={urgent} current={id ?? itemKey ?? undefined} data={data} /> : <QueueList cases={queueItems} current={id} data={data} suffix={suffix} />}
+          <QueueList cases={queueItems} current={id} data={data} suffix={suffix} />
         </section>
-        {item ? (
-          <UrgentDetail item={item} data={data} />
-        ) : !phone && (
+        {!phone && (
           <div className="adm-case-empty-stage">
             <div className="adm-side-card adm-stack-8" style={{ maxWidth: 360, textAlign: 'center', alignItems: 'center' }}>
               <Display size={20} as="h2">
@@ -190,19 +180,14 @@ export function CaseScreen() {
                 onChange={setQueue}
                 className="adm-queue-seg"
                 options={[
-                  { value: 'urgent', label: `Urgent ${urgent.length}` },
-                  { value: 'needs', label: `Needs ${needs.length}` },
+                      { value: 'needs', label: `Needs ${needs.length}` },
                   { value: 'open', label: `Open ${open.length}` },
                   { value: 'resolved', label: `Resolved ${resolved.length}` },
                 ]}
               />
             </div>
             <div className="adm-drawer-body">
-              {queue === 'urgent' ? (
-                <UrgentList items={urgent} current={id} data={data} onPick={() => setDrawerOpen(false)} />
-              ) : (
-                <QueueList cases={queueItems} current={id} data={data} suffix={suffix} onPick={() => setDrawerOpen(false)} />
-              )}
+              <QueueList cases={queueItems} current={id} data={data} suffix={suffix} onPick={() => setDrawerOpen(false)} />
             </div>
           </aside>
         </>
@@ -279,154 +264,6 @@ function QueueList({ cases, current, data, onPick, suffix = '' }: { cases: CaseR
         )
       })}
     </nav>
-  )
-}
-
-/** What a ticket or a double booking is about, in the Urgent list and its detail. */
-function urgentLine(item: Exclude<UrgentItem, { kind: 'case' }>, data: AdminData) {
-  if (item.kind === 'job') {
-    const team = teamLabel(data.people.get(item.job.handed_to_id)?.name ?? item.job.handed_to_id)
-    return { flag: 'Ticket overdue', title: item.job.title, meta: `${item.job.id} · ${team}`, when: dueLabel(new Date(item.job.due_at), data.now).replace(/overdue$/, 'late') }
-  }
-  const a = item.alert
-  return { flag: 'Double booking', title: `${a.unitName} booked twice, ${nightsRange(a.nightsFrom, a.nightsTo)}`, meta: `${a.movesGuestName} moves`, when: `before ${shortDay(a.guideDay)}` }
-}
-
-/**
- * The Urgent tab: urgent cases open as usual; a ticket or a double booking
- * opens its detail beside the list (?item=), with the way to handle it.
- */
-function UrgentList({ items, current, data, onPick }: { items: UrgentItem[]; current: string | undefined; data: AdminData; onPick?: () => void }) {
-  if (items.length === 0) {
-    return (
-      <div className="adm-queue-empty">
-        <span className="adm-queue-empty-mark" aria-hidden="true">
-          ✓
-        </span>
-        <Text size="sm" style={{ fontWeight: 600 }}>
-          Nothing urgent
-        </Text>
-        <Text size="xs" tone="muted">
-          No guest is blocked, no ticket is late, no flat is booked twice.
-        </Text>
-      </div>
-    )
-  }
-  return (
-    <nav aria-label="Urgent" className="adm-stack-4">
-      {items.map((i) => {
-        if (i.kind === 'case') {
-          const stay = i.case.reservation_resource_id ? data.stays.get(i.case.reservation_resource_id) : undefined
-          const guest = stay?.guestName ?? 'Unverified contact'
-          return (
-            <Row key={i.key} to={`/admin/cases/${i.case.id}?queue=urgent`} className="adm-queue-row" aria-current={i.case.id === current ? 'page' : undefined} onClick={onPick}>
-              <Avatar name={guest} size="sm" />
-              <span className="adm-stack-2" style={{ flex: 1, minWidth: 0 }}>
-                <span className="adm-between">
-                  <Text size="sm" style={{ fontWeight: 600 }}>
-                    {guest}
-                  </Text>
-                  <Text size="xs" tone="muted">
-                    {ago(i.case.updated_at, data.now)}
-                  </Text>
-                </span>
-                <Text size="xs" tone="muted">
-                  {i.case.id}
-                  {stay ? ` · ${stay.unitName}` : ''}
-                </Text>
-                <Text size="sm" className="adm-ellipsis">
-                  {i.case.title}
-                </Text>
-                <span className="adm-row-6 adm-wrap" style={{ marginTop: 4 }}>
-                  <CaseStatusPill status={i.case.status} />
-                  <UrgencyPill urgency={i.case.urgency} />
-                </span>
-              </span>
-            </Row>
-          )
-        }
-        const line = urgentLine(i, data)
-        return (
-          <Row key={i.key} to={`/admin/cases?queue=urgent&item=${encodeURIComponent(i.key)}`} className="adm-queue-row" aria-current={i.key === current ? 'page' : undefined} onClick={onPick}>
-            <span className="adm-urgent-mark" aria-hidden="true">
-              <Icon name={i.kind === 'job' ? 'jobs' : 'cases'} size={14} />
-            </span>
-            <span className="adm-stack-2" style={{ flex: 1, minWidth: 0 }}>
-              <span className="adm-between">
-                <Text size="sm" style={{ fontWeight: 600 }}>
-                  {line.flag}
-                </Text>
-                <Text size="xs" tone="muted">
-                  {line.when}
-                </Text>
-              </span>
-              <Text size="xs" tone="muted">
-                {line.meta}
-              </Text>
-              <Text size="sm" className="adm-ellipsis">
-                {line.title}
-              </Text>
-            </span>
-          </Row>
-        )
-      })}
-    </nav>
-  )
-}
-
-/** A ticket or a double booking opened from the Urgent tab (or the Overview): the facts, and the way to handle it. */
-function UrgentDetail({ item, data }: { item: Exclude<UrgentItem, { kind: 'case' }>; data: AdminData }) {
-  const line = urgentLine(item, data)
-  return (
-    <div className="adm-case-empty-stage">
-      <section aria-label={`${line.flag}: ${line.title}`} className="adm-side-card adm-stack-12 adm-urgent-detail">
-        <span className="adm-between">
-          <Pill tone="urgent">{line.flag}</Pill>
-          <Text size="sm" style={{ fontWeight: 600 }}>
-            {line.when}
-          </Text>
-        </span>
-        <Display size={24} as="h2">
-          {line.title}
-        </Display>
-        {item.kind === 'job' ? (
-          <>
-            {item.job.details && <Text tone="sec">{item.job.details}</Text>}
-            <Text size="sm" tone="muted">
-              {line.meta}
-            </Text>
-            <div className="adm-row-8 adm-wrap">
-              {item.caseId && (
-                <ButtonLink to={`/admin/cases/${item.caseId}?queue=urgent`} variant="primary" size="sm">
-                  Open the case
-                </ButtonLink>
-              )}
-              <ButtonLink to={`/admin/work/${encodeURIComponent(item.job.handed_to_id)}`} size="sm">
-                Open on the team board
-              </ButtonLink>
-            </div>
-          </>
-        ) : (
-          <>
-            <Text tone="sec">{doubleBookingLine(item.alert)}</Text>
-            <ul className="adm-plain adm-stack-4" aria-label="Both bookings">
-              {item.alert.bookings.map((b) => (
-                <li key={b.reservationId}>
-                  <Text size="sm">
-                    {b.guestName} · {b.channelLabel} · {shortDay(b.arrival)} to {shortDay(b.departure)}
-                  </Text>
-                </li>
-              ))}
-            </ul>
-            <div className="adm-row-8 adm-wrap">
-              <ButtonLink to="/admin/moves" variant="primary" size="sm">
-                Open moves
-              </ButtonLink>
-            </div>
-          </>
-        )}
-      </section>
-    </div>
   )
 }
 

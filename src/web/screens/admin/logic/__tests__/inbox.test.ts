@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DoubleBookingAlert } from '../doubleBookings'
-import { inboxCount, lateJobsFor, urgentItems } from '../inbox'
+import { lateJobsFor, urgentItems } from '../inbox'
 import { aCase, aJob, NOW, PM_BERLIN } from './rows'
 
 const PM_VIENNA = 'pm-vienna'
@@ -45,20 +45,5 @@ describe('the Urgent tab', () => {
 
   it('a ticket due later today is not urgent yet', () => {
     expect(lateJobsFor([late('J-1', '2026-11-28T20:00:00+01:00')], 'guest_communication', 'gc', NOW)).toEqual([])
-  })
-})
-
-describe('the Inbox count', () => {
-  it('adds the tickets and double bookings to the cases waiting for a person, without counting an urgent case twice', () => {
-    const urgent = urgentItems({
-      cases: [aCase({ id: 'C-1', status: 'needs_you', urgency: 'urgent' })],
-      jobs: [late('J-1', '2026-11-28T09:00:00+01:00')],
-      caseJobs: [],
-      doubleBookings: [DOUBLE],
-      desk: 'guest_communication',
-      teamId: 'gc',
-      now: NOW,
-    })
-    expect(inboxCount(1, urgent)).toBe(3)
   })
 })

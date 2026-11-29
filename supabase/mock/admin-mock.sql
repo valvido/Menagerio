@@ -264,3 +264,53 @@ begin
   raise notice 'Mock data loaded: 8 cases (C-1970..C-1977), 6 jobs (J-5100..J-5105)';
 end
 $mock$;
+
+-- Guest Experience desk: compensation requests waiting for a decision and
+-- decided ones, the refunds they sent to FinOps, and so the review windows of
+-- those guests. On the mock cases above; fixed ids, so running this twice
+-- changes nothing. Loaded with the rest by `npm run db:mock`.
+do $gx$
+declare
+  p_priya text := '326e4d325e96b1ed479694dd'; -- Priya Menon, Guest Experience
+  p_marek text := '17f8847be6bf83c9f64c669a'; -- Marek Nowak, Guest Communication
+begin
+  if not exists (select 1 from cases where id = 'C-1971') then
+    raise notice 'Load the mock cases first; Guest Experience desk data skipped';
+    return;
+  end if;
+  if exists (select 1 from compensation_requests where id = '7b1e0000-0000-4000-8000-000000001971') then
+    raise notice 'Guest Experience desk data is already loaded; nothing to do';
+    return;
+  end if;
+
+  -- Refunds for FinOps: Rhys's night back (open), and an older one already paid.
+  insert into money_items (id, kind, status, reservation_resource_id, amount_eur, reason, case_id, requested_by_id, source_key, created_at, done_at, done_by_id, done_note) values
+  ('M-9001', 'refund', 'open', 'rsv-7cb7747f20b4', 219.00, '1 night back, loud music from the flat above', 'C-1972', p_priya, 'refund:mock-C-1972', '2026-11-29 09:40+01', null, null, null),
+  ('M-9002', 'refund', 'done', 'rsv-c3c3c18f9dec', 30.00, 'Coffee machine not heating for a day', 'C-1970', p_priya, 'refund:mock-C-1970', '2026-11-27 15:10+01', '2026-11-28 10:20+01', p_priya, 'Paid back to the card');
+
+  insert into compensation_requests (id, case_id, reservation_resource_id, reason, asks, asked_percent, asked_eur, problem, core_function, nights_affected,
+                                     fixed_at, our_miss, asked_by_kind, asked_by_id, status, option_id, kind, amount_eur, message, money_item_id,
+                                     decided_by_id, decided_at, created_at) values
+  -- Waiting for a decision
+  ('7b1e0000-0000-4000-8000-000000001971', 'C-1971', 'rsv-c3c3c18f9dec', 'asks_back', 'A discount for two working days without wifi', null, 120.00,
+   'No wifi, guest works from the flat', false, 2, null, 'Router replaced on 15 Nov and failed again', 'agent', null,
+   'waiting', null, null, null, null, null, null, null, '2026-11-28 09:35+01'),
+  ('7b1e0000-0000-4000-8000-000000001974', 'C-1974', 'rsv-42e3c5922f83', 'promise_not_kept', 'Something for the wait', null, null,
+   'Baby cot promised, not brought', false, 1, null, 'The cleaning partner did not take the job', 'colleague', p_marek,
+   'waiting', null, null, null, null, null, null, null, '2026-11-28 18:10+01'),
+  ('7b1e0000-0000-4000-8000-000000001973', 'C-1973', 'rsv-3a2725a885d0', 'after_fix', '20% back', 20.00, null,
+   'Dishwasher leaking, no dishwasher', false, 2, '2026-11-28 15:00+01', null, 'agent', null,
+   'waiting', null, null, null, null, null, null, null, '2026-11-28 15:30+01'),
+  -- Decided
+  ('7b1e0000-0000-4000-8000-000000001972', 'C-1972', 'rsv-7cb7747f20b4', 'asks_back', 'A night back', null, 219.00,
+   'Loud music at night, two nights', false, 2, '2026-11-28 23:00+01', 'Neighbour was told after the first night only', 'agent', null,
+   'decided', 'nights', 'refund', 219.00, 'We are sorry about the two loud nights, Rhys. We refund one night, 219 €, to your card within 5 days.', 'M-9001',
+   p_priya, '2026-11-29 09:40+01', '2026-11-29 08:15+01'),
+  ('7b1e0000-0000-4000-8000-000000001977', 'C-1977', 'rsv-20f03ee86992', 'after_fix', 'Something for the unclean arrival', null, null,
+   'Not clean on arrival', false, 1, '2026-11-25 18:05+01', 'Turnover cleaning was not checked', 'agent', null,
+   'decided', 'voucher', 'voucher', 75.00, 'Sorry the flat was not ready when you arrived, Markus. Here is a 75 € voucher for your next stay with us.', null,
+   p_priya, '2026-11-26 10:15+01', '2026-11-25 19:00+01');
+
+  raise notice 'Guest Experience desk data loaded: 5 compensation requests (3 waiting), 2 refunds (M-9001, M-9002)';
+end
+$gx$;

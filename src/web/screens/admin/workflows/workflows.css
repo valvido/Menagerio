@@ -13,6 +13,11 @@
 .ar .wf-table th { text-align: left; font-weight: 400; padding: 12px 18px; border-bottom: 1px solid var(--divider); }
 .ar .wf-table td { padding: 14px 18px; vertical-align: middle; }
 .ar .wf-name { font-weight: 500; text-decoration: none; }
+/* The whole row opens the workflow: the name's link reaches over the row (one link, for keyboard and screen readers too). */
+.ar .wf-table tbody tr { position: relative; cursor: pointer; }
+.ar .wf-table .wf-name::after { content: ''; position: absolute; inset: 0; }
+.ar .wf-table tbody tr:has(.wf-name:focus-visible) { outline: 2px solid var(--text-default); outline-offset: -2px; }
+.ar .wf-table .wf-name:focus-visible { outline: none; }
 .ar .wf-aside { max-width: 360px; gap: 10px; }
 .ar .wf-card { padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .ar .wf-house-rule { display: flex; gap: 10px; align-items: center; }

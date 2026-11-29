@@ -117,7 +117,7 @@ function PhoneAdmin({ children, ...rest }: AdminLayoutProps) {
 function PhoneTab({ entry }: { entry: NavEntry }) {
   const { pathname } = useLocation()
   const elsewhere = entry.except?.some((p) => isUnder(pathname, p)) ?? false
-  const here = entry.also?.some((p) => isUnder(pathname, p)) ?? false
+  const here = !elsewhere && (entry.also?.some((p) => isUnder(pathname, p)) ?? false)
   const count = entry.count
   const shows = count !== undefined && count !== null && count !== 0
   return (
