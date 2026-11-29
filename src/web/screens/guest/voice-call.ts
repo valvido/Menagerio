@@ -38,6 +38,8 @@ export type CallState = {
   queue: readonly Reply[]
   /** The reply being spoken now. */
   speaking: Reply | null
+  /** Its sound has started. Until then (a pass, a socket, the first audio) Arbio still looks like it is thinking. */
+  audible: boolean
 }
 
 export type CallEvent =
@@ -62,6 +64,8 @@ export type CallEvent =
   | { type: 'guestTalked' }
   /** The conversation as it is now. */
   | { type: 'messages'; rows: readonly MessageRow[]; loading: boolean }
+  /** The reply being spoken can be heard now: its first sound plays. */
+  | { type: 'audible' }
   /** The reply being spoken has finished. */
   | { type: 'spoken' }
   | { type: 'speechFailed' }
@@ -80,6 +84,7 @@ export const initialCall: CallState = {
   known: null,
   queue: [],
   speaking: null,
+  audible: false,
 }
 
 /** The messages the agent speaks: what the agent and colleagues said to the guest. */
@@ -89,7 +94,8 @@ const replies = (rows: readonly MessageRow[]): Reply[] =>
 const recordingOf = (s: CallState) => s.mode === 'starting' || s.mode === 'voice'
 
 /** Starts the next reply in the queue when nothing is being spoken and the guest is not recording a turn. */
-const next = (s: CallState): CallState => (s.speaking || s.queue.length === 0 || recordingOf(s) || s.ending ? s : { ...s, speaking: s.queue[0], queue: s.queue.slice(1) })
+const next = (s: CallState): CallState =>
+  s.speaking || s.queue.length === 0 || recordingOf(s) || s.ending ? s : { ...s, speaking: s.queue[0], queue: s.queue.slice(1), audible: false }
 
 const turnOver = { heard: '', quiet: false, ending: false }
 
@@ -134,8 +140,10 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       const withKnown = { ...s, known: [...s.known, ...fresh.map((r) => r.id)] }
       return s.canSpeak ? next({ ...withKnown, queue: [...s.queue, ...fresh] }) : withKnown
     }
+    case 'audible':
+      return s.speaking ? { ...s, audible: true } : s
     case 'spoken':
-      return next({ ...s, speaking: null })
+      return next({ ...s, speaking: null, audible: false })
     case 'speechFailed':
       return silenced(s)
   }
@@ -145,7 +153,8 @@ export type OrbLook = 'idle' | 'listen' | 'think' | 'speak'
 
 /** What the orb shows: speaking wins, then thinking while a turn is closing or on its way, then listening while recording. */
 export function orbFor(s: CallState, thinking: boolean): OrbLook {
-  if (s.speaking) return 'speak'
+  // A reply that arrived but cannot be heard yet: still thinking, so the screen does not fall silent. A hello is not thought about.
+  if (s.speaking) return s.audible || s.speaking.id === GREETING_ID ? 'speak' : 'think'
   if (thinking || s.ending) return 'think'
   if (recordingOf(s)) return 'listen'
   return 'idle'

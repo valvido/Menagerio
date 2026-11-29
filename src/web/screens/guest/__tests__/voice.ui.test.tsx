@@ -116,12 +116,14 @@ describe('talking to the agent', () => {
     await waitFor(() => expect(sent).toEqual([{ text: 'The heating is off', channel: 'voice' }]))
     await orbIs('thinking')
     expect(voice.listening()).toBe(false)
+    expect(screen.getByText('Thinking…')).toBeVisible()
 
     await answer()
     await orbIs('speaking')
-    expect({ spoken: voice.spoken.at(-1), line: screen.getByText(REPLY).tagName, ownWords: screen.queryByText('The heating is off'), listening: voice.listening() }).toEqual({
+    expect(screen.queryByText('Thinking…')).toBeNull()
+    expect({ spoken: voice.spoken.at(-1), shown: screen.queryByText(REPLY), ownWords: screen.queryByText('The heating is off'), listening: voice.listening() }).toEqual({
       spoken: REPLY,
-      line: 'P',
+      shown: null,
       ownWords: null,
       listening: false,
     })
@@ -153,20 +155,6 @@ describe('talking to the agent', () => {
     expect(voice.listening()).toBe(true)
   })
 
-  it('the transcript shows only when the guest asks for it', async () => {
-    const user = userEvent.setup()
-    const voice = fakeVoice()
-    const { answer } = setup(voice)
-    await greeted(voice)
-    await speakTurn(user, voice, 'The heating is off')
-    await orbIs('thinking')
-    await answer()
-    expect(screen.queryByRole('log', { name: 'Conversation' })).toBeNull()
-
-    await user.click(screen.getByRole('button', { name: 'Show text' }))
-    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent(/The heating is off.*sent a technician/)
-    expect(screen.getByRole('button', { name: 'Hide text' })).toHaveAttribute('aria-pressed', 'true')
-  })
 })
 
 describe('talk to a person', () => {

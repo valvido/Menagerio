@@ -18,6 +18,7 @@
     "db:reset": "npm run db:seed && supabase db reset",
     "db:types": "supabase gen types typescript --local > src/domain/db.types.ts",
     "db:seed": "tsx scripts/build-seed.ts",
+    "eval:brain": "tsx scripts/eval-brain.ts",
     "db:mock": "docker exec -i supabase_db_Menagerio psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < supabase/mock/admin-mock.sql",
     "test:db": "supabase test db",
     "test:e2e": "playwright test",

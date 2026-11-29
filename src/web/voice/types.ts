@@ -45,8 +45,12 @@ export type Listening = {
   finish(): Promise<string>
 }
 
-/** A reply being spoken. `done` settles when it has finished or was stopped; rejects with VoiceError when it can't be spoken. */
-export type Speaking = { done: Promise<void>; stop(): void }
+/**
+ * A reply being spoken. `heard` resolves when its first sound plays (never, if
+ * none does). `done` settles when it has finished or was stopped; rejects with
+ * VoiceError when it can't be spoken.
+ */
+export type Speaking = { heard: Promise<void>; done: Promise<void>; stop(): void }
 
 export type Voice = {
   /** Wakes the speaker. Call it from the tap that opens the voice screen, so the browser lets replies play. */

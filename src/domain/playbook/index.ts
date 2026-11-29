@@ -14,3 +14,4 @@ export { CLASSES, RELATIONS, TOPICS, TOPIC_IDS, isA, isInferred, relationAllows,
 export type { Brain, BrainEdge, BrainNode, BrainSources, Finding, FindingKind, NodeSource } from './internal/model.ts'
 export { buildBrain } from './internal/build.ts'
 export { briefFor, type Brief, type BriefActor, type BriefFact } from './internal/brief.ts'
+export { brainNodeUrl, citationsFromEventData, citationsFromKnowledge, type KnowledgeBriefShape, type PlaybookCitation } from './internal/citations.ts'

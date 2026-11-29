@@ -3,6 +3,7 @@
 // guest's message, who it is, the lock data, the rule check, the action and
 // the lock's confirmation, what the agent waits for, and the work that follows.
 // Pure, no React.
+import { citationsFromEventData, type PlaybookCitation } from '../../../../domain/playbook'
 import { berlinDate } from '../../../../domain/time'
 import type { Stay } from '../data'
 import type { JobRow } from './cases'
@@ -22,6 +23,7 @@ export type AgentStep = {
   label: string
   text: string
   detail?: string
+  citations?: PlaybookCitation[]
   tone: StepTone
 }
 
@@ -75,6 +77,10 @@ function eventStep(e: EventRow): Omit<AgentStep, 'key' | 'at'> | null {
       return { label: 'Case opened', text: e.summary, tone: 'done' }
     case 'rule_followed':
       return { label: 'Playbook', text: e.summary, tone: 'done' }
+    case 'knowledge_used': {
+      const citations = citationsFromEventData(e.data)
+      return { label: 'Playbook Brain', text: e.summary, tone: 'done', ...(citations.length ? { citations } : {}) }
+    }
     case 'job_opened':
     case 'job_linked':
       return { label: 'Job', text: e.summary, tone: 'done' }

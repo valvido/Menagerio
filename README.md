@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/hero.png" alt="Erio: the guest chat where the agent books a late check-out, the admin dashboard with a case that needs a colleague, and the management app's job tracker" width="100%">
+<img src="docs/images/hero.jpg" alt="Erio, built at Big Berlin Hack by {Tech: Europe}, Arbio track. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, one screen per layer of the brief. Layer 1, the guest: a late check-out booked in the chat in two messages. Layer 2, Guest Communication: the case No heating in Lindenhof Loft 31, needs you, with the conversation, the workflow steps already run and Take over. Layer 3, the field team: the job Heating technician for Lindenhof Loft 31, urgent, with the case it serves. And the SMS that same job sent to the colleague on call, on the lock screen of the phone it reached: Erio: URGENT J-5205 Heating technician for Lindenhof Loft 31, due 19:30. Open the management app. Powered by Google Gemini 4 Neon, Gradium, Tavily, Vonage and ClickHouse, on Supabase, React, Vite, Hono, TypeScript and Vercel, built with Claude Code" width="100%">
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-ddf299)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
@@ -8,11 +8,13 @@
 ![Server](https://img.shields.io/badge/server-Hono%20on%20Node-e36002)
 ![Data](https://img.shields.io/badge/data-Supabase%20Postgres%20%2B%20Realtime-3ecf8e)
 ![Agent](https://img.shields.io/badge/agent-Google%20Gemini-8e75ff)
-![Tests](https://img.shields.io/badge/tests-792%20unit%20%C2%B7%2034%20UI%20%C2%B7%2013%20e2e%20%C2%B7%20102%20SQL-2ea44f)
+![Tests](https://img.shields.io/badge/tests-1035%20unit%20%C2%B7%2071%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20277%20SQL-2ea44f)
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
-[What it does](#what-it-does) · [One request, start to finish](#one-request-start-to-finish) · [Three apps](#three-apps) · [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) · [For the judges](#for-the-judges) · [Run it](#run-it)
+**[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign-ins in the [demo guide](documentation/demo-guide.md) · or press **▶ Demo** and watch a case play out
+
+[What it does](#what-it-does) · [One evening, start to finish](#one-evening-start-to-finish) · [The apps](#the-apps) · [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) · [For the judges](#for-the-judges) · [Run it](#run-it)
 
 </div>
 
@@ -26,22 +28,39 @@ Arbio rents out furnished apartments across Europe. When a guest has a problem, 
 
 Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 100 reservations, their locks, cleaning plan, teams and 14 example situations.
 
+<table>
+  <tr>
+    <th width="62%">▶ Demo: a whole case, played on screen</th>
+    <th width="38%">The real thing, on a phone</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/app-demo.gif" alt="The Demo button playing Arbio's situation S01: the guest's chat, Guest Communication's cases and the team's jobs side by side, with a caption for each of the 15 steps"></td>
+    <td><img src="docs/images/guest-late-checkout.jpg" alt="The guest chat: Daniel asks to check out at 1 pm, the agent offers 13:00 for 30 euros, he says yes, and the agent confirms that the cleaning and the door code moved with it"></td>
+  </tr>
+  <tr>
+    <td>Press <b>▶ Demo</b> next to the light and dark switch. Arbio's situation S01, the heating that stops on a cold Saturday, plays in 15 steps: the guest's chat, Guest Communication's cases and the team's jobs side by side, each step with a caption. It is made up in the browser, so it works without an account.</td>
+    <td>A late check-out, booked in two messages, with Gemini deciding and nobody from Arbio involved. <a href="#one-evening-start-to-finish">One evening, start to finish</a> follows this guest through three more requests.</td>
+  </tr>
+</table>
+
 ## Contents
 
 1. [What it does](#what-it-does)
-2. [One request, start to finish](#one-request-start-to-finish)
-3. [Three apps](#three-apps)
+2. [One evening, start to finish](#one-evening-start-to-finish)
+3. [The apps](#the-apps)
 4. [How it works](#how-it-works)
 5. [Why you can trust the agent](#why-you-can-trust-the-agent)
 6. [Arbio's situations, replayed](#arbios-situations-replayed)
-7. [For the judges](#for-the-judges)
-8. [Built with](#built-with)
-9. [Project layout](#project-layout)
-10. [Run it](#run-it)
-11. [Deploy to Vercel](#deploy-to-vercel)
+7. [How it was built](#how-it-was-built)
+8. [For the judges](#for-the-judges)
+9. [Built with](#built-with)
+10. [Project layout](#project-layout)
+11. [Run it](#run-it)
 12. [Status](#status)
 13. [Team](#team)
 14. [License and credits](#license-and-credits)
+
+More in [docs/](docs/): [running it in detail](docs/running.md) · [deploying to Vercel](docs/deploy.md) · [the server's API](docs/api.md) · [each partner](documentation/partner-technologies.md) · [the demo guide](documentation/demo-guide.md)
 
 ## What it does
 
@@ -53,117 +72,134 @@ Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 1
 
 Arbio's brief names the hard part: the knowledge of what to do in a case, which steps, which team, when to hand over, what the guest gets told, "lives in people's heads". In Erio it lives in the **Playbook**: written rules (*when*, *agent does*, *tell the guest*, *hand to a person*) that the agent follows and people can read. When no rule fits, the agent handles the case as well as it can and proposes a rule, which Guest Communication approves or rejects.
 
-## One request, start to finish
 
-A guest taps **Late check-out** on Your stay. This is a real run on 28 November against Gemini, in the app as it is in this repo. No person was involved.
+## One evening, start to finish
 
-| | What the guest sees | What the code did |
+One guest, four requests. Daniel Okafor arrived that afternoon at Lindenhof Studio 11. This is a real run of the code in this repository against Gemini, made on the night of 28 to 29 November with the app's clock set to Saturday 19:30, and every screenshot is from it.
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/images/guest-stay.jpg" alt="Step 1, Your stay: the studio's photo, night 1 of 3, the door code, the wifi, and the quick requests Extend stay, Late check-out and Report issue"></td>
+    <td width="25%"><img src="docs/images/guest-late-checkout.jpg" alt="Step 2, the chat: the agent offers a 13:00 check-out for 30 euros, Daniel says yes, the agent confirms and the request is resolved"></td>
+    <td width="25%"><img src="docs/images/guest-heating.jpg" alt="Step 3, the chat: Daniel says the heating is off, the agent asks him to hold the boiler's reset button, he asks for a person, and the agent passes the case on"></td>
+    <td width="25%"><img src="docs/images/guest-requests.jpg" alt="Step 4, Your requests: the late check-out marked done, and the open request with the line A colleague is on it"></td>
+  </tr>
+  <tr>
+    <td><b>1. He signs in</b> with booking code and last name. The door code is there because check-in time has passed.</td>
+    <td><b>2. A late check-out</b>, settled by the agent in two messages.</td>
+    <td><b>3. The heating</b>, where the agent follows the workflow, and then a person is asked for.</td>
+    <td><b>4. What he is left with:</b> one request done, one with a colleague on it. Never internal notes.</td>
+  </tr>
+</table>
+
+**The late check-out, message by message**
+
+| | What Daniel sees | What the code did |
 |---|---|---|
-| **0 s** | *Could I check out later on my last day?* | The message becomes an event into `casework.handle`. The agent calls the `lateCheckOut` tool. |
-| **7 s** | *Yes, you can check out as late as 15:00 … It costs €60 … Shall I book it until 15:00?* | The rule ran in code: nobody arrives in the unit that day, so the limit is 15:00. Four started hours at the hourly price. An offer is recorded. Nothing is booked. |
-| | *Yes please* | The agent calls the tool again with `accept: true`. |
-| **+8 s** | *Done. Your check-out on Wednesday 2 December is now 15:00. The cleaning is moved and your door code works until then.* | The accept matches the recorded offer, same time and same price, so the change is written. |
+| **0 s** | *Could I check out a bit later on Tuesday, around 1 pm?* | The message becomes an event into `casework.handle`. The agent calls the `lateCheckOut` tool with the time he named. |
+| **7.5 s** | *Yes, 13:00 on Tuesday 1 December works. It costs €30 (€15 per started hour), paid by payment link. Shall I book it?* | The rule ran in code, against the calendar and the cleaning plan. Two started hours at the hourly price. An offer is recorded. Nothing is changed yet. |
+| | *Yes please, book it.* | The agent calls the tool again with `accept: true`. |
+| **+7.5 s** | *Done. Your check-out on Tuesday 1 December is now 13:00. The cleaning is moved and your door code works until then.* | The accept matches the recorded offer, same time and same price, so the change is written, in one transaction: the reservation's check-out and the extra, the door codes' validity, the departure cleaning, an email to the cleaning partner. The case is opened and resolved at once. |
+
+What could not happen: a booking the guest did not agree to (an accept needs an earlier offer with the same time and price), a check-out the cleaner cannot manage (with a guest arriving that day the limit is two hours), or a door code that stops working while the guest is still inside. Arbio's own process notes say what goes wrong here by hand: *"the cleaning time does not move with the check-out time, and the cleaner arrives while the guest is still there."* In Erio they cannot move apart, because they are written together.
+
+**Then the heating, and a person**
 
 <table>
   <tr>
-    <td width="36%"><img src="docs/screenshots/guest-chat.png" alt="The guest chat: the guest asks to check out later, the agent offers 15:00 for 60 euros, the guest says yes, and the agent confirms the booking"></td>
-    <td width="64%">
-      <b>What that one "yes" wrote, in one transaction</b>
-      <ul>
-        <li><b>Reservation:</b> check-out 11:00 → 15:00, plus the extra <i>Late check-out</i>, €60, unpaid</li>
-        <li><b>Door codes, 3 locks:</b> valid until 11:00 → valid until 15:00</li>
-        <li><b>Departure cleaning:</b> 11:30 → 15:30</li>
-        <li><b>Cleaning partner:</b> an email is queued</li>
-        <li><b>Case:</b> opened, and resolved at once</li>
-      </ul>
-      The guest app shows it as it happens: the system line <i>Late check-out booked</i>, then <i>Your request is resolved</i>.<br><br>
-      <b>What could not happen</b>
-      <ul>
-        <li>A booking the guest did not agree to: an accept needs an earlier offer with the same time and price.</li>
-        <li>A check-out the cleaner cannot manage: with a guest arriving that day the limit is two hours, and the cleaner keeps two hours before the next check-in.</li>
-        <li>A door code that stops working at 11:00 while the guest is still inside.</li>
-      </ul>
+    <td width="50%"><img src="docs/images/admin-overview.jpg" alt="Guest Communication's Overview that evening: Needs you today shows Daniel's case, tagged Asked for a person, due in 2 hours, next to a double booking Central Ops must solve; below, the cases the agent is handling on its own"></td>
+    <td width="50%"><img src="docs/images/admin-case.jpg" alt="Daniel's case as Guest Communication sees it: the whole conversation, the internal timeline, the workflow steps already run (reset tried already: no; walk through the reset: worked), what the guest sees, and the buttons Call guest and Take over"></td>
+  </tr>
+  <tr>
+    <td><b>Overview.</b> Daniel's case is in <i>Needs you today</i>, tagged <i>Asked for a person</i>, with what he said and what the agent tried. Next to it, a double booking the system found by itself before the guest arrives.</td>
+    <td><b>The case.</b> The colleague does not start from zero: the conversation, the workflow steps already run (<i>reset tried already? no</i>, <i>walk through the reset</i>), and what the guest has been told. <i>Take over</i> turns the agent's next replies into drafts.</td>
+  </tr>
+</table>
+
+1. Daniel writes that the heating is off. The live workflow *No heating or hot water* asks first whether the reset was tried, then walks him through it. No job is opened for something a button may fix.
+2. He asks for a person. The agent hands the case over with a note and says so plainly: *a colleague will write to you here in this chat*. It does not promise when.
+3. In between he asked which pharmacy has emergency duty. The agent looked it up on the web through Tavily and answered with its source. That answer was honest and not useful: the pages it found did not name a pharmacy near the street. Web answers are only as good as the web, which is why they are marked as found on the web and never become a rule.
+
+**The same evening, another flat.** A guest at Lindenhof Garden Flat 02 wrote that there was no heating at all and that her mother was unwell. That is urgent by the rule, so the agent opened a job for Property Management at once, and because the office was closed, it texted the colleague on call (for the demo, every SMS goes to our own phone).
+
+<table>
+  <tr>
+    <td width="25%"><img src="docs/images/mgmt-team.jpg" alt="Property Management's team board on a phone: the urgent heating repair for Lindenhof Garden Flat 02, not taken yet, with Open job and Take; below, who holds what, and the partner company it was dispatched to"></td>
+    <td width="25%"><img src="docs/images/mgmt-job.jpg" alt="The job tracker: Heating repair, urgent, to do, what the guest reported, held by nobody yet, dispatched to Haustechnik Kowalczyk, the buttons Take this job and Checked: the work is done, and the case it serves"></td>
+    <td width="50%">
+      <b>Team board and job tracker</b>, on the phone of the colleague in the field. The job says what the guest reported, who holds it, which company it went to and which case it serves. A dispatched job is done only once Property Management has checked it, and that check is what tells the guest.<br><br>
+      The text that reached our phone at 00:12: <i>Erio: URGENT J-5169 Heating repair - Lindenhof Garden Flat 02 - Lindenhof Garden Flat 02 - due 00:11. Open the management app.</i> It names the job and the place, never the guest.
     </td>
   </tr>
 </table>
 
-Arbio's own process notes say what goes wrong here by hand: *"the cleaning time does not move with the check-out time, and the cleaner arrives while the guest is still there."* In Erio they cannot move apart, because they are written together.
+Arbio's situations S01 and S02 go further (a building job shared by two flats, a lock that dies before a late arrival): [Arbio's situations, replayed](#arbios-situations-replayed), and step by step in [documentation/user-scenarios.md](documentation/user-scenarios.md).
 
-The same request is refused just as fast when it has to be. Asked to extend a stay in a unit that is booked from the day the guest leaves, the agent answers in about four seconds that the apartment is taken, and changes nothing.
+## The apps
 
-**When it is not that simple.** Arbio's situation S02: a guest lands late, and the apartment's smart lock dies while he is on his way.
+One sign-in page sends each role to its own app. Everything updates live. Light and dark; the pictures here are dark.
 
-1. **18:30** The lock reports *battery critical*. The agent opens an urgent job for Property Management Berlin, due before the guest arrives, on the field route of the colleague on call.
-2. **23:47** The guest writes that the door will not open. The agent tries to open it remotely. The lock does not answer.
-3. It gives him the key box code and where the box is, opens the job *backup key must go back*, and texts the night phone.
-4. Only if that fails too does the case go to a person, with everything already tried in the handover note.
-
-Step by step, with what each person sees: [documentation/user-scenarios.md](documentation/user-scenarios.md).
-
-## Three apps
-
-One sign-in page sends each role to its own app. Everything updates live.
-
-### Guest app
+### For the guest
 
 <table>
   <tr>
-    <td width="25%"><img src="docs/screenshots/guest-stay.jpg" alt="Your stay: the apartment's photo, the dates, the door code, the wifi and three quick requests"></td>
-    <td width="25%"><img src="docs/screenshots/guest-chat.png" alt="Chat: the agent offers and books a late check-out"></td>
-    <td width="25%"><img src="docs/screenshots/guest-voice.png" alt="Voice: the same conversation spoken, with the agent's last answer on screen and buttons for a person or typing instead"></td>
-    <td width="25%"><img src="docs/screenshots/guest-requests.png" alt="Your requests: the late check-out, marked done"></td>
-  </tr>
-  <tr>
-    <td><b>Your stay.</b> Signed in with booking code and last name. The door code appears at check-in time, not before. Stay, Chat and Requests sit in a small switch at the top; Arbio is one pill at the bottom: tap it to talk, or the round button to chat.</td>
-    <td><b>Chat.</b> The agent answers in seconds; three dots show it is writing, and the header says so when it takes longer. System lines show what was really done.</td>
-    <td><b>Voice.</b> Arbio greets first, the mic already open. Only its current line is on screen; the transcript shows on request. Tap the orb to pause. <i>Talk to a person</i> appears only when it is not going well (asked for one, upset, the same thing twice, three turns without progress).</td>
-    <td><b>Requests.</b> What is open and what is done, in the guest's words. Never internal notes.</td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td width="25%"><img src="docs/screenshots/guest-help.png" alt="Can't get in?: the agent asks for last name and booking code, then for a phone number, and passes the request to the team"></td>
-    <td><b>Can't get in?</b> From the sign-in page, without signing in. The agent asks what is wrong, the last name and the booking code. When they check out, the guest is signed in and lands in their chat with the agent already on it: it can open jobs and unlock doors as for anyone. When they don't, the guest leaves a phone or email and the case goes to <i>Needs you</i> as an unverified contact. Either way Guest Communication sees <i>Couldn't sign in</i> on the case, with why: no such code, the code is under another name, or the stay is over.</td>
-  </tr>
-</table>
-
-### Admin dashboard, for Guest Communication
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/admin-overview.png" alt="Admin overview: two cases need you, each with the reason, the handover note and a button to open the case"></td>
-    <td width="50%"><img src="docs/screenshots/admin-case.png" alt="A case in Needs you: the conversation, the internal timeline, the agent's draft reply and the Take over button"></td>
-  </tr>
-  <tr>
-    <td><b>Overview.</b> What needs a person right now and why, the load per team, and the numbers from the event log: how many cases the agent handled alone today, time to first reply, time to fix.</td>
-    <td><b>Case.</b> The conversation, the internal timeline (which rule the agent followed, what it opened), the jobs handed to teams, what the guest sees, the agent's draft to send or edit, <i>Take over</i> and <i>Hand to team</i>.</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/admin-playbook.png" alt="The Playbook: six active rules by category, and the Building emergency rule with its when, agent does, tell the guest and hand to a person"></td>
-    <td><img src="docs/screenshots/login.jpg" alt="The sign-in page: guests sign in with booking code and last name, the Arbio team with their work email"></td>
-  </tr>
-  <tr>
-    <td><b>Playbook.</b> The rules the agent follows, how often each was used, and learned rules waiting for approval.</td>
-    <td><b>Sign in.</b> Guests with booking code and last name, colleagues with their work email. The role comes from the team. <i>Can't get in?</i> opens the agent without signing in.</td>
-  </tr>
-</table>
-
-**Agents.** Everything the agent is doing, live, at `/admin/agents` (the agent card at the top of the sidebar). Guest Communication pauses one case or all of them, switches each agent (guest chat, voice, tickets, workflows) and each tool on, off or to *ask first*, with a limit per stay, approves or changes an action the agent holds, tells it what to do instead, undoes a job it opened, and with *Stop all* hands every case to people. Casework enforces each of these before the agent acts; a guest is never left without an answer (reply and hand to a person are never switched off).
-
-### Management app, for Property Management in the field
-
-<table>
-  <tr>
-    <td width="33%"><img src="docs/screenshots/management-team.png" alt="Team board: an urgent, overdue job nobody has taken yet, and who in the team holds what"></td>
-    <td width="33%"><img src="docs/screenshots/management-job.png" alt="Job tracker: the broken house door, urgent and overdue, held by nobody yet, with the case it serves and the agent's handover note"></td>
-    <td>
-      <b>Team board.</b> Jobs are handed to a team, then taken by a colleague. What nobody took yet is at the top.<br><br>
-      <b>Job tracker.</b> One job, the cases it serves and why, from <i>take</i> through <i>I'm here</i> to the report. A dispatched job is done only once Property Management has checked it.<br><br>
-      Also built: <b>My jobs</b>, <b>Decisions</b> (pick an option, with cost and owner's consent) and the <b>Job report</b>.
+    <td width="25%"><img src="docs/images/login-phone.jpg" alt="The sign-in page on a phone: Welcome home, booking code and last name, a switch to the Arbio team sign-in, the Demo button, and the pill Can't get in? Talk to us now"></td>
+    <td width="25%"><img src="docs/images/guest-voice.jpg" alt="The voice call: Hi Daniel, I'm Arbio. What can I help you with? above the orb, with Press to start speaking, Type instead and Talk to a person"></td>
+    <td width="25%"><img src="docs/images/guest-help.jpg" alt="Can't get in?: the agent's chat without signing in"></td>
+    <td width="25%">
+      <b>Sign in</b> with booking code and last name. Colleagues use their work email, and an SMS code after the password.<br><br>
+      <b>Voice.</b> Arbio greets first; the guest presses the orb to speak. Its words are heard, not shown, and it shows <i>Thinking…</i> until the reply can be heard. <i>Talk to a person</i> is always there.<br><br>
+      <b>Can't get in?</b> Help without signing in. When last name and booking code check out, the guest is signed in with the agent already on the case. When they don't, a phone number goes to Guest Communication, flagged.
     </td>
   </tr>
 </table>
+
+Your stay, the chat and the requests are in [One evening, start to finish](#one-evening-start-to-finish).
+
+### For Guest Communication
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/admin-agents.jpg" alt="Agents: two live conversations with what each is doing now, buttons to watch, pause or take over, switches per agent and per tool, and Stop all: hand to people"></td>
+    <td width="50%"><img src="docs/images/admin-tracker.jpg" alt="The cases tracker: a board with the columns Agent handling, Needs you, Waiting on a team, Waiting on the guest and Resolved, with filters by team, building, apartment and urgency"></td>
+  </tr>
+  <tr>
+    <td><b>Agents.</b> Everything the agent is doing, live. Pause one case or all of them, switch each agent and each tool on, off or to <i>ask first</i>, undo an action. <i>Stop all</i> hands every live case to people.</td>
+    <td><b>Cases.</b> Every guest problem by stage, grouped by building when one cause is behind several. The Overview and a single case are shown <a href="#one-evening-start-to-finish">above</a>.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/admin-playbook.jpg" alt="The Playbook: a learned rule waiting for approval with Approve rule and Reject, the active rules by category, and the Building emergency rule with its when and its numbered steps"></td>
+    <td><img src="docs/images/admin-brain.jpg" alt="The Playbook brain: a knowledge graph of places, knowledge, people and teams, topics, equipment and rules, and a list of eight things that need checking, such as two key box codes for one studio"></td>
+  </tr>
+  <tr>
+    <td><b>Playbook.</b> The rules the agent follows, in words people can read. A rule the agent proposed from a case no rule fitted waits here for <i>Approve</i> or <i>Reject</i>.</td>
+    <td><b>The brain.</b> What Arbio knows about each place, as a graph the agent reads before it answers. It compares its sources and lists what disagrees: here, two key box codes for one studio.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/admin-workflow-canvas.jpg" alt="The workflow No heating or hot water on its canvas: a trigger, a branch on whether the reset was tried, a step that walks the guest through it, waits, a repair job, and a builder chat on the right"></td>
+    <td><b>Workflows.</b> The steps of a case as a graph: branch, ask, wait, act. A builder chat changes the canvas, versions can be rolled back, and <i>Try it</i> plays a draft against S01 or S02 in a sandbox that is rolled back. This is the workflow that asked Daniel about the reset.</td>
+  </tr>
+</table>
+
+### For the teams
+
+The management app for Property Management in the field is shown [above](#one-evening-start-to-finish): **My jobs**, the **Team board**, **Decisions** (pick an option, with cost and the owner's consent) and the **Job tracker** with its report.
+
+### More desks, same case
+
+Since the first version, the same events reach more people. Each of these is on `main`, with the pull request that brought it:
+
+| Who | What they get | PR |
+|---|---|---|
+| Guest Communication on a call | **Live assist**: the call rings, the transcript is translated, the agent suggests what to say next and opens jobs in one click | #52, #57 |
+| Guest Communication at night | **Night phone**: night calls go to the night colleague with do-this-now steps, and a handover to the day shift in the morning | #68 |
+| Guest Communication | **Conversations** (every guest conversation, filtered, live), the **cases tracker** (every case by stage, grouped by building), and **Agents**: every step the agent takes, live, with pause, limits and undo | #49, #53, #76 |
+| Whoever writes the rules | **Workflows**: a canvas, a builder chat, versions, and *Try it* against S01 or S02 in a sandbox that is rolled back. The **Playbook brain**: an ontology and knowledge graph of what Arbio knows about each place, which the agent reads | #51, #54, #58, #59, #65, #66 |
+| Central Ops | A hotel for tonight, then a move or money back: one option offered, the guest says yes or no. Double bookings flagged before the guest arrives | #50, #83, #93 |
+| FinOps and Guest Experience | Payments, refunds, deposit claims and invoices, marked done in one click; compensation decided within written limits | #96, #105 |
+| Owners | Written consent for a costly repair, asked from Decisions | #60 |
+| Building management | The agent drafts the German emergency email, Property Management sends it, and the answer comes back through a form without a login | #67 |
+
 
 ## How it works
 
@@ -234,12 +270,13 @@ An agent that opens doors and changes bookings has to be safe by construction, n
 - **Consent before money.** A late check-out or extra nights are booked only when an earlier message offered exactly that time and price. An offer and an accept in the same decision book nothing.
 - **Nothing is locked while the model thinks.** The model runs between two transactions. The second one reads the case again, so a colleague who took over meanwhile gets a draft instead of the guest getting a reply.
 - **Every event is handled once.** Events are recorded by sender and id. A retry gets the stored outcome and changes nothing; a retry that arrives while the agent still thinks waits for that answer, so the model is asked once. See [handle.ts](src/server/casework/internal/handle.ts).
-- **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 19 tables, and the access rules are checked by SQL tests.
+- **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 36 tables, and the access rules are checked by SQL tests.
 - **It never goes silent.** If Gemini fails or takes longer than 30 seconds, a scripted agent answers. While a case waits for a person, the agent keeps answering the guest.
 - **Guest sign-in is limited.** Five failed attempts in 15 minutes lock it, and a wrong code never says which field was wrong.
 - **Can't sign in is not a back door.** The *Can't get in?* chat checks booking code and last name exactly like the form, under the same limit. Someone who does not check out goes to a person as an unverified contact and never gets door codes; why their sign-in failed is shown only to Guest Communication, so the chat never tells whether a booking code exists.
 - **Nothing personal leaves for the web.** A lookup's query is scrubbed in code, and a web finding is never treated as a Playbook rule.
 - **No key in the browser, no text to a stranger.** Voice uses single-use passes, so the Gradium key stays on the server. SMS reach real phones only with `DEMO_SMS_TO` or `VONAGE_REAL_RECIPIENTS=true`: the data pack's numbers are invented.
+
 
 ## Arbio's situations, replayed
 
@@ -247,29 +284,55 @@ Arbio's data pack comes with timed situations. Erio replays them as tests, and t
 
 | Situation | What Erio does | Proven by |
 |---|---|---|
-| **S01** The heating stops on a cold Saturday | Opens the repair with decision options (today with surcharge, or Monday), links a second guest in the building to one building job, hands over when asked, resolves when the repair is checked and the guest confirms | [s01.test.ts](src/server/casework/__tests__/s01.test.ts), [s01-heating.e2e.ts](e2e/s01-heating.e2e.ts), [s01.test.sql](supabase/tests/s01.test.sql) |
-| **S02** A late arrival at the studio | Battery job before arrival, remote unlock, backup key, night phone | [s02.test.ts](src/server/doors/__tests__/s02.test.ts), [s02-late-arrival.e2e.ts](e2e/s02-late-arrival.e2e.ts) |
+| **S01** The heating stops on a cold Saturday | Opens the repair with decision options (today with surcharge, or Monday), links a second guest in the building to one building job, hands over when asked, resolves when the repair is checked and the guest confirms | [s01.test.ts](src/server/casework/__tests__/s01.test.ts), [s01.test.sql](supabase/tests/s01.test.sql) |
+| **S02** A late arrival at the studio | Battery job before arrival, remote unlock, backup key, night phone | [s02.test.ts](src/server/doors/__tests__/s02.test.ts) |
 | **Late check-out and longer stays** (processes 1 and 3 in Arbio's *How we work*) | Settled by the agent against the calendar and the cleaning plan | [stay-changes.test.ts](src/server/stay-changes/__tests__/stay-changes.test.ts), [rules.test.ts](src/server/stay-changes/__tests__/rules.test.ts) |
 | **Takeover** | A colleague takes a case from *Needs you*, edits the agent's draft and sends it | [admin-takeover.e2e.ts](e2e/admin-takeover.e2e.ts) |
 
+
+## How it was built
+
+In order, from `git log`. Times are Berlin time on 28 and 29 November; one empty first commit is from the evening before.
+
+| When | What landed | What it settled |
+|---|---|---|
+| Sat 12:28 | Vite and React, a Hono server, local Supabase | One repository, web and server sharing `src/domain` |
+| 12:48 | Arbio's data pack as tables, and the design files | The app runs on the shape of Arbio's data from the first hour |
+| 13:44 | The glossary and the partner plan | Words before code: *case*, *job*, *holder*, and which partner does what |
+| 15:01 | Cases, jobs, messages, events, row-level security | Everything that happens is an event; guests can only ever read their own rows |
+| 15:22 | Sign-in, the UI kit, the event types | From here, one pull request per package |
+| 16:02 | **The agent**: Gemini and the scripted fallback, tools, S01 passes as a test | The first guest message answered end to end |
+| 16:26, 17:03 | The management app and the admin dashboard | All three layers of the brief on screen by 17:03 |
+| 17:18, 17:26 | S02's lock job, a technician's offer as a decision | Locks, time and partner calls are events like a message |
+| 18:06 | The first README, with screenshots | The repo explains itself while it is still being built |
+| 18:35 to 21:06 | Conversations, workflows, the Playbook brain, the cases tracker | The knowledge of *what to do* gets a home people can edit |
+| 20:53, 21:01 | The guest app reworked around one pill; the Demo button | Fewer buttons for the guest, and a demo that needs no account |
+| 21:42 | Migrations applied to the hosted project on merge | The live app follows `main` |
+| 19:34 to 22:39 | Owners, Central Ops, FinOps, building management | The same case reaches the desks behind the problem |
+| 22:31 | Staff 2FA through Vonage Verify | An SMS code after the password, enforced in the access token hook |
+| Sun 00:03 | The voice call: heard, not shown | Arbio greets first, and shows *Thinking…* until its reply can be heard |
+| 00:12 | Every partner checked with real keys, on the live app | [Built with](#built-with): a proof per partner, not a logo |
+
+Three things changed on the way. The product was called Menagerio until Saturday evening and is Erio where people read it; the code keeps the old name. A separate demo page with a "world player" was built and then removed, because a button that plays the case in the browser explained it better. And the README was rewritten more than once, each time for what the product had turned out to be.
+
 ## For the judges
 
-The Arbio track is judged on four things, and says that "how your solution looks and feels counts as much as what it does". The pre-selection adds creativity and technical complexity, with a bonus for partner technology: Erio runs five of the six in its live path ([Built with](#built-with)).
+The Arbio track is judged on four things, and says that "how your solution looks and feels counts as much as what it does". The pre-selection adds creativity and technical complexity, with a bonus for partner technology: Erio runs five of the six in its live path, each with a proof you can check yourself ([Built with](#built-with)).
 
 | Criterion | Where to see it |
 |---|---|
-| **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 19 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
-| **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [Three apps](#three-apps) |
+| **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 36 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
+| **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [The apps](#the-apps) |
 | **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. The agent proposes new Playbook rules from cases no rule fits. A Demo button plays Arbio's situations out on screen, step by step. |
-| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 792 unit, 34 UI, 13 browser and 102 SQL checks. And it says what is not built: [Status](#status) |
+| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 1035 unit, 71 UI, 14 browser and 277 SQL checks. And it says what is not built: [Status](#status) |
 
 And the three layers of the brief:
 
 | Layer in the brief | Where to see it |
 |---|---|
-| **1. Solve the guest problem without a person** | By chat or by voice. [One request, start to finish](#one-request-start-to-finish): a late check-out booked in two messages, with the cleaning and the door codes moved. S02: the door opened or the backup key given at 23:47 with nobody awake. |
-| **2. Help the person who has to take over** | A case reaches *Needs you* with a handover note and a drafted reply. After the takeover the agent keeps drafting and suggesting. [Admin dashboard](#admin-dashboard-for-guest-communication) |
-| **3. Manage everything behind the problem** | Jobs with one holder, a scope (stay, unit or building), a due time and a report. They change when something new happens, and a job that is done tells the guest. [Management app](#management-app-for-property-management-in-the-field) |
+| **1. Solve the guest problem without a person** | By chat or by voice. [One evening, start to finish](#one-evening-start-to-finish): a late check-out booked in two messages, with the cleaning and the door codes moved. S02: the door opened or the backup key given at 23:47 with nobody awake. |
+| **2. Help the person who has to take over** | A case reaches *Needs you* with a handover note and a drafted reply. After the takeover the agent keeps drafting and suggesting. [Admin dashboard](#for-guest-communication) |
+| **3. Manage everything behind the problem** | Jobs with one holder, a scope (stay, unit or building), a due time and a report. They change when something new happens, and a job that is done tells the guest. [Management app](#one-evening-start-to-finish) |
 
 **Reading this repo as an AI agent?** Start here, in this order:
 
@@ -279,20 +342,21 @@ And the three layers of the brief:
 4. [documentation/user-scenarios.md](documentation/user-scenarios.md) and [documentation/implementation-plan.md](documentation/implementation-plan.md).
 5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`.
 
+
 ## Built with
 
 ### Partner technologies
 
-| Partner | What it does in Erio | Where | State |
+| Partner | What it does in Erio | Where | Proof |
 |---|---|---|---|
-| [Google DeepMind · Gemini](https://ai.google.dev/) | The agent, in the live core path: every guest message, job update, partner call and lock report is one Gemini decision | [src/server/agent/](src/server/agent/) | **In use** |
-| [Gradium](https://gradium.ai/) | Voice: the guest talks to the agent and hears it answer. The browser opens Gradium's speech-to-text and text-to-speech sockets itself, each with a single-use pass from the server | [src/server/voice/](src/server/voice/), [src/web/voice/](src/web/voice/) | **In use** |
-| [Tavily](https://www.tavily.com/) | Web lookups as the agent's `webLookup` tool, for what Arbio's data does not say. The finding reaches the guest with its source | [src/server/lookup/](src/server/lookup/) | **In use** |
-| [Vonage](https://www.vonage.com/) | SMS: an urgent job texts the colleague on call, the night phone hears about a backup key. Queued inside casework's transaction, sent after the commit, with retries | [src/server/dispatch/](src/server/dispatch/) | **In use** for SMS. 2FA for staff sign-in is next |
-| [ClickHouse](https://clickhouse.com/) | The event log: every timeline event and message, behind the Overview's numbers (handled by the agent, first reply, time to fix) | [src/server/insights/](src/server/insights/) | **In use** |
-| [Aikido](https://www.aikido.dev/) | Security scan of this repository | on GitHub, nothing in the code | Set up once |
+| [Google DeepMind · Gemini](https://ai.google.dev/) | The agent, in the live core path: every guest message, job update, partner call and lock report is one Gemini decision | [src/server/agent/](src/server/agent/) | **In use.** [`/api/health`](https://menagerio.vercel.app/api/health) on the live app answers `agent: gemini:gemini-4-neon`. Without Gemini the scripted agent answers, and only with fixed sentences |
+| [Gradium](https://gradium.ai/) | Voice: the guest talks to the agent and hears it answer. The browser opens Gradium's speech-to-text and text-to-speech sockets itself, each with a single-use pass from the server | [src/server/voice/](src/server/voice/), [src/web/voice/](src/web/voice/) | **In use.** `voice: gradium` in `/api/health`. Checked 28 Nov through `GET /api/voice-token`: text to speech gave the first audio after 360 ms, and speech to text returned the same sentence. Without it the guest app offers typing only |
+| [Tavily](https://www.tavily.com/) | Web lookups as the agent's `webLookup` tool, for what Arbio's data does not say. The finding reaches the guest with its source | [src/server/lookup/](src/server/lookup/) | **In use.** `lookup: tavily` in `/api/health`. Ask the agent which pharmacy is on emergency duty: the reply ends with *Source:* and the page it came from, and the case's timeline keeps the query and three sources |
+| [Vonage](https://www.vonage.com/) | SMS: an urgent job texts the colleague on call, the night phone hears about a backup key. Queued inside casework's transaction, sent after the commit, with retries | [src/server/dispatch/](src/server/dispatch/), [src/server/second-factor/](src/server/second-factor/) | **In use.** `sms: vonage` and `secondFactor: vonage-verify` in `/api/health`. Checked 29 Nov: a guest reported no heating with an unwell person, the urgent job's text reached our phone. With `STAFF_2FA=on` colleagues type an SMS code after the password (Vonage Verify), enforced in the access token hook |
+| [ClickHouse](https://clickhouse.com/) | The event log: every timeline event and message, behind the Overview's numbers (handled by the agent, first reply, time to fix) | [src/server/insights/](src/server/insights/) | **In use.** `insights: clickhouse` in `/api/health`, and `GET /api/insights/overview` answers `source: clickhouse`. Every row of a case is in the `menagerio_log` table (ReplacingMergeTree) seconds after it commits; the Overview's numbers are one query over it |
+| [Aikido](https://www.aikido.dev/) | Security scan of this repository | on GitHub, nothing in the code | Not counted as in use: no scan report is in this repository yet. What a scan looks for, checked by hand on 29 Nov: no key in any commit of any branch, `npm audit --omit=dev` finds 0 vulnerabilities |
 
-Every partner sits behind its own seam with a fake adapter. Without a key the server runs the fake, and the tests always do, so nothing in this repo needs a key to run. `scripts/smoke-partners.ts`, run by hand, tries the real Tavily, Vonage and ClickHouse. More per partner, with the side challenge each one belongs to: [documentation/partner-technologies.md](documentation/partner-technologies.md).
+Every partner sits behind its own seam with a fake adapter. Without a key the server runs the fake, and the tests always do, so nothing in this repo needs a key to run. A fake starts without an error, so "the app works" proves nothing: `GET /api/health` names the adapter behind every seam (names only, never a key), and `npx tsx scripts/smoke-partners.ts` tries the real Tavily, ClickHouse and Vonage with the keys in `.env` and sends one SMS to `DEMO_SMS_TO`. More per partner, with the side challenge each one belongs to: [documentation/partner-technologies.md](documentation/partner-technologies.md).
 
 **The model.** One request per decision with `@google/genai`: the context as JSON (the stay, the case, its jobs, the last 20 messages, the Playbook rules, the neighbours' open cases without their words), the tools as function declarations generated from their zod schemas, function calling forced, low thinking, temperature 0.3, a 30 second timeout. The model is `gemini-4-neon` (Gemini 4), the default in [agent/index.ts](src/server/agent/index.ts); `GEMINI_MODEL` picks another. The screenshots and timings on this page were made with it. If the call fails or times out, the scripted agent answers instead. The instructions and the call are in [gemini.ts](src/server/agent/internal/gemini.ts). No key is in the repository: every key is read from `.env` on the server, which git ignores.
 
@@ -308,23 +372,6 @@ Every partner sits behind its own seam with a fake adapter. Without a key the se
 | Tests | [Vitest](https://vitest.dev/), [Testing Library](https://testing-library.com/), [Playwright](https://playwright.dev/), [pgTAP](https://pgtap.org/) through `supabase test db` |
 | Code quality | ESLint with our own import rules, `tsc` in strict mode |
 
-### The server's API
-
-Everything goes through `/api`. Every call but `health`, `clock` and the scheduler's `timers/tick` carries `Authorization: Bearer <Supabase access token>`, and the sender is taken from the token, never from the body.
-
-| Call | What it does |
-|---|---|
-| `POST /api/events` | The one write path. Takes one event and answers its outcome: replies, drafts, what changed. A retried id answers the stored outcome. `refused` says why nothing changed |
-| `POST /api/session/guest` | Guest sign-in with booking code and last name. Five failed tries in 15 minutes answer 429 |
-| `POST /api/help` | The *Can't get in?* chat, with an anonymous session: checks booking code and last name (signs the guest in on a match, same limit as sign-in), or with a phone or email hands the request to a person. Answers `signed_in` or `handed_to_person` |
-| `GET /api/stay` | The signed-in guest's own stay: dates, door codes from check-in time, wifi, check-in steps |
-| `POST /api/rules/:id/approve` · `/reject` | Guest Communication decides a learned Playbook rule |
-| `GET /api/voice-token` | A single-use pass for one Gradium socket, for a signed-in guest. Limited per reservation |
-| `GET /api/insights/overview` | The Overview's numbers from the event log, for admins |
-| `GET /api/timers/tick` | One pass of the background work, for a scheduler that sends `CRON_SECRET`. Mounted only when that is set |
-| `GET /api/clock` · `GET /api/health` | The server's time; liveness, and which adapter runs behind each partner seam (`adapters`: names only, never a key) |
-
-The events: `guest.said` · `staff.said` · `staff.tookOver` · `staff.handedBack` · `draft.sent` · `draft.dismissed` · `staff.resolved` · `job.opened` · `job.changed` · `device.reported` · `partner.reported` · `time.passed` · `help.requested` (raised by the server only). Their exact shapes, and the outcome's, are in [src/domain/events/](src/domain/events/). Reads do not go through the server: the web app reads Supabase directly, filtered by row-level security.
 
 ## Project layout
 
@@ -366,6 +413,7 @@ docs/                       the images on this page
 ```
 
 ESLint enforces the borders: `web/` never imports `server/`, `domain/` imports neither, and nothing reaches into another module's `internal/` folder. By convention a vendor SDK appears only inside its adapter.
+
 
 ## Run it
 
@@ -412,165 +460,30 @@ Press **▶ Demo** next to the light and dark switch (on the sign-in page and ev
 
 ```bash
 npm run typecheck && npm run lint
-npm test                # 792 unit tests, on a freshly reset database
-npm run test:ui         # 34 render tests
-npm run test:db         # 102 SQL assertions: row-level security and scenario S01
-npm run test:e2e        # 13 browser tests, on their own ports, never on real partner services
+npm test                # 1035 unit tests, on a freshly reset database
+npm run test:ui         # 71 render tests
+npm run test:db         # 277 SQL assertions: row-level security and scenario S01
+npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
 ```
 
 The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first.
 
-<details>
-<summary>All environment variables</summary>
 
-| Variable | What for |
-|---|---|
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | The browser's read access. From `supabase status` |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` | Server only |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | The agent. Without a key the scripted agent runs |
-| `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID`, `GRADIUM_API_URL` | Voice. Without a key the guest app offers typing |
-| `TAVILY_API_KEY` | Web lookups. Without a key the agent gets fixed sample findings |
-| `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_TABLE` | The event log. Without a URL it is kept in memory, refilled from Postgres at start |
-| `VONAGE_API_KEY`, `VONAGE_API_SECRET`, `VONAGE_SMS_FROM` | SMS. Without keys, texts go to a fake outbox in the server log |
-| `DEMO_SMS_TO`, `VONAGE_REAL_RECIPIENTS` | Who really gets a text: every SMS to one demo number, or `true` for the people directory's numbers. Never with the data pack's numbers, which are invented |
-| `STAFF_2FA`, `VONAGE_VERIFY_BRAND` | `on`: colleagues (admin, management, central_ops, finops) type an SMS code after their password, through Vonage Verify when real SMS are allowed (above), else a fake with code `123456`. `off`: password only. Unset leaves the database's setting alone (a fresh database starts off) |
-| `RESEND_API_KEY`, `EMAIL_FROM`, `DEMO_EMAIL_TO`, `EMAIL_REAL_RECIPIENTS` | The building management's emergency email. Without a key it goes to a fake outbox in the server log, and the sender sees the reply link. Real email only with `DEMO_EMAIL_TO` or `EMAIL_REAL_RECIPIENTS=true`: the seeded building contacts are invented |
-| `APP_URL` | Where the web app runs, for the reply link in those emails. Default: the app that sent the request |
-| `CRON_SECRET` | Optional, for Vercel. Turns on `GET /api/timers/tick` for a scheduler. Locally the server ticks the timers itself |
-| `CLOCK_FIXED_AT` | Optional. Freezes the server's clock, for example at the snapshot `2026-11-28T10:00:00+01:00` |
-
-Only variables that start with `VITE_` reach the browser.
-
-</details>
-
-<details>
-<summary>All scripts</summary>
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Web app and server together, `/api` forwarded to the server |
-| `npm run build` | Type-checks and builds the web app |
-| `npm run typecheck` · `npm run lint` | Types, and ESLint with the import rules |
-| `npm test` · `npm run test:ui` · `npm run test:db` · `npm run test:e2e` | The four test tiers |
-| `npm run db:reset` | Rebuilds the local database from migrations and the seed. Resets your local data |
-| `npm run db:types` | Regenerates `src/domain/db.types.ts` from the local database |
-
-</details>
-
-<details>
-<summary>Troubleshooting</summary>
-
-| Problem | Fix |
-|---|---|
-| `supabase start` fails with a Docker error | Open Docker Desktop, wait until it runs, try again |
-| `supabase start` says ports are in use | Another local Supabase project is running: `supabase stop --all` |
-| The server fails with `EADDRINUSE` | Another `npm run dev` is still running |
-| Types do not match the database | `npm run db:types` |
-| Unit tests fail after you used the app | They found your test conversations. `npm run db:reset` |
-
-</details>
-
-<details>
-<summary>Working day to day, database changes, the online Supabase project</summary>
-
-After `git pull`:
-
-- run `npm install` if `package-lock.json` changed
-- run `npm run db:reset` if there are new files in `supabase/migrations/` (this also resets your local data)
-
-When you're done, `supabase stop` shuts the database down and keeps your data. `supabase start` brings it back.
-
-**Database changes**
-
-1. `supabase migration new <name>` and write the SQL.
-2. `supabase db reset` to apply it locally.
-3. `npm run db:types` to regenerate the TypeScript types.
-4. When it works: `supabase db push` to the online project.
-
-**Online Supabase project**
-
-You only need this to push migrations to the shared online project:
-
-```bash
-supabase login
-supabase link --project-ref <project-ref>   # ask the team for the ref
-```
-
-</details>
-
-<details>
-<summary>Code conventions</summary>
-
-The code follows a deep-module design: a lot of behaviour behind a small interface. The vocabulary and principles are in [.claude/skills/codebase-design/SKILL.md](.claude/skills/codebase-design/SKILL.md).
-
-- `web/` never imports `server/`; it talks to it over `/api`.
-- `domain/` imports nothing from `web/` or `server/`.
-- From outside a module, import only its `index.ts`, never its `internal/` folder.
-- Vendor SDKs (Gemini, Tavily, Vonage, ClickHouse, Gradium) only appear inside their adapter.
-- Screens use the ui kit (`src/web/ui`) for every primitive. Outside the ui kit, ESLint rejects raw `<button>`, `<input>`, `<select>`, `<textarea>` and design-system classes from `design/arbio.css` (`btn`, `pill`, `card`, `chip`, `bubble`, `orb`…). Typography and layout helpers (`disp`, `mono`, `t-sm`, `muted`) are allowed.
-- Tests go through a module's interface. Arbio's example cases run as scenario tests through `casework.handle`.
-
-</details>
-
-## Deploy to Vercel
-
-One Vercel project serves both halves:
-
-| What | How it runs |
-|---|---|
-| Web app | `npm run build` builds it into `dist/`, served as static files |
-| Server | `api/index.ts` runs the same Hono app as `npm run dev`, as one Vercel Function, in Dublin (`dub1`) next to the online Supabase |
-| Routing | `vercel.json`: `/api/*` goes to the function, every other path to the web app |
-
-`src/server/app.ts` builds the app and its timers; `src/server/main.ts` reads `.env`, starts the timers and serves it locally; on Vercel the variables come from the project settings and Supabase's `pg_cron` calls the background pass (see Background work).
-
-### Before the first deploy
-
-1. **The online Supabase is ready:** migrations pushed (`supabase db push`), auth settings pushed (`supabase config push`, including the access token hook), Arbio's data loaded. The demo accounts exist online too, with the same ids, emails and password (`menagerio-demo`) as in `supabase/seed_app.sql`, so the [demo guide](documentation/demo-guide.md) works on both. Load only the accounts from that file, not its playbook, and change the password before real data goes in.
-2. **Import the repo** in Vercel (Add New → Project → `valvido/Menagerio`). `vercel.json` sets the framework, build and output. Set the Node.js version to 24.x in Project Settings.
-3. **Add the environment variables** in Project Settings → Environment Variables. Use the online project's values, never the local ones, and mark every secret as Sensitive:
-
-| Variable | Value | Environments |
-|---|---|---|
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | online project, from its Supabase dashboard. Built into the web app, so public by design | Production, Preview |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | online project | Production, Preview |
-| `DATABASE_URL` | the online project's **transaction pooler** connection string (port 6543, `pooler.supabase.com`); casework detects it and turns off prepared statements | Production, Preview |
-| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GRADIUM_API_KEY`, `TAVILY_API_KEY`, `CLICKHOUSE_*`, `VONAGE_*` | the partner keys | Production (and Preview if previews should use them) |
-| `CLOCK_FIXED_AT` | optional, e.g. `2026-11-28T10:00:00+01:00` on demo day so the snapshot's reservations stay current | Production |
-| `CRON_SECRET` | a long random string (`openssl rand -hex 32`); turns on `GET /api/timers/tick` for the scheduler, see Background work | Production |
-
-`PORT` and `TIMERS` are not needed. A change to a `VITE_` variable needs a new deploy.
-
-### Check a Preview deploy first
-
-Every pushed branch gets a Preview URL. Before promoting to production, check there: `/api/health` answers `ok: true` and names the real adapters (`gemini:gemini-4-neon`, `tavily`, `clickhouse`, `vonage`, `gradium`), not the fakes, a guest signs in with booking code and last name, a colleague signs in. Keep Deployment Protection on for previews.
-
-`npx vercel build` builds the same output locally, after `vercel link` to the project. Its log shows a few `TS2339` errors: Vercel's own type check runs without strict null checks. They don't stop the build; `npm run typecheck` is the check that counts.
-
-### Background work: scheduled by Supabase
-
-A Vercel Function runs per request: nothing keeps running between requests, so the loops `npm run dev` runs on intervals (timers for jobs past their due time, urgent jobs nobody took and guests waiting too long; the SMS dispatcher; the insights sync to ClickHouse) don't run on their own. With `CRON_SECRET` set, `GET /api/timers/tick` runs one pass of all three when called with `Authorization: Bearer <CRON_SECRET>`.
-
-The online Supabase calls it every 30 seconds: the `scheduled_tick` migration sets up a `pg_cron` job that calls it through `pg_net`. Where to call and the secret live in Vault, not in the repo; until both are set the job does nothing (so it is quiet locally). Turn it on once, in the online project's SQL editor:
-
-```sql
-select vault.create_secret('https://<deployment>/api/timers/tick', 'tick_url');
-select vault.create_secret('<the CRON_SECRET from Vercel>', 'cron_secret');
-```
-
-Check it: `select * from cron.job_run_details order by start_time desc limit 5;` for the runs and `select status_code, content from net._http_response order by created desc limit 5;` for the answers (`200`; `401` means the secret differs from Vercel's).
+Every environment variable, every script, troubleshooting, database changes and the code conventions: [docs/running.md](docs/running.md). Deploying, and the background work on a schedule: [docs/deploy.md](docs/deploy.md). The server's routes: [docs/api.md](docs/api.md).
 
 ## Status
 
-Honest, as of 28 November 2026.
+Honest, as of 29 November 2026.
 
 | Built and tested | Not built yet |
 |---|---|
-| Sign-in for guests and staff, roles from Arbio's teams | 2FA for staff sign-in (Vonage Verify) |
+| Sign-in for guests and staff, roles from Arbio's teams, and an SMS code after the password for colleagues (Vonage Verify, `STAFF_2FA=on`) | An Aikido scan report |
 | *Can't get in?*: help without signing in, verified or handed to a person, flagged for Guest Communication | A voice call from the sign-in page, and linking an unverified contact to a booking once verified |
 | Guest app: Your stay, chat, voice, request status | A payment provider: extras are recorded as unpaid, no link is sent |
 | The agent, with the 14 tools above and the scripted fallback | Email: the cleaning partner's notice and the payment link go to a fake outbox |
-| Playbook rules, and learned rules with approval | Live call assist, and the workflow canvas |
+| Playbook rules, learned rules with approval, the Playbook brain, and workflows with a canvas, versions and *Try it* | |
+| Live assist on a call, the night phone, Conversations and the cases tracker | |
+| Desks for Central Ops, FinOps and Guest Experience, the owner app, and building management's emergency email | |
 | Admin dashboard: Overview with its numbers, Needs you, takeover, drafts, hand to team, work by team, demo control | Other apartments when a unit is taken: the agent says so and offers a colleague |
 | Management app: jobs, team board, decisions, tracker, report | |
 | Web lookups, urgent-job SMS, the event log, each behind a seam with a fake | |
@@ -579,12 +492,18 @@ Honest, as of 28 November 2026.
 
 Two things to know before relying on it: the price of a late check-out is a placeholder (Arbio's data names none; it is one constant in [rules.ts](src/server/stay-changes/internal/rules.ts)), and the messages that tools write themselves are in English only, while the agent's own replies follow the guest's language.
 
+
 ## Team
 
 Team **The PowerCouple**, at Big Berlin Hack:
 
-- **Valentina Vidović** · [valvido](https://github.com/valvido)
-- **Jure Čerkez** · [jurecerkez-code](https://github.com/jurecerkez-code)
+| Who | What they built |
+|---|---|
+| **Valentina Vidović** · [valvido](https://github.com/valvido) | The architecture and most of the code: casework and its events, the agent's tools, doors and locks, timers, workflows and their runtime, live assist, the night phone, the desks for Central Ops, FinOps and Guest Experience, the owner app, building management, staff 2FA, the design system and screens, the Demo button, the Vercel and Supabase setup, and the review of every pull request |
+| **Jure Čerkez** · [jurecerkez-code](https://github.com/jurecerkez-code) | Late check-out and longer stays without a person, the agent that keeps answering while a case waits for a colleague, the Playbook brain (ontology, knowledge graph, the brief the agent reads) and its views, double-booking alerts, the voice orb and press-to-speak, the check that every partner runs for real (`/api/health`, the smoke script, the live runs in [Built with](#built-with)), this README and the submission |
+
+Both worked with Claude Code throughout: the plan, the code and the tests were written with it, each change as its own pull request. `git shortlog -sn --no-merges` and the [pull requests](https://github.com/valvido/Menagerio/pulls?q=is%3Apr+is%3Amerged) show who did what, commit by commit.
+
 
 ## License and credits
 
@@ -593,4 +512,6 @@ The code is [MIT licensed](LICENSE).
 - **Arbio** set the challenge and wrote the data pack. The pack is not part of this repository, and everything in it is invented: the apartments, guests, colleagues, codes and messages do not exist. Arbio's name and brand belong to Arbio, and are used here only for the hackathon.
 - **Big Berlin Hack** and its partners: Google Gemini, Gradium, Vonage, Tavily, ClickHouse and Aikido.
 - **Design**: the *Arbio Ops* design system in [design/](design/), with Inter, Inter Tight and Geist Mono.
+- **Logos** in the header image: from [Simple Icons](https://simpleicons.org/) and [LobeHub Icons](https://lobehub.com/icons), Gradium's monogram from [gradium.ai](https://gradium.ai/), and the ring of stars of [{Tech: Europe}](https://techeurope.io/), who run Big Berlin Hack, from their site. Arbio's wordmark is from [arbio.com](https://arbio.com/) and marks the track, not the author. Google Gemini, Gradium, Tavily, Vonage, ClickHouse, Supabase, React, Vite, Hono, TypeScript, Vercel and Claude are trademarks of their owners, shown here only to say what Erio runs on.
+- The lock screen in the header image is a real screenshot of Jure's phone at 01:02 on 29 November, with a photo of him as a child: the SMS on it is the one Erio sent through Vonage for job J-5205, the same job as on the screen beside it. Two unrelated notifications were removed and the SMS was moved lower on the screen; nothing in it was changed.
 - Every screenshot on this page is the running app, on the data pack. Nothing is mocked up.

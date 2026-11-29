@@ -99,4 +99,17 @@ describe('the agent live view', () => {
     expect(currentStep(steps())?.label).toBe('Waiting')
     expect(currentStep(steps({ events: EVENING.slice(0, 4) }))?.label).toBe('Unlocked')
   })
+
+  it('turns knowledge_used into a Playbook Brain step with clickable citations', () => {
+    const cited = event(10, '23:47:01', 'knowledge_used', 'Checked Playbook Brain (Heating): WG: Wartungsarbeiten Heizung Vorderhaus', {
+      topic: 'Heating',
+      sources: [{ id: 'email:e-42', title: 'WG: Wartungsarbeiten Heizung Vorderhaus', kind: 'Notice' }],
+    })
+    const step = steps({ events: [cited] }).find((s) => s.label === 'Playbook Brain')
+    expect(step).toMatchObject({
+      label: 'Playbook Brain',
+      tone: 'done',
+      citations: [{ id: 'email:e-42', title: 'WG: Wartungsarbeiten Heizung Vorderhaus', kind: 'Notice' }],
+    })
+  })
 })

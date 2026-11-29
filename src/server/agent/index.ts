@@ -115,7 +115,7 @@ export type AgentContext = {
     /** What the guest's message is about, when the Playbook has a topic for it. */
     topic: string | null
     /** Entries that disagree, are out of date, do not work or keep coming back: do not rely on them as they are. */
-    checkFirst: { what: string; why: string }[]
+    checkFirst: { what: string; why: string; nodeIds: string[] }[]
     /** What an email to the ops mailbox announced for this place, newest first. */
     announcements: { id: string; title: string; text: string; receivedAt: string | null; takesEffect: string | null; about: string }[]
     /** Equipment, place facts, knowledge entries and past jobs, the most specific first. */

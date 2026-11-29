@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overview — what needs you today</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/cbcb81455752738c9962a8fafb00bc61">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@400;500&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:inherit}a:hover{opacity:.85}</style>
+</helmet>
+<div class="ar {{dk}}" style="min-height: 100vh; display: flex; flex-wrap: wrap">
+  <dc-import name="Nav-Admin" active="overview" theme="{{ themeName }}" hint-size="248px,980px"></dc-import>
+  <main style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">
+  <div style="padding: 24px 32px 56px; display: flex; flex-direction: column; gap: 36px; width: 100%">
+    <header style="display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap">
+      <span class="mono-sm muted">Saturday 28 Nov · 10:00 · Berlin</span>
+      <label style="width: 280px"><span style="position: absolute; left: -9999px">Search</span><input class="input input-sm" placeholder="Search cases, guests, units"></label>
+    </header>
+
+    <section aria-labelledby="urgent" style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 id="urgent" class="disp d-32" style="display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 4px var(--danger-bg)"></span>Urgent now</h2><span class="t-sm muted">2 guests waiting on you</span></div>
+      <div style="display: flex; flex-direction: column; gap: 12px"><article style="border-radius: 20px; background: var(--background-secondary); box-shadow: inset 0 0 0 1.5px var(--danger), 0 0 28px rgba(217,54,43,.14); padding: 22px 24px; display: flex; gap: 28px; flex-wrap: wrap; align-items: stretch">
+      <a href="Admin-Ticket.dc.html" style="flex: 1 1 380px; min-width: 0; text-decoration: none; display: flex; flex-direction: column; gap: 8px">
+        <span style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap"><span class="pill p-urgent"><i></i>Urgent · at once</span><span class="mono-sm" style="color: var(--danger)">waiting outside · 14 min</span></span>
+        <h2 class="disp d-24">Can’t get in at the house door</h2>
+        <span class="t-sm sec">Not opened remotely: it is 40 min before check-in. Remote openings this stay: 0 of 2.</span>
+        <span class="t-xs muted" style="margin-top: auto">C-2040 · Daniel Okafor · Lindenhof Studio 11</span>
+      </a>
+      <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px; justify-content: center">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="btn btn-sm btn-brand">Unlock house door now</button><button class="btn btn-sm btn-secondary">Send key box code</button><button class="btn btn-sm btn-secondary">Open case</button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Call Daniel Okafor" style="width: 32px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></button></div>
+        <label style="display: flex; gap: 8px; align-items: center; background: var(--background); border-radius: 14px; padding: 6px 6px 6px 12px">
+          <span class="avatar" style="width: 24px; height: 24px; font-size: 10px; flex: none">DO</span>
+          <span style="position: absolute; left: -9999px">Reply to Daniel Okafor</span>
+          <input class="input input-sm" style="border: 0; background: transparent; box-shadow: none; padding: 0; height: 32px" value="Hi Daniel, I’m opening the house door for you now. Studio 11 is on the 2nd floor.">
+          <button class="btn btn-sm btn-primary btn-icon" aria-label="Send reply to Daniel Okafor" style="width: 32px; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12l16-8-6 16-2-6z"></path></svg></button>
+        </label>
+        <span class="t-xs muted">Reply drafted by the agent · edit and send</span>
+      </div>
+    </article><article style="border-radius: 20px; background: var(--background-secondary); box-shadow: inset 0 0 0 1.5px var(--danger), 0 0 28px rgba(217,54,43,.14); padding: 22px 24px; display: flex; gap: 28px; flex-wrap: wrap; align-items: stretch">
+      <a href="Admin-Ticket.dc.html" style="flex: 1 1 380px; min-width: 0; text-decoration: none; display: flex; flex-direction: column; gap: 8px">
+        <span style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap"><span class="pill p-urgent"><i></i>Urgent · at once</span><span class="mono-sm" style="color: var(--danger)">25 min overdue</span></span>
+        <h2 class="disp d-24">Loud music from the flat above, second night</h2>
+        <span class="t-sm sec">No rule covers neighbour noise. Rhys asks to move or get part of the stay back. No free unit in Hofgarten tonight.</span>
+        <span class="t-xs muted" style="margin-top: auto">C-1972 · Rhys Pendlebury · Hofgarten Penthouse</span>
+      </a>
+      <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px; justify-content: center">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap"><button class="btn btn-sm btn-brand">Offer 1 night back</button><button class="btn btn-sm btn-secondary">Ask PM to call neighbour</button><button class="btn btn-sm btn-secondary">Open case</button><button class="btn btn-sm btn-secondary btn-icon" aria-label="Call Rhys Pendlebury" style="width: 32px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></button></div>
+        <label style="display: flex; gap: 8px; align-items: center; background: var(--background); border-radius: 14px; padding: 6px 6px 6px 12px">
+          <span class="avatar" style="width: 24px; height: 24px; font-size: 10px; flex: none">RP</span>
+          <span style="position: absolute; left: -9999px">Reply to Rhys Pendlebury</span>
+          <input class="input input-sm" style="border: 0; background: transparent; box-shadow: none; padding: 0; height: 32px" value="Hi Rhys, I’m sorry. I’ll refund tonight and ask the building to speak to the neighbours.">
+          <button class="btn btn-sm btn-primary btn-icon" aria-label="Send reply to Rhys Pendlebury" style="width: 32px; flex: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12l16-8-6 16-2-6z"></path></svg></button>
+        </label>
+        <span class="t-xs muted">Reply drafted by the agent · edit and send</span>
+      </div>
+    </article></div>
+    </section>
+
+    <section aria-labelledby="today" style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 id="today" class="disp d-32">Needs you today</h2><a href="Admin-Ticket.dc.html" class="link">Open queue</a></div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px"><a href="Admin-Ticket.dc.html" class="card" style="border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 12px; text-decoration: none">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span class="pill p-needs"><i></i>Rule says so</span><span class="t-sm muted">due in 1 h 12 min</span></div>
+      <h3 class="disp d-24">Wifi down in Kanalblick Work and Stay, guest works from the unit</h3>
+      <p class="t-sm sec" style="margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden">Henrik works from the flat and stays until 3 Dec. Router restart did not help (no internet light). I opened a repair job for Property Management Berlin; Jonas comes tomorrow 10:00. Henrik asks for a discount.</p>
+      <span class="t-xs muted">C-1971 · Henrik Lund · Kanalblick Work and Stay</span>
+      <div style="display: flex; gap: 8px; align-items: center; margin-top: auto; flex-wrap: wrap"><span class="pill p-progress"><i></i>High · within 2 h</span><span class="btn btn-sm btn-brand">Open case</span></div>
+    </a><a href="Admin-Ticket.dc.html" class="card" style="border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 12px; text-decoration: none">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span class="pill p-needs"><i></i>Double booking</span><span class="t-sm muted">before 1 Dec</span></div>
+      <h3 class="disp d-24">Kanalblick Work and Stay booked twice, 4–6 Dec</h3>
+      <p class="t-sm sec" style="margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden">Mei Tanaka (Airbnb) and Robert Kline (Expedia) both paid. Robert Kline moves. The check-in guide goes out 1 Dec, so Central Ops must hold a replacement first.</p>
+      <span class="t-xs muted">C-1977 · Robert Kline · Kanalblick Work and Stay</span>
+      <div style="display: flex; gap: 8px; align-items: center; margin-top: auto; flex-wrap: wrap"><span class="pill p-progress"><i></i>High · today</span><span class="btn btn-sm btn-brand">Open case</span></div>
+    </a><a href="Admin-Ticket.dc.html" class="card" style="border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 12px; text-decoration: none">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span class="pill p-needs"><i></i>Job overdue</span><span class="t-sm" style="font-weight: 600">1 day late</span></div>
+      <h3 class="disp d-24">Smoke detector battery in Hofgarten Top 21</h3>
+      <p class="t-sm sec" style="margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden">Property Management Vienna had it for Friday. Guests arrive Sunday 15:00.</p>
+      <span class="t-xs muted">J-577 · Property Management Vienna · Hofgarten Top 21</span>
+      <div style="display: flex; gap: 8px; align-items: center; margin-top: auto; flex-wrap: wrap"><span class="pill p-progress"><i></i>Normal · today</span><span class="btn btn-sm btn-brand">Open case</span></div>
+    </a></div>
+    </section>
+
+    <section aria-labelledby="prog" style="display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 id="prog" class="disp d-32">Cases in progress</h2><a href="Admin-Board.dc.html" class="link">All cases</a></div>
+      <div class="panel"><a href="Admin-Ticket.dc.html" class="row" style="display: grid; grid-template-columns: 2.4fr 1.1fr 1.1fr .9fr 20px; gap: 16px; align-items: center; padding: 18px 22px; text-decoration: none">
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-weight: 500; font-size: 16px">Dishwasher leaking in Stadtbahn Studio</span><span class="t-xs muted">C-1973 · Chloé Laurent · Stadtbahn Studio</span></span>
+      <span><span class="tag">Marek Nowak</span></span>
+      <span><span class="pill p-progress"><i></i>In progress</span></span>
+      <span class="t-sm muted">due in 13 h</span>
+      <span class="muted"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+    </a><a href="Admin-Ticket.dc.html" class="row" style="display: grid; grid-template-columns: 2.4fr 1.1fr 1.1fr .9fr 20px; gap: 16px; align-items: center; padding: 18px 22px; text-decoration: none">
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-weight: 500; font-size: 16px">Early luggage drop before check-in, Hofgarten Family 7</span><span class="t-xs muted">C-1975 · Emma Berger · Hofgarten Family 7</span></span>
+      <span><span class="tag">Agent</span></span>
+      <span><span class="pill p-wait"><i></i>Waiting on guest</span></span>
+      <span class="t-sm muted">due in 13 h</span>
+      <span class="muted"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+    </a><a href="Admin-Ticket.dc.html" class="row" style="display: grid; grid-template-columns: 2.4fr 1.1fr 1.1fr .9fr 20px; gap: 16px; align-items: center; padding: 18px 22px; text-decoration: none">
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-weight: 500; font-size: 16px">Luggage storage after check-out, Kanalblick Loft</span><span class="t-xs muted">C-1976 · Tobias Keller · Kanalblick Loft</span></span>
+      <span><span class="tag">Lena Hartmann</span></span>
+      <span><span class="pill p-progress"><i></i>In progress</span></span>
+      <span class="t-sm muted">due in 22 h 41 min</span>
+      <span class="muted"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+    </a><a href="Admin-Ticket.dc.html" class="row" style="display: grid; grid-template-columns: 2.4fr 1.1fr 1.1fr .9fr 20px; gap: 16px; align-items: center; padding: 18px 22px; text-decoration: none">
+      <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="font-weight: 500; font-size: 16px">Extra towels and a baby cot for Hofgarten Classic 3</span><span class="t-xs muted">C-1978 · Hofgarten Classic 3</span></span>
+      <span><span class="tag">Agent</span></span>
+      <span><span class="pill p-progress"><i></i>In progress</span></span>
+      <span class="t-sm muted">due in 22 h 52 min</span>
+      <span class="muted"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span>
+    </a></div>
+    </section>
+
+    <a href="Agent-Control.dc.html" class="t-sm muted" style="display: flex; align-items: center; gap: 10px; text-decoration: none"><span class="orb sm listen" style="width: 24px; height: 24px"><span class="petals"><span class="petal"></span><span class="petal p2"></span><span class="petal p3"></span></span><span class="rim"></span></span><span>The agent is handling 5 more cases on its own. Nothing needs you there.</span><span style="margin-left: auto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></a>
+  </div></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { dark: null }; }
+  renderVals() { const d = this.state.dark === null ? (this.props.theme ?? 'light') === 'dark' : this.state.dark; return { dk: d ? 'dark' : '', themeName: d ? 'dark' : 'light' }; }
+}
+</script>
+</body>
+</html>

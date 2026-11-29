@@ -46,7 +46,7 @@ export function fakeVoice(options: { refuse?: VoiceErrorReason; refuseSpeech?: b
       }
     },
     speak(text) {
-      if (options.refuseSpeech) return { done: Promise.reject(new VoiceError('unavailable')), stop: () => {} }
+      if (options.refuseSpeech) return { heard: new Promise<void>(() => {}), done: Promise.reject(new VoiceError('unavailable')), stop: () => {} }
       spoken.push(text)
       let finish = () => {}
       const done = new Promise<void>((resolve) => (finish = resolve))
@@ -57,7 +57,8 @@ export function fakeVoice(options: { refuse?: VoiceErrorReason; refuseSpeech?: b
         },
       }
       current = speaking
-      return { done, stop: speaking.finish }
+      // The fake is heard at once: no pass, no socket.
+      return { heard: Promise.resolve(), done, stop: speaking.finish }
     },
     say(text) {
       if (!handlers) return

@@ -1,9 +1,9 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type { LiveRows, Row } from '../../live'
-import { Bubble, Button, ButtonLink, Icon, Mono, Orb, OrbButton, Pill, SysLine, Text } from '../../ui'
+import { Button, ButtonLink, Icon, Mono, Orb, OrbButton, Pill, Text } from '../../ui'
 import type { Listening, Voice } from '../../voice'
-import { agentThinking, AGENT_NAME, chatItems, newPending, type EventRow, type Pending } from './chat'
+import { agentThinking, AGENT_NAME, newPending, type EventRow, type Pending } from './chat'
 import type { EscalationEvent } from './escalation'
 import type { Outbox } from './outbox'
 import { ASK_FOR_PERSON, usePersonOffer } from './usePersonOffer'
@@ -53,14 +53,12 @@ const after = (at: string | undefined) => new Date(at ? Date.parse(at) + 1 : 0).
  * guest to press the Arbio Helios orb to start speaking and press again to
  * stop speaking (a pause shows a hint to press to stop). The mic stays closed
  * while Arbio thinks and speaks, and pressing while it speaks interrupts it.
- * Only Arbio's current line is on screen, with a small pill when it did
- * something; the transcript shows on request. "Talk to a person" appears when
+ * Arbio's words are spoken, not shown (they are in the messages); a small pill
+ * says when it did something. "Talk to a person" appears when
  * it is not going well.
  */
 export function VoiceScreen({ messages, events, outbox, pending, voice, guestName }: Props) {
   const [call, dispatch] = useReducer(callReducer, initialCall)
-  const [showText, setShowText] = useState(false)
-  const endRef = useRef<HTMLDivElement>(null)
 
   // Where this call's conversation starts: after the newest message when the conversation first loaded.
   const [since, setSince] = useState<string | null>(null)
@@ -159,6 +157,8 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
     if (!speaking) return
     const speech = voice.speak(speaking.text)
     let current = true
+    // Until the first sound plays, Arbio still looks like it is thinking.
+    void speech.heard.then(() => current && dispatch({ type: 'audible' }))
     speech.done.then(
       () => current && dispatch({ type: 'spoken' }),
       () => current && dispatch({ type: 'speechFailed' }),
@@ -169,14 +169,8 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
     }
   }, [speaking, voice])
 
-  const items = chatItems(messages.rows, events, pending)
-  useEffect(() => {
-    if (showText) endRef.current?.scrollIntoView?.({ block: 'end' })
-  }, [items.length, showText])
-
   const inCall = (at: string) => since !== null && Date.parse(at) >= Date.parse(since)
-  const lastReply = messages.rows.filter((m) => m.visibility === 'guest' && m.author_kind !== 'guest' && inCall(m.created_at)).at(-1)
-  const line = call.mode === 'typed' && call.fallback ? FALLBACK_LINE[call.fallback] : (call.speaking?.text ?? lastReply?.body ?? greeting)
+  const fallback = call.mode === 'typed' && call.fallback ? FALLBACK_LINE[call.fallback] : null
   // What Arbio did, as one small pill: the newest guest-visible step since the call opened.
   const did = events.filter((e) => e.visibility === 'guest' && e.guest_line && inCall(e.occurred_at)).at(-1)?.guest_line
 
@@ -190,7 +184,7 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
   const actionHint =
     call.mode === 'typed'
       ? null
-      : call.ending || thinking
+      : orb === 'think'
         ? 'One moment…'
         : call.quiet
           ? 'Done? Press to stop speaking'
@@ -200,55 +194,42 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
 
   return (
     <div className="guest-voice">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 16px 0', flex: 'none' }}>
+      <div style={{ display: 'flex', alignItems: 'center', padding: '16px 16px 0', flex: 'none' }}>
         <ButtonLink to="/stay" icon={<Icon name="close" />} label="Close" style={{ borderRadius: '50%' }} />
-        <Button size="sm" variant={showText ? 'primary' : 'secondary'} aria-pressed={showText} onClick={() => setShowText((v) => !v)} style={{ borderRadius: 999 }}>
-          {showText ? 'Hide text' : 'Show text'}
-        </Button>
       </div>
 
-      {showText ? (
-        <div className="guest-transcript" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px 8px', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-          <div role="log" aria-label="Conversation" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {items.map((item) =>
-              item.kind === 'line' ? (
-                <SysLine key={item.id}>{item.text}</SysLine>
-              ) : item.kind === 'message' && item.from !== 'guest' ? (
-                <Text key={item.id} size="sm" as="p" role="article" aria-label={item.author} style={{ margin: 0, maxWidth: 300, lineHeight: 1.45 }}>
-                  {item.text}
-                </Text>
-              ) : (
-                <Bubble key={item.id} from="guest" role="article" aria-label="You" style={{ alignSelf: 'flex-end', maxWidth: 280, opacity: item.kind === 'pending' ? 0.85 : 1 }}>
-                  {item.text}
-                </Bubble>
-              ),
-            )}
-            <div ref={endRef} />
-          </div>
-        </div>
-      ) : (
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 18, padding: '0 28px' }}>
-          <Mono size="sm" className="muted">
-            {AGENT_NAME}
-          </Mono>
-          <p className={orb === 'speak' || call.mode === 'typed' ? 'disp guest-voice-line' : 'disp guest-voice-line past'} aria-live="polite">
-            {line}
+      {/* At the top: the greeting, "Thinking…" while Arbio works on an answer, or why voice is off.
+          Arbio's replies are heard, not read: they are in the messages. */}
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: 18, padding: '28px 28px 0' }}>
+        <Mono size="sm" className="muted">
+          {AGENT_NAME}
+        </Mono>
+        {fallback ? (
+          <p className="disp guest-voice-line" aria-live="polite">
+            {fallback}
           </p>
-          {did && call.mode !== 'typed' && (
-            <Pill tone="agent" style={{ alignSelf: 'flex-start', height: 32, padding: '0 12px' }}>
-              {did}
-            </Pill>
-          )}
-        </div>
-      )}
+        ) : orb === 'think' ? (
+          <p className="disp guest-voice-line guest-voice-thinking" aria-hidden="true">
+            Thinking…
+          </p>
+        ) : (
+          <p className="disp guest-voice-line">{greeting}</p>
+        )}
+        {did && call.mode !== 'typed' && (
+          <Pill tone="agent" style={{ alignSelf: 'flex-start', height: 32, padding: '0 12px' }}>
+            {did}
+          </Pill>
+        )}
+      </div>
 
-      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '0 16px 36px' }}>
+      {/* The orb in the middle of the space under the top line. */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '24px 16px' }}>
         {call.mode === 'typed' ? (
-          <Orb state={orb} size={showText ? 96 : 132} level={voice.level} />
+          <Orb state={orb} size={132} level={voice.level} />
         ) : (
           <OrbButton
             state={orb}
-            size={showText ? 96 : orb === 'listen' ? 168 : 132}
+            size={orb === 'listen' ? 168 : 132}
             level={voice.level}
             pressed={recording}
             disabled={tap === 'none'}
@@ -269,22 +250,24 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
         <span className="ui-vh" role="status">
           {call.mode === 'typed' ? '' : call.quiet ? 'Done? Press to stop speaking' : ORB_LABEL[orb]}
         </span>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-          {call.mode === 'typed' && canTalkAgain(call) && (
-            <Button size="sm" variant="ghost" icon={<Icon name="mic" size={16} />} onClick={() => dispatch({ type: 'talkInstead' })} style={{ borderRadius: 999 }}>
-              Try again
-            </Button>
-          )}
-          <Link to="/stay/chat" className="guest-voice-chip">
-            <Icon name="chat" size={16} />
-            Type instead
-          </Link>
-          {person.offer && (
-            <Button size="sm" variant="brand" className="guest-person" onClick={askForPerson}>
-              Talk to a person
-            </Button>
-          )}
-        </div>
+      </div>
+
+      {/* The ways out at the bottom. */}
+      <div style={{ flex: 'none', display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', padding: '0 16px 36px' }}>
+        {call.mode === 'typed' && canTalkAgain(call) && (
+          <Button size="sm" variant="ghost" icon={<Icon name="mic" size={16} />} onClick={() => dispatch({ type: 'talkInstead' })} style={{ borderRadius: 999 }}>
+            Try again
+          </Button>
+        )}
+        <Link to="/stay/chat" className="guest-voice-chip">
+          <Icon name="chat" size={16} />
+          Type instead
+        </Link>
+        {person.offer && (
+          <Button size="sm" variant="brand" className="guest-person" onClick={askForPerson}>
+            Talk to a person
+          </Button>
+        )}
       </div>
     </div>
   )
