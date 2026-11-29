@@ -18,7 +18,8 @@ export type ToolCall = { name: string; args: unknown }
 
 /** What woke the agent. */
 export type Trigger =
-  | { kind: 'guest_message'; text: string; channel: 'chat' | 'voice' }
+  /** `photos`: what the guest attached (storage paths); the model sees the images themselves (seeingPhotos). */
+  | { kind: 'guest_message'; text: string; channel: 'chat' | 'voice'; photos?: string[] }
   /** A job serving the case moved on; guestLine is what the guest may hear. */
   | { kind: 'job_update'; jobTitle: string; guestLine: string | null; allJobsDone: boolean }
   /** A smart lock reported a problem. */
@@ -85,7 +86,7 @@ export type AgentContext = {
   case: { id: string; title: string; status: string; urgency: string; ruleId: string | null; handoverNote: string | null } | null
   jobs: AgentJob[]
   /** The latest messages of the conversation, oldest first, starting with what was written on the booking channel before this app. */
-  messages: { from: 'guest' | 'agent' | 'colleague' | 'system'; text: string; at: string }[]
+  messages: { from: 'guest' | 'agent' | 'colleague' | 'system'; text: string; at: string; photos?: number }[]
   /**
    * Open cases of other guests in the same building: one building problem may
    * already be known. Only the unit, the short title the guest sees (e.g.
@@ -161,13 +162,36 @@ export type AgentContext = {
   }
 }
 
-/** How one decision runs: the agent level (model and thinking) and how long it may take. */
-export type DecideOptions = { level?: AgentLevel; timeoutMs?: number }
+/** An image the model looks at, e.g. a photo the guest attached. */
+export type Image = { type: 'image/jpeg' | 'image/png' | 'image/webp'; bytes: Uint8Array }
+
+/**
+ * How one decision runs: the agent level (model and thinking), how long it may
+ * take, and the images the model looks at (seeingPhotos fills them).
+ */
+export type DecideOptions = { level?: AgentLevel; timeoutMs?: number; images?: Image[] }
 
 export type AgentModel = {
   name: string
   /** One decision: the tool calls the agent proposes, in order. */
   decide(context: AgentContext, tools: ToolSpec[], options?: DecideOptions): Promise<ToolCall[]>
+}
+
+/**
+ * The model, looking at the photos the guest attached to the message it
+ * decides on: `load` reads each one (null: gone, decided without it). Other
+ * triggers, and messages without photos, go to the model as they are.
+ */
+export function seeingPhotos(model: AgentModel, load: (path: string) => Promise<Image | null>): AgentModel {
+  return {
+    name: model.name,
+    async decide(context, tools, options) {
+      const paths = context.trigger.kind === 'guest_message' ? (context.trigger.photos ?? []) : []
+      if (paths.length === 0) return model.decide(context, tools, options)
+      const images = (await Promise.all(paths.map(load))).filter((image): image is Image => image !== null)
+      return model.decide(context, tools, { ...options, images })
+    },
+  }
 }
 
 /** The real Gemini model when GEMINI_API_KEY is set, the scripted one otherwise. */

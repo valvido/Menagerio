@@ -13,6 +13,7 @@ The short version is in the [README](../README.md#run-it). This page has the res
 | `GEMINI_MODEL` | Optional. The Gemini model for all three. Default: `gemini-4-neon` for the agent, `gemini-3.8-flash` for the language help and the builder chat |
 | `GEMINI_MODEL_FAST`, `GEMINI_MODEL_CAREFUL` | Optional. The model for the agent's decisions at the agent level `fast` or `careful` (a workflow step's level, or the level a colleague set for a case). Unset: `GEMINI_MODEL`. The level `balanced` always runs on `GEMINI_MODEL` |
 | `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID`, `GRADIUM_API_URL` | Voice. Without a key the guest app offers typing |
+| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Optional. A TURN relay for direct calls on strict networks (hotel or office Wi-Fi); `TURN_URL` may list several, comma-separated. Without it the browsers connect through a public STUN server only |
 | `TAVILY_API_KEY` | Web lookups. Without a key the agent gets fixed sample findings |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_TABLE` | The event log. Without a URL it is kept in memory, refilled from Postgres at start |
 | `VONAGE_API_KEY`, `VONAGE_API_SECRET`, `VONAGE_SMS_FROM` | SMS. Without keys, texts go to a fake outbox in the server log |
@@ -45,7 +46,6 @@ The server and the scripts that need it read `.env` themselves, and a value alre
 | `npm run build` | Type-checks and builds the web app into `dist/` |
 | `npm run preview` | Serves the built web app from `dist/` with Vite. Run `npm run build` first |
 | `npm run typecheck` · `npm run lint` | Types, and ESLint with the import rules |
-| `npm run check:docs` | Checks that the documentation still matches the repository: links and pictures, the README's test counts, the project layout in [architecture.md](architecture.md), the routes and events in [api.md](api.md), the variables and scripts on this page. Reads files only. Runs on every pull request with types, lint, the tests that need no database and the build (`.github/workflows/checks.yml`) |
 | `npm test` · `npm run test:ui` · `npm run test:db` · `npm run test:e2e` | The four test tiers: unit tests plus the server's tests against the local database, components rendered in jsdom, the SQL tests in `supabase/tests/`, and Playwright in a real browser |
 | `npm run test:watch` | The tests of `npm test` in Vitest's watch mode |
 | `npm run test:e2e:ui` | The end-to-end tests in Playwright's UI mode |

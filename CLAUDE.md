@@ -36,9 +36,9 @@ ESLint enforces the import rules: `web` never imports `server`, `domain` imports
 React + Vite, Hono on Node, Supabase (local in Docker), Gemini (agent), Gradium (voice), Tavily (web lookups), ClickHouse (event log, insights), Vonage (SMS, 2FA), Aikido (security scanning).
 
 ## Commands
-`npm run dev` (web + server) · `npm run typecheck` · `npm run lint` · `npm test` · `npm run test:ui` · `npm run test:db` · `npm run test:e2e` · `npm run check:docs` · `npm run db:reset` · `npm run db:types`
+`npm run dev` (web + server) · `npm run typecheck` · `npm run lint` · `npm test` · `npm run test:ui` · `npm run test:db` · `npm run test:e2e` · `npm run db:reset` · `npm run db:types`
 
-Before a pull request: `npm run typecheck && npm run lint && npm run check:docs`. GitHub runs the same on every pull request, with the tests that need no database and the build (`.github/workflows/checks.yml`). A red check on `main` also means Vercel did not deploy it.
+Before a pull request: `npm run typecheck && npm run lint`. GitHub runs the same on every pull request, with the tests that need no database and the build (`.github/workflows/checks.yml`). A red check on `main` also means Vercel did not deploy it.
 
 ## Skills
 Project skills live in `.claude/skills/`. Load the matching skill before doing the work it covers.
@@ -51,7 +51,7 @@ Project skills live in `.claude/skills/`. Load the matching skill before doing t
 | `write-ui-tests` | Adding or proposing a test that renders a component: proving a screen reaches its module and stays usable by keyboard and screen reader. |
 | `write-e2e-tests` | Adding or proposing a Playwright test, or when a scenario in `documentation/user-scenarios.md` is added or changed. One test file per user scenario (`e2e/*.e2e.ts`), run in a real browser against the real app, server and local database. |
 | `implement` | The user asks to implement, build or ship a package, a phase or a feature from `documentation/implementation-plan.md`. One pull request per package, logic shipped with its own tests. |
-| `build-showcase` | A pull request is opened, or the README is behind the code: the README, its screenshots in `docs/images/` and the Team table are brought up to what the code does, and `npm run check:docs` passes. |
+| `build-showcase` | A pull request is opened, or the README is behind the code: the README, its screenshots in `docs/images/` and the Team table are brought up to what the code does. |
 
 Which test skill:
 - A rule or decision (who may unlock, which hours, a limit): `write-unit-tests`

@@ -38,6 +38,8 @@ export function OverviewScreen() {
   return (
     <div className="adm-today">
       <header className="adm-today-head">
+        {/* The page's title for screen readers; the design shows none, the sidebar already says where you are. */}
+        <h1 className="ui-vh">Overview</h1>
         <Mono size="sm" className="muted">
           {dayAndTime(now)} · Berlin
         </Mono>

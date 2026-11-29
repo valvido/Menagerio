@@ -1,7 +1,7 @@
 // The api client: screens send events here, and only here, to change a case
 // or a job. Reading is the live module's job.
 import { supabase } from '../session'
-import { createApi, createStayReader } from './client.ts'
+import { createApi, createPhotoUploader, createStayReader } from './client.ts'
 
 export { ApiError } from './client.ts'
 export { useServerNow } from './useServerNow.ts'
@@ -26,3 +26,6 @@ export const send = createApi({
 
 /** The signed-in guest's stay (GET /api/stay). Throws ApiError: signed_out, or unavailable. */
 export const getStay = createStayReader({ fetch: (url, init) => fetch(url, init), accessToken })
+
+/** Stores one photo the guest attached (POST /api/photos) and answers its path. Throws ApiError. */
+export const uploadPhoto = createPhotoUploader({ fetch: (url, init) => fetch(url, init), accessToken })

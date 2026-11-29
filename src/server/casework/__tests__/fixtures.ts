@@ -41,6 +41,32 @@ export const said = (reservationId: string, text: string, at?: string) =>
 export const query = <T = Record<string, unknown>>(pg: Pg, text: string, params: unknown[] = []) =>
   pg.transaction(async (tx) => (await tx.unsafe(text, params as never[])) as unknown as T[])
 
+/**
+ * A story that starts in a quiet building: in the building of `reservationId`, every
+ * case still open is resolved and every open building job is cancelled, inside the
+ * test's rolled-back transaction. The local database is shared with the admin mock
+ * (npm run db:mock), the dev app and the e2e run, which all leave such rows behind:
+ * a new report would join an open case instead of opening its own, and an open
+ * building job keeps the building's flats out of a guest's move options.
+ */
+export async function quietBuildingOf(pg: Pg, reservationId: string, at: string) {
+  const building = `(select u.parent_pms_id from reservations r join units u on u.resource_id = r.unit_resource_id where r.resource_id = $2)`
+  await query(
+    pg,
+    `update cases c set status = 'resolved', resolved_at = $1, needs_you_reason = null
+       from reservations r join units u on u.resource_id = r.unit_resource_id
+      where r.resource_id = c.reservation_resource_id and c.status <> 'resolved' and u.parent_pms_id = ${building}`,
+    [at, reservationId],
+  )
+  await query(
+    pg,
+    `update jobs j set status = 'cancelled', cancelled_at = $1, cancel_reason = 'Not part of this test', waiting_for = null
+      where j.scope = 'multi_unit' and j.status not in ('done', 'cancelled')
+        and j.property_resource_id in (select b.resource_id from properties b where b.pms_id = ${building})`,
+    [at, reservationId],
+  )
+}
+
 /** The open agent drafts on a case, oldest first. Guests never see drafts, so tests read them here. */
 export const openDrafts = (pg: Pg, caseId: string) =>
   query<{ id: string; body: string }>(

@@ -27,6 +27,7 @@ export { Avatar, AvatarButton, IconTile, Count, Kbd, Row, Divider, TextLink, Nav
 export { Display, Mono, Text, type DisplaySize, type TextTone } from './type'
 export { Icon, type IconName } from './Icon'
 export { Wordmark } from './Wordmark'
+export { PhotoPicker, PhotoStrip, type PhotoTile } from './photos'
 export { ThemeProvider, ThemeToggle, type ThemeProviderProps, type ThemeStorage } from './ThemeProvider'
 export { useTheme, type ThemeState } from './themeContext'
 export type { Theme, ThemePreference } from './theme'

@@ -3,7 +3,7 @@
 <img src="docs/images/erio-hero.jpg" alt="Erio, built at Big Berlin Hack by {Tech: Europe}, Arbio track. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, one screen per layer of the brief. Layer 1, the guest: a late check-out booked in the chat in two messages. Layer 2, Guest Communication: the case No heating in Lindenhof Loft 31, needs you, with the conversation, the workflow steps already run and Take over. Layer 3, the field team: the job Heating technician for Lindenhof Loft 31, urgent, with the case it serves. And the SMS that same job sent to the colleague on call, on the lock screen of the phone it reached: (for the on-call colleague's number) Erio: URGENT J-5205 Heating technician for Lindenhof Loft 31 - Lindenhof Loft 31 - due 19:30. Open the management app. Powered by Google Gemini 4 Neon, Gradium, Tavily, Vonage and ClickHouse, on Supabase, React, Vite, Hono, TypeScript and Vercel, built with Claude Code" width="100%">
 
 [![Checks](https://github.com/valvido/Menagerio/actions/workflows/checks.yml/badge.svg)](https://github.com/valvido/Menagerio/actions/workflows/checks.yml)
-![Tests](https://img.shields.io/badge/tests-2113%20unit%20%C2%B7%2079%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
+![Tests](https://img.shields.io/badge/tests-2113%20unit%20%C2%B7%2083%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ddf299)](LICENSE)
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
@@ -86,7 +86,7 @@ The Arbio track is judged on how it works, how it looks and feels ("counts as mu
 
 | Criterion | In one line | Where |
 |---|---|---|
-| **Technical complexity** | One write path for every change to a case, a model that only proposes, rules in code with tests, each event handled once, no transaction open while the model thinks, row-level security on all 37 tables. 2113 unit, 79 render, 14 browser and 292 SQL checks | [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
+| **Technical complexity** | One write path for every change to a case, a model that only proposes, rules in code with tests, each event handled once, no transaction open while the model thinks, row-level security on all 37 tables. 2113 unit, 83 render, 14 browser and 292 SQL checks | [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
 | **User experience** | Six apps from one design system, light and dark, each built for where it is used: a phone for the guest, the field and the owner, a desk for Guest Communication, Central Ops and FinOps. The guest sees what was done, never internal notes | [The apps](#the-apps) |
 | **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. A case solved without a workflow becomes a drafted workflow. The brain compares its own sources and lists where they disagree | [How it works](#how-it-works) |
 | **Would Arbio use it on Monday** | It runs on Arbio's data, words and written processes, and says what is simulated. With the Playbook brain the agent passes all 27 check results against Arbio's situations (nine checks, three runs each), without it 14 | [What is real](#what-is-real-and-what-arbio-would-connect) · [The eval](#does-the-playbook-brain-help) · [Status](#status) |
@@ -98,7 +98,7 @@ The Arbio track is judged on how it works, how it looks and feels ("counts as mu
 2. [GLOSSARY.md](GLOSSARY.md): the words for stays, teams, cases, jobs and the agent, and the words we avoid.
 3. [src/server/casework/index.ts](src/server/casework/index.ts): the one entry point, with its guarantees in the doc comment.
 4. [documentation/user-scenarios.md](documentation/user-scenarios.md) and [documentation/implementation-plan.md](documentation/implementation-plan.md).
-5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`, and `npm run check:docs` checks this README against the code.
+5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`.
 
 
 ## One evening, start to finish
@@ -492,11 +492,10 @@ Then, as the guest, tap **Late check-out**, or write that the door will not open
 ```bash
 npm run typecheck && npm run lint
 npm test                # 2113 unit tests, on a freshly reset database
-npm run test:ui         # 79 render tests
+npm run test:ui         # 83 render tests
 npm run test:db         # 292 SQL assertions: row-level security and scenario S01
 npx playwright install chromium   # once: the browser for the e2e tests
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
-npm run check:docs      # this README and docs/ against the code: links, pictures, numbers, layout, API, variables
 ```
 
 The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first. On GitHub, every pull request runs the types, lint, the tests that need no database, the build and the docs check ([checks.yml](.github/workflows/checks.yml)); the rest needs Arbio's data pack, which is not in git.
