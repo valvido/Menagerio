@@ -4,15 +4,19 @@ import { ApiError, send, type EventToSend } from '../../api'
 import { Attn, Avatar, Card, Display, Icon, Mono, Row, SegmentedToggle, Text, TextLink, usePhone } from '../../ui'
 import { callsApi } from './callsApi'
 import { AgentLiveView } from './AgentLiveView'
+import { CaseBrief } from './CaseBrief'
 import { CaseJobs } from './CaseJobs'
 import { CaseView, type DraftChange } from './CaseView'
 import { CaseWorkflow } from './CaseWorkflow'
+import { teamLabel } from '../../../domain/teams'
 import { useAdmin, useCaseThread, type AdminData } from './data'
 import { agentSteps } from './logic/agentLive'
+import { briefInput } from './logic/brief'
 import { caseActions } from './logic/caseActions'
 import { casesForDesk, casesInProgress, needsYouQueue, type CaseRow } from './logic/cases'
 import { signInTrouble } from './logic/signIn'
-import { ago } from './logic/time'
+import { JOB_KIND } from './logic/labels'
+import { ago, clockTime } from './logic/time'
 import { guestLanguage, messagesToTranslate, translatedById } from './logic/language'
 import { caseTimeline, openDraft, type MessageRow } from './logic/timeline'
 import { languageApi } from './languageApi'
@@ -139,6 +143,22 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
   const language = guestLanguage(thread.messages)
   const translations = useTranslations(thread.messages, language)
   const navigate = useNavigate()
+  const holderName = c.taken_over_by_id ? data.people.get(c.taken_over_by_id)?.name ?? 'a colleague' : null
+  const brief = briefInput(
+    {
+      title: c.title,
+      guestName: stay?.guestName ?? 'Unverified contact',
+      unit: stay?.unitName ?? null,
+      holder: holderName ?? 'the agent',
+      needsPerson: c.status === 'needs_you',
+      tickets: jobs.map((j) =>
+        [JOB_KIND[j.kind], j.status.replace(/_/g, ' '), teamLabel(data.people.get(j.handed_to_id)?.name ?? j.handed_to_id), j.status === 'cancelled' ? null : `due ${clockTime(j.due_at)}`, j.title]
+          .filter(Boolean)
+          .join(' · '),
+      ),
+    },
+    timeline,
+  )
 
   /** Call guest: the call starts in Live assist, yours. */
   async function callGuest() {
@@ -249,6 +269,7 @@ export function OpenCase({ c, data }: { c: CaseRow; data: AdminData }) {
         />
       )}
       <aside aria-label="Case details" className="adm-case-side">
+        <CaseBrief input={brief} />
         {signIn && (
           <Attn className="adm-stack-8" style={{ padding: 16 }} aria-label="Couldn’t sign in">
             <Mono size="sm" className="muted">

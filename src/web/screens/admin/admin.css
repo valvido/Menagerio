@@ -52,6 +52,7 @@
 .ar .adm-composer { margin: 0 24px; padding-top: 16px; border-top: 1px solid var(--divider); display: flex; flex-direction: column; gap: 10px; }
 .ar .adm-conversation > .ui-error { padding: 0 24px; }
 .ar .adm-case-side { flex: 1 1 320px; max-width: 400px; border-left: 1px solid var(--divider); padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+.ar .adm-brief-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .ar .adm-job { border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .ar .adm-job-foot { padding-top: 8px; border-top: 1px solid var(--divider); }
 
