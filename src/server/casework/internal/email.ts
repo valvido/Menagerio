@@ -9,7 +9,7 @@
 // the owner and building management of its building. Owners talk only to
 // Property Management, so the agent never emails one.
 import type { Tx } from '../../postgres/index.ts'
-import type { Ctx } from './context.ts'
+import { AGENT, type Ctx } from './context.ts'
 import { teamFor, type Stay } from './stay.ts'
 import { insertEvent, type ActorRow } from './store.ts'
 
@@ -233,4 +233,15 @@ export async function sendEmail(
   }
   if (input.jobId) ctx.out.changedJob(input.jobId)
   return true
+}
+
+/**
+ * Emails a role (cleaning_partner, central_ops…) or a directory id about a
+ * case, as the agent: for tools outside casework (the stay changes). Answers
+ * whether an email was queued; nobody to email for the role is no error.
+ */
+export async function emailFor(ctx: Ctx, input: { stay: Stay; caseId: string | null; to: string; subject: string; body: string }): Promise<boolean> {
+  const to = await resolveRecipient(ctx.tx, input.stay, input.caseId, input.to)
+  if ('refused' in to) return false
+  return sendEmail(ctx, { to, subject: input.subject, body: input.body, caseId: input.caseId, by: AGENT })
 }

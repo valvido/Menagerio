@@ -163,3 +163,27 @@ export function decideExtension(input: {
   const nights = nightsBetween(stay.departureDate, input.until)
   return { do: 'book', until: input.until, nights, priceEur: Math.round(nights * stay.nightlyRate * 100) / 100 }
 }
+
+/** Nights to book in another apartment, and what they cost at the booking's price per night. */
+export type Elsewhere = { from: string; to: string; nights: number; priceEur: number }
+
+/**
+ * When the unit is not free for the nights the guest asked because the next
+ * guest arrives, the extension is offered in another apartment (HOW_WE_WORK 3:
+ * "If the flat is taken, it offers alternatives"). All the nights asked, from
+ * the day the guest would have left, so they move once, after check-out. Only
+ * when the guest named a date, the booking has a price per night, and the
+ * whole stay stays within `LONG_STAY_NIGHTS` (longer needs a person). Null
+ * otherwise: then the unit's own answer stands.
+ */
+export function extensionElsewhere(input: { decision: ExtensionDecision; stay: StayForChanges; until: string | null }): Elsewhere | null {
+  const { decision, stay, until } = input
+  if (until === null || until <= stay.departureDate) return null
+  const nextGuestInTheWay =
+    (decision.do === 'refuse' && decision.reason === 'unit_taken') || (decision.do === 'offer' && decision.because === 'asked_too_long' && decision.nextGuestArrives)
+  if (!nextGuestInTheWay) return null
+  if (stay.nightlyRate === null || stay.nightlyRate <= 0) return null
+  if (nightsBetween(stay.arrivalDate, until) > LONG_STAY_NIGHTS) return null
+  const nights = nightsBetween(stay.departureDate, until)
+  return { from: stay.departureDate, to: until, nights, priceEur: Math.round(nights * stay.nightlyRate * 100) / 100 }
+}

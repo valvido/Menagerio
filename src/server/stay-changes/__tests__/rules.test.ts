@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Actor } from '../../../domain/events/index.ts'
-import { decideExtension, decideLateCheckOut, LATE_CHECK_OUT_EUR_PER_HOUR, type StayForChanges } from '../index.ts'
+import { decideExtension, decideLateCheckOut, extensionElsewhere, LATE_CHECK_OUT_EUR_PER_HOUR, type StayForChanges } from '../index.ts'
 
 // The rules for changing a stay without a person (data/HOW_WE_WORK.md,
 // processes 1 and 3): Camille's stay in Lindenhof Garden Flat 02, 26 Nov to
@@ -74,5 +74,25 @@ describe('staying longer', () => {
     ['after check-out it is too late to ask', { until: '2026-12-03', now: new Date('2026-12-02T11:00:00+01:00') }, { do: 'refuse', reason: 'stay_over' }],
   ])('%s', (_, overrides, expected) => {
     expect(extension(overrides)).toEqual(expected)
+  })
+})
+
+describe('staying longer in another apartment', () => {
+  const elsewhere = (overrides: Partial<Parameters<typeof decideExtension>[0]> = {}) => {
+    const input = { requester: camille, stay: STAY, nextArrivalDate: '2026-12-03', until: null, now: SATURDAY, ...overrides }
+    return extensionElsewhere({ decision: decideExtension(input), stay: input.stay, until: input.until })
+  }
+
+  it.each([
+    ['the next guest arrives before the date asked: all the nights asked, from the day the guest would leave', { until: '2026-12-05' }, { from: '2026-12-02', to: '2026-12-05', nights: 3, priceEur: 417 }],
+    ['the next guest arrives the day this one leaves', { nextArrivalDate: '2026-12-02', until: '2026-12-04' }, { from: '2026-12-02', to: '2026-12-04', nights: 2, priceEur: 278 }],
+    ['the unit is free for the date asked: it stays in the unit', { until: '2026-12-03' }, null],
+    ['no date named: nothing to look for yet', {}, null],
+    ['the unit takes no longer stays, nobody arrives: not a reason to move', { stay: { ...STAY, maxNights: 7 }, nextArrivalDate: null, until: '2026-12-05' }, null],
+    ['more than 30 nights in all: a person sets it up', { nextArrivalDate: '2026-12-03', until: '2026-12-30' }, null],
+    ['a booking with no price per night: a person sets it up', { stay: { ...STAY, nightlyRate: null }, nextArrivalDate: '2026-12-02', until: '2026-12-04' }, null],
+    ['another guest asking', { requester: otherGuest, until: '2026-12-05' }, null],
+  ])('%s', (_, overrides, expected) => {
+    expect(elsewhere(overrides)).toEqual(expected)
   })
 })

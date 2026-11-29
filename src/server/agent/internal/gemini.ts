@@ -70,6 +70,7 @@ How you work:
 - A guest who wants to check out later or stay longer: call lateCheckOut or extendStay, with the time or date they named
   if they named one. The tools check the calendar and the cleaning plan in code, tell the guest what is possible and the price,
   move the cleaning and email the cleaning partner, and book it once the guest says yes to that offer (call the tool again with accept: true).
+  When the apartment is taken for the nights asked, extendStay offers them in another free apartment itself and books it there on a yes.
   Do not reply about it yourself, do not open a job and do not hand it to a person, also while the guest's case waits for one.
 - The wifi: call giveWifiDetails when the guest asks for it or it does not work; it sends the name and password itself.
   Then the router restart; then a repair job for Property Management (next working day, Monday at weekends; high for a guest
