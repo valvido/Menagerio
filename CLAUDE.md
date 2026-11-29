@@ -1,26 +1,26 @@
 # Menagerio
 
 
-We are building a hackathon project (Big Berlin Hack, Arbio challenge). Arbio rents furnished apartments across Europe, and guests report problems during their stay. Menagerio handles those cases in three layers:
+We are building a hackathon project (Big Berlin Hack, Arbio challenge). Arbio rents furnished apartments across Europe, and guests report problems during their stay. Erio (the code and paths say Menagerio) handles those cases in three layers:
 
 1. **Guest agent** (chat + voice) solves the case end to end without a person.
-2. **Operator copilot**: when a person takes over, it follows the chat or live call and suggests what to say and do.
-3. **Tickets**: work for cleaning, maintenance and the local team, with one clear owner, updated as the case changes.
+2. **Live assist**: when a colleague in Guest Communication takes over, the agent follows the chat or live call and suggests what to say and do.
+3. **Jobs**: work for cleaning, maintenance and Property Management (the local team), handed to one team and held by one colleague at a time, updated as the case changes.
 
-Roles: guest, field staff (cleaning, maintenance), operator. UI design: Claude Design canvas "Arbio Ops", https://claude.ai/artifact/XB7heBPPXz5QgyeV2suZRY. Judged on technical depth, UX, creativity, and whether Arbio would use it on Monday.
+Roles: `guest`; `management` (Property Management on the ground: cleaning, maintenance); `admin` (Guest Communication and Guest Experience at the office); also `central_ops`, `finops` and `owner`. Words to use and avoid: [GLOSSARY.md](GLOSSARY.md). UI design: Claude Design canvas "Arbio Ops", https://claude.ai/artifact/XB7heBPPXz5QgyeV2suZRY. Judged on technical depth, UX, creativity, and whether Arbio would use it on Monday.
 
-The hard part is knowing what to do in a case. That knowledge lives in the **Playbook**: rules plus editable, versioned **workflows** (step graphs). When no workflow fits, the agent handles the case itself and drafts a workflow for an operator to approve.
+The hard part is knowing what to do in a case. That knowledge lives in the **Playbook**: rules plus editable, versioned **workflows** (step graphs). When no workflow fits, the agent handles the case itself and drafts a workflow for Guest Communication to approve.
 
 ## Domain terms
-- **Case**: one guest problem, from report to resolution; what the guest is kept informed about.
-- **Ticket**: work for one team. Covers one reservation, one unit, or several. A case can have many tickets; a ticket can serve many cases.
-- **Owner**: who acts next. The bot or an operator owns a conversation; a team or person owns a ticket.
+- **Case**: one guest problem, from report to resolution; what the guest is kept informed about. Arbio's *ticket* is our case.
+- **Job**: work for one team. Covers one reservation, one unit, or several. A case can have many jobs; a job can serve many cases.
+- **Holder**: who acts next. The agent or a colleague in Guest Communication holds a conversation (`taken_over_by_id`, empty while the agent holds it); a job is handed to a team (`handed_to_id`) and held by a colleague (`held_by_id`). An *owner* is only the apartment's owner.
 - **Visibility**: everything is internal or guest-visible. Guests hear only what they need.
 
 ## Architecture
 Deep modules: a lot of behaviour behind a small interface. Vocabulary and principles: `.claude/skills/codebase-design/`.
 
-- Every change to a case (guest message, ticket update, takeover, webhook, timer) is an event into `casework.handle(event)`. Who owns the conversation decides whether the outcome is a reply to the guest or suggestions for the operator.
+- Every change to a case (guest message, job update, takeover, webhook, timer) is an event into `casework.handle(event)`. Who holds the conversation decides whether the outcome is a reply to the guest or drafts and suggestions for the colleague.
 - External services (Gemini, Tavily, Vonage, ClickHouse) sit behind seams with a real and a fake adapter. Postgres has no seam; tests use local Supabase.
 - The web app reads Supabase directly (row-level security + Realtime); writes go through the server.
 

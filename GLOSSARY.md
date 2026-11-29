@@ -50,7 +50,7 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 | **Admin dashboard** | For Arbio's office teams, on desktop, and later on the phone for the night phone. **Guest Communication** works its cases here: every case, conversation and job, and the *Needs you* queue. **Guest Experience** sees the cases handed to it, like compensation above the limits, and sends the refunds guests accepted on *Moves*. |
 | **Management app** | For **Property Management**, Arbio's local team on the ground in Berlin and Vienna. They sign in with their Arbio email. On desktop: **decisions** waiting for them. On the phone: the **field route** of whoever is on call. |
 | **Unverified contact** | Someone who reaches us without signing in. Goes straight to a person, and gets no door codes before they are verified. |
-| **Role** | Which app someone uses: `guest`, `admin` or `management`. Their **team** (from `people`) decides what they see: Guest Communication opens on *Needs you*, Guest Experience on its own cases, Property Management Berlin on Berlin's jobs. Carried in the session token, together with `person_id` and `team_id` (staff) or `reservation_id` (guests). For staff it comes from their team in `people`, matched by email. |
+| **Role** | Which app someone uses: `guest`, `admin` (Guest Communication and Guest Experience), `management` (Property Management), `central_ops`, `finops` or `owner`. Their **team** (from `people`) decides what they see: Guest Communication opens on *Needs you*, Guest Experience on its own cases, Property Management Berlin on Berlin's jobs. Carried in the session token, together with `person_id` and `team_id` (colleagues), `person_id` (owners, who have no team) or `reservation_id` (guests). For colleagues it comes from their team in `people`, for owners from their owner record, both matched by email. With 2FA on, a colleague's session has no role until the SMS code is checked. |
 | **Person** | A human, as opposed to the agent, as in *hand to a person* or *talk to a person*. A person on Arbio's team is a **colleague**. |
 
 ## Cases and jobs
@@ -92,6 +92,10 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 | **Agent draft** | A reply or next step the agent suggests to Guest Communication. |
 | **Live assist** | The agent following a live call or chat and suggesting what to say and do. |
 | **Playbook** | Everything the agent knows how to do: rules and workflows. |
+| **Playbook brain** | Arbio's company knowledge as one graph: places, equipment, knowledge entries, past jobs, emails from the mailbox, people and teams, rules and workflows. The agent reads the brief for the guest's unit before it decides, and colleagues see the same graph in the Playbook, with what *needs checking* where sources disagree. |
+| **Ontology** | The blueprint of the Playbook brain: which kinds of things exist and how they may be linked. A link it does not allow is left out. Two links are worked out, never written by hand: *is newer than* and *disagrees with*. |
+| **Agent control** | Where Guest Communication steers the agent live: each agent (Guest agent, Voice agent, Ticket agent, Workflow runner) on or off, each tool *on*, *ask* (held for a person) or *off*, with a limit per stay, and a case paused. `reply` and `handToPerson` always stay on. |
+| **Agent level** | How much the agent thinks for a decision: **Fast**, **Balanced** (the default) or **Careful**. Each level has its own thinking setting and can run on its own Gemini model. A workflow has a level, a step can have its own, and a colleague can set one for a case. *Careful* on a case also holds every message to the guest for a person. |
 | **Rule** | A written rule: *when*, *agent does*, *tell the guest*, *hand to a person*, and the workflow it *runs as*. A **learned rule** waits for Guest Communication to approve or reject it in the Playbook. The agent no longer writes them: it drafts a workflow instead (below). |
 | **Workflow** | A rule as runnable steps on a canvas. Versioned, either draft or active. One execution for a case is a **workflow run**. When a case no workflow fitted is resolved, the agent drafts one from what it did; it stays off until Guest Communication approves it. |
 | **Knowledge entry** | A note written by Arbio's team (`knowledge`). Some are out of date. Input for the agent, not a rule. |
@@ -105,7 +109,7 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 | ticket | case or job | Arbio calls a ticket a *case*; the work for teams is a *job*. |
 | owner (meaning "responsible") | handed to, held by | *Owner* is the person who owns the apartment. |
 | bot, auto-reply (for ours) | agent | *Auto-reply* is Arbio's existing system. |
-| user (as a role) | guest, admin, management | Says which app they use. |
+| user (as a role) | guest, admin, management, central_ops, finops, owner | Says which app they use. |
 | operator, console, field | admin (the role and dashboard), management (the role and app) | One name per app. For the team, say Guest Communication or Property Management. |
 | booking (in code) | reservation | *Booking* is fine on guest screens, as in *booking code*. |
 | flat, apartment (in code) | unit | Keep one word in code. |
