@@ -10,7 +10,7 @@
 //                        guest gets it in the chat and on their request, and a
 //                        refund goes to FinOps
 import { z } from 'zod'
-import { compensationOptions, guestLineFor, mayDecide, waitsForFix, type CompensationFacts } from '../../../domain/compensation/index.ts'
+import { agentCompensation, compensationOptions, draftMessage, guestLineFor, mayDecide, waitsForFix, type CompensationFacts, type CompensationOption } from '../../../domain/compensation/index.ts'
 import type { CompensationAsk } from '../../../domain/events/index.ts'
 import { eur } from '../../../domain/money/index.ts'
 import { adminDeskOf } from '../../../domain/teams/index.ts'
@@ -19,7 +19,7 @@ import { requestMoney } from './money.ts'
 import { refuse } from './outcome.ts'
 import { firstName, insertEvent, insertMessage, lockReservation, type ActorRow } from './store.ts'
 import { tool } from './tool.ts'
-import { ensureCase } from './tools.ts'
+import { ensureCase, note, sayToGuest, type ToolCtx } from './tools.ts'
 
 /** What the guest reads on their request once it is on the desk. */
 const ASKED_LINE = 'Our Guest Experience team is looking at compensation for you.'
@@ -156,6 +156,23 @@ export async function compensationDecided(ctx: Ctx<EventOf<'compensation.decided
   if (!may.ok) return refuse('not_allowed', may.reason)
 
   const by = actorRow(event.actor)
+  await writeDecision(ctx, { request, option, message: event.message, by })
+  // The guest gets the message in their chat, and the decision on their request.
+  const author = by.personId ? await firstName(tx, by.personId) : null
+  await insertMessage(tx, { reservationId: request.reservation_resource_id, caseId: request.case_id, author: by, authorName: author, visibility: 'guest', body: event.message }, ctx.stamp())
+}
+
+/**
+ * Stores a decided request: the option and the message, a refund sent to
+ * FinOps, the decision on the case's timeline and on the guest's request.
+ * The message itself reaches the guest through the caller.
+ */
+async function writeDecision(
+  ctx: Ctx,
+  input: { request: Pick<RequestRow, 'id' | 'case_id' | 'reservation_resource_id' | 'problem'>; option: CompensationOption; message: string; by: ActorRow },
+) {
+  const { tx } = ctx
+  const { request, option, by } = input
   const moneyItemId =
     option.kind === 'refund'
       ? await requestMoney(ctx, { kind: 'refund', reservationId: request.reservation_resource_id, amountEur: option.amountEur, reason: `Compensation: ${request.problem}`, caseId: request.case_id }, by)
@@ -163,13 +180,9 @@ export async function compensationDecided(ctx: Ctx<EventOf<'compensation.decided
   const at = ctx.stamp()
   await tx`
     update compensation_requests
-    set status = 'decided', option_id = ${option.id}, kind = ${option.kind}, amount_eur = ${option.amountEur}, message = ${event.message},
+    set status = 'decided', option_id = ${option.id}, kind = ${option.kind}, amount_eur = ${option.amountEur}, message = ${input.message},
         money_item_id = ${moneyItemId}, decided_by_id = ${by.personId ?? null}, decided_at = ${at}
     where id = ${request.id}::uuid`
-
-  // The guest gets the message in their chat, and the decision on their request.
-  const author = by.personId ? await firstName(tx, by.personId) : null
-  await insertMessage(tx, { reservationId: request.reservation_resource_id, caseId: request.case_id, author: by, authorName: author, visibility: 'guest', body: event.message }, ctx.stamp())
   await insertEvent(
     tx,
     { caseId: request.case_id, kind: 'compensation_decided', actor: by, visibility: 'internal', summary: `Compensation decided: ${option.kind === 'refund' ? 'refund' : 'voucher'} of ${eur(option.amountEur)}`, data: { requestId: request.id, optionId: option.id, moneyItemId } },
@@ -178,3 +191,67 @@ export async function compensationDecided(ctx: Ctx<EventOf<'compensation.decided
   await insertEvent(tx, { caseId: request.case_id, kind: 'compensation_decided', actor: { kind: 'system' }, visibility: 'guest', guestLine: guestLineFor(option) }, ctx.stamp())
   ctx.out.changedCase(request.case_id)
 }
+
+/**
+ * The agent gives compensation itself, standing in for Guest Communication:
+ * within Guest Communication's limits it decides at once (the refund goes to
+ * FinOps, the guest is told the amount); above them, or when the guest names
+ * more, the case goes to the Guest Experience desk. Fix first, compensate
+ * second: refused while a problem to decide after its fix is not fixed.
+ */
+async function give(ctx: ToolCtx, args: z.infer<typeof askArgs>) {
+  const kase = await ensureCase(ctx)
+  const stay = ctx.session.stay
+  if (!kase || !stay) return
+  const { tx } = ctx
+  const [fixed] = await tx<{ resolved_at: Date | null }[]>`select resolved_at from cases where id = ${kase.id}`
+  if (waitsForFix(args.reason, args.fixedAt ?? fixed?.resolved_at ?? null)) {
+    return note(ctx, 'agent_tool_refused', 'No compensation yet: fix first, compensate second', { call: 'giveCompensation' })
+  }
+  const [paid] = await tx<{ guest: string; paid: number; rate: number; arrival: string; departure: string; channel: string }[]>`
+    select guest_full_name as guest, coalesce((doc ->> 'totalPaid')::numeric, 0)::float8 as paid,
+           coalesce((doc -> 'pricing' ->> 'nightlyRate')::numeric, 0)::float8 as rate,
+           arrival_date::text as arrival, departure_date::text as departure, coalesce(doc ->> 'channelName', 'direct') as channel
+    from reservations where resource_id = ${stay.reservationId}`
+  const facts: CompensationFacts = {
+    reason: args.reason,
+    problem: args.problem,
+    coreFunction: args.coreFunction,
+    nightsAffected: args.nightsAffected,
+    askedPercent: args.askedPercent ?? null,
+    askedEur: args.askedPercent ? null : (args.askedEur ?? null),
+  }
+  const choice = agentCompensation(compensationOptions(facts, { totalPaid: paid.paid, nightlyRate: paid.rate, arrival: paid.arrival, departure: paid.departure }))
+  if ('toDesk' in choice) {
+    // Above what the agent may give: Guest Experience decides, the guest is told they are looking at it.
+    await askCompensation(ctx, { caseId: kase.id, reservationId: stay.reservationId, ask: args, by: AGENT })
+    await insertEvent(tx, { caseId: kase.id, kind: 'compensation_asked', actor: AGENT, visibility: 'internal', summary: `To Guest Experience: ${choice.toDesk}` }, ctx.stamp())
+    return
+  }
+  // A decided request straight away: written as asked, then decided by the agent.
+  const [row] = await tx<{ id: string }[]>`
+    insert into compensation_requests (case_id, reservation_resource_id, reason, asks, asked_percent, asked_eur, problem,
+                                       core_function, nights_affected, fixed_at, our_miss, asked_by_kind, created_at)
+    values (${kase.id}, ${stay.reservationId}, ${args.reason}, ${args.asks}, ${facts.askedPercent}, ${facts.askedEur}, ${args.problem},
+            ${args.coreFunction}, ${args.nightsAffected}, ${args.fixedAt ?? null}, ${args.ourMiss ?? null}, 'agent', ${ctx.stamp()})
+    on conflict (case_id) where status = 'waiting' do nothing
+    returning id::text`
+  if (!row) return note(ctx, 'agent_tool_refused', 'No compensation given: Guest Experience is already deciding on this case', { call: 'giveCompensation' })
+  const message = draftMessage({ guestName: paid.guest, problem: args.problem, ourMiss: args.ourMiss ?? null, option: choice.give, channel: paid.channel })
+  await writeDecision(ctx, { request: { id: row.id, case_id: kase.id, reservation_resource_id: stay.reservationId, problem: args.problem }, option: choice.give, message, by: AGENT })
+  await sayToGuest(ctx, message)
+}
+
+export const giveCompensation = tool({
+  name: 'giveCompensation',
+  description:
+    'Give the guest compensation yourself, as Guest Communication does, once the fix is under way or done (fix first, compensate second). ' +
+    'Code works out the amount from the facts (nights affected, a core function missing, what the guest asks) within Guest Communication\'s limits, ' +
+    'tells the guest the amount and sends a refund to FinOps. Above the limits, or when the guest asks more, it goes to Guest Experience by itself. ' +
+    'A threat of a bad review never changes the amount. Do not reply about the amount yourself.',
+  parameters: askArgs,
+  whileColleagueHolds: 'suggest',
+  async run(ctx, args) {
+    await give(ctx, args)
+  },
+})

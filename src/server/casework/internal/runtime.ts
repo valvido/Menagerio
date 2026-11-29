@@ -278,6 +278,14 @@ async function runCodeStep(ctx: ToolCtx, run: LoadedRun, step: Step): Promise<St
     }
     case 'update_job':
       return updateJobStep(ctx, run, step)
+    case 'send_email':
+      return asTool('sendEmail', { to: step.fields.to, subject: step.fields.subject, body: step.fields.message })
+    case 'book_technician': {
+      const jobId = jobOpenedIn(run, step.fields.job)
+      if (!jobId) return { outcome: 'failed', summary: `No job was opened in step ${step.fields.job ?? '…'}` }
+      const result = await asTool('bookTechnician', { jobId, trade: step.fields.trade, note: step.fields.message || undefined })
+      return result.outcome === 'worked' ? { ...result, jobId } : result
+    }
     case 'hand_to_person':
       await handCaseToPerson(ctx, {
         reason: step.fields.reason === 'agent_unsure' ? 'agent_unsure' : 'rule',
@@ -294,9 +302,12 @@ async function runCodeStep(ctx: ToolCtx, run: LoadedRun, step: Step): Promise<St
   }
 }
 
+/** The job an earlier open_job step of the run opened (the latest, if it ran more than once). */
+const jobOpenedIn = (run: LoadedRun, stepId: string | undefined) => [...run.steps].reverse().find((s) => s.stepId === stepId && s.jobId)?.jobId
+
 async function updateJobStep(ctx: ToolCtx, run: LoadedRun, step: Extract<Step, { type: 'update_job' }>): Promise<StepResult> {
   const f = step.fields
-  const jobId = [...run.steps].reverse().find((s) => s.stepId === f.job && s.jobId)?.jobId
+  const jobId = jobOpenedIn(run, f.job)
   if (!jobId) return { outcome: 'failed', summary: `No job was opened in step ${f.job ?? '…'}` }
   const stay = ctx.session.stay
   let update: JobUpdate | null = null

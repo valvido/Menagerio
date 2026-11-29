@@ -47,6 +47,17 @@ export const AGENT_TOOLS = [
   'changeLockBatteries',
   'notifyOnCall',
   'webLookup',
+  // The agent does what Guest Communication does (package 31): outside parties by (mock) email,
+  // technicians booked, wifi details, compensation within its limits, and the stay changes.
+  'sendEmail',
+  'bookTechnician',
+  'giveWifiDetails',
+  'giveCompensation',
+  'askForCompensation',
+  'lateCheckOut',
+  'extendStay',
+  'findAnotherPlace',
+  'emailBuildingManagement',
 ] as const
 export type AgentTool = (typeof AGENT_TOOLS)[number]
 
@@ -72,6 +83,27 @@ const ON_CALL = { night_phone: 'the night phone', property_management_on_call: '
 const JOB_CHANGES = { hand_to: 'hand to another team', urgency: 'change the urgency', cancel: 'cancel', close: 'close as done' } as const
 const HANDOVER_REASONS = { rule: 'the workflow says so', agent_unsure: 'the agent is unsure' } as const
 const WAIT_FOR = { time: 'a time', ...TRIGGER_LABEL } as const
+/**
+ * Who a "send an email" step writes to, by role: casework finds the address for
+ * the stay's city. Owners are not here: owners talk only to Property Management.
+ */
+export const EMAIL_TO = {
+  cleaning_partner: 'the cleaning partner',
+  technician: 'the technician booked for the case',
+  property_management: 'Property Management',
+  guest_experience: 'Guest Experience',
+  central_ops: 'Central Ops',
+  finops: 'FinOps',
+} as const
+export type EmailTo = keyof typeof EMAIL_TO
+/** The trades of outside technicians: casework picks the company for the stay's city. */
+export const TRADES = {
+  heating_plumbing: 'heating and plumbing',
+  electrician: 'electrician',
+  appliances: 'appliances',
+  pest_control: 'pest control',
+} as const
+export type Trade = keyof typeof TRADES
 
 type Options = Readonly<Record<string, string>>
 
@@ -103,6 +135,8 @@ export type StepFields = {
   }
   update_job: { job: string; change: keyof typeof JOB_CHANGES; team: keyof typeof TEAMS; urgency: keyof typeof URGENCIES; reason: string }
   notify_on_call: { who: keyof typeof ON_CALL; message: string }
+  send_email: { to: EmailTo; subject: string; message: string }
+  book_technician: { job: string; trade: Trade; message: string }
   wait: { for: keyof typeof WAIT_FOR; what: string; minutes: number }
   branch: { condition: string }
   agent_decides: { goal: string; tools: AgentTool[] }
@@ -253,6 +287,32 @@ export const STEP_TYPES: { [T in StepType]: StepTypeSpec<T> } = {
     acts: false,
     tools: ['notifyOnCall'],
     describe: (f) => `Text ${f.who ? ON_CALL[f.who] : 'whoever is on call'}: ${quote(f.message)}`,
+  },
+  send_email: {
+    label: 'Send an email',
+    group: 'Act',
+    fields: { to: choice('To', EMAIL_TO), subject: text('Subject'), message: text('Message') },
+    outcomes: ['worked', 'failed'],
+    outcomeLabels: { failed: 'no address' },
+    needsModel: false,
+    acts: true,
+    tools: ['sendEmail'],
+    describe: (f) => `Email ${f.to ? EMAIL_TO[f.to] : '…'}: ${quote(f.subject)}`,
+  },
+  book_technician: {
+    label: 'Book a technician',
+    group: 'Act',
+    fields: {
+      job: { kind: 'step', label: 'For the job opened in step', required: true, stepType: 'open_job' },
+      trade: choice('Trade', TRADES),
+      message: text('What to tell them', false),
+    },
+    outcomes: ['worked', 'failed'],
+    outcomeLabels: { failed: 'nobody for this trade' },
+    needsModel: false,
+    acts: true,
+    tools: ['bookTechnician'],
+    describe: (f) => `Book ${f.trade ? `a ${TRADES[f.trade]} technician` : 'a technician'} by email for the job`,
   },
   wait: {
     label: 'Wait',

@@ -4,7 +4,8 @@ import { actorKey, outcomeForSender, type CaseEvent, type CaseOutcome } from '..
 import type { AgentModel } from '../agent/index.ts'
 import type { Pg } from '../postgres/index.ts'
 import { handleEvent } from './internal/handle.ts'
-import { askForCompensation } from './internal/compensation.ts'
+import { askForCompensation, giveCompensation } from './internal/compensation.ts'
+import { bookTechnician, giveWifiDetails, sendEmailTool } from './internal/outreach.ts'
 import { findAnotherPlace } from './internal/moves.ts'
 import { createStamps } from './internal/store.ts'
 import { followWorkflowTool, type WorkflowChoice } from './internal/runtime.ts'
@@ -84,7 +85,7 @@ export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]
 }
 
 /** Every tool the agent has: its own, followWorkflow, and the ones added through createCasework({ tools }). */
-const allTools = (more: Tool[] = []): Tool[] => [...CORE_TOOLS, followWorkflowTool, findAnotherPlace, askForCompensation, ...more]
+const allTools = (more: Tool[] = []): Tool[] => [...CORE_TOOLS, followWorkflowTool, findAnotherPlace, askForCompensation, giveCompensation, sendEmailTool, bookTechnician, giveWifiDetails, ...more]
 
 /**
  * The agent's tools as Agent control lists them: name, what it does, and

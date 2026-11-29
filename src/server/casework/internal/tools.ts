@@ -17,6 +17,7 @@ import { endRunningRun } from './run-store.ts'
 import type { Stay, TeamRole } from './stay.ts'
 import { teamFor } from './stay.ts'
 import { insertCase, insertEvent, insertMessage, type CaseRow } from './store.ts'
+import { resolveRecipient, sendEmail } from './email.ts'
 
 /** One decision of the agent: what it knows, and the case it works on (opened on demand). */
 export type AgentSession = {
@@ -308,9 +309,30 @@ async function openJobFor(ctx: ToolCtx, args: OpenJobArgs): Promise<{ id: string
     }
   }
   const jobId = await createJob(ctx, { draft, caseIds, actor: AGENT, guestLine, data: session.lockId ? { lockId: session.lockId } : undefined })
+  await emailOutsideParty(ctx, stay, kase?.id ?? null, jobId, args)
   // Other guests' cases now have open work too. A case another event holds right now works its status out itself.
   for (const other of others) await refreshCase(ctx, other, { skipLocked: true })
   return { id: jobId, created: true, shared: others.length > 0 }
+}
+
+/**
+ * Outside parties hear of a new job by email (package 31): the cleaning partner
+ * when the job is theirs, the company it was dispatched to when there is one.
+ * Arbio's own teams see it live on their board.
+ */
+async function emailOutsideParty(ctx: ToolCtx, stay: Stay, caseId: string | null, jobId: string, args: OpenJobArgs) {
+  const to = args.dispatchedToId && ctx.session.partnerIds.includes(args.dispatchedToId) ? args.dispatchedToId : args.team === 'cleaning_partner' ? 'cleaning_partner' : null
+  if (!to) return
+  const recipient = await resolveRecipient(ctx.tx, stay, caseId, to)
+  if ('refused' in recipient) return
+  const lines = [
+    `New job ${jobId} (${args.urgency}): ${args.title}`,
+    args.details ?? null,
+    `Apartment: ${stay.unitName}, ${stay.city}. Guest stays until ${stay.departureDate}.`,
+    to === 'cleaning_partner' ? 'Please confirm when someone can come.' : 'Please reply with your earliest time and the price, including any surcharge.',
+    'Arbio',
+  ]
+  await sendEmail(ctx, { to: recipient, subject: `Job ${jobId}: ${args.title}`, body: lines.filter(Boolean).join('\n'), caseId, jobId, by: AGENT })
 }
 
 const openJob = tool({

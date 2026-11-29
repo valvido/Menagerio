@@ -101,6 +101,22 @@ export type AgentContext = {
   voice?: string | null
   /** The Playbook's active rules. */
   rules: { id: string; category: string; title: string; appliesWhen: string; agentDoes: string; tellGuest: string | null; handToPerson: string | null }[]
+  /**
+   * Who is who for this stay (package 31): Arbio's teams and colleagues with
+   * when they work, the city's technicians, cleaning partner and cleaners, and
+   * the building's owner and building management. Ids are what sendEmail takes;
+   * `email.may` says whether the agent may email them, and if not why.
+   */
+  directory?: {
+    id: string
+    name: string
+    role: 'team' | 'colleague' | 'technician' | 'cleaning_partner' | 'cleaner' | 'owner' | 'building_management'
+    team: string | null
+    about: string
+    availability: string | null
+    languages: string[]
+    email: { may: true } | { may: false; why: string }
+  }[]
   /** Outside companies in the stay's city the agent may dispatch a job to. */
   partners: { id: string; name: string; description: string }[]
   /**

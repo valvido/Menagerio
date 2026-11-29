@@ -204,6 +204,21 @@ const DONE_LINE: Record<Exclude<JobKind, 'move'>, string> = {
   cleaning: 'The cleaning is done.',
   bring_item: 'It has been brought to you.',
 }
+/** What the guest reads when someone takes the job: the guest hears at once that a person has it. A move job tells the guest its offer instead. */
+const TAKEN_LINE: Record<Exclude<JobKind, 'move'>, string> = {
+  repair: 'A colleague from our local team has taken on your repair and is working on it.',
+  check: 'A colleague from our local team has taken on your request and will check it.',
+  cleaning: 'Our cleaning team has taken on your request.',
+  bring_item: 'A colleague has taken on your request and will bring it to you.',
+}
+/** What the guest reads at each stage of the work. `accepted` is the take; `done` has its own line. */
+const STAGE_LINE: Partial<Record<JobStage, string>> = {
+  en_route: 'Someone from our team is on the way to you.',
+  on_site: 'Someone from our team is on site.',
+  in_progress: 'The work has started.',
+}
+const takenLineOf = (job: Pick<JobState, 'kind'>) => (job.kind === 'move' ? undefined : TAKEN_LINE[job.kind])
+
 /** What the guest reads when the job is done. A move job's line depends on what was chosen (a flat, a hotel, a refund). */
 const doneLineOf = (job: Pick<JobState, 'kind' | 'decision'>) => (job.kind === 'move' ? doneLine(job.decision) : DONE_LINE[job.kind])
 
@@ -248,8 +263,10 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
   const started: JobPatch = job.status === 'to_do' ? { status: 'in_progress' } : {}
 
   switch (change.kind) {
-    case 'take':
-      return { ok: true, patch: { heldById: me, stage: 'accepted' }, line: { kind: 'job_taken', summary: 'Took the job' } }
+    case 'take': {
+      const guestLine = takenLineOf(job)
+      return { ok: true, patch: { heldById: me, stage: 'accepted' }, line: { kind: 'job_taken', summary: 'Took the job', ...(guestLine ? { guestLine } : {}) } }
+    }
     case 'handOver':
       if (change.toPersonId === me) return refused('conflict', 'you already hold this job')
       return { ok: true, patch: { heldById: change.toPersonId, stage: null }, line: { kind: 'job_handed_over', summary: 'Handed the job to a colleague' } }
@@ -323,7 +340,7 @@ export function applyChange(job: JobState, change: JobChange, actor: Actor, at: 
       return {
         ok: true,
         patch: { stage: change.stage, ...started },
-        line: { kind: 'job_stage_changed', summary: `Stage: ${change.stage.replace('_', ' ')}`, ...(change.stage === 'on_site' ? { guestLine: 'Someone from our team is on site.' } : {}) },
+        line: { kind: 'job_stage_changed', summary: `Stage: ${change.stage.replace('_', ' ')}`, ...(STAGE_LINE[change.stage] ? { guestLine: STAGE_LINE[change.stage] } : {}) },
       }
     case 'wait':
       if (change.for === 'decision') return refused('conflict', 'only the agent prepares a decision, with options')
