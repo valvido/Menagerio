@@ -8,7 +8,7 @@
 ![Server](https://img.shields.io/badge/server-Hono%20on%20Node-e36002)
 ![Data](https://img.shields.io/badge/data-Supabase%20Postgres%20%2B%20Realtime-3ecf8e)
 ![Agent](https://img.shields.io/badge/agent-Google%20Gemini-8e75ff)
-![Tests](https://img.shields.io/badge/tests-2006%20unit%20%C2%B7%2074%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20280%20SQL-2ea44f)
+![Tests](https://img.shields.io/badge/tests-2047%20unit%20%C2%B7%2075%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20280%20SQL-2ea44f)
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
@@ -162,11 +162,11 @@ Your stay, the chat and the requests are in [One evening, start to finish](#one-
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/admin-agents.jpg" alt="Agents: two live conversations with what each is doing now, buttons to watch, pause or take over, switches per agent and per tool, and Stop all: hand to people"></td>
+    <td width="50%"><img src="docs/images/agents-circuit.jpg" alt="The Agents overview: the Helios orb at the centre of a dark circuit, each case the agents work on as a node on its own line, filters for Needs takeover, Needs approval, Working and Solved, and one solved case opened on the right with its unit, booking, channel, the conversation and every tool call the agent made"></td>
     <td width="50%"><img src="docs/images/admin-tracker.jpg" alt="The cases tracker: a board with the columns Agent handling, Needs you, Waiting on a team, Waiting on the guest and Resolved, with filters by team, building, apartment and urgency"></td>
   </tr>
   <tr>
-    <td><b>Agents.</b> Everything the agent is doing, live. Pause one case or all of them, switch each agent and each tool on, off or to <i>ask first</i>, undo an action. <i>Stop all</i> hands every live case to people.</td>
+    <td><b>Agents.</b> Every case the agents work on is a node on a circuit around the orb, filtered by <i>Needs takeover</i>, <i>Needs approval</i>, <i>Working</i> and <i>Solved</i>. A node opens the case: the conversation and every tool call. <i>Switches</i> turns each agent and tool on, off or to <i>ask first</i>, and <i>Pause flow</i> stops them all.</td>
     <td><b>Cases.</b> Every guest problem by stage, grouped by building when one cause is behind several. The Overview and a single case are shown <a href="#one-evening-start-to-finish">above</a>.</td>
   </tr>
   <tr>
@@ -334,18 +334,18 @@ flowchart TD
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/agent-control.jpg" alt="Agent control: the agents live now with Watch, Pause and Take over, a switch for each of the Guest agent, Voice agent, Ticket agent and Workflow runner, and for every tool On, Ask or Off with a limit per stay; reply and handToPerson are always on so no guest is left without an answer; Pause all and Stop all, hand to people"></td>
+    <td width="50%"><img src="docs/images/agent-switches.jpg" alt="The Switches panel beside the agents circuit: Pause all, a switch each for the Guest agent, Voice agent, Ticket agent and Workflow runner, and for every tool On, Ask or Off with a limit per stay; reply has no Off, so no guest is left without an answer"></td>
     <td width="50%"><img src="docs/images/workflow-agent-step.jpg" alt="The workflow No heating or hot water on its canvas with the step Repair job for a heating technician selected: an Agent decides step at level Careful, its goal, and the tools it may use ticked, openJob, offerDecision and reply, out of all the agent's tools"></td>
   </tr>
   <tr>
-    <td><b>Agent control.</b> Every agent and every tool, switched live. <code>reply</code> and <code>handToPerson</code> cannot be switched off: a guest is never left without an answer. <i>Stop all</i> hands every live case to people and tells each guest.</td>
+    <td><b>Agent control.</b> The <i>Switches</i> panel beside the circuit: every agent and every tool, switched live. <code>reply</code> and <code>handToPerson</code> cannot be switched off, so a guest is never left without an answer.</td>
     <td><b>An agent step.</b> Inside a workflow, the model gets a goal and only the tools ticked for that step: here a repair job, the technician's offers and a reply, at level <i>Careful</i>.</td>
   </tr>
 </table>
 
 ### What a workflow is made of
 
-A workflow is what Guest Communication writes so the agent knows what to do in a kind of case ([src/domain/workflows](src/domain/workflows/index.ts)).
+A workflow is what Guest Communication writes so the agent knows what to do in a kind of case ([src/domain/workflows](src/domain/workflows/index.ts)). The Playbook starts with 18 rules and 16 live workflows, one per process in Arbio's *How we work* plus the situations it does not cover, from late check-out to a whole-building emergency ([seed_playbook.sql](supabase/seed_playbook.sql)).
 
 | Part | What it holds |
 |---|---|
@@ -454,7 +454,7 @@ The Arbio track is judged on four things, and says that "how your solution looks
 | **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 36 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
 | **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [The apps](#the-apps) |
 | **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. A case the agent solved without a workflow becomes a drafted workflow for a person to approve. The Playbook brain compares its own sources and lists where they disagree. |
-| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 2006 unit, 74 render, 14 browser and 280 SQL checks, and an eval of the brain against Arbio's situations. And it says what is not built: [Status](#status) |
+| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 2047 unit, 75 render, 14 browser and 280 SQL checks, and an eval of the brain against Arbio's situations. And it says what is not built: [Status](#status) |
 
 And the three layers of the brief:
 
@@ -625,8 +625,8 @@ Then, as the guest, tap **Late check-out**, or write that the door will not open
 
 ```bash
 npm run typecheck && npm run lint
-npm test                # 2006 unit tests, on a freshly reset database
-npm run test:ui         # 74 render tests
+npm test                # 2047 unit tests, on a freshly reset database
+npm run test:ui         # 75 render tests
 npm run test:db         # 280 SQL assertions: row-level security and scenario S01
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
 npm run check:docs      # this README and docs/ against the code: links, pictures, numbers, layout, API, variables
