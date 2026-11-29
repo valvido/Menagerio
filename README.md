@@ -252,7 +252,7 @@ One sign-in page sends each role to its own app. Everything updates live. Light 
     <td width="25%"><img src="jury-technical-documentation/images/guest-help.jpg" alt="Can't get in?: the agent's chat without signing in"></td>
     <td width="25%">
       <b>Sign in</b> with booking code and last name. Colleagues use their work email and password, and with <code>STAFF_2FA=on</code> an SMS code after it.<br><br>
-      <b>Voice.</b> Arbio greets first; the guest presses the orb to speak. Its words are heard, not shown, and it shows <i>Thinking…</i> until the reply can be heard. <i>Talk to a person</i> appears once the guest asks for one or the conversation is not going well.<br><br>
+      <b>Voice.</b> Arbio greets first; the guest presses the orb to speak. The mic stays open between turns, and the guest's own words show small under the orb as they are heard. Arbio's words are heard, not shown: from the press that ends a turn the screen says <i>Waiting for Arbio…</i>, then <i>Thinking…</i> once the turn reached the agent and until the reply can be heard. A turn with nothing heard says so. <i>Talk to a person</i> appears once the guest asks for one or the conversation is not going well.<br><br>
       <b>Can't get in?</b> Help without signing in, typed or spoken. When last name and booking code check out, the guest is signed in with the agent already on the case. When they don't, a phone number goes to Guest Communication, flagged.
     </td>
   </tr>

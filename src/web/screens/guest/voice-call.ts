@@ -2,7 +2,7 @@
 // replies get spoken, and when the guest falls back to typing. Pure: no React,
 // no audio. VoiceScreen feeds it what happens and acts on what it says.
 //
-//   greet (Arbio speaks first) ──spoken──▶ ready ──press──▶ listen ──press──▶ think (the outbox sends guest.said, channel voice)
+//   greet (Arbio speaks first) ──spoken──▶ ready ──press──▶ connect (the mic opens) ──▶ listen ──press──▶ wait (the outbox sends guest.said, channel voice) ──it reached the agent──▶ think
 //                                           ▲                                  │ the reply arrives through live
 //                                           └──────────spoken ─────── speak ◀──┘
 //                                                                       │ press: interrupt ──▶ listen
@@ -36,6 +36,8 @@ export type CallState = {
   quiet: boolean
   /** The guest pressed to stop speaking: the turn is being flushed before closing the mic. */
   ending: boolean
+  /** The guest's last turn ended with nothing heard (stopped before the mic was open, or no words): the screen says so, until they press to speak again. */
+  missed: boolean
   /** Ids of the replies already in the conversation (spoken or not). Null until the conversation first loaded. */
   known: readonly string[] | null
   /** Replies waiting to be spoken, oldest first. */
@@ -89,6 +91,7 @@ export const initialCall: CallState = {
   heard: '',
   quiet: false,
   ending: false,
+  missed: false,
   known: null,
   queue: [],
   speaking: null,
@@ -106,7 +109,7 @@ const recordingOf = (s: CallState) => s.mode === 'starting' || s.mode === 'voice
 const next = (s: CallState): CallState =>
   s.speaking || s.queue.length === 0 || recordingOf(s) || s.ending ? s : { ...s, speaking: s.queue[0], queue: s.queue.slice(1), audible: false }
 
-const turnOver = { heard: '', quiet: false, ending: false }
+const turnOver = { heard: '', quiet: false, ending: false, missed: false }
 
 const silenced = (s: CallState): CallState => ({ ...s, canSpeak: false, speaking: null, queue: [] })
 
@@ -135,7 +138,7 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
     case 'ending':
       return recordingOf(s) ? { ...s, ending: true, quiet: false } : s
     case 'nothingSaid':
-      return next({ ...s, ...turnOver, mode: s.mode === 'typed' ? 'typed' : 'ready' })
+      return next({ ...s, ...turnOver, missed: recordingOf(s), mode: s.mode === 'typed' ? 'typed' : 'ready' })
     case 'turn':
       return next({ ...s, ...turnOver, mode: s.mode === 'typed' ? 'typed' : 'ready' })
     case 'guestTalked':
@@ -164,14 +167,21 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
   }
 }
 
-export type OrbLook = 'idle' | 'listen' | 'think' | 'speak'
+export type OrbLook = 'idle' | 'connect' | 'listen' | 'wait' | 'think' | 'speak'
 
-/** What the orb shows: speaking wins, then thinking while a turn is closing or on its way, then listening while recording. */
-export function orbFor(s: CallState, thinking: boolean): OrbLook {
+/**
+ * What the orb shows: speaking wins; then waiting from the moment the guest
+ * presses stop until their turn reached the agent (`reached`), and thinking
+ * from then until its reply can be heard; then connecting while the mic opens,
+ * and listening only once the guest can be heard.
+ */
+export function orbFor(s: CallState, thinking: boolean, reached = true): OrbLook {
   // A reply that arrived but cannot be heard yet: still thinking, so the screen does not fall silent. A hello is not thought about.
   if (s.speaking) return s.audible || s.speaking.id === GREETING_ID ? 'speak' : 'think'
-  if (thinking || s.ending) return 'think'
-  if (recordingOf(s)) return 'listen'
+  if (s.ending) return 'wait'
+  if (thinking) return reached ? 'think' : 'wait'
+  if (s.mode === 'starting') return 'connect'
+  if (s.mode === 'voice') return 'listen'
   return 'idle'
 }
 
@@ -190,6 +200,22 @@ export function tapFor(s: CallState, thinking: boolean): OrbTap {
   if (recordingOf(s)) return 'stop'
   if (thinking) return 'none'
   return 'start'
+}
+
+/** How much of what the guest said the screen shows under the orb. */
+export const HEARD_SHOWN = 80
+
+/**
+ * The latest words of what the guest said, for the small line under the orb:
+ * the whole text while it is short, otherwise its end from a word's start,
+ * after "…". A single word longer than the limit is cut.
+ */
+export function heardTail(heard: string, max = HEARD_SHOWN): string {
+  const text = heard.trim()
+  if (text.length <= max) return text
+  const end = text.slice(-max)
+  const space = end.indexOf(' ')
+  return `…${space === -1 ? end : end.slice(space + 1)}`
 }
 
 /** The guest may try talking again: the voice connection dropped (it may work again). */

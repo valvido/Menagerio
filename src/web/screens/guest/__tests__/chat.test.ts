@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentThinking, asksIfInside, chatItems, newPending, stillPending, type EventRow, type MessageRow, type Pending } from '../chat.ts'
+import { agentStage, agentThinking, asksIfInside, chatItems, newPending, stillPending, type EventRow, type MessageRow, type Pending } from '../chat.ts'
 
 const msg = (id: string, author_kind: MessageRow['author_kind'], body: string, created_at: string, extra: Partial<MessageRow> = {}): MessageRow => ({
   id,
@@ -104,6 +104,20 @@ describe('a message on its way', () => {
       false,
       false,
     ])
+  })
+
+  it('the guest waits for the agent until their message reached it, then the agent thinks until it answers', () => {
+    const earlier = msg('m0', 'agent', 'Welcome to Berlin!', '2026-11-28T20:00:00+01:00')
+    const asked = msg('m1', 'guest', STUCK, '2026-11-28T23:47:00+01:00')
+    const answer = msg('m2', 'agent', 'Let me open the door for you.', '2026-11-28T23:47:09+01:00')
+    const sending = [pending('e1', STUCK)]
+    expect({
+      nothingSent: agentStage([earlier], []),
+      onItsWay: agentStage([earlier], sending),
+      reachedTheAgent: agentStage([earlier, asked], sending),
+      answered: agentStage([earlier, asked, answer], sending),
+      notSent: agentStage([earlier], [pending('e1', STUCK, 1, 'failed')]),
+    }).toEqual({ nothingSent: 'none', onItsWay: 'waiting', reachedTheAgent: 'thinking', answered: 'none', notSent: 'none' })
   })
 
   it('the agent stops thinking once its answer is in the chat, while the request still runs', () => {

@@ -125,9 +125,21 @@ export function newPending(
  * after its first answer; the guest already has what they asked for then.
  */
 export function agentThinking(messages: readonly MessageRow[], pending: readonly Pending[]): boolean {
-  if (!pending.some((p) => p.state === 'sending')) return false
-  if (stillPending(messages, pending).some((p) => p.state === 'sending')) return true
+  return agentStage(messages, pending) !== 'none'
+}
+
+/**
+ * Where a message on its way is.
+ * waiting: sent, but not in the chat yet, so the agent does not have it.
+ * thinking: it is in the chat and the agent works on its answer.
+ * none: nothing is on its way, or the answer is in the chat.
+ */
+export type AgentStage = 'none' | 'waiting' | 'thinking'
+
+export function agentStage(messages: readonly MessageRow[], pending: readonly Pending[]): AgentStage {
+  if (!pending.some((p) => p.state === 'sending')) return 'none'
+  if (stillPending(messages, pending).some((p) => p.state === 'sending')) return 'waiting'
   const visible = messages.filter((m) => m.visibility === 'guest')
   const newest = visible.reduce<MessageRow | null>((a, m) => (!a || Date.parse(m.created_at) >= Date.parse(a.created_at) ? m : a), null)
-  return newest?.author_kind === 'guest'
+  return newest?.author_kind === 'guest' ? 'thinking' : 'none'
 }

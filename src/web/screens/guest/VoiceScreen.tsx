@@ -4,8 +4,9 @@ import type { LiveRows, Row } from '../../live'
 import { Button, ButtonLink, Icon, Mono, Orb, OrbButton, Pill, Text } from '../../ui'
 import { canCallDirect, useLine } from '../../line'
 import type { Listening, Voice } from '../../voice'
-import { agentThinking, AGENT_NAME, newPending, type EventRow, type Pending } from './chat'
+import { agentStage, AGENT_NAME, newPending, type EventRow, type Pending } from './chat'
 import type { EscalationEvent } from './escalation'
+import { HeardLine } from './HeardLine'
 import type { Outbox } from './outbox'
 import { useCallLine } from './useCallLine'
 import { ASK_FOR_PERSON, usePersonOffer } from './usePersonOffer'
@@ -21,7 +22,11 @@ type Props = {
   guestName: string | null
 }
 
-const WORD: Record<OrbLook, string> = { idle: 'Ready', listen: 'Listening', think: 'Thinking', speak: 'Speaking' }
+const WORD: Record<OrbLook, string> = { idle: 'Ready', connect: 'Connecting', listen: 'Listening', wait: 'Waiting', think: 'Thinking', speak: 'Speaking' }
+
+/** The line at the top while the guest's turn is on its way, and while Arbio works on it. */
+const WAITING_LINE = `Waiting for ${AGENT_NAME}…`
+const MISSED_LINE = 'I didn’t catch that. Press and try again.'
 
 /** What pressing the orb does, as its accessible label says it. */
 const TAP_LABEL: Record<OrbTap, string> = {
@@ -33,7 +38,9 @@ const TAP_LABEL: Record<OrbTap, string> = {
 
 const ORB_LABEL: Record<OrbLook, string> = {
   idle: `${AGENT_NAME} is ready`,
+  connect: `Connecting to ${AGENT_NAME}`,
   listen: `${AGENT_NAME} is listening`,
+  wait: `Waiting for ${AGENT_NAME}`,
   think: `${AGENT_NAME} is thinking`,
   speak: `${AGENT_NAME} is speaking`,
 }
@@ -53,7 +60,9 @@ const after = (at: string | undefined) => new Date(at ? Date.parse(at) + 1 : 0).
 /**
  * Talking to the agent, full screen. Arbio greets first, then waits for the
  * guest to press the Arbio Helios orb to start speaking and press again to
- * stop speaking (a pause shows a hint to press to stop). The mic stays closed
+ * stop speaking (a pause shows a hint to press to stop). From that press the
+ * screen says it is waiting for Arbio, then that Arbio is thinking once the turn
+ * reached it; a turn with nothing heard says so. The mic stays closed
  * while Arbio thinks and speaks, and pressing while it speaks interrupts it.
  * Arbio's words are spoken, not shown (they are in the messages); a small pill
  * says when it did something. "Talk to a person" appears when
@@ -83,8 +92,13 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
   if (since === null && !messages.loading) setSince(after(messages.rows.at(-1)?.created_at))
 
   // On a direct call nobody waits for Arbio: the colleague answers in their own voice.
-  const thinking = !direct && agentThinking(messages.rows, pending)
-  const orb: OrbLook = direct ? (muted ? 'idle' : 'listen') : orbFor(call, thinking)
+  // Waiting until the guest's turn is in the conversation (the agent has it), thinking from then on.
+  const stage = direct ? 'none' : agentStage(messages.rows, pending)
+  const thinking = stage !== 'none'
+  const orb: OrbLook = direct ? (muted ? 'idle' : 'listen') : orbFor(call, thinking, stage === 'thinking')
+  const busy = orb === 'wait' || orb === 'think'
+  // The orb itself has no look of its own for waiting: it moves as when thinking.
+  const orbState = orb === 'wait' || orb === 'connect' ? 'think' : orb
   const person = usePersonOffer(messages.rows, events, since ?? undefined)
 
   // The latest copies for the mic's handlers, which outlive a render.
@@ -129,7 +143,8 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
           onQuiet: () => dispatch({ type: 'quiet' }),
           onLost: (reason) => dispatch({ type: 'fellBack', reason }),
         },
-        { manual: !direct },
+        // The mic stays open between the guest's turns, so each one is heard from its first word.
+        { manual: !direct, warm: true },
       )
       .then(
         (listening) => {
@@ -150,6 +165,13 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
       stop?.()
     }
   }, [micOpen, voice, direct])
+
+  // The mic kept open between turns closes when the guest leaves the call or turns to typing.
+  const typed = call.mode === 'typed'
+  useEffect(() => {
+    if (typed) voice.rest?.()
+  }, [typed, voice])
+  useEffect(() => () => voice.rest?.(), [voice])
 
   const tap: OrbTap = direct ? (muted ? 'start' : 'stop') : tapFor(call, thinking)
   const onOrb = () => {
@@ -205,8 +227,10 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
   const actionHint =
     call.mode === 'typed'
       ? null
-      : orb === 'think'
+      : busy
         ? 'One moment…'
+        : orb === 'connect'
+          ? 'Connecting…'
         : direct
           ? muted
             ? 'Press to start speaking'
@@ -233,9 +257,13 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
           <p className="disp guest-voice-line" aria-live="polite">
             {fallback}
           </p>
-        ) : orb === 'think' ? (
+        ) : busy ? (
           <p className="disp guest-voice-line guest-voice-thinking" aria-hidden="true">
-            Thinking…
+            {orb === 'wait' ? WAITING_LINE : 'Thinking…'}
+          </p>
+        ) : call.missed && orb === 'idle' ? (
+          <p className="disp guest-voice-line" aria-live="polite">
+            {MISSED_LINE}
           </p>
         ) : (
           <p className="disp guest-voice-line">{greeting}</p>
@@ -250,10 +278,10 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
       {/* The orb in the middle of the space under the top line. */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: '24px 16px' }}>
         {call.mode === 'typed' ? (
-          <Orb state={orb} size={132} level={direct ? colleague.level : voice.level} />
+          <Orb state={orbState} size={132} level={direct ? colleague.level : voice.level} />
         ) : (
           <OrbButton
-            state={orb}
+            state={orbState}
             size={orb === 'listen' ? 168 : 132}
             level={direct ? colleague.level : voice.level}
             pressed={recording}
@@ -272,6 +300,8 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
             </Text>
           )}
         </div>
+        {/* Small, under the hint: the guest sees their words arrive. Not on a direct call, where a person listens. */}
+        {!direct && call.mode !== 'typed' && <HeardLine heard={call.heard} reserve={recording} />}
         <span className="ui-vh" role="status">
           {call.mode === 'typed' ? '' : call.quiet ? 'Done? Press to stop speaking' : ORB_LABEL[orb]}
         </span>

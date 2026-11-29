@@ -37,6 +37,11 @@ export type ListenHandlers = {
 export type ListenOptions = {
   /** The guest ends each turn themselves (finish()); silence only says onQuiet. Default: silence ends the turn. */
   manual?: boolean
+  /**
+   * A call with many turns: the mic stays open after stop(), so the next listen() hears the guest at once
+   * (their words are held while its connection opens). Call rest() when the call is over. Default: stop() closes the mic.
+   */
+  warm?: boolean
 }
 
 export type Listening = {
@@ -59,6 +64,8 @@ export type Voice = {
   listen(handlers: ListenHandlers, options?: ListenOptions): Promise<Listening>
   /** Speaks `text`. stop() cuts it off (when the guest talks over it). */
   speak(text: string): Speaking
+  /** Closes the mic a `warm` listen() left open. Call it when the guest leaves the call or turns to typing. */
+  rest?(): void
   /** Live 0..1 audio energy (mic RMS when listening, speaker RMS when speaking) for the orb. */
   level?(): number
 }
