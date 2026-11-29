@@ -35,8 +35,8 @@ export type Apply<V, C> = (value: V, change: C) => V | 'reload'
 export type Live<V> = {
   /** Subscribes and loads. Calls `onState` with every new state. */
   start(onState: (state: LiveState<V>) => void): void
-  /** Loads again, for example when the tab becomes visible. Answers to older loads are ignored. */
-  reload(): void
+  /** Loads again, for example when the tab becomes visible. Answers to older loads are ignored. Resolves once this load was answered (or given up for a newer one); never rejects. */
+  reload(): Promise<void>
   /** Unsubscribes. Nothing is reported afterwards, not even a load still running. */
   stop(): void
 }
@@ -64,12 +64,12 @@ export function createLive<V, C>(transport: Transport<V, C>, apply: Apply<V, C>)
     if (!stopped) report?.(state)
   }
 
-  const load = () => {
-    if (stopped) return
+  const load = (): Promise<void> => {
+    if (stopped) return Promise.resolve()
     const mine = ++generation
     held = []
     if (!state.loading) set({ loading: true })
-    transport.load().then(
+    return transport.load().then(
       (loaded) => {
         if (stopped || mine !== generation) return
         const pending = held ?? []
@@ -107,9 +107,9 @@ export function createLive<V, C>(transport: Transport<V, C>, apply: Apply<V, C>)
       held.push(change)
       return
     }
-    if (state.value === undefined) return load()
+    if (state.value === undefined) return void load()
     const next = apply(state.value, change)
-    if (next === 'reload') return load()
+    if (next === 'reload') return void load()
     set({ value: next })
   }
 
@@ -117,7 +117,7 @@ export function createLive<V, C>(transport: Transport<V, C>, apply: Apply<V, C>)
     if (stopped) return
     if (up) {
       set({ connection: 'live' })
-      load()
+      void load()
     } else if (state.connection === 'live') {
       set({ connection: 'reconnecting' })
     }
@@ -128,7 +128,7 @@ export function createLive<V, C>(transport: Transport<V, C>, apply: Apply<V, C>)
       report = onState
       report(state)
       unsubscribe = transport.subscribe({ change: onChange, status: onStatus })
-      if (!stopped && held === null && state.value === undefined) load()
+      if (!stopped && held === null && state.value === undefined) void load()
     },
     reload: load,
     stop() {

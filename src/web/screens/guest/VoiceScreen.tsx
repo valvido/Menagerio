@@ -27,6 +27,8 @@ const WORD: Record<OrbLook, string> = { idle: 'Ready', connect: 'Connecting', li
 /** The line at the top while the guest's turn is on its way, and while Arbio works on it. */
 const WAITING_LINE = `Waiting for ${AGENT_NAME}…`
 const MISSED_LINE = 'I didn’t catch that. Press and try again.'
+/** Above a reply that is shown because it could not be spoken. */
+const UNHEARD_NOTE = `${AGENT_NAME} can’t be heard right now. Here is the answer:`
 
 /** What pressing the orb does, as its accessible label says it. */
 const TAP_LABEL: Record<OrbTap, string> = {
@@ -261,6 +263,16 @@ export function VoiceScreen({ messages, events, outbox, pending, voice, guestNam
           <p className="disp guest-voice-line guest-voice-thinking" aria-hidden="true">
             {orb === 'wait' ? WAITING_LINE : 'Thinking…'}
           </p>
+        ) : call.unheard && call.mode !== 'typed' ? (
+          // The reply could not be spoken: the guest reads it instead, smaller than the greeting so a long one fits.
+          <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <Text size="sm" tone="sec">
+              {UNHEARD_NOTE}
+            </Text>
+            <p className="guest-voice-line" style={{ fontSize: 20, lineHeight: 1.35 }}>
+              {call.unheard}
+            </p>
+          </div>
         ) : call.missed && orb === 'idle' ? (
           <p className="disp guest-voice-line" aria-live="polite">
             {MISSED_LINE}

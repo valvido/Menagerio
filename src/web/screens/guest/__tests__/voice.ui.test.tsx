@@ -50,7 +50,7 @@ function setup(voice: FakeVoice) {
     const [rows, set] = useState<MessageRow[]>([row('m0', 'agent', 'Welcome to Lindenhof!')])
     setRows = set
     const pending = useSyncExternalStore(outbox.subscribe, outbox.pending)
-    const messages: LiveRows<MessageRow> = { rows, loading: false, connection: 'live' as LiveRows<MessageRow>['connection'], error: null, reload: () => {} }
+    const messages: LiveRows<MessageRow> = { rows, loading: false, connection: 'live' as LiveRows<MessageRow>['connection'], error: null, reload: async () => {} }
     return <VoiceScreen messages={messages} events={[]} outbox={outbox} pending={pending} voice={voice} guestName="Carlos" />
   }
 
@@ -160,6 +160,20 @@ describe('talking to the agent', () => {
     expect(voice.listening()).toBe(true)
   })
 
+})
+
+describe('a reply that cannot be spoken', () => {
+  it('is shown on the screen instead, so the guest still gets the answer and can speak again', async () => {
+    const user = userEvent.setup()
+    const voice = fakeVoice({ refuseSpeech: true })
+    const { answer } = setup(voice)
+    await orbIs('ready')
+    await speakTurn(user, voice, 'The heating is off')
+    await waitingForArbio()
+    await answer()
+    expect(await screen.findByText(REPLY)).toBeVisible()
+    expect(screen.getByRole('button', { name: /Press to start speaking/ })).toBeEnabled()
+  })
 })
 
 describe('talk to a person', () => {

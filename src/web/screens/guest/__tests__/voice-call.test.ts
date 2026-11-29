@@ -201,9 +201,29 @@ describe('falling back to typing', () => {
     expect([[wantsMic(dropped), dropped.canSpeak], wantsMic(noMic), wantsMic(off)]).toEqual([[true, true], false, false])
   })
 
-  it('when speaking fails the conversation goes on in silence', () => {
+  it('a reply that cannot be spoken is shown instead, with the ones waiting behind it, and the guest can go on', () => {
     const s = play([{ type: 'messages', rows: [EARLIER, REPLY, COLLEAGUE], loading: false }, { type: 'speechFailed' }], ready)
-    expect({ canSpeak: s.canSpeak, speaking: s.speaking, queue: s.queue, mode: s.mode }).toEqual({ canSpeak: false, speaking: null, queue: [], mode: 'ready' })
+    expect({ unheard: s.unheard, speaking: s.speaking, queue: s.queue, orb: orbFor(s, false), tap: tapFor(s, false) }).toEqual({
+      unheard: `${REPLY.body} ${COLLEAGUE.body}`,
+      speaking: null,
+      queue: [],
+      orb: 'idle',
+      tap: 'start',
+    })
+  })
+
+  it('after a reply that could not be spoken, the next one is spoken again', () => {
+    const NEXT = msg('m4', 'agent', 'The technician is on the way.')
+    const failed = play([{ type: 'messages', rows: [EARLIER, REPLY], loading: false }, { type: 'speechFailed' }], ready)
+    const next = play([{ type: 'messages', rows: [EARLIER, REPLY, NEXT], loading: false }], failed)
+    const heard = play([{ type: 'audible' }], next)
+    expect({ speaking: next.speaking?.id, stillShown: next.unheard, onceHeard: heard.unheard }).toEqual({ speaking: 'm4', stillShown: REPLY.body, onceHeard: null })
+  })
+
+  it('the shown reply goes when the guest presses to speak again, and a hello that cannot be spoken is not shown twice', () => {
+    const failed = play([{ type: 'messages', rows: [EARLIER, REPLY], loading: false }, { type: 'speechFailed' }], ready)
+    const hello = play([{ type: 'greet', text: 'Hi Carlos' }, { type: 'speechFailed' }])
+    expect({ pressed: play([{ type: 'startSpeaking' }], failed).unheard, hello: hello.unheard }).toEqual({ pressed: null, hello: null })
   })
 })
 

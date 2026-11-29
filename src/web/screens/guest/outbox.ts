@@ -20,6 +20,11 @@ export type Outbox = {
 export function createOutbox(deps: {
   /** Sends one message; rejects when it was not delivered. */
   send: (message: Pending) => Promise<unknown>
+  /**
+   * Runs once a message was handled, before it counts as sent: e.g. loading the chat, so the
+   * answer is there when the screen stops waiting for it. A failure here does not fail the message.
+   */
+  afterSend?: () => Promise<unknown>
 }): Outbox {
   let pending: readonly Pending[] = []
   const listeners = new Set<() => void>()
@@ -33,7 +38,8 @@ export function createOutbox(deps: {
   const deliver = (message: Pending) => {
     update(message.id, 'sending')
     deps.send(message).then(
-      () => {
+      async () => {
+        await deps.afterSend?.().catch(() => {})
         update(message.id, 'sent')
         for (const listener of delivered) listener()
       },

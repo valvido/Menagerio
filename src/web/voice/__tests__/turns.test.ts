@@ -117,4 +117,25 @@ describe('the guest ends the turn by tapping (manual turns)', () => {
     detector.finish()
     expect(turns(run(Array.from({ length: 12 }, () => quiet), detector))).toEqual([{ kind: 'turn', text: 'Hello?' }])
   })
+
+  it('a turn finished while Gradium is still catching up on held audio is not closed before its words arrive', () => {
+    // 30 frames were sent in one go and not answered yet: their 30 steps come back at once, before any word.
+    const detector = manual()
+    const asked = detector.finish(30)
+    const catchingUp = run(Array.from({ length: 30 }, () => quiet), detector)
+    const words = run([text('The heating is off'), flushed(1)], detector)
+    expect({ asked, catchingUp: turns(catchingUp), words: turns(words) }).toEqual({
+      asked: [{ kind: 'flush', id: 1 }],
+      catchingUp: [],
+      words: [{ kind: 'turn', text: 'The heating is off' }],
+    })
+  })
+
+  it('once Gradium has caught up and flushed still never comes, the turn closes about a second later', () => {
+    const detector = manual()
+    run([text('Hello?')], detector)
+    detector.finish(30)
+    const steps = (n: number) => turns(run(Array.from({ length: n }, () => quiet), detector))
+    expect([steps(41), steps(1)]).toEqual([[], [{ kind: 'turn', text: 'Hello?' }]])
+  })
 })

@@ -12,6 +12,7 @@ import { createPassKeeper } from '../pass.ts'
 import { base64ToFloat, createMicEncoder, TTS_RATE } from '../pcm.ts'
 import { spokenPart } from '../spoken.ts'
 import { createTurnDetector, type SttMessage } from '../turns.ts'
+import { createWarm } from '../warm.ts'
 import { VoiceError, type Listening, type ListenHandlers, type ListenOptions, type Speaking, type Voice, type VoicePass } from '../types.ts'
 
 /** Collects the mic's samples on the audio thread and posts them in ~20 ms batches. */
@@ -42,6 +43,8 @@ const CONNECT_TIMEOUT_MS = 10_000
 const FIRST_AUDIO_TIMEOUT_MS = 5_000
 /** After the guest taps "done", the turn closes with what was heard by then even if Gradium never answers the flush. */
 const FINISH_TIMEOUT_MS = 2_500
+/** One frame of the mic's audio, as sent to Gradium. */
+const FRAME_MS = 80
 /** A speaker the browser keeps suspended (no tap yet) is given up rather than waited on forever. */
 const RESUME_TIMEOUT_MS = 1_500
 
@@ -75,13 +78,7 @@ export function createGradiumVoice(deps: Deps): Voice {
 
   /** An open microphone: its samples go to whoever listens now (`onSamples`), or nowhere. */
   type Mic = { stream: MediaStream; context: AudioContext; onSamples: ((samples: Float32Array) => void) | null }
-  // The mic kept open between the guest's turns (listen with `warm`), so a turn starts at once. rest() closes it.
-  let shared: Mic | null = null
-  let sharedOpening: Promise<Mic> | null = null
-
-  const micAlive = () => shared !== null && shared.context.state !== 'closed' && shared.stream.getTracks().every((t) => t.readyState === 'live')
   const closeMic = (mic: Mic) => {
-    if (shared === mic) shared = null
     mic.onSamples = null
     mic.stream.getTracks().forEach((t) => t.stop())
     void mic.context.close().catch(() => {})
@@ -110,17 +107,17 @@ export function createGradiumVoice(deps: Deps): Voice {
     }
     return mic
   }
-  /** The warm mic: the open one while it lives, otherwise a new one (one at a time, however many ask). */
+  // The mic kept open between the guest's turns (listen with `warm`), so a turn starts at once. rest() closes it,
+  // also one that is still opening (the guest left while the browser asked for the microphone).
+  const warmMic = createWarm<Mic>({
+    open: openMic,
+    close: closeMic,
+    alive: (mic) => mic.context.state !== 'closed' && mic.stream.getTracks().every((t) => t.readyState === 'live'),
+  })
   const sharedMic = async (): Promise<Mic> => {
-    if (shared && micAlive()) {
-      await shared.context.resume().catch(() => {})
-      return shared
-    }
-    if (shared) closeMic(shared)
-    sharedOpening ??= openMic()
-      .then((mic) => (shared = mic))
-      .finally(() => (sharedOpening = null))
-    return sharedOpening
+    const mic = await warmMic.take()
+    await mic.context.resume().catch(() => {})
+    return mic
   }
 
   const speaker = () => {
@@ -149,7 +146,7 @@ export function createGradiumVoice(deps: Deps): Voice {
     },
 
     rest() {
-      if (shared) closeMic(shared)
+      warmMic.rest()
     },
 
     async listen(handlers: ListenHandlers, options: ListenOptions = {}): Promise<Listening> {
@@ -157,7 +154,7 @@ export function createGradiumVoice(deps: Deps): Voice {
       const passes = createPassKeeper(deps.getPass)
       // Told before the mic prompt when voice is off. With the mic already open there is no prompt to wait for:
       // the pass is fetched while the guest already speaks.
-      if (!(warm && micAlive())) await passes.check()
+      if (!(warm && warmMic.current())) await passes.check()
       const mic = warm ? await sharedMic() : await openMic()
 
       let stopped = false
@@ -165,6 +162,9 @@ export function createGradiumVoice(deps: Deps): Voice {
       // Gradium said `ready`: audio flows. Until then the guest's words are held, not lost.
       let ready = false
       const held: string[] = []
+      // Frames sent and steps answered: the difference is how far Gradium is behind (held audio goes out in one go).
+      let framesSent = 0
+      let stepsSeen = 0
       // The guest tapped "done": resolved with the turn once Gradium flushed it.
       let finishing: ((text: string) => void) | null = null
       // They tapped before Gradium was ready: the flush is asked for as soon as it is.
@@ -175,7 +175,10 @@ export function createGradiumVoice(deps: Deps): Voice {
       const send = (message: object) => {
         if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
       }
-      const sendAudio = (audio: string) => send({ type: 'audio', audio })
+      const sendAudio = (audio: string) => {
+        framesSent++
+        send({ type: 'audio', audio })
+      }
 
       const settleFinish = (text: string) => {
         clearTimeout(finishTimer)
@@ -237,12 +240,14 @@ export function createGradiumVoice(deps: Deps): Voice {
         }
       }
       const askFlush = () => {
+        // Audio Gradium has not answered yet is not waiting time: the turn is not closed before its words can arrive.
+        const behind = Math.max(0, framesSent - stepsSeen)
         clearTimeout(finishTimer)
         finishTimer = setTimeout(() => {
           act(turns.close())
           settleFinish('')
-        }, FINISH_TIMEOUT_MS)
-        act(turns.finish())
+        }, FINISH_TIMEOUT_MS + behind * FRAME_MS)
+        act(turns.finish(behind))
       }
       const finish = () =>
         new Promise<string>((resolve) => {
@@ -295,6 +300,7 @@ export function createGradiumVoice(deps: Deps): Voice {
             }
             return
           }
+          if (message.type === 'step' || message.type === 'vad') stepsSeen++
           act(turns.feed(message))
         }
       })()

@@ -28,8 +28,10 @@ export type CallState = {
   fallback: FallbackReason | null
   /** Arbio greeted the guest (it speaks first, once). */
   greeted: boolean
-  /** Replies are spoken out loud. False once speaking failed or voice is off. */
+  /** Replies are spoken out loud. False once voice is off or its connection dropped. */
   canSpeak: boolean
+  /** A reply that could not be spoken (with the ones waiting behind it): the screen shows it instead, so the guest still gets the answer. */
+  unheard: string | null
   /** What the guest is saying in the current turn, as heard so far. */
   heard: string
   /** The guest said something and went quiet: the screen hints that pressing the orb sends it. */
@@ -88,6 +90,7 @@ export const initialCall: CallState = {
   fallback: null,
   greeted: false,
   canSpeak: true,
+  unheard: null,
   heard: '',
   quiet: false,
   ending: false,
@@ -117,11 +120,11 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
   switch (e.type) {
     case 'startSpeaking':
       if (s.mode === 'typed' || s.ending) return s
-      return { ...s, ...turnOver, mode: 'starting', fallback: null, speaking: null, queue: [] }
+      return { ...s, ...turnOver, mode: 'starting', fallback: null, speaking: null, queue: [], unheard: null }
     case 'listening':
       return s.mode === 'starting' ? { ...s, mode: 'voice', fallback: null } : s
     case 'fellBack': {
-      const typed = { ...s, ...turnOver, mode: 'typed' as const, fallback: e.reason }
+      const typed = { ...s, ...turnOver, mode: 'typed' as const, fallback: e.reason, unheard: null }
       // Without a mic the agent can still be heard; without Gradium it can't.
       return e.reason === 'no_mic' ? typed : silenced(typed)
     }
@@ -140,7 +143,7 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
     case 'nothingSaid':
       return next({ ...s, ...turnOver, missed: recordingOf(s), mode: s.mode === 'typed' ? 'typed' : 'ready' })
     case 'turn':
-      return next({ ...s, ...turnOver, mode: s.mode === 'typed' ? 'typed' : 'ready' })
+      return next({ ...s, ...turnOver, unheard: null, mode: s.mode === 'typed' ? 'typed' : 'ready' })
     case 'guestTalked':
       return { ...s, quiet: false }
     case 'messages': {
@@ -155,15 +158,19 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       return s.canSpeak && !s.direct ? next({ ...withKnown, queue: [...s.queue, ...fresh] }) : withKnown
     }
     case 'audible':
-      return s.speaking ? { ...s, audible: true } : s
+      return s.speaking ? { ...s, audible: true, unheard: null } : s
     case 'spoken':
       return next({ ...s, speaking: null, audible: false })
-    case 'speechFailed':
-      return silenced(s)
+    case 'speechFailed': {
+      // One reply that cannot be spoken does not mute the call: it is shown instead, and the next one is tried again.
+      const lost = [...(s.speaking && s.speaking.id !== GREETING_ID ? [s.speaking] : []), ...s.queue]
+      const unheard = [...(s.unheard ? [s.unheard] : []), ...lost.map((r) => r.text)].join(' ')
+      return { ...s, speaking: null, queue: [], audible: false, unheard: unheard || null }
+    }
     case 'direct':
       if (e.on === s.direct) return s
       // Arbio stops mid-sentence: the person speaks now. Whatever was queued was heard from them.
-      return e.on ? { ...s, ...turnOver, direct: true, mode: s.mode === 'typed' ? 'typed' : 'ready', speaking: null, queue: [], audible: false } : { ...s, direct: false }
+      return e.on ? { ...s, ...turnOver, direct: true, mode: s.mode === 'typed' ? 'typed' : 'ready', speaking: null, queue: [], audible: false, unheard: null } : { ...s, direct: false }
   }
 }
 

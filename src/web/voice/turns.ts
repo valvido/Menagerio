@@ -112,13 +112,17 @@ export function createTurnDetector(options: Partial<TurnSettings> = {}) {
           return []
       }
     },
-    /** The guest says they are done: flush what Gradium holds, then the turn closes (see `flushed`). */
-    finish(): TurnAction[] {
+    /**
+     * The guest says they are done: flush what Gradium holds, then the turn closes (see `flushed`).
+     * `behind`: frames sent that Gradium has not answered with a step yet (audio held while the
+     * connection opened is sent in one go). Their steps come first and do not count as waiting.
+     */
+    finish(behind = 0): TurnAction[] {
       if (flushing) {
         flushing.asked = true
         return []
       }
-      flushing = { id: nextFlushId++, waited: 0, asked: true }
+      flushing = { id: nextFlushId++, waited: -Math.max(0, behind), asked: true }
       return [{ kind: 'flush', id: flushing.id }]
     },
     /** Closes the turn now with what was heard so far, e.g. when Gradium stopped answering. */
