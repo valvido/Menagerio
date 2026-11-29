@@ -569,3 +569,7 @@
 }
 .ar .agt-nav-card { display: flex; align-items: center; gap: 10px; padding: 12px; margin: 0 0 12px; border-radius: 16px; }
 .ar .agt-nav-link { font-weight: 500; text-decoration: none; }
+
+/* App shell (layouts.css): the stage fills the page area exactly, whatever the shell's padding. */
+.ar .ui-admin > .ui-admin-main:has(> .agt-cb-stage) { padding: 0; overflow: hidden; }
+.ar .ui-admin > .ui-admin-main > .agt-cb-stage { margin: 0; width: 100%; height: 100%; min-height: 0; flex: 1 1 auto; }

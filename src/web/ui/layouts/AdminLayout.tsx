@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation } from 'react-router'
 import { Button } from '../Button'
 import { Icon } from '../Icon'
 import { Avatar, NavItem } from '../misc'
+import { isUnder } from '../paths'
 import { Text } from '../type'
+import { Wordmark } from '../Wordmark'
 import { ThemeToggle } from '../ThemeProvider'
 import { usePhone } from '../usePhone'
 import { SkipLink } from './SkipLink'
@@ -21,6 +23,10 @@ export interface AdminLayoutProps {
   nav: readonly NavEntry[]
   /** Further groups below it, e.g. Teams. */
   sections?: readonly AdminNavSection[]
+  /** Where the wordmark at the top left links (home). */
+  homeTo?: string
+  /** A label above the main navigation, e.g. Workspace. */
+  navTitle?: string
   /** Under the logo, above the navigation, e.g. the agent overview card (Nav-Admin). */
   sidebarTop?: ReactNode
   /** Above the user at the bottom of the sidebar. */
@@ -45,7 +51,15 @@ function DesktopAdmin({ children, ...rest }: AdminLayoutProps) {
       <SkipLink />
       <aside className="ui-admin-sidebar">
         <div className="ui-admin-brand">
-          <span className="disp ui-wordmark">Arbio</span>
+          {rest.homeTo ? (
+            <Link to={rest.homeTo} className="ui-wordmark ui-wordmark-link" aria-label="Arbio, home">
+              <Wordmark />
+            </Link>
+          ) : (
+            <span className="ui-wordmark">
+              <Wordmark />
+            </span>
+          )}
         </div>
         <SidebarBody {...rest} phone={false} />
       </aside>
@@ -70,7 +84,9 @@ function PhoneAdmin({ children, ...rest }: AdminLayoutProps) {
     <div className="ui-admin-phone">
       <SkipLink />
       <header className="ui-admin-phonebar">
-        <span className="disp ui-wordmark">Arbio</span>
+        <span className="ui-wordmark">
+          <Wordmark />
+        </span>
         {rest.user && <Avatar name={rest.user.name} size="sm" />}
       </header>
       <main id="main" tabIndex={-1} className="ui-admin-main">
@@ -100,15 +116,16 @@ function PhoneAdmin({ children, ...rest }: AdminLayoutProps) {
 
 function PhoneTab({ entry }: { entry: NavEntry }) {
   const { pathname } = useLocation()
-  const elsewhere = entry.except?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ?? false
+  const elsewhere = entry.except?.some((p) => isUnder(pathname, p)) ?? false
+  const here = entry.also?.some((p) => isUnder(pathname, p)) ?? false
   const count = entry.count
   const shows = count !== undefined && count !== null && count !== 0
   return (
     <NavLink
       to={entry.to}
       end={entry.end}
-      aria-current={elsewhere ? false : undefined}
-      className={({ isActive }) => (isActive && !elsewhere ? 'ui-admin-tab' : 'ui-admin-tab muted')}
+      aria-current={elsewhere ? false : here ? 'page' : undefined}
+      className={({ isActive }) => ((isActive && !elsewhere) || here ? 'ui-admin-tab' : 'ui-admin-tab muted')}
     >
       <span className="ui-admin-tab-icon">
         {navIcon(entry, 20)}
@@ -148,7 +165,9 @@ function MenuSheet({ open, onClose, children }: { open: boolean; onClose: () => 
     >
       <div className="ui-admin-sheet-panel">
         <div className="ui-admin-brand">
-          <span className="disp ui-wordmark">Arbio</span>
+          <span className="ui-wordmark">
+          <Wordmark />
+        </span>
           <Button variant="ghost" size="sm" icon={<Icon name="close" size={18} />} label="Close menu" onClick={onClose} />
         </div>
         {children}
@@ -157,29 +176,29 @@ function MenuSheet({ open, onClose, children }: { open: boolean; onClose: () => 
   )
 }
 
-function SidebarBody({ nav, sections = [], sidebarTop, sidebarFooter, user, phone }: Omit<AdminLayoutProps, 'children'> & { phone: boolean }) {
+function SidebarBody({ nav, navTitle, sections = [], sidebarTop, sidebarFooter, user, phone }: Omit<AdminLayoutProps, 'children'> & { phone: boolean }) {
   const shown = phone ? nav.filter((e) => !e.desktopOnly) : nav
   const shownSections = phone ? sections.filter((s) => !s.desktopOnly) : sections
   return (
     <>
       {sidebarTop}
-      <nav aria-label={phone ? 'All pages' : 'Main'} className="ui-nav-list">
-        {shown.map((e) => (
-          <NavItem key={e.to} to={e.to} end={e.end} except={e.except} icon={navIcon(e)} count={e.count} countTone={e.countTone}>
-            {e.label}
-          </NavItem>
-        ))}
-      </nav>
-      {shownSections.map((s) => (
-        <nav key={s.title} aria-label={s.title} className="ui-nav-list">
-          <span className="mono-sm muted ui-nav-title">{s.title}</span>
-          {s.items.map((e) => (
-            <NavItem key={e.to} to={e.to} end={e.end} except={e.except} icon={navIcon(e)} count={e.count} countTone={e.countTone}>
-              {e.label}
-            </NavItem>
+      {/* Short enough to fit; if a small window cuts it anyway, only this middle part scrolls. */}
+      <div className="ui-admin-navs">
+        <nav aria-label={phone ? 'All pages' : 'Main'} className="ui-nav-list">
+          {navTitle && <span className="mono-sm muted ui-nav-title">{navTitle}</span>}
+          {shown.map((e) => (
+            <Item key={e.to} entry={e} />
           ))}
         </nav>
-      ))}
+        {shownSections.map((s) => (
+          <nav key={s.title} aria-label={s.title} className="ui-nav-list ui-nav-section">
+            <span className="mono-sm muted ui-nav-title">{s.title}</span>
+            {s.items.map((e) => (
+              <Item key={e.to} entry={e} />
+            ))}
+          </nav>
+        ))}
+      </div>
       <div className="ui-admin-foot">
         {sidebarFooter}
         <div className="ui-user">
@@ -202,5 +221,13 @@ function SidebarBody({ nav, sections = [], sidebarTop, sidebarFooter, user, phon
         </div>
       </div>
     </>
+  )
+}
+
+function Item({ entry: e }: { entry: NavEntry }) {
+  return (
+    <NavItem to={e.to} end={e.end} except={e.except} also={e.also} icon={navIcon(e, 16)} count={e.count} countTone={e.countTone}>
+      {e.label}
+    </NavItem>
   )
 }

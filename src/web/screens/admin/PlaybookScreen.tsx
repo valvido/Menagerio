@@ -73,7 +73,8 @@ export function PlaybookScreen() {
   }
 
   return (
-    <>
+    // Rules and Voice fit the window: the list and the open rule each scroll on their own.
+    <div className={view === 'rules' || view === 'voice' ? 'adm-page adm-fill adm-playbook' : 'adm-page'}>
       <header className="adm-head">
         <div className="adm-stack-8">
           <Mono size="sm" className="muted">
@@ -108,7 +109,7 @@ export function PlaybookScreen() {
       ) : (
         <RulesView {...{ loading: rules.loading, waiting, categories, shown, selected, category, setCategory, busy, error, canDecide, decide, workflows: workflows.rows }} />
       )}
-    </>
+    </div>
   )
 }
 
@@ -139,7 +140,7 @@ function RulesView({ loading, waiting, categories, shown, selected, category, se
       )}
 
       {waiting.length > 0 && (
-        <section aria-labelledby="learned" className="adm-stack-8">
+        <section aria-labelledby="learned" className="adm-stack-8 adm-learned-list">
           <Display size={24} id="learned">
             Learned rules waiting for approval
           </Display>

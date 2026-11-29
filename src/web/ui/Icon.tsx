@@ -23,6 +23,9 @@ const PATHS = {
   send: 'M4 12l16-8-6 16-2-6z',
   key: 'M7 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M10 12h11M18 12v3M21 12v3',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  chevron: 'M6 9l6 6 6-6',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+  bolt: 'M13 2L4 14h7l-1 8 10-12h-7z',
 } as const
 
 export type IconName = keyof typeof PATHS

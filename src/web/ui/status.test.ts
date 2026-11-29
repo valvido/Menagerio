@@ -48,7 +48,7 @@ describe('job status pill', () => {
 describe('urgency pill', () => {
   it.each([
     ['urgent', 'urgent'],
-    ['high', 'progress'],
+    ['high', 'high'],
     ['medium', 'wait'],
     ['low', 'done'],
   ] as const)('%s gets the %s look', (urgency, tone) => {

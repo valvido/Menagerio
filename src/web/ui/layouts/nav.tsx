@@ -15,6 +15,8 @@ export interface NavEntry {
   end?: boolean
   /** Paths below `to` that belong to another entry, e.g. /admin/cases/all under /admin/cases. */
   except?: readonly string[]
+  /** Other paths this entry also stands for, e.g. the tabs of a grouped page (Back office: /admin/refunds, /admin/emails). */
+  also?: readonly string[]
   /** Admin on a phone: also a tab in the bottom bar, under this short label. */
   tab?: string
   /** Admin on a phone: left out of the menu (a page made for a big screen). */

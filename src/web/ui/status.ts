@@ -9,8 +9,8 @@ export type JobWaitingFor = Enums['job_waiting_for']
 export type Urgency = Enums['urgency']
 export type JobScope = Enums['job_scope']
 
-/** The six pill looks from design/arbio.css (`p-needs`, `p-progress`, ...). */
-export type PillTone = 'needs' | 'progress' | 'wait' | 'done' | 'urgent' | 'agent'
+/** Semantic pill looks (`p-needs`, `p-progress`, `p-high`, ...). */
+export type PillTone = 'needs' | 'progress' | 'high' | 'wait' | 'done' | 'urgent' | 'agent'
 
 export interface PillLook {
   tone: PillTone
@@ -42,7 +42,7 @@ const JOB: Record<JobStatus, PillLook> = {
 
 const URGENCY: Record<Urgency, PillLook> = {
   urgent: { tone: 'urgent', label: 'Urgent · at once' },
-  high: { tone: 'progress', label: 'High · within 2 h' },
+  high: { tone: 'high', label: 'High · within 2 h' },
   medium: { tone: 'wait', label: 'Medium · today' },
   low: { tone: 'done', label: 'Low · within 24 h' },
 }

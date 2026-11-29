@@ -11,6 +11,7 @@ import { ThemeProvider } from '../../../ui'
 import { CasesTracker } from '../CasesTrackerScreen'
 import type { Person } from '../data'
 import { trackCases, type StayPlace } from '../logic/tracker'
+import type { CaseActions } from '../logic/caseActions'
 import { aCase, aJob, AYLIN, LENA, NOW, PM_BERLIN } from '../logic/__tests__/rows'
 
 const ANNA = 'rsv-3eeb36b503f1'
@@ -97,5 +98,42 @@ describe('the Cases tracker', () => {
 
     await user.click(within(ticket).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a case is resolved from the board by keyboard, with a reason; a column that follows the tickets is not offered', async () => {
+    const user = userEvent.setup()
+    const moved: unknown[] = []
+    const agentHolds: CaseActions = { heldBy: 'agent', takeOver: true, handBack: false, reply: false, answerDraft: false, openJob: true, callGuest: true, resolve: true }
+    render(
+      <ThemeProvider storage={null}>
+        <MemoryRouter>
+          <CasesTracker
+            cases={cases}
+            jobs={new Map(jobs.map((j) => [j.id, j]))}
+            places={places}
+            people={people}
+            buildings={buildings}
+            me={AYLIN}
+            now={NOW}
+            actionsFor={() => agentHolds}
+            onMove={async (...args) => {
+              moved.push(args)
+              return null
+            }}
+          />
+        </MemoryRouter>
+      </ThemeProvider>,
+    )
+    const camille = within(screen.getByRole('region', { name: 'Agent handling' })).getByRole('article', { name: /C-2041/ })
+    const menu = within(camille).getByLabelText('Move C-2041 to')
+    expect(within(menu).getAllByRole('option').map((o) => o.textContent)).toEqual(['Move to…', 'Needs you', 'Resolved today'])
+
+    await user.selectOptions(menu, 'Resolved today')
+    const dialog = screen.getByRole('dialog', { name: 'Resolve C-2041' })
+    expect(within(dialog).getByRole('button', { name: 'Resolve case' })).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Reason for closing'), 'Fixed on site{Enter}')
+
+    expect(moved).toEqual([['C-2041', 'staff.resolved', 'Fixed on site']])
+    expect(await screen.findByRole('status')).toHaveTextContent('C-2041 moved to Resolved today.')
   })
 })

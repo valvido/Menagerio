@@ -30,47 +30,405 @@
 .ar .adm-table { overflow-x: auto; }
 .ar .adm-case-row { display: grid; grid-template-columns: 2.4fr 1fr 1fr .9fr; gap: 12px; padding: 14px 20px; align-items: center; min-width: 620px; }
 
-/* Cases: queue, conversation, details. The admin main column holds all three. */
-.ar .ui-admin-main:has(.adm-case-screen) { padding: 0; }
-.ar .adm-case-screen { display: flex; flex-wrap: wrap; min-height: 100dvh; }
-.ar .adm-queue { flex: 1 1 260px; max-width: 300px; border-right: 1px solid var(--divider); padding: 20px 12px; display: flex; flex-direction: column; gap: 12px; }
-.ar .adm-queue-row { display: flex; gap: 10px; padding: 12px; border-radius: 12px; }
-.ar .adm-queue-row[aria-current='page'] { background: var(--background-secondary); }
+/* Cases: fixed top bar + hero header, recessed two-zone elevated workspace, slide-over queue drawer. */
+.ar .ui-admin-main:has(.adm-case-screen) { padding: 0; gap: 0; background: var(--surface-canvas); }
+.ar .adm-case-screen { display: flex; flex-wrap: wrap; min-height: 100dvh; position: relative; background: var(--surface-canvas); }
+.ar .adm-case-screen.is-focused { flex-wrap: nowrap; }
+.ar .adm-queue {
+  flex: 1 1 280px; max-width: 320px; border-right: 1px solid var(--border-subtle);
+  background: var(--surface-card); padding: 20px 12px; display: flex; flex-direction: column; gap: 12px;
+}
+.ar .adm-queue-row {
+  display: flex; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid transparent; border-bottom: 0;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.ar .adm-queue-row:hover { background: var(--surface-elevated); }
+.ar .adm-queue-row[aria-current='page'] { background: var(--surface-elevated); border-color: var(--brand-border); }
+.ar .adm-queue-empty {
+  padding: 28px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+}
+.ar .adm-queue-empty-mark {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; font-weight: 600;
+  background: var(--tone-green-bg); color: var(--tone-green);
+}
 .ar .adm-inbox { max-width: 360px; }
 /* Four filters share the inbox column: size each to its label, not to the widest one. */
 .ar .adm-inbox .seg { grid-auto-columns: auto; }
 .ar .adm-inbox .seg > * { padding: 0 10px; }
-.ar .adm-conversation { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding-bottom: 24px; }
+.ar .adm-case-empty-stage {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 32px;
+}
+
+/* Collapsible Queue Drawer */
+.ar .adm-drawer-backdrop {
+  position: absolute; inset: 0; background: rgba(0, 0, 0, .42); z-index: 30;
+  opacity: 0; pointer-events: none; transition: opacity 180ms ease;
+}
+.ar .adm-drawer-backdrop.is-open { opacity: 1; pointer-events: auto; }
+.ar .adm-queue-drawer {
+  position: absolute; top: 0; left: 0; bottom: 0; width: min(340px, 92%); z-index: 40;
+  background: var(--surface-card); border-right: 1px solid var(--border-default); box-shadow: var(--shadow-drawer);
+  display: flex; flex-direction: column; transform: translateX(-104%);
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
+}
+.ar .adm-queue-drawer.is-open { transform: translateX(0); }
+.ar .adm-drawer-head {
+  padding: 16px; border-bottom: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 12px; flex: none;
+}
+.ar .adm-drawer-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 10px;
+}
+
+/* Calm sentence-case buttons inside the case workspace (avoid ALL-CAPS mono shouting on every control). */
+.ar .adm-case-screen .btn {
+  font-family: var(--font-sans); text-transform: none; font-weight: 500; letter-spacing: -0.005em; font-size: 13px;
+}
+.ar .adm-case-screen .btn-sm { font-size: 12.5px; }
+.ar .adm-case-screen .adm-cta-primary { font-weight: 600; }
+
+/* Main Case Column: Pinned Chrome (Topbar + Hero) + Recessed 2-Column Stage */
+.ar .adm-case-main {
+  flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+}
+.ar .adm-case-chrome {
+  flex: none; background: var(--surface-card); border-bottom: 1px solid var(--border-subtle);
+}
+.ar .adm-topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 6px 20px; border-bottom: 1px solid var(--border-subtle);
+}
+.ar .adm-topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ar .adm-queue-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px;
+  border-radius: 999px; font-size: 11px; font-weight: 700; font-family: var(--font-sans);
+  background: var(--surface-elevated); color: var(--text-secondary);
+}
+.ar .adm-queue-badge.is-hl { background: var(--color-brand); color: #121212; }
+.ar .adm-stepper {
+  display: inline-flex; align-items: center; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border-subtle); background: var(--surface-canvas);
+}
+.ar .adm-step-btn {
+  width: 28px; height: 28px; padding: 0; border-radius: 0; box-shadow: none; color: var(--text-secondary);
+}
+.ar .adm-step-btn:hover { background: var(--surface-elevated); color: var(--text-default); opacity: 1; }
+.ar .adm-step-count { padding: 0 8px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ar .adm-breadcrumb { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); }
+.ar .adm-crumb-link { text-decoration: none; color: var(--text-muted); font-size: 13px; }
+.ar .adm-crumb-link:hover { color: var(--text-default); text-decoration: underline; }
+
+.ar .adm-case-head {
+  padding: 7px 18px; min-height: 46px; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.ar .adm-thin-nav { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.ar .adm-thin-btn { height: 28px; padding: 0 9px; font-size: 12.5px; }
+.ar .adm-queue-seg { grid-auto-columns: auto; }
+.ar .adm-queue-seg > * { padding: 0 8px; font-size: 12px; }
+.ar .adm-case-identity { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; }
+.ar .adm-case-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; flex: 1; overflow: hidden; }
+.ar .adm-case-title {
+  font-size: 15px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0;
+}
+.ar .adm-case-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 2 auto; min-width: 0; }
+.ar .adm-case-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; flex: none; }
+.ar .adm-case-actions .btn-sm { height: 28px; padding: 0 10px; }
+.ar .adm-head-sep { width: 1px; height: 18px; background: var(--border-subtle); flex: none; }
+.ar .adm-cta-primary { font-weight: 600; }
+.ar:not(.dark) .adm-cta-primary.btn-brand { background: #121216; color: #ffffff; }
+.ar .adm-resolve-bar { padding: 0 18px 12px; }
+.ar .adm-resolve-card {
+  padding: 14px 16px; border-radius: 14px; background: var(--surface-elevated); border: 1px solid var(--border-default);
+}
+
+/* Two-Zone Recessed Workspace Grid */
+.ar .adm-case-workspace {
+  flex: 1 1 auto; min-height: 0; min-width: 0; padding: 16px 20px; display: grid;
+  grid-template-columns: minmax(0, 1fr) 368px; gap: 16px; background: var(--surface-canvas);
+}
+.ar .adm-case-workspace.is-single { grid-template-columns: minmax(0, 1fr); }
+
+/* Elevated Conversation Card (Chat Header inside card — no separate outer page header!) */
+.ar .adm-conversation {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 16px; box-shadow: var(--shadow-card);
+}
 .ar .adm-empty { padding: 24px; }
-.ar .adm-case-head { padding: 16px 24px; border-bottom: 1px solid var(--divider); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.ar .adm-holder { padding: 0 24px; }
-.ar .adm-thread { list-style: none; margin: 0; padding: 0 24px; display: flex; flex-direction: column; gap: 12px; }
+.ar .adm-chat-head {
+  flex: none; display: flex; flex-direction: column; gap: 8px; padding: 12px 18px;
+  background: var(--surface-elevated); border-bottom: 1px solid var(--border-subtle);
+}
+.ar .adm-chat-toprow {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.ar .adm-chat-titleblock { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ar .adm-chat-title { font-size: 16px; font-weight: 600; line-height: 1.3; margin: 0; }
+.ar .adm-chat-statusline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.ar .adm-chat-submeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar .adm-activity-toggle { color: var(--text-muted); height: 26px; padding: 0 8px; font-size: 12px; }
+.ar .adm-holder-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--tone-green); }
+.ar .adm-holder-dot.is-mine { background: var(--color-brand); }
+.ar .adm-holder { margin: 0; font-size: 12px; }
+.ar .adm-thread {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  list-style: none; margin: 0; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
+}
 .ar .adm-thread-item { display: flex; flex-direction: column; }
-.ar .adm-msg { display: flex; flex-direction: column; gap: 4px; }
-.ar .adm-draft { border-style: dashed; opacity: .8; }
-.ar .adm-handover { padding: 16px; border-radius: 16px; display: flex; gap: 12px; align-items: flex-start; }
-.ar .adm-composer { margin: 0 24px; padding-top: 16px; border-top: 1px solid var(--divider); display: flex; flex-direction: column; gap: 10px; }
-.ar .adm-conversation > .ui-error { padding: 0 24px; }
-.ar .adm-case-side { flex: 1 1 320px; max-width: 400px; border-left: 1px solid var(--divider); padding: 20px; display: flex; flex-direction: column; gap: 20px; }
-/* Wide screens: the window holds the case; the queue, the thread and the details each scroll on their own,
-   so the case header and the composer stay in view. */
-@media (min-width: 901px) {
-  .ar .ui-admin > .ui-admin-main:has(.adm-case-screen) { height: 100dvh; overflow: hidden; gap: 0; }
-  .ar .ui-admin-main:has(.adm-case-screen) > * { flex: none; }
-  .ar .ui-admin-main > .adm-case-screen { flex: 1 1 auto; min-height: 0; flex-wrap: nowrap; }
-  .ar .adm-queue, .ar .adm-case-side { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .ar .adm-conversation { min-height: 0; }
-  .ar .adm-conversation > * { flex: none; }
-  .ar .adm-conversation > .adm-thread, .ar .adm-conversation > .adm-live { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
-  .ar .adm-conversation.adm-empty { overflow-y: auto; }
+.ar .adm-msg { display: flex; flex-direction: column; gap: 5px; }
+.ar .adm-msg-label { font-size: 12px; }
+.ar .adm-measure { max-width: 66ch; }
+
+/* Speaker-Differentiated Bubbles (Guest stands out; AI Agent & Human softly tinted, never blinding white slabs) */
+.ar .adm-bubble { max-width: min(64ch, 86%); font-size: 14.5px; line-height: 1.5; border: 1px solid transparent; }
+.ar .adm-bubble.b-guest { background: var(--surface-elevated); color: var(--text-default); border-color: var(--border-default); }
+.ar.dark .adm-bubble.b-guest { background: #23232c; border-color: rgba(255, 255, 255, .12); }
+.ar .adm-bubble.b-agent { background: #f4f9e6; color: var(--text-default); border-color: rgba(132, 168, 28, .35); }
+.ar.dark .adm-bubble.b-agent { background: #1b221a; color: #f4f5f7; border-color: rgba(221, 242, 153, .22); }
+.ar .adm-bubble.b-human { background: #eff6ff; color: var(--text-default); box-shadow: none; border-color: rgba(59, 130, 246, .35); }
+.ar.dark .adm-bubble.b-human { background: #1a2232; color: #f4f5f7; border-color: rgba(122, 184, 255, .32); }
+.ar .adm-draft { border-style: dashed; opacity: .82; }
+
+/* Collapsed Prior Resolved Case (Progressive Disclosure) */
+.ar .adm-prior-case {
+  border-radius: 12px; background: var(--surface-canvas); border: 1px solid var(--border-subtle); overflow: hidden;
+}
+.ar .adm-prior-summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; user-select: none;
+}
+.ar .adm-prior-summary::-webkit-details-marker { display: none; }
+.ar .adm-prior-summary:hover { background: var(--surface-elevated); }
+.ar .adm-prior-body {
+  padding: 12px 16px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 10px;
+}
+
+/* Calm sentence-case timeline events & collapsed internal event runs */
+.ar .adm-sysline-calm {
+  font-family: var(--font-sans); text-transform: none; font-size: 12px; line-height: 1.45; letter-spacing: 0;
+  color: var(--text-muted);
+}
+.ar .adm-event-group { align-self: center; width: min(100%, 540px); }
+.ar .adm-event-group-summary {
+  list-style: none; cursor: pointer; user-select: none; margin: 0 auto; width: fit-content;
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px;
+  font-size: 12px; color: var(--text-muted); background: var(--surface-elevated); border: 1px solid var(--border-subtle);
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.ar .adm-event-group-summary::-webkit-details-marker { display: none; }
+.ar .adm-event-group-summary:hover { color: var(--text-default); border-color: var(--border-default); }
+.ar details[open] > .adm-event-group-summary svg { transform: rotate(180deg); }
+.ar .adm-event-group-list {
+  margin-top: 8px; padding: 10px 14px; border-radius: 12px;
+  background: var(--surface-canvas); border: 1px solid var(--border-subtle);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.ar .adm-event-group-row {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: baseline;
+  font-size: 12.5px; line-height: 1.45; color: var(--text-secondary);
+}
+.ar .adm-event-time { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+
+/* Attention Focal Zone (AI Summary on the right — calm, clean, full-height, never clips!) */
+.ar .adm-attn-card {
+  flex: none; position: relative; padding: 18px 20px;
+  background: transparent;
+}
+.ar .adm-section-eyebrow {
+  font-size: 12px; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.01em;
+}
+.ar .adm-brand-label { color: var(--brand-ink); font-weight: 600; }
+
+/* Short Handover Note Strip (appears right above the composer when the admin clicks Take over) */
+.ar .adm-handover-strip {
+  flex: none; display: flex; gap: 12px; align-items: flex-start; padding: 12px 18px;
+  background: var(--brand-soft); border-top: 1px solid var(--brand-border);
+}
+
+/* Bottom Take Over & Composer Action Stack */
+.ar .adm-takeover-bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 18px; background: var(--surface-elevated); border-top: 1px solid var(--border-default);
+}
+.ar .adm-bottom-stack {
+  flex: none; display: flex; flex-direction: column;
+  background: var(--surface-elevated); border-top: 1px solid var(--border-default);
+}
+.ar .adm-bottom-secondary {
+  padding: 8px 18px 10px; border-top: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: flex-end;
+}
+
+/* Pinned Bottom Composer Tray */
+.ar .adm-composer {
+  flex: none; padding: 14px 18px 12px; background: transparent; border-top: 0;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.ar .adm-resolve-bar { padding: 12px 18px; background: var(--surface-elevated); border-top: 1px solid var(--border-subtle); }
+.ar .adm-composer .input { background: var(--surface-input); border-color: var(--border-default); font-size: 14.5px; }
+.ar .adm-composer.is-draft .input { border-color: var(--brand-border); }
+.ar .adm-vis-hint { display: inline-flex; align-items: center; gap: 5px; }
+.ar .adm-conv-error { padding: 8px 20px 0; flex: none; }
+
+/* Right Context Inspector: AI summary by default, secondary case details tucked behind a quiet tab */
+.ar .adm-case-side {
+  min-width: 0; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 16px; box-shadow: var(--shadow-card);
+}
+.ar .adm-side-tabs {
+  flex: none; padding: 10px 14px; border-bottom: 1px solid var(--border-subtle);
+}
+.ar .adm-side-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  display: flex; flex-direction: column;
+}
+.ar .adm-side-section {
+  flex: none; padding: 16px 18px; border-bottom: 1px solid var(--border-subtle);
+}
+.ar .adm-side-section:last-child { border-bottom: 0; }
+.ar .adm-side-card {
+  padding: 16px; border-radius: 16px; flex: none;
+  background: var(--surface-card); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-card);
+}
+.ar .adm-job-row { display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
+.ar .adm-count-pill {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 19px; padding: 0 6px;
+  border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface-elevated); color: var(--text-secondary);
+}
+.ar .adm-empty-box {
+  padding: 14px; border-radius: 12px; text-align: center;
+  background: var(--surface-canvas); border: 1px dashed var(--border-default);
+}
+.ar .adm-brief-group {
+  display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border-subtle);
 }
 .ar .adm-brief-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
-.ar .adm-job { border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.ar .adm-brief-step { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.ar .adm-brief-step input { width: 15px; height: 15px; margin-top: 2px; flex: none; accent-color: var(--color-brand); cursor: pointer; }
+.ar .adm-step-done { text-decoration: line-through; color: var(--text-muted); }
+.ar .adm-skeleton {
+  height: 12px; border-radius: 6px; background: var(--surface-elevated);
+  animation: adm-pulse 1.5s ease-in-out infinite;
+}
+@keyframes adm-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ar .adm-skeleton { animation: none; }
+  .ar .adm-queue-drawer, .ar .adm-drawer-backdrop { transition: none; }
+}
+
+.ar .adm-job { border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.ar .adm-job-nested { background: var(--surface-elevated); box-shadow: none; border: 1px solid var(--border-subtle); }
+.ar .adm-job-form { background: var(--surface-canvas); box-shadow: none; border: 1px solid var(--border-default); }
+.ar .adm-job-owner-row { padding-top: 4px; gap: 8px; }
 .ar .adm-job-foot { padding-top: 8px; border-top: 1px solid var(--divider); }
 
-/* Work by team */
-.ar .adm-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
-.ar .adm-column { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+/* Grouped Stay & Guest Visibility (calm flat typography, no nested blue box) */
+.ar .adm-stay-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px;
+  margin: 0; padding-top: 8px;
+}
+.ar .adm-stay-grid > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ar .adm-stay-grid dt { font-size: 11.5px; color: var(--text-muted); }
+.ar .adm-stay-grid dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.ar .adm-guest-sees {
+  display: flex; align-items: flex-start; gap: 8px; padding-top: 10px;
+  border-top: 1px solid var(--border-subtle); color: var(--text-muted);
+}
+.ar .adm-guest-sees svg { flex: none; margin-top: 2px; }
+
+/* Inline & Sidebar Disclosures */
+.ar .adm-disclosure-inline { padding-top: 8px; border-top: 1px solid var(--border-subtle); }
+.ar .adm-disclosure-summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; user-select: none;
+}
+.ar .adm-disclosure-summary::-webkit-details-marker { display: none; }
+.ar details[open] > .adm-disclosure-summary svg:last-child,
+.ar details[open] > .adm-prior-summary svg:last-child { transform: rotate(180deg); }
+.ar .adm-rule-disclosure-body { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border-subtle); }
+
+/* Feedback Toast with Undo */
+.ar .adm-toast {
+  position: fixed; bottom: 20px; right: 24px; z-index: 60;
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px;
+  background: var(--surface-card); border: 1px solid var(--brand-border); box-shadow: 0 12px 32px rgba(0, 0, 0, .38);
+}
+
+/* Wide screens: lock case screen to 100dvh; only the thread stream and right context stack scroll. */
+@media (min-width: 901px) {
+  .ar .ui-admin > .ui-admin-main:has(.adm-case-screen) { height: 100dvh; overflow: hidden; }
+  .ar .ui-admin-main > .adm-case-screen { flex: 1 1 auto; min-height: 0; height: 100%; }
+  .ar .adm-queue { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  /* Side by side, never wrapping: the queue (or the conversations list) at its width, the case or detail beside it. */
+  .ar .adm-case-screen { flex-wrap: nowrap; min-height: 0; }
+  .ar .adm-case-screen > .adm-queue { flex: 0 0 300px; }
+  .ar .adm-case-screen > .adm-inbox { flex-basis: 340px; }
+  .ar .adm-case-screen > .adm-case-main, .ar .adm-case-screen > .adm-case-empty-stage, .ar .adm-case-screen > .adm-conversation { flex: 1 1 0; min-width: 0; }
+}
+/* A ticket or a double booking opened from Urgent. */
+.ar .adm-urgent-detail { width: 100%; max-width: 620px; padding: 24px; border-radius: var(--radius-card); background: var(--surface-card); border: 1px solid var(--border-subtle); }
+.ar .adm-urgent-mark { width: 24px; height: 24px; flex: none; border-radius: 8px; display: grid; place-items: center; background: var(--tone-red-bg); color: var(--tone-red); }
+@media (max-width: 1180px) {
+  .ar .adm-case-workspace { grid-template-columns: minmax(0, 1fr) 316px; gap: 12px; padding: 12px 14px; }
+}
+@media (max-width: 900px) {
+  .ar .adm-case-main { overflow: visible; }
+  .ar .adm-case-head { flex-wrap: wrap; }
+  .ar .adm-case-workspace { grid-template-columns: 1fr; padding: 12px; }
+  .ar .adm-conversation { min-height: 480px; }
+  .ar .adm-case-side { overflow: visible; padding-right: 0; }
+}
+
+/* A page that fills the page area instead of scrolling it (boards, a case): its header stays,
+   and only its lists scroll. On a phone it is an ordinary page. */
+.ar .adm-page { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+@media (min-width: 761px) {
+  .ar .ui-admin > .ui-admin-main:has(> .adm-fill) { overflow: hidden; padding-bottom: 20px; }
+  .ar .ui-admin > .ui-admin-main > .adm-fill { flex: 1 1 auto; min-height: 0; }
+  .ar .adm-fill > * { flex: none; }
+  .ar .adm-fill > .adm-board { flex: 1 1 auto; min-height: 0; }
+}
+
+/* Totals beside a page title. */
+.ar .adm-kpis { display: flex; gap: 8px; margin: 0; }
+.ar .adm-kpi { min-width: 96px; padding: 10px 14px; border-radius: 14px; background: var(--background-secondary); display: flex; flex-direction: column; gap: 2px; }
+.ar .adm-kpi dt { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.ar .adm-kpi dd { margin: 0; font-family: var(--font-display); font-size: 26px; line-height: 1.1; letter-spacing: -.02em; }
+.ar .adm-kpi[data-alert] { background: var(--danger-bg); }
+.ar .adm-kpi[data-alert] dd, .ar .adm-kpi[data-alert] dt { color: var(--danger); }
+.ar .adm-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ar .adm-team-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.ar .adm-team-tabs > .chip { flex: none; }
+.ar .adm-empty-state { padding: 32px; display: grid; place-items: center; text-align: center; }
+
+/* Boards (Work by team, the Cases tracker): the board scrolls sideways across fixed-width
+   columns; each column scrolls through its own cards under a header that stays. */
+.ar .adm-board {
+  display: flex; gap: 12px; align-items: stretch; overflow-x: auto; overflow-y: hidden;
+  overscroll-behavior-x: contain; padding-bottom: 6px; scroll-snap-type: x proximity;
+}
+.ar .adm-column {
+  flex: 1 0 260px; max-width: 420px; max-height: 100%; min-height: 0; display: flex; flex-direction: column;
+  border-radius: var(--radius-card); background: var(--background-secondary); scroll-snap-align: start;
+}
+.ar .adm-column-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
+.ar .adm-column-title { margin: 0; font-weight: 600; letter-spacing: -.005em; }
+.ar .adm-column-n { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 500; background: var(--background); color: var(--text-secondary); }
+.ar .adm-column-alert { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--danger); }
+.ar .adm-column-cards {
+  flex: 1 1 auto; min-height: 0; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 8px;
+  /* Up and down only. A sideways swipe over a column moves the board: nothing here scrolls sideways, and only the vertical overscroll is contained. */
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; overscroll-behavior-x: auto;
+}
+.ar .adm-column-cards > *, .ar .adm-column-cards li { min-width: 0; max-width: 100%; }
+.ar .adm-column[data-stage='needs_you'] .adm-column-n { background: var(--color-brand); color: #121212; }
+/* One team: its tickets as a grid, the page area holding them. */
+.ar .adm-board.is-single > .adm-column { flex: 1 1 auto; max-width: none; }
+.ar .adm-board.is-single .adm-column-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; }
+.ar .adm-column .adm-job { background: var(--background); }
+@media (max-width: 760px) {
+  .ar .adm-board { scroll-snap-type: x mandatory; }
+  .ar .adm-column { flex-basis: 85vw; max-height: 70dvh; }
+  .ar .adm-kpis { width: 100%; }
+  .ar .adm-kpi { flex: 1; min-width: 0; }
+}
 
 /* Playbook */
 .ar .adm-learned { padding: 20px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
@@ -80,6 +438,18 @@
 .ar .adm-voice-excerpt { white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ar .adm-rule { flex: 999 1 460px; min-width: 0; padding: 28px; display: flex; flex-direction: column; gap: 22px; }
 .ar .adm-rule-block { display: grid; grid-template-columns: 140px 1fr; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--divider); }
+/* Rules and Voice fit the window (.adm-fill): the list and the open rule scroll on their own;
+   the learned rules waiting for approval keep at most a third of the height. */
+@media (min-width: 761px) {
+  /* The padding keeps the approval card's glow inside the scroll box. */
+  .ar .adm-playbook > .adm-learned-list { max-height: 38%; overflow-y: auto; overscroll-behavior: contain; margin: -16px -20px; padding: 16px 20px; }
+  .ar .adm-playbook > .adm-split { flex: 1 1 auto; min-height: 0; flex-wrap: nowrap; align-items: stretch; }
+  .ar .adm-playbook > .adm-split > * { min-height: 0; max-height: 100%; }
+  .ar .adm-playbook > .adm-split > .adm-rule { overflow-y: auto; overscroll-behavior: contain; }
+  .ar .adm-playbook > .adm-split > .adm-rules { overflow: hidden; }
+  .ar .adm-playbook > .adm-split > .adm-rules > * { flex: none; }
+  .ar .adm-playbook > .adm-split > .adm-rules > :is(nav, ol) { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+}
 
 /* Playbook brain. The six group colours are harmonized across the neural canvas,
    the ontology blueprint and the legend chips; each group also has its own shape,
@@ -254,12 +624,10 @@
   .ar .adm-brain-side, .ar .adm-onto-side { max-width: none; max-height: none; }
   .ar .adm-onto-quickgrid { grid-template-columns: 1fr; }
   .ar .adm-rule-block { grid-template-columns: 1fr; gap: 6px; }
-  .ar .adm-queue, .ar .adm-case-side { max-width: none; border: 0; }
 }
 
 /* Cases tracker */
 .ar .adm-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; align-items: end; }
-.ar .adm-tracker-board { display: grid; grid-template-columns: repeat(5, minmax(250px, 1fr)); gap: 12px; align-items: start; overflow-x: auto; }
 .ar .adm-tracker-group { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--divider); }
 .ar .adm-tracker-title { font-weight: 500; line-height: 1.3; text-decoration: none; }
 .ar .adm-tracker-title:hover { text-decoration: underline; }
@@ -290,6 +658,12 @@
 .ar .adm-tracker-headrow { padding-top: 14px; padding-bottom: 6px; }
 .ar .adm-tracker-grouphead { display: block; padding: 10px 20px 2px; border-top: 1px solid var(--divider); }
 /* Live assist: the call on the left, the copilot on the right (design/screens/Admin-Assist). */
+/* Live assist with no call: what it does, recent calls, and an example call (read-only). */
+.ar .adm-standby { padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.ar .adm-recent-calls { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.ar .adm-recent-call { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; height: 100%; }
+.ar .adm-example { position: relative; border-radius: 24px; padding: 12px; box-shadow: inset 0 0 0 1.5px var(--divider); background-image: repeating-linear-gradient(135deg, transparent 0 14px, var(--background-hover) 14px 15px); }
+.ar .adm-example .adm-assist-transcript { min-height: 0; }
 .ar .adm-assist { display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch; }
 .ar .adm-assist-call { flex: 999 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .ar .adm-assist-head { border-radius: 20px; padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
@@ -300,7 +674,7 @@
 .ar .adm-assist-block { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .ar .adm-assist-say { font-size: 22px; line-height: 1.3; margin: 0; }
 .ar .adm-assist-step { display: grid; grid-template-columns: 24px 1fr; gap: 8px; line-height: 1.5; padding: 4px 6px; border-radius: 8px; }
-.ar .adm-assist-step[aria-current='step'] { background: var(--background-secondary); font-weight: 500; }
+.ar .adm-assist-step[aria-current='step'] { background: var(--background); font-weight: 500; box-shadow: inset 3px 0 0 var(--color-brand); }
 .ar .adm-assist-proposal { border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 12px; }
 .ar .adm-assist-facts { margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .ar .adm-assist-facts dd { margin: 0; }
@@ -310,8 +684,11 @@
 }
 
 /* Case page tabs, and the agent's live view (package 17, design/screens/Demo-Agent) */
-.ar .adm-case-tabs { display: flex; padding: 12px 24px 0; }
-.ar .adm-live { display: flex; flex-wrap: wrap; gap: 16px; padding: 0 24px; align-items: flex-start; }
+.ar .adm-case-tabs { display: flex; }
+.ar .adm-live {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+  display: flex; flex-wrap: wrap; gap: 16px; padding: 18px 20px; align-items: flex-start;
+}
 .ar .adm-live-steps { flex: 3 1 420px; min-width: 0; padding: 4px 20px; }
 .ar .adm-live-chat { flex: 2 1 260px; min-width: 0; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
 .ar .adm-live-list { list-style: none; margin: 0; padding: 0; }
@@ -350,13 +727,16 @@
   .ar .adm-case-screen { min-height: 0; flex-direction: column; flex-wrap: nowrap; }
   .ar .adm-queue, .ar .adm-inbox { max-width: none; border: 0; padding: 16px 12px; flex: none; }
   .ar .adm-inbox .seg { overflow-x: auto; scrollbar-width: none; }
-  .ar .adm-conversation { flex: none; }
-  .ar .adm-case-head { padding: 12px 16px; }
-  .ar .adm-holder { padding: 0 16px; }
-  .ar .adm-thread { padding: 0 16px; }
-  .ar .adm-composer { margin: 0 16px; }
-  .ar .adm-conversation > .ui-error { padding: 0 16px; }
-  .ar .adm-case-side { flex: none; max-width: none; border: 0; border-top: 1px solid var(--divider); padding: 20px 16px; }
+  .ar .adm-topbar { padding: 8px 14px; }
+  .ar .adm-case-head { padding: 12px 14px; }
+  .ar .adm-head-sep { display: none; }
+  .ar .adm-case-workspace { padding: 12px; gap: 12px; }
+  .ar .adm-conversation { flex: none; min-height: 420px; }
+  .ar .adm-holder-bar { padding: 10px 14px; }
+  .ar .adm-thread { padding: 14px; }
+  .ar .adm-composer { padding: 12px 14px; }
+  .ar .adm-case-side { flex: none; max-width: none; padding: 0; }
+  .ar .adm-toast { left: 16px; right: 16px; bottom: 76px; justify-content: space-between; }
   .ar .adm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ar .adm-stat { padding: 16px; }
   .ar .adm-cards { grid-template-columns: minmax(0, 1fr); }
@@ -395,3 +775,19 @@
   .ar .adm-email-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .ar .adm-email-subject { grid-column: 1 / -1; grid-row: 2; }
 }
+.ar .adm-conversation.adm-empty .adm-empty-note { padding-bottom: 8px; }
+.ar .adm-assist-head .btn-ghost { color: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); }
+
+/* Moving a case on the Cases board: columns that take the drop light up, the others say why not. */
+.ar .adm-tracker-board .adm-job[draggable='true'] { cursor: grab; }
+.ar .adm-tracker-board .adm-job[data-dragging] { opacity: .45; }
+.ar .adm-column[data-drop='yes'] { box-shadow: inset 0 0 0 1.5px var(--brand-border); }
+.ar .adm-column[data-over] { box-shadow: inset 0 0 0 2px var(--color-brand); background: var(--brand-soft); }
+.ar .adm-column[data-drop='no'] { opacity: .55; }
+.ar .adm-drop-why { padding: 0 16px 10px; }
+.ar .adm-move { margin-top: 2px; }
+.ar .adm-move select { height: 30px; font-size: 12.5px; }
+.ar .adm-move-notice { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; padding: 10px 16px; border-radius: 12px; background: var(--background-inverse); color: var(--text-inverse); box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+.ar.dark .adm-move-notice { color: var(--text-default); }
+.ar .adm-resolve-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .45); }
+.ar .adm-resolve { width: min(460px, 100%); padding: 22px; }

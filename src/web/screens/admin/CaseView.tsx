@@ -1,9 +1,10 @@
-// The case itself (design/screens/Admin-Ticket, centre column): who talks to
-// the guest, the conversation and timeline, the handover note, and the
-// composer. Takes props and reaches no module, so it can be rendered alone.
-import { useState, type FormEvent, type ReactNode } from 'react'
+// The case workspace: ONLY the live chat box on the left and the AI summary on
+// the right — no outer top header bar. Queue/stepper sit cleanly inside the chat
+// header above the title + smaller status line; Call guest, Resolve case, and
+// Take over sit together at the bottom of the chat box.
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { brainNodeUrl } from '../../../domain/playbook'
-import { Avatar, Bubble, Button, ButtonLink, Card, CaseStatusPill, Display, Input, Mono, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
+import { Bubble, Button, ButtonLink, Card, CaseStatusPill, Display, Icon, Input, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
 import type { Stay } from './data'
 import { EmailLetter } from './EmailLetter'
 import { languageLine, languageName } from './logic/calls'
@@ -11,14 +12,20 @@ import type { CaseActions } from './logic/caseActions'
 import type { CaseRow } from './logic/cases'
 import { NEEDS_YOU_REASON } from './logic/labels'
 import { clockTime } from './logic/time'
-import type { MessageRow, TimelineItem } from './logic/timeline'
+import type { MessageRow, PriorCaseThread, TimelineItem } from './logic/timeline'
 
 /** How a colleague asks the agent to change its draft: Shorter, Warmer, or into the guest's language. */
 export type DraftChange = 'shorter' | 'warmer' | 'translate'
 
 export type CaseViewProps = {
-  /** The case page's tabs, shown at the top (package 17). */
-  tabs?: ReactNode
+  /** Queue button + prev/next conversation stepper, tucked inside the chat header. */
+  headerStart?: ReactNode
+  /** Optional right-hand panel (AI summary + optional details tab). */
+  side?: ReactNode
+  /** Earlier/other cases on the same stay, collapsed by default for progressive disclosure. */
+  priorCases?: readonly PriorCaseThread[]
+  /** Optional fallback handover summary when the operator takes over a case without a saved handover_note. */
+  handoverFallback?: string | null
   c: CaseRow
   stay: Stay | undefined
   /** The colleague holding the conversation, when one does. */
@@ -48,11 +55,33 @@ export type CaseViewProps = {
   onResolve(reason: string): Promise<boolean> | void
 }
 
+const isPlainEvent = (item: TimelineItem) =>
+  item.type === 'event' && !item.citations?.length && !item.email
+
 export function CaseView(props: CaseViewProps) {
-  const { c, stay, actions, holderName } = props
+  const { c, stay, actions, holderName, priorCases = [] } = props
   const guest = stay?.guestName ?? 'Guest'
   const [resolving, setResolving] = useState(false)
   const [reason, setReason] = useState('')
+  const [showActivity, setShowActivity] = useState(false)
+  const threadRef = useRef<HTMLOListElement>(null)
+
+  const hiddenEventCount = props.timeline.filter(isPlainEvent).length
+  const visibleTimeline = props.timeline.filter((item) => {
+    if (isPlainEvent(item)) return showActivity
+    // Keep open/internal drafts out of the live feed until the operator holds the conversation.
+    if (item.type === 'message' && item.draft && actions.heldBy !== 'me') return false
+    return true
+  })
+
+  // Short handover note appears once the operator takes over the conversation.
+  const handoverText = actions.heldBy === 'me' ? (c.handover_note || props.handoverFallback || null) : null
+
+  // Keep the latest message in view when opening a case or when new items land.
+  useEffect(() => {
+    const el = threadRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [c.id, visibleTimeline.length, actions.heldBy])
 
   const submitResolve = async (e: FormEvent) => {
     e.preventDefault()
@@ -66,114 +95,147 @@ export function CaseView(props: CaseViewProps) {
   }
 
   return (
-    <section aria-label="Conversation" className="adm-conversation">
-      {props.tabs}
-      <header className="adm-case-head">
-        <Avatar name={guest} size="lg" />
-        <span className="adm-stack-2" style={{ flex: 1, minWidth: 180 }}>
-          <Display size={20} as="h1">
-            {c.title}
-          </Display>
-          <Text size="sm" tone="sec">
-            {c.id} · {guest}
-            {stay ? ` · ${stay.unitName}` : ''}
-            {props.guestLanguage ? ` · ${languageLine(props.guestLanguage)}` : ''}
-          </Text>
-        </span>
-        <CaseStatusPill status={c.status} />
-        <UrgencyPill urgency={c.urgency} />
-        {actions.callGuest && (
-          <Button size="sm" disabled={props.busy} onClick={props.onCallGuest}>
-            Call guest
-          </Button>
-        )}
-        {actions.takeOver && (
-          <Button variant="primary" size="sm" disabled={props.busy} onClick={props.onTakeOver}>
-            {actions.heldBy === 'colleague' ? `Take over from ${holderName ?? 'a colleague'}` : 'Take over'}
-          </Button>
-        )}
-        {actions.handBack && (
-          <Button size="sm" disabled={props.busy} onClick={props.onHandBack}>
-            Hand back to the agent
-          </Button>
-        )}
-        {actions.resolve && (
-          <Button size="sm" variant="ghost" disabled={props.busy} onClick={() => setResolving((open) => !open)}>
-            Resolve case
-          </Button>
-        )}
-      </header>
-
-      {resolving && actions.resolve && (
-        <Card style={{ padding: 14 }}>
-          <form className="adm-stack-8" onSubmit={(e) => void submitResolve(e)} aria-label="Resolve case">
-            <Input
-              label="Reason for closing"
-              hint="Recorded on the case timeline. The guest sees that their request is closed."
-              placeholder="e.g. Spoke by phone, guest is inside"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              disabled={props.busy}
-            />
-            <div className="adm-row-8" style={{ justifyContent: 'flex-end' }}>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={props.busy}
-                onClick={() => {
-                  setResolving(false)
-                  setReason('')
-                }}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" size="sm" variant="primary" disabled={props.busy || !reason.trim()}>
-                Confirm resolve
-              </Button>
+    <div className="adm-case-main">
+      <div className={props.side ? 'adm-case-workspace' : 'adm-case-workspace is-single'}>
+        <section aria-label="Conversation" className="adm-conversation">
+          {/* Unified Chat Header: Queue/Next micro-bar + Title + smaller live status line */}
+          <header className="adm-chat-head">
+            <div className="adm-chat-toprow">
+              <div className="adm-row-8" style={{ minWidth: 0 }}>
+                {props.headerStart}
+              </div>
+              <div className="adm-row-6" style={{ flex: 'none' }}>
+                <UrgencyPill urgency={c.urgency} />
+                {hiddenEventCount > 0 && (
+                  <Button size="sm" variant="ghost" className="adm-activity-toggle" onClick={() => setShowActivity((v) => !v)}>
+                    {showActivity ? 'Hide activity' : `Activity (${hiddenEventCount})`}
+                  </Button>
+                )}
+              </div>
             </div>
-          </form>
-        </Card>
-      )}
 
-      <Text size="sm" tone="sec" role="status" className="adm-holder">
-        {actions.heldBy === 'agent' && 'The agent is talking to the guest.'}
-        {actions.heldBy === 'me' && 'You are talking to the guest. The agent suggests drafts.'}
-        {actions.heldBy === 'colleague' && `${holderName ?? 'A colleague'} is talking to the guest.`}
-      </Text>
+            <div className="adm-chat-titleblock">
+              <Display size={20} as="h1" className="adm-chat-title">
+                {c.title}
+              </Display>
+              <div className="adm-chat-statusline">
+                <span className={actions.heldBy === 'me' ? 'adm-holder-dot is-mine' : 'adm-holder-dot'} aria-hidden="true" />
+                <Text size="xs" tone="muted" role="status" className="adm-holder">
+                  {actions.heldBy === 'agent' && 'The agent is talking to the guest.'}
+                  {actions.heldBy === 'me' && 'You are talking to the guest. The agent suggests drafts.'}
+                  {actions.heldBy === 'colleague' && `${holderName ?? 'A colleague'} is talking to the guest.`}
+                </Text>
+                <Text size="xs" tone="muted" className="adm-chat-submeta">
+                  · {guest}
+                  {stay ? ` · ${stay.unitName}` : ''}
+                  {props.guestLanguage ? ` · ${languageLine(props.guestLanguage)}` : ''}
+                </Text>
+              </div>
+            </div>
+          </header>
 
-      <ol className="adm-thread" aria-label="Conversation and timeline">
-        {props.timeline.map((item) => (
-          <li key={item.key} className="adm-thread-item">
-            <TimelineEntry item={item} english={props.translations.get(item.key)} language={props.guestLanguage} />
-          </li>
-        ))}
-        {c.handover_note && (
-          <li className="adm-thread-item">
-            <Card className="adm-handover" aria-label="Handover note">
-              <Orb state="think" size={28} />
-              <span className="adm-stack-4">
-                <Text size="sm">
-                  <b style={{ fontWeight: 600 }}>Handover note.</b> {c.handover_note}
+          <ol ref={threadRef} className="adm-thread" aria-label="Conversation and timeline">
+            {priorCases.map((prior) => (
+              <li key={prior.caseId} className="adm-thread-item">
+                <details className="adm-prior-case">
+                  <summary className="adm-prior-summary">
+                    <span className="adm-row-8" style={{ minWidth: 0 }}>
+                      {prior.status && <CaseStatusPill status={prior.status} />}
+                      <Text size="sm" tone="sec" className="adm-ellipsis">
+                        {prior.caseId}
+                        {prior.title ? ` · ${prior.title}` : ''}
+                      </Text>
+                      <Text size="xs" tone="muted" style={{ flex: 'none' }}>
+                        {prior.items.length} {prior.items.length === 1 ? 'message' : 'messages'}
+                      </Text>
+                    </span>
+                    <span className="adm-row-6 t-xs muted" style={{ flex: 'none' }}>
+                      History
+                      <Icon name="chevron" size={13} />
+                    </span>
+                  </summary>
+                  <div className="adm-prior-body">
+                    {prior.items.map((item) => (
+                      <TimelineEntry key={item.key} item={item} english={props.translations.get(item.key)} language={props.guestLanguage} />
+                    ))}
+                  </div>
+                </details>
+              </li>
+            ))}
+
+            {visibleTimeline.map((item) => (
+              <li key={item.key} className="adm-thread-item">
+                <TimelineEntry item={item} english={props.translations.get(item.key)} language={props.guestLanguage} />
+              </li>
+            ))}
+          </ol>
+
+          {props.error && (
+            <Text role="alert" size="sm" className="ui-error adm-conv-error">
+              {props.error}
+            </Text>
+          )}
+
+          {handoverText && (
+            <aside className="adm-handover-strip" aria-label="Handover note">
+              <Orb state="think" size={22} />
+              <span className="adm-stack-2" style={{ minWidth: 0, flex: 1 }}>
+                <Text size="sm" className="adm-measure">
+                  <b style={{ fontWeight: 600 }}>Agent handover:</b> {handoverText}
                 </Text>
                 {c.needs_you_reason && (
-                  <Mono size="sm" className="muted">
+                  <Text size="xs" tone="muted">
                     Reason: {NEEDS_YOU_REASON[c.needs_you_reason]}
-                  </Mono>
+                  </Text>
                 )}
               </span>
-            </Card>
-          </li>
-        )}
-      </ol>
+            </aside>
+          )}
 
-      {props.error && (
-        <Text role="alert" size="sm" className="ui-error">
-          {props.error}
-        </Text>
-      )}
+          {resolving && actions.resolve && (
+            <div className="adm-resolve-bar">
+              <Card className="adm-resolve-card">
+                <form className="adm-stack-8" onSubmit={(e) => void submitResolve(e)} aria-label="Resolve case">
+                  <Input
+                    label="Reason for closing"
+                    size="sm"
+                    hint="Recorded on the case timeline. The guest sees that their request is closed."
+                    placeholder="e.g. Spoke by phone, guest is inside"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    disabled={props.busy}
+                  />
+                  <div className="adm-row-8" style={{ justifyContent: 'flex-end' }}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={props.busy}
+                      onClick={() => {
+                        setResolving(false)
+                        setReason('')
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" size="sm" variant="primary" disabled={props.busy || !reason.trim()}>
+                      Confirm resolve
+                    </Button>
+                  </div>
+                </form>
+              </Card>
+            </div>
+          )}
 
-      <Composer {...props} />
-    </section>
+          <BottomBar
+            {...props}
+            resolving={resolving}
+            onToggleResolve={() => setResolving((open) => !open)}
+          />
+        </section>
+
+        {props.side}
+      </div>
+    </div>
   )
 }
 
@@ -181,7 +243,7 @@ function TimelineEntry({ item, english, language }: { item: TimelineItem; englis
   if (item.type === 'event') {
     return (
       <div className="adm-stack-4">
-        <SysLine>
+        <SysLine className="adm-sysline-calm">
           {clockTime(item.at)} · {item.summary}
           {item.internal ? ' · internal' : ''}
         </SysLine>
@@ -207,7 +269,7 @@ function TimelineEntry({ item, english, language }: { item: TimelineItem; englis
   const ours = item.from !== 'guest'
   if (item.from === 'system') {
     return (
-      <SysLine>
+      <SysLine className="adm-sysline-calm">
         {clockTime(item.at)} · {item.author}: {item.body}
       </SysLine>
     )
@@ -217,10 +279,13 @@ function TimelineEntry({ item, english, language }: { item: TimelineItem; englis
     .join(' · ')
   return (
     <div className="adm-msg" style={{ alignItems: ours ? 'flex-end' : 'flex-start' }}>
-      <Text size="xs" tone="muted">
+      <Text size="xs" tone="muted" className="adm-msg-label">
         {label}
       </Text>
-      <Bubble from={item.from === 'guest' ? 'guest' : item.from === 'agent' ? 'agent' : 'human'} className={item.draft ? 'adm-draft' : undefined}>
+      <Bubble
+        from={item.from === 'guest' ? 'guest' : item.from === 'agent' ? 'agent' : 'human'}
+        className={item.draft ? 'adm-bubble adm-draft' : 'adm-bubble'}
+      >
         {english ?? item.body}
       </Bubble>
       {english && (
@@ -232,10 +297,58 @@ function TimelineEntry({ item, english, language }: { item: TimelineItem; englis
   )
 }
 
-function Composer(props: CaseViewProps) {
-  const { actions, draft } = props
-  if (actions.answerDraft && draft) return <DraftComposer key={draft.id} {...props} draft={draft} />
-  if (actions.reply) return <ReplyComposer {...props} />
+function BottomBar(props: CaseViewProps & { resolving: boolean; onToggleResolve(): void }) {
+  const { actions, draft, holderName } = props
+  const secondaryActions = (
+    <div className="adm-row-6 adm-wrap">
+      {actions.callGuest && (
+        <Button size="sm" variant="ghost" icon={<Icon name="call" size={13} />} disabled={props.busy} onClick={props.onCallGuest}>
+          Call guest
+        </Button>
+      )}
+      {actions.resolve && (
+        <Button size="sm" variant="ghost" disabled={props.busy} onClick={props.onToggleResolve}>
+          Resolve case
+        </Button>
+      )}
+      {actions.handBack && (
+        <Button size="sm" variant="ghost" disabled={props.busy} onClick={props.onHandBack}>
+          Hand back to the agent
+        </Button>
+      )}
+    </div>
+  )
+
+  if (actions.answerDraft && draft) {
+    return (
+      <div className="adm-bottom-stack">
+        <DraftComposer key={draft.id} {...props} draft={draft} />
+        {(actions.callGuest || actions.resolve || actions.handBack) && <div className="adm-bottom-secondary">{secondaryActions}</div>}
+      </div>
+    )
+  }
+
+  if (actions.reply) {
+    return (
+      <div className="adm-bottom-stack">
+        <ReplyComposer {...props} />
+        {(actions.callGuest || actions.resolve || actions.handBack) && <div className="adm-bottom-secondary">{secondaryActions}</div>}
+      </div>
+    )
+  }
+
+  if (actions.takeOver || actions.callGuest || actions.resolve) {
+    return (
+      <div className="adm-takeover-bar">
+        {secondaryActions}
+        {actions.takeOver && (
+          <Button variant="brand" className="adm-cta-primary" disabled={props.busy} onClick={props.onTakeOver}>
+            {actions.heldBy === 'colleague' ? `Take over from ${holderName ?? 'a colleague'}` : 'Take over'}
+          </Button>
+        )}
+      </div>
+    )
+  }
   return null
 }
 
@@ -261,12 +374,12 @@ function DraftComposer({ draft, myName, busy, guestLanguage, onSendDraft, onDism
     onSendDraft(draft.id, edited ? text.trim() : undefined)
   }
   return (
-    <form className="adm-composer" onSubmit={submit} aria-label="Answer with the draft">
-      <TextArea label="Agent draft" hint="Edit before sending. Internal until you send it." rows={4} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="adm-between">
+    <form className="adm-composer is-draft" onSubmit={submit} aria-label="Answer with the draft">
+      <TextArea label="Agent draft" hint="Edit before sending. Internal until you send it." rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="adm-between adm-wrap">
         <span className="adm-row-8 adm-wrap" role="group" aria-label="Change the draft">
           {changes.map((c) => (
-            <Button key={c.how} size="sm" disabled={busy || changing !== null || !text.trim()} onClick={() => void change(c.how)}>
+            <Button key={c.how} size="sm" variant="ghost" disabled={busy || changing !== null || !text.trim()} onClick={() => void change(c.how)}>
               {changing === c.how ? `${c.label}…` : c.label}
             </Button>
           ))}
@@ -274,9 +387,15 @@ function DraftComposer({ draft, myName, busy, guestLanguage, onSendDraft, onDism
             Dismiss draft
           </Button>
         </span>
-        <Button type="submit" variant="primary" disabled={busy || changing !== null || !text.trim()}>
-          Send as {firstName(myName)}
-        </Button>
+        <span className="adm-row-8">
+          <span className="adm-vis-hint t-xs muted">
+            <Icon name="eye" size={13} />
+            Guest sees this
+          </span>
+          <Button type="submit" variant="brand" className="adm-cta-primary" disabled={busy || changing !== null || !text.trim()}>
+            Send as {firstName(myName)}
+          </Button>
+        </span>
       </div>
     </form>
   )
@@ -293,9 +412,9 @@ function ReplyComposer({ myName, busy, onReply }: CaseViewProps) {
   return (
     <form className="adm-composer" onSubmit={submit} aria-label="Reply">
       <TextArea label="Reply to the guest" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="adm-between">
+      <div className="adm-between adm-wrap">
         <Pill tone="agent">The guest sees this</Pill>
-        <Button type="submit" variant="primary" disabled={busy || !text.trim()}>
+        <Button type="submit" variant="brand" className="adm-cta-primary" disabled={busy || !text.trim()}>
           Send as {firstName(myName)}
         </Button>
       </div>

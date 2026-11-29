@@ -28,16 +28,16 @@ export function CaseWorkflow({ caseId }: { caseId: string }) {
   const current = run.current_step_id ? stepOf(run.current_step_id) : undefined
 
   return (
-    <section aria-labelledby="case-workflow" className="adm-stack-8">
-      <div className="adm-section-head">
-        <Display size={20} id="case-workflow">
+    <section aria-labelledby="case-workflow" className="adm-side-section adm-stack-8">
+      <div className="adm-between">
+        <Display size={20} as="h2" id="case-workflow" style={{ fontSize: 15, fontWeight: 600 }}>
           Workflow
         </Display>
         <Mono size="sm" className="muted">
           {STATUS[run.status] ?? run.status}
         </Mono>
       </div>
-      <Panel className="adm-stack-8" style={{ padding: 12 }}>
+      <Panel className="adm-job-nested adm-stack-8" style={{ padding: 12 }}>
         <Text size="sm" style={{ fontWeight: 500 }}>
           {workflows.rows[0]?.name ?? 'Workflow'}
           {version ? ` · v${version.number}` : ''}
