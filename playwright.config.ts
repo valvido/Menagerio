@@ -25,7 +25,11 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
-    command: 'npm run dev',
+    // `npm run dev`, wrapped so the run leaves the local database as it found it:
+    // its data is saved before the app starts and put back after it stops.
+    command: 'tsx e2e/support/clean-db-server.ts',
+    // Stop the app with a signal and wait, so the wrapper can put the database back (a SIGKILL would skip it).
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
     url: `http://localhost:${WEB_PORT}`,
     // The server's clock stands at the snapshot, so the seed's current reservations stay current.
     env: {

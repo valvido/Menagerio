@@ -163,4 +163,4 @@ The door rules are enforced in code: only Daniel's own doors, only during his st
 | A second live run behaves oddly (old cases and chats from the first run) | Reset the database (section 2, steps 2–3). |
 | An SMS should arrive but doesn't | `DEMO_SMS_TO` must be set in `.env` (international format, e.g. `+4915…`), with the Vonage keys. SMS go out only for urgent jobs while Property Management's office is closed (nights and weekends). |
 
-The e2e tests (`npm run test:e2e`) run their own server on ports 5180 and 8790 with the scripted agent and no real partner services, so they never touch your running demo. They do share the local database, so don't run them during a demo.
+The e2e tests (`npm run test:e2e`) run their own server on ports 5180 and 8790 with the scripted agent and no real partner services, so they never touch your running demo. They do share the local database: a run saves its data first and puts it back as it was when it finishes, so it leaves nothing behind. Don't run them during a demo, because whatever the demo writes meanwhile is undone too.
