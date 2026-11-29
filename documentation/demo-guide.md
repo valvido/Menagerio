@@ -78,7 +78,7 @@ Every staff account has the password **`menagerio-demo`**, locally (http://local
 | Sophie Wendt | `sophie.wendt@arbio.example` | `menagerio-demo` | Property Management Berlin, on call | Management app, field route | The battery job in S02, the building check in S01: Take, on the way, I'm here, job report |
 | Katharina Gruber | `katharina.gruber@arbio.example` | `menagerio-demo` | Property Management Vienna | Management app | Vienna's jobs (Hofgarten, Stadtbahn) |
 
-The admin dashboard has Overview, Cases, Work by team and Playbook. The management app has My jobs (field route), Team board, Decisions, and each job's tracker and report.
+The admin dashboard has Overview, Cases, Work by team and Playbook (including the 3D Playbook **Brain** with six knowledge sectors around the Helios core, place *AI briefs*, *Ask Brain*, and *Needs checking*). The management app has My jobs (field route), Team board, Decisions, and each job's tracker and report.
 
 ### Guests (tab "I'm staying with Arbio")
 

@@ -3,7 +3,7 @@
 <img src="docs/images/erio-hero.jpg" alt="Erio, built at Big Berlin Hack by {Tech: Europe}, Arbio track. An agent settles the guest's problem, a colleague takes over with the work already done, the jobs chase the fix. In front of Arbio's whitewashed terrace under a blue sky, one screen per layer of the brief. Layer 1, the guest: a late check-out booked in the chat in two messages. Layer 2, Guest Communication: the case No heating in Lindenhof Loft 31, needs you, with the conversation, the workflow steps already run and Take over. Layer 3, the field team: the job Heating technician for Lindenhof Loft 31, urgent, with the case it serves. And the SMS that same job sent to the colleague on call, on the lock screen of the phone it reached: (for the on-call colleague's number) Erio: URGENT J-5205 Heating technician for Lindenhof Loft 31 - Lindenhof Loft 31 - due 19:30. Open the management app. Powered by Google Gemini 4 Neon, Gradium, Tavily, Vonage and ClickHouse, on Supabase, React, Vite, Hono, TypeScript and Vercel, built with Claude Code" width="100%">
 
 [![Checks](https://github.com/valvido/Menagerio/actions/workflows/checks.yml/badge.svg)](https://github.com/valvido/Menagerio/actions/workflows/checks.yml)
-![Tests](https://img.shields.io/badge/tests-2107%20unit%20%C2%B7%2077%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
+![Tests](https://img.shields.io/badge/tests-2113%20unit%20%C2%B7%2079%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ddf299)](LICENSE)
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
@@ -30,7 +30,7 @@ Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 1
     <th width="38%">The real thing, on a phone</th>
   </tr>
   <tr>
-    <td><img src="docs/images/app-tour.gif" alt="A 24 second tour of the running app: Aylin from Guest Communication signs in, the Overview with the urgent heating case at the top, the case with its conversation and workflow, one case in Agents with every step the agent took, the cases board, the Playbook brain's graph, the workflows, and Central Ops' calendar with a double booking"></td>
+    <td><img src="docs/images/app-tour.gif" alt="A 24 second tour of the running app: Aylin from Guest Communication signs in, the Overview with the urgent heating case at the top, the case with its conversation and workflow, one case in Agents with every step the agent took, the cases board, the Playbook brain's 3D knowledge sectors around the Helios core, the workflows, and Central Ops' calendar with a double booking"></td>
     <td><img src="docs/images/guest-late-checkout-top.jpg" alt="The guest chat: the agent offers a 13:00 check-out on Tuesday for 30 euros, Daniel says yes, the agent confirms that the cleaning and the door code moved with it, and the request is resolved"></td>
   </tr>
   <tr>
@@ -86,7 +86,7 @@ The Arbio track is judged on how it works, how it looks and feels ("counts as mu
 
 | Criterion | In one line | Where |
 |---|---|---|
-| **Technical complexity** | One write path for every change to a case, a model that only proposes, rules in code with tests, each event handled once, no transaction open while the model thinks, row-level security on all 37 tables. 2107 unit, 77 render, 14 browser and 292 SQL checks | [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
+| **Technical complexity** | One write path for every change to a case, a model that only proposes, rules in code with tests, each event handled once, no transaction open while the model thinks, row-level security on all 37 tables. 2113 unit, 79 render, 14 browser and 292 SQL checks | [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
 | **User experience** | Six apps from one design system, light and dark, each built for where it is used: a phone for the guest, the field and the owner, a desk for Guest Communication, Central Ops and FinOps. The guest sees what was done, never internal notes | [The apps](#the-apps) |
 | **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. A case solved without a workflow becomes a drafted workflow. The brain compares its own sources and lists where they disagree | [How it works](#how-it-works) |
 | **Would Arbio use it on Monday** | It runs on Arbio's data, words and written processes, and says what is simulated. With the Playbook brain the agent passes all 27 check results against Arbio's situations (nine checks, three runs each), without it 14 | [What is real](#what-is-real-and-what-arbio-would-connect) · [The eval](#does-the-playbook-brain-help) · [Status](#status) |
@@ -204,10 +204,10 @@ Your stay, the chat and the requests are in [One evening, start to finish](#one-
     <td><b>Workflows.</b> The steps of a case as a graph: branch, ask, wait, act. A builder chat changes the canvas, versions can be rolled back, and <i>Try it</i> plays a draft against S01 or S02 in a sandbox that is rolled back. This is the workflow that asked Daniel about the reset.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/brain-ontology.gif" alt="A 15 second recording of the Playbook brain and its ontology: the 3D graph of places, knowledge, people and teams, topics, equipment and rules pulses as a Fire wave travels through connected knowledge, crimson rings mark records whose sources disagree, Needs checking lists the findings beside it, then the Ontology tab shows the blueprint: six building blocks on a circuit board with their link rules" width="100%"></td>
+    <td colspan="2"><img src="docs/images/brain-ontology.gif" alt="A 15 second recording of the Playbook brain and its ontology: 247 entries organized into six extruded 3D obsidian sectors around the central Helios core with drag-to-orbit navigation, crimson conflict links and Needs checking beside it, selecting Lindenhof Loft 31 to fire 3D beams to its linked records and open its Place AI brief, Ask the AI Brain illuminating 14 connected nodes in 3D, a fullscreen 3D overview, then the Ontology tab blueprint of six building blocks and their link rules" width="100%"></td>
   </tr>
   <tr>
-    <td colspan="2"><b>The brain and its ontology.</b> What Arbio knows about each place, as a 3D graph the agent reads before it answers: pulses travel along connected knowledge, and crimson rings mark records that need checking, for example two sources that disagree, listed beside it under <i>Needs checking</i> (here, two key box codes for one studio). The <i>Ontology</i> tab is the blueprint every record fits: 6 building blocks, 21 types and 15 link rules. Two links are never written by hand, <i>is newer than</i> and <i>disagrees with</i>: the brain works them out, so a conflict shows before a guest gets the wrong code.</td>
+    <td colspan="2"><b>The brain and its ontology.</b> What Arbio knows about each place, organized into six extruded 3D sectors around the central Helios core (<i>Places</i>, <i>Knowledge</i>, <i>People</i>, <i>Topics</i>, <i>Equipment</i>, <i>Rules</i>) with drag-to-orbit navigation. Picking a place fires 3D beams to its linked records and opens the <i>AI brief</i> the agent reads before deciding; <i>Ask Brain</i> queries company knowledge and illuminates matching sources in 3D; crimson links mark conflicts listed under <i>Needs checking</i> (here, a double booking and two key box codes for one studio). The <i>Ontology</i> tab is the blueprint every record fits: 6 building blocks, 21 types and 15 link rules. Two links are never written by hand, <i>is newer than</i> and <i>disagrees with</i>: the brain works them out, so a conflict shows before a guest gets the wrong code.</td>
   </tr>
   <tr>
     <td><img src="docs/images/admin-agent-live.jpg" alt="One case in Agents, Anna Zielińska's heating case: what the agent did, step by step (openCase, followWorkflow, the Playbook brain entries it read, openJob, reply), why it is doing it, the limits used on this stay, the workflow's steps, and the buttons Pause, Undo cancel J-5205 and Stop, I take over"></td>
@@ -398,7 +398,18 @@ Arbio's data pack comes with timed situations. Erio replays them as tests throug
 
 ## Does the Playbook brain help?
 
-The Playbook brain is what Arbio knows about each place, as a graph the agent reads before it decides: unit notes, past jobs, emails the owner forwarded, equipment status, team notes. To see whether it changes anything, `npm run eval:brain` replays seven of Arbio's situations through the real casework with Gemini, three runs each, once with the brain's knowledge taken out of what the model is given and once with it. Each answer is checked for the fact that decides the situation: nine checks, because two situations have two.
+The Playbook brain is what Arbio knows about each place, organized into six 3D knowledge sectors around the Helios core that the agent reads before it decides: unit notes, past jobs, emails the owner forwarded, equipment status, team notes, rules and workflows. To see whether it changes anything, `npm run eval:brain` replays seven of Arbio's situations through the real casework with Gemini, three runs each, once with the brain's knowledge taken out of what the model is given and once with it. Each answer is checked for the fact that decides the situation: nine checks, because two situations have two.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/admin-brain.jpg" alt="The Playbook brain in 3D: 247 entries organized into six extruded obsidian sectors (Places, Equipment, Knowledge, People and teams, Rules and workflows, Topics) around the central Helios core, with monochrome sector controls, crimson conflict links across Knowledge and Equipment, and the Needs checking drawer listing eight findings beside it"></td>
+    <td width="50%"><img src="docs/images/admin-brain-brief.jpg" alt="Lindenhof Loft 31 selected in the Playbook brain: golden 3D beams arc from the unit node to its linked equipment and knowledge records across the 3D decks, and the AI brief drawer shows 14 facts, 1 ops mailbox email (the Vaillant ecoTEC gas boiler replacement quote), the boiler F.28 reset note, past repair jobs, and the electric heater"></td>
+  </tr>
+  <tr>
+    <td><b>Six 3D sectors around Helios.</b> All 247 entries grouped by sector with drag-to-orbit navigation, crimson conflict links and the eight <i>Needs checking</i> findings beside them.</td>
+    <td><b>The <i>AI brief</i> for one flat.</b> Picking <i>Lindenhof Loft 31</i> illuminates every connected record across sectors in 3D and opens the exact brief the agent reads before it decides.</td>
+  </tr>
+</table>
 
 <img src="docs/images/brain-eval.svg" alt="Bar chart of the Playbook brain eval: nine checks over seven of Arbio's situations, three runs each. Without the brain 14 of the 27 check results pass, with it 27 of 27. Without it the agent never mentions the planned heating work in flat 21, the broken washing machine or the no-pets rule, and names the right router or the smoke detector fix once in three runs" width="100%">
 
@@ -480,8 +491,8 @@ Then, as the guest, tap **Late check-out**, or write that the door will not open
 
 ```bash
 npm run typecheck && npm run lint
-npm test                # 2107 unit tests, on a freshly reset database
-npm run test:ui         # 77 render tests
+npm test                # 2113 unit tests, on a freshly reset database
+npm run test:ui         # 79 render tests
 npm run test:db         # 292 SQL assertions: row-level security and scenario S01
 npx playwright install chromium   # once: the browser for the e2e tests
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
@@ -522,7 +533,7 @@ Team **The PowerCouple**, at Big Berlin Hack:
 
 | Who | What they built |
 |---|---|
-| **Valentina Vidović** · [valvido](https://github.com/valvido) | The architecture and most of the code: casework and its events, the agent's tools, agent control and Agent live, sign-in and *Can't get in?*, the guest app and the voice call with Gradium, the Tavily, Vonage and ClickHouse seams and their smoke script, doors and locks, timers, workflows and their runtime, live assist, the night phone, Conversations and the cases tracker, another flat or a hotel when a unit cannot be used, parking, the agent's emails, the desks for Central Ops, FinOps and Guest Experience, the owner app, building management, staff 2FA, the design system and screens, the Overview's *Urgent now* and the dashboard on a phone, the Demo button (since removed), the Vercel and Supabase setup, and the review of the pull requests |
+| **Valentina Vidović** · [valvido](https://github.com/valvido) | The architecture and most of the code: casework and its events, the agent's tools, agent control and Agent live, sign-in and *Can't get in?*, the guest app and the voice call with Gradium, the Tavily, Vonage and ClickHouse seams and their smoke script, doors and locks, timers, workflows and their runtime, live assist, the night phone, Conversations and the cases tracker, another flat or a hotel when a unit cannot be used, parking, the agent's emails, the desks for Central Ops, FinOps and Guest Experience, the owner app, building management, staff 2FA, the design system and screens, the 3D architectural rework of the Playbook brain, the Overview's *Urgent now* and the dashboard on a phone, the Demo button (since removed), the Vercel and Supabase setup, and the review of the pull requests |
 | **Jure Čerkez** · [jurecerkez-code](https://github.com/jurecerkez-code) | Late check-out and longer stays without a person, the agent that keeps answering while a case waits for a colleague, the Playbook brain (ontology, knowledge graph, the brief the agent reads) and its views, double-booking alerts, the brain eval, the brain's citations on the case and in Agent live, *Resolve case* with a reason, the voice orb and press-to-speak, the check that every partner runs for real (the adapter names in `/api/health`, the live runs in [Built with](#built-with)), this README, its docs check and the Checks workflow, and the submission |
 
 Both worked with Claude Code throughout: the plan, the code and the tests were written with it, each package as its own pull request. The [pull requests](https://github.com/valvido/Menagerio/pulls?q=is%3Apr+is%3Amerged) and `git shortlog -sn --no-merges HEAD` show who did what; each of us commits under two names (valvido and Valentina, Jure Čerkez and jurecerkez-code).
