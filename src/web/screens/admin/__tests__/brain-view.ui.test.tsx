@@ -107,6 +107,37 @@ describe('the Playbook brain', () => {
     await user.click(screen.getByRole('button', { name: 'Resume' }))
     expect(screen.getByText('Live synapses')).toBeInTheDocument()
   })
+
+  it('opens a logical sector explorer, filters entries by search, and jumps straight to an entry', async () => {
+    const user = userEvent.setup()
+    renderBrain()
+
+    const groupsNav = screen.getByRole('navigation', { name: 'Knowledge groups' })
+    await user.click(within(groupsNav).getByRole('button', { name: /Knowledge/ }))
+
+    const explorer = screen.getByRole('complementary', { name: 'About Knowledge' })
+    expect(within(explorer).getByRole('heading', { name: 'Knowledge' })).toBeInTheDocument()
+
+    await user.type(within(explorer).getByLabelText('Search knowledge'), 'boiler')
+    await user.click(within(explorer).getByRole('button', { name: /Loft 31: gas boiler reset/ }))
+
+    const entry = screen.getByRole('complementary', { name: 'About Loft 31: gas boiler reset' })
+    expect(within(entry).getByText('F.28: press the reset button.')).toBeInTheDocument()
+  })
+
+  it('tapping the central Helios AI Core opens Ask the AI Brain and jumps to a cited place', async () => {
+    const user = userEvent.setup()
+    renderBrain()
+
+    await user.click(screen.getByRole('button', { name: 'Ask the AI Brain' }))
+    const askDrawer = screen.getByRole('complementary', { name: 'Ask the AI Brain' })
+    await user.click(within(askDrawer).getByRole('button', { name: 'What needs checking right now?' }))
+
+    const jump = await within(askDrawer).findByRole('button', { name: /Kanalblick Loft/ })
+    await user.click(jump)
+
+    expect(screen.getByRole('complementary', { name: 'About Kanalblick Loft' })).toBeInTheDocument()
+  })
 })
 
 describe('the Playbook ontology blueprint', () => {
