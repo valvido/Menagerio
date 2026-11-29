@@ -8,11 +8,51 @@
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
-**[▶ Watch the 2-minute demo](https://youtu.be/bK7oyqg7cXU)** · **[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign in as a guest with booking code `5173388875` and last name `Okafor` · team accounts in the [demo guide](jury-technical-documentation/demo-guide.md#3-signing-in)
+**[▶ Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · press **Demo**, pick a person, no account needed · **[▶ Watch the 2-minute demo](https://youtu.be/bK7oyqg7cXU)**
+
+[Start here](#start-here-try-it-in-one-minute) · [For the judges](#for-the-judges) · [How it works](#how-it-works) · [The apps](#the-apps) · [Technical documentation](jury-technical-documentation/)
 
 <sub>The live app's clock stands at the moment Arbio's data pack was taken, Saturday 28 November 2026, 10:00 in Berlin.</sub>
 
 </div>
+
+---
+
+## Start here: try it in one minute
+
+Erio is live on Vercel with Arbio's demo data. There is nothing to install, clone or set up.
+
+1. **Open [menagerio.vercel.app](https://menagerio.vercel.app).**
+2. **Press Demo** on the sign-in page.
+3. **Pick a person.** One click and you are in: no password, no SMS code.
+
+   | Pick | You are | You see |
+   |---|---|---|
+   | **Anna Zielińska** | a guest in Lindenhof Loft 31, Berlin | her stay, the chat with the agent, her requests, the voice call |
+   | **Aylin Demir** | Guest Communication at Arbio | the admin desk: Agents live, Urgent, Inbox, cases, Playbook and the brain, Workflows |
+   | **Jonas Albrecht** | Property Management Berlin | the field app: the team board, his jobs, decisions |
+
+4. **Click around.** A few things to try:
+   - As **Anna**, write *"The heating is off and it's cold, I have a small child"* or *"Could I check out later on Tuesday?"*, and watch the agent answer and act.
+   - As **Aylin**, open **Agents** to see every case the agent is on, click one to see why it needs a person, then **Playbook → Brain** and **Workflows** to see what the agent knows and follows.
+   - As **Jonas**, open the **Team board** and a job to see the work the agent sent to the field.
+
+To switch person, **Sign out** (bottom left) and press **Demo** again. The app's clock stands at Saturday 28 November 2026, 10:00 in Berlin, the moment Arbio's data pack was taken. All people, bookings and addresses are Arbio's invented hackathon data.
+
+<table>
+  <tr>
+    <th width="22%">1 · Demo on the sign-in page</th>
+    <th width="22%">2 · Anna, the guest</th>
+    <th width="56%">3 · Aylin, every case the agent is on</th>
+  </tr>
+  <tr>
+    <td><img src="jury-technical-documentation/images/demo-picker.jpg" alt="The sign-in page after pressing Demo: Look around. Pick a person and you're in, no password needed: Aylin Demir, Operator in Guest Communication; Anna Zielińska, guest in Lindenhof Loft 31; Jonas Albrecht, Property Management Berlin"></td>
+    <td><img src="jury-technical-documentation/images/guest-stay.jpg" alt="Anna's guest app: her stay in Lindenhof Loft 31, with the chat and her requests"></td>
+    <td><img src="jury-technical-documentation/images/agents-circuit.jpg" alt="Aylin's Agents view: every case the agent is working on as a live circuit around the agent, with the one that needs a person in red"></td>
+  </tr>
+</table>
+
+Prefer to watch first? **[The 2-minute demo](https://youtu.be/bK7oyqg7cXU)** walks through two real cases and all three layers.
 
 ---
 
@@ -41,17 +81,18 @@ Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 1
 
 ## Contents
 
-1. [What it does](#what-it-does), and [what is real](#what-is-real-and-what-arbio-would-connect)
-2. [For the judges](#for-the-judges)
-3. [One evening, start to finish](#one-evening-start-to-finish)
-4. [The apps](#the-apps)
-5. [How it works](#how-it-works): the agents, their tools and workflows
-6. [Why you can trust the agent](#why-you-can-trust-the-agent)
-7. [Does the Playbook brain help?](#does-the-playbook-brain-help)
-8. [Built with](#built-with)
-9. [Run it](#run-it)
-10. [Status](#status)
-11. [Team](#team) · [License and credits](#license-and-credits)
+1. [Start here: try it in one minute](#start-here-try-it-in-one-minute)
+2. [What it does](#what-it-does), and [what is real](#what-is-real-and-what-arbio-would-connect)
+3. [For the judges](#for-the-judges)
+4. [One evening, start to finish](#one-evening-start-to-finish)
+5. [The apps](#the-apps)
+6. [How it works](#how-it-works): the agents, their tools and workflows
+7. [Why you can trust the agent](#why-you-can-trust-the-agent)
+8. [Does the Playbook brain help?](#does-the-playbook-brain-help)
+9. [Built with](#built-with)
+10. [Run your own copy](#run-your-own-copy-optional) (optional, for developers)
+11. [Status](#status)
+12. [Team](#team) · [License and credits](#license-and-credits)
 
 **Technical documentation for the jury: [jury-technical-documentation/](#technical-documentation)**, one folder, ten pages: [architecture](jury-technical-documentation/architecture.md) · [the AI agent and its tools](jury-technical-documentation/ai-agent.md) · [the API](jury-technical-documentation/api.md) · [data and security](jury-technical-documentation/data-and-security.md) · [every API, framework and tool](jury-technical-documentation/tech-stack.md) · [testing](jury-technical-documentation/testing.md) · [running and deploying](jury-technical-documentation/running.md) · [how we built it: Claude Code, Gemini and our skills](jury-technical-documentation/how-we-built-it.md) · [the visual overview](jury-technical-documentation/architecture-overview.html)
 
@@ -484,7 +525,9 @@ Every partner sits behind its own seam with a fake adapter. Without a key the se
 | Code quality | ESLint with our own import rules, `tsc` in strict mode |
 
 
-## Run it
+## Run your own copy (optional)
+
+You don't need this to try Erio: it is already running at **[menagerio.vercel.app](https://menagerio.vercel.app)** (see [Start here](#start-here-try-it-in-one-minute)). This section is for developers who want their own copy.
 
 About 15 minutes the first time, most of it the Supabase download.
 
@@ -557,7 +600,7 @@ Honest, as of 29 November 2026.
 | Another apartment when the guest's own cannot be used: a free flat, a hotel or the nights refunded, chosen by Central Ops (`findAnotherPlace`), and extra nights in another free flat (`extendStay`) | |
 | Web lookups, urgent-job SMS, the event log, each behind a seam with a fake | |
 | Simulated locks and timers for S01 and S02 | |
-| The Vercel setup: web as static files, server as one Function, background work on a schedule, deployed by hand ([Deploying to Vercel](jury-technical-documentation/running.md#deploying-to-vercel)) | A demo that plays a case without signing in: the ▶ Demo button was removed because it did not work reliably |
+| The Vercel setup: web as static files, server as one Function, background work on a schedule, deployed by hand ([Deploying to Vercel](jury-technical-documentation/running.md#deploying-to-vercel)) |  |
 
 Two things to know before relying on it. Three amounts are our assumptions, because Arbio's data names none: the price of a late check-out (one constant in [rules.ts](src/server/stay-changes/internal/rules.ts)), the hotel cap of 150 € a night ([moves](src/domain/moves/index.ts)) and the compensation limits ([compensation](src/domain/compensation/index.ts)). And the messages that tools write themselves are in English only, while the agent's own replies follow the guest's language.
 
@@ -568,7 +611,7 @@ Team **The PowerCouple**, at Big Berlin Hack:
 
 | Who | What they built |
 |---|---|
-| **Valentina Vidović** · [valvido](https://github.com/valvido) | The architecture and most of the code: casework and its events, the agent's tools, agent control and Agent live, sign-in and *Can't get in?*, the guest app and the voice call with Gradium, the Tavily, Vonage and ClickHouse seams and their smoke script, doors and locks, timers, workflows and their runtime, live assist, the night phone, Conversations and the cases tracker, another flat or a hotel when a unit cannot be used, parking, the agent's emails, the desks for Central Ops, FinOps and Guest Experience, the owner app, building management, staff 2FA, the design system and screens, the 3D architectural rework of the Playbook brain, the Overview's *Urgent now* and the dashboard on a phone, the Demo button (since removed), the Vercel and Supabase setup, and the review of the pull requests |
+| **Valentina Vidović** · [valvido](https://github.com/valvido) | The architecture and most of the code: casework and its events, the agent's tools, agent control and Agent live, sign-in and *Can't get in?*, the guest app and the voice call with Gradium, the Tavily, Vonage and ClickHouse seams and their smoke script, doors and locks, timers, workflows and their runtime, live assist, the night phone, Conversations and the cases tracker, another flat or a hotel when a unit cannot be used, parking, the agent's emails, the desks for Central Ops, FinOps and Guest Experience, the owner app, building management, staff 2FA, the design system and screens, the 3D architectural rework of the Playbook brain, the Overview's *Urgent now* and the dashboard on a phone, the Demo sign-in, the Vercel and Supabase setup, and the review of the pull requests |
 | **Jure Čerkez** · [jurecerkez-code](https://github.com/jurecerkez-code) | Late check-out and longer stays without a person, the agent that keeps answering while a case waits for a colleague, the Playbook brain (ontology, knowledge graph, the brief the agent reads) and its views, double-booking alerts, the brain eval, the brain's citations on the case and in Agent live, *Resolve case* with a reason, the voice orb and press-to-speak, the check that every partner runs for real (the adapter names in `/api/health`, the live runs in [Built with](#built-with)), this README, its docs check and the Checks workflow, and the submission |
 
 Both worked with Claude Code throughout: the plan, the code and the tests were written with it, each package as its own pull request. The interactive visualizations, such as the 3D Playbook brain and the Agents circuit, were built with Gemini 4 Neon, which we found very strong at that kind of interactive, animated work. The work was very agentic, but steered and checked: seven skills we wrote in [.claude/skills/](.claude/skills/) make every agent design, test, review and document the same way, GitHub runs the checks on every pull request, and we reviewed, ran and improved each change by hand: [how-we-built-it.md](jury-technical-documentation/how-we-built-it.md). The [pull requests](https://github.com/valvido/Menagerio/pulls?q=is%3Apr+is%3Amerged) and `git shortlog -sn --no-merges HEAD` show who did what; each of us commits under two names (valvido and Valentina, Jure Čerkez and jurecerkez-code).
