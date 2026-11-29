@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import type { CaseOutcome } from '../../../domain/events/index.ts'
-import { scriptedModel } from '../../agent/index.ts'
+import { scriptedModel, type AgentModel, type Trigger } from '../../agent/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { createCasework, type Casework } from '../index.ts'
-import { admin, guestExperience, ANNA, AYLIN, CAMILLE, event, LENA, PAST_GUEST, query, said, openDrafts } from './fixtures.ts'
+import { admin, guest, guestExperience, ANNA, AYLIN, CAMILLE, event, LENA, PAST_GUEST, query, said, openDrafts } from './fixtures.ts'
 
 // The conversation between guest, agent and Guest Communication, through
 // casework.handle against the local database. Each test rolls back.
@@ -81,6 +81,27 @@ describe('a guest writes', () => {
         { author_kind: 'guest', author_name: null, visibility: 'guest', body: 'The heating is off and it is freezing.', draft_status: null },
         { author_kind: 'agent', author_name: null, visibility: 'guest', body: outcome.replies[0].text, draft_status: null },
       ])
+    }),
+  )
+
+  it(
+    'photos the guest attaches stay on their message, and the agent gets them with the message',
+    () => rolledBack(root, async (pg) => {
+      const triggers: Trigger[] = []
+      const looking: AgentModel = { name: 'looking', decide: (context, tools, options) => (triggers.push(context.trigger), scriptedModel.decide(context, tools, options)) }
+      const casework = createCasework({ pg, model: looking })
+      const photos = [`${ANNA}/0f8b9a52-6d1e-4c3a-9b7e-2a4c6d8e0f12.jpg`, `${ANNA}/0f8b9a52-6d1e-4c3a-9b7e-2a4c6d8e0f13.jpg`]
+      await casework.handle(event(guest(ANNA), { type: 'guest.said', reservationId: ANNA, text: '', channel: 'chat', photos }))
+
+      const stored = await query<{ body: string; photo_paths: string[] }>(
+        pg,
+        `select body, photo_paths from messages where reservation_resource_id = $1 and author_kind = 'guest' order by created_at desc limit 1`,
+        [ANNA],
+      )
+      expect({ stored, trigger: triggers[0] }).toEqual({
+        stored: [{ body: '', photo_paths: photos }],
+        trigger: { kind: 'guest_message', text: '', channel: 'chat', photos },
+      })
     }),
   )
 

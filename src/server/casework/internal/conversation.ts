@@ -22,7 +22,7 @@ import {
 /** A guest wrote: the message joins their open case, and the agent answers (or drafts, while a colleague holds the conversation). */
 export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
   const { event } = ctx
-  await guestMessage(ctx, { reservationId: event.reservationId, text: event.text, channel: event.channel })
+  await guestMessage(ctx, { reservationId: event.reservationId, text: event.text, channel: event.channel, photos: event.photos ?? [] })
 }
 
 /**
@@ -33,7 +33,7 @@ export async function guestSaid(ctx: Ctx<EventOf<'guest.said'>>) {
  */
 export async function guestMessage(
   ctx: Ctx,
-  input: { reservationId: string; text: string; channel: 'chat' | 'voice'; signInTrouble?: AgentWake['signInTrouble'] },
+  input: { reservationId: string; text: string; channel: 'chat' | 'voice'; photos?: string[]; signInTrouble?: AgentWake['signInTrouble'] },
 ) {
   const { tx, event, out, stamp } = ctx
   const { reservationId } = input
@@ -45,7 +45,7 @@ export async function guestMessage(
   let kase = await lockOpenCase(tx, reservationId)
   const guestMessageId = await insertMessage(
     tx,
-    { reservationId, caseId: kase?.id ?? null, author: { kind: 'guest' }, channel: input.channel, visibility: 'guest', body: input.text },
+    { reservationId, caseId: kase?.id ?? null, author: { kind: 'guest' }, channel: input.channel, visibility: 'guest', body: input.text, photoPaths: input.photos ?? [] },
     stamp(),
   )
   if (kase) {
@@ -58,7 +58,7 @@ export async function guestMessage(
   // A workflow run waiting for the guest takes the message (if it counts); otherwise the agent answers it.
   const waiting = kase ? await runWaitingFor(tx, kase.id, 'guest.said') : null
   wakeAgent(ctx, {
-    trigger: { kind: 'guest_message', text: input.text, channel: input.channel },
+    trigger: { kind: 'guest_message', text: input.text, channel: input.channel, ...(input.photos?.length ? { photos: input.photos } : {}) },
     reservationId,
     caseId: kase?.id ?? null,
     guestMessageId,

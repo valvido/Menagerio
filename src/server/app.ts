@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { createAgentModel } from './agent/index.ts'
+import { createAgentModel, seeingPhotos } from './agent/index.ts'
 import { buildingEmailFromEnv, buildingTools, createBuilding } from './building/index.ts'
 import { createCalls } from './calls/index.ts'
 import { agentToolCatalog, createCasework, type Casework } from './casework/index.ts'
@@ -13,6 +13,7 @@ import { createLanguage, SCRIPTED_PHRASES } from './language/index.ts'
 import { createNight } from './night/index.ts'
 import { createLookup, stayCodes, webLookupTool } from './lookup/index.ts'
 import { createPlaybook } from './playbook/index.ts'
+import { storagePhotos } from './photos/index.ts'
 import { createPg } from './postgres/index.ts'
 import { agentRoutes } from './routes/agents.ts'
 import { buildingRoutes } from './routes/building.ts'
@@ -22,6 +23,7 @@ import { eventRoutes } from './routes/events.ts'
 import { helpRoutes } from './routes/help.ts'
 import { insightsRoutes } from './routes/insights.ts'
 import { nightRoutes } from './routes/night.ts'
+import { photoRoutes } from './routes/photos.ts'
 import { playbookRoutes } from './routes/playbook.ts'
 import { secondFactorRoutes } from './routes/second-factor.ts'
 import { sessionRoutes } from './routes/session.ts'
@@ -55,7 +57,9 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   const db = createServiceClient(env)
   const pg = createPg(env)
   const sessions = createSessions({ db, clock })
-  const model = createAgentModel(env)
+  // The guest's photos (private bucket guest-photos); the agent looks at the ones on the message it answers.
+  const photos = storagePhotos(db)
+  const model = seeingPhotos(createAgentModel(env), photos.load)
   console.log(`agent: ${model.name}`)
   // Partners (package 9): web lookups, the event log for insights, texts to the colleague on call.
   const lookup = createLookup(env)
@@ -137,6 +141,7 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', secondFactorRoutes(secondFactor))
   app.route('/', helpRoutes(helpdesk))
   app.route('/', eventRoutes({ sessions, casework, clock }))
+  app.route('/', photoRoutes({ sessions, photos }))
   app.route('/', stayRoutes({ db, stay }))
   app.route('/', voiceRoutes({ sessions, voice, clock }))
   // A TURN relay for strict networks (hotel or office Wi-Fi), when set: TURN_URL, TURN_USERNAME, TURN_CREDENTIAL.

@@ -61,6 +61,9 @@ export function conversations(messages: readonly MessageRow[], cases: readonly C
     casesOf.set(c.reservation_resource_id, [...(casesOf.get(c.reservation_resource_id) ?? []), c])
   }
 
+  /** A message of only photos, as one line. */
+  const photoLine = (n: number) => (n === 0 ? '' : n === 1 ? 'Sent a photo' : `Sent ${n} photos`)
+
   const list = [...threads].map(([reservationId, thread]): Conversation => {
     const sorted = thread.map((m) => ({ m, at: m.created_at })).sort(newestFirst).map(({ m }) => m)
     const last = sorted[0]!
@@ -71,7 +74,7 @@ export function conversations(messages: readonly MessageRow[], cases: readonly C
       caseId: open?.id ?? null,
       needsYou: open?.status === 'needs_you',
       owner: open?.taken_over_by_id && open.status !== 'resolved' ? { kind: 'colleague', personId: open.taken_over_by_id } : { kind: 'agent' },
-      last: { body: last.body, at: last.created_at, from: last.author_kind },
+      last: { body: last.body || photoLine(last.photo_paths?.length ?? 0), at: last.created_at, from: last.author_kind },
       channel: CHANNEL[(fromGuest[0] ?? last).channel],
       language: guessLanguage(fromGuest.map((m) => m.body)),
     }

@@ -7,7 +7,7 @@ import type { TimelineItem } from '../timeline'
 const CASE = { title: 'Wifi down', guestName: 'Henrik Lund', unit: 'Kanalblick', holder: 'the agent', needsPerson: true, tickets: [] }
 
 const message = (key: string, from: 'guest' | 'agent', body: string, draft: 'open' | 'sent' | 'dismissed' | null = null): TimelineItem => ({
-  type: 'message', key, at: '2026-11-28T09:00:00Z', from, author: from, body, internal: false, draft, fromDraft: false,
+  type: 'message', key, at: '2026-11-28T09:00:00Z', from, author: from, body, photos: [], internal: false, draft, fromDraft: false,
 })
 const event = (key: string, summary: string): TimelineItem => ({ type: 'event', key, at: '2026-11-28T09:00:00Z', summary, internal: true, actor: 'agent' })
 

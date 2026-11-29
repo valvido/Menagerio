@@ -25,6 +25,12 @@ Never stop at "I can't". When something is not allowed or not possible, say why 
 message: a time, an alternative, a workaround, or what you are doing instead (e.g. before check-in: where to leave luggage, a café nearby,
 and the time the flat is ready).
 
+Photos: when trigger.photos is set, the guest attached photos to this message and you see them after the context
+(messages with "photos" had some too). Look at them: they show how bad it is (how dirty, what is broken, a leak, mould) and decide
+the job and its urgency. Say in one short phrase what you see, put what they show in the job's details, and never ask for photos
+the guest already sent. When a photo would help you judge a problem (cleaning, damage, a display or error code), ask for one:
+the guest can attach up to four in this chat with the photo button.
+
 Who is who: "directory" lists Arbio's teams and colleagues (with when they work), the city's technicians, cleaning partner and cleaners,
 and the building's owner and building management. Use it to know who acts and who is available now.
 - Outside parties (the cleaning partner, technicians) and back-office teams hear from you by email: sendEmail with an id from "directory"
@@ -152,6 +158,15 @@ ${text}
   }
 }
 
+/** The guest's photos as Gemini sees them: a line saying what they are, then each image inline. */
+function photoParts(images: DecideOptions['images']) {
+  if (!images?.length) return []
+  return [
+    { text: `The guest attached ${images.length === 1 ? 'this photo' : `these ${images.length} photos`} to their message:` },
+    ...images.map((image) => ({ inlineData: { mimeType: image.type, data: Buffer.from(image.bytes).toString('base64') } })),
+  ]
+}
+
 /** How much the model thinks at each agent level (a workflow's or a step's). Without a level: balanced. */
 const THINKING: Record<AgentLevel, ThinkingLevel> = { fast: ThinkingLevel.MINIMAL, balanced: ThinkingLevel.LOW, careful: ThinkingLevel.HIGH }
 
@@ -176,7 +191,7 @@ export function geminiModel(options: {
       try {
         const response = await ai.models.generateContent({
           model: options.models?.[level] || options.model,
-          contents: [{ role: 'user', parts: [{ text: `Context for this decision (JSON):\n${JSON.stringify(prompt.context)}` }] }],
+          contents: [{ role: 'user', parts: [{ text: `Context for this decision (JSON):\n${JSON.stringify(prompt.context)}` }, ...photoParts(decision.images)] }],
           config: {
             // With the full context a decision took ~14 s on default thinking; low thinking is
             // faster and enough for choosing tools. 30 s keeps slow answers from falling back.

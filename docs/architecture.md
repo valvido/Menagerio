@@ -22,6 +22,7 @@ src/
 │   ├── night/              the night phone's hours and handover
 │   ├── building/           the building management's emergency email and its answer
 │   ├── parking/            garage space holds, payment links and booking once paid
+│   ├── photos/             photos a guest attaches: types, size, where each is stored
 │   ├── insights/           what the event log's numbers count (GET /api/insights/overview)
 │   └── time/               Berlin wall-clock time
 ├── server/                 Hono server, holds all secret keys
@@ -43,6 +44,7 @@ src/
 │   ├── building/           the building management's email (Resend, or the fake outbox) and reply form
 │   ├── helpdesk/           Can't get in?: help without signing in
 │   ├── lookup/             web lookups: Tavily, and a fake
+│   ├── photos/             guest photos: Supabase Storage, and an in-memory one
 │   ├── dispatch/           SMS and email to colleagues: Vonage for SMS, a fake outbox for email
 │   ├── insights/           the event log: ClickHouse, and an in-memory one
 │   ├── voice/              single-use passes for Gradium
@@ -60,6 +62,8 @@ src/
     ├── session/            who is signed in, signing in and out
     ├── places/             every unit and building, for saying where a job is
     ├── voice/              microphone and speaker through Gradium
+    ├── line/               a direct call: the guest's and the colleague's browsers, voice to voice (WebRTC)
+    ├── photos/             shrinking a photo to send, showing stored ones
     └── screens/            one folder per app and desk
         ├── login/          the sign-in page
         ├── help/           Can't get in?

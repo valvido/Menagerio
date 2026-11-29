@@ -133,3 +133,25 @@ export function createStayReader(deps: Pick<ApiDeps, 'fetch' | 'accessToken'>) {
     throw new ApiError(res.status === 401 ? 'signed_out' : 'unavailable', res.status, await issuesOf(res))
   }
 }
+
+/**
+ * Builds `uploadPhoto`: posts one photo the guest attached (POST /api/photos)
+ * and answers its path, for the `photos` of their next guest.said. Throws
+ * ApiError: invalid when the server refuses the file (not an image, too large),
+ * signed_out, or unavailable (safe to try again).
+ */
+export function createPhotoUploader(deps: Pick<ApiDeps, 'fetch' | 'accessToken'>) {
+  return async function uploadPhoto(photo: Blob): Promise<string> {
+    const token = await deps.accessToken()
+    if (!token) throw new ApiError('signed_out', null)
+    let res: Response
+    try {
+      res = await deps.fetch('/api/photos', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': photo.type || 'application/octet-stream' }, body: photo })
+    } catch {
+      throw new ApiError('unavailable', null)
+    }
+    if (res.ok) return ((await res.json()) as { path: string }).path
+    const reason = res.status === 401 ? 'signed_out' : res.status === 403 ? 'forbidden' : res.status >= 500 ? 'unavailable' : 'invalid'
+    throw new ApiError(reason, res.status, await issuesOf(res))
+  }
+}

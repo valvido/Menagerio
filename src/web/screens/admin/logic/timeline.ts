@@ -28,6 +28,8 @@ export type TimelineItem =
       from: 'guest' | 'agent' | 'colleague' | 'system'
       author: string
       body: string
+      /** Photos the guest attached (storage paths); usually none. */
+      photos: string[]
       internal: boolean
       /** Set on agent drafts: open, sent or dismissed. A sent draft also has the message really sent. */
       draft: MessageRow['draft_status']
@@ -62,6 +64,7 @@ export function caseTimeline(messages: readonly MessageRow[], events: readonly E
       from: m.author_kind === 'partner' || m.author_kind === 'owner' ? ('system' as const) : m.author_kind,
       author: authorOf(m),
       body: m.body,
+      photos: m.photo_paths ?? [],
       internal: m.visibility === 'internal',
       draft: m.draft_status,
       fromDraft: m.draft_id !== null,
