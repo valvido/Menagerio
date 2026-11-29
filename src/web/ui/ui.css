@@ -124,3 +124,39 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 /* TagButton: a tag you can click. */
 .ar .ui-tag-button { background: none; border: 0; cursor: pointer; text-align: left; }
 .ar .ui-tag-button:hover { box-shadow: inset 0 0 0 1px var(--text-default); }
+
+/* Surface, border and tone names the case screen and sidebar use, mapped onto the Arbio palette
+   (design/arbio.css), so they follow its light and dark themes. */
+.ar {
+  --surface-chrome: var(--background);
+  --surface-canvas: var(--background);
+  --surface-card: var(--background-secondary);
+  --surface-elevated: var(--background-button-secondary);
+  --surface-input: var(--background);
+  --border-subtle: var(--divider);
+  --border-default: var(--divider);
+  --border-strong: rgba(18, 18, 22, 0.24);
+  --brand-ink: #3f5708;
+  --brand-soft: rgba(188, 219, 86, 0.22);
+  --brand-border: rgba(132, 168, 28, 0.55);
+  --tone-amber: #b45309; --tone-amber-bg: #fef3c7; --tone-amber-border: rgba(245, 158, 11, 0.55);
+  --tone-blue: #1d4ed8; --tone-blue-bg: #dbeafe; --tone-blue-border: rgba(59, 130, 246, 0.4);
+  --tone-green: #15803d; --tone-green-bg: #dcfce7; --tone-green-border: rgba(34, 197, 94, 0.45);
+  --tone-red: var(--danger); --tone-red-bg: var(--danger-bg); --tone-red-border: rgba(217, 54, 43, 0.45);
+  --shadow-card: 0 2px 10px rgba(18, 18, 24, 0.05), 0 1px 2px rgba(18, 18, 24, 0.04);
+  --shadow-drawer: 8px 0 32px rgba(18, 18, 24, 0.14);
+}
+.ar.dark {
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --brand-ink: #ddf299;
+  --brand-soft: rgba(221, 242, 153, 0.11);
+  --brand-border: rgba(221, 242, 153, 0.38);
+  --tone-amber: #fbbf24; --tone-amber-bg: rgba(245, 158, 11, 0.14); --tone-amber-border: rgba(251, 191, 36, 0.34);
+  --tone-blue: #7ab8ff; --tone-blue-bg: rgba(59, 130, 246, 0.15); --tone-blue-border: rgba(122, 184, 255, 0.34);
+  --tone-green: #4ade80; --tone-green-bg: rgba(34, 197, 94, 0.14); --tone-green-border: rgba(74, 222, 128, 0.3);
+  --tone-red-border: rgba(255, 107, 94, 0.38);
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --shadow-drawer: 8px 0 36px rgba(0, 0, 0, 0.52);
+}
+/* High urgency keeps the Arbio look of in-progress (inverse); the bolt marks it, not a colour. */
+.ar .p-high { background: var(--background-button-primary); color: var(--text-inverse); }

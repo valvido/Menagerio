@@ -1,9 +1,12 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { buildingName, type PlaceBook } from '../../../domain/places'
 import { teamLabel } from '../../../domain/teams'
-import { Avatar, Card, Chip, Display, Input, jobStatusLook, Mono, Panel, Pill, SegmentedToggle, Select, TagButton, Text, UrgencyPill } from '../../ui'
+import { Avatar, Button, Chip, Display, Input, jobStatusLook, Mono, Panel, Pill, SegmentedToggle, Select, TagButton, Text, UrgencyPill } from '../../ui'
+import { ApiError, send } from '../../api'
 import { useAdmin, type Person } from './data'
+import { moveVerdict, type MoveVerdict } from './logic/boardMoves'
+import { caseActions, type CaseActions } from './logic/caseActions'
 import type { JobRow } from './logic/jobs'
 import { TicketOverview } from './TicketOverview'
 import { NEEDS_YOU_REASON } from './logic/labels'
@@ -45,7 +48,31 @@ export function CasesTrackerScreen() {
     return trackCases({ cases: data.cases, jobs: data.jobs, caseJobs: data.caseJobs, stays, buildings, now: data.now })
   }, [data.cases, data.jobs, data.caseJobs, data.stays, data.places, buildings, data.now])
   const jobs = useMemo(() => new Map(data.jobs.map((j) => [j.id, j])), [data.jobs])
-  return <CasesTracker cases={cases} jobs={jobs} places={data.places} people={data.people} buildings={buildings} me={data.me.personId} now={data.now} />
+  const rows = useMemo(() => new Map(data.cases.map((c) => [c.id, c])), [data.cases])
+  return (
+    <CasesTracker
+      cases={cases}
+      jobs={jobs}
+      places={data.places}
+      people={data.people}
+      buildings={buildings}
+      me={data.me.personId}
+      now={data.now}
+      actionsFor={(id) => {
+        const row = rows.get(id)
+        return row ? caseActions(row, data.me) : null
+      }}
+      onMove={async (caseId, event, reason) => {
+        try {
+          const outcome = await send(event === 'staff.resolved' ? { type: event, caseId, reason: reason ?? '' } : { type: event, caseId })
+          const refused = (outcome as { refused?: { reason: string } }).refused
+          return refused ? refused.reason : null
+        } catch (e) {
+          return e instanceof ApiError && e.reason === 'signed_out' ? 'Your session has ended. Sign in again.' : 'That did not go through. Try again.'
+        }
+      }}
+    />
+  )
 }
 
 export type CasesTrackerProps = {
@@ -58,6 +85,10 @@ export type CasesTrackerProps = {
   buildings: Building[]
   me: string
   now: Date
+  /** What you may do on a case (the case page's rules); without it, cases cannot be moved on the board. */
+  actionsFor?(caseId: string): CaseActions | null
+  /** A case dropped into another column: the event that does it. Null when done, else why not. */
+  onMove?(caseId: string, event: Extract<MoveVerdict, { ok: true }>['event'], reason?: string): Promise<string | null>
 }
 
 type Names = {
@@ -67,7 +98,7 @@ type Names = {
 }
 
 /** The tracker itself: takes the tracked cases, keeps the view and filters. */
-export function CasesTracker({ cases, jobs, places, people, buildings, me, now }: CasesTrackerProps) {
+export function CasesTracker({ cases, jobs, places, people, buildings, me, now, actionsFor, onMove }: CasesTrackerProps) {
   const [view, setView] = useState<View>('board')
   const [openTicket, setOpenTicket] = useState<string | null>(null)
   const [grouped, setGrouped] = useState(true)
@@ -81,13 +112,37 @@ export function CasesTracker({ cases, jobs, places, people, buildings, me, now }
     team: (id) => teamLabel(people.get(id)?.name ?? id),
     building: (id) => (id ? (byId.get(id) ?? null) : null),
   }
-  const ctx = { names, now, grouped, onOpenTicket: setOpenTicket }
+  // Moving a case: dragged onto a column, or picked in its Move to menu. Resolving asks for a reason first.
+  const [dragging, setDragging] = useState<TrackedCase | null>(null)
+  const [resolving, setResolving] = useState<TrackedCase | null>(null)
+  const [moving, setMoving] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 4500)
+    return () => clearTimeout(timer)
+  }, [notice])
+  const verdict = (c: TrackedCase, to: Stage): MoveVerdict => {
+    const actions = actionsFor?.(c.id)
+    return actions && onMove ? moveVerdict(c.stage, to, actions) : { ok: false, why: 'Cases cannot be moved here.' }
+  }
+  const move = async (c: TrackedCase, to: Stage, reason?: string) => {
+    const v = verdict(c, to)
+    if (!v.ok) return setNotice(v.why)
+    if (v.event === 'staff.resolved' && reason === undefined) return setResolving(c)
+    setMoving(true)
+    const why = await onMove!(c.id, v.event, reason)
+    setMoving(false)
+    setNotice(why ? `${c.id} did not move: ${why}` : `${c.id} moved to ${STAGE_LABEL[to]}.`)
+    if (!why) setResolving(null)
+  }
+  const ctx: Ctx = { names, now, grouped, onOpenTicket: setOpenTicket, dragging, setDragging, verdict, move: (c, to) => void move(c, to) }
   const ticketJob = openTicket ? (jobs.get(openTicket) ?? null) : null
   // Every case the ticket serves, also ones the filters hide.
   const served = ticketJob ? cases.filter((c) => c.tickets.some((t) => t.id === ticketJob.id)) : []
 
   return (
-    <>
+    <div className={view === 'board' ? 'adm-page adm-fill' : 'adm-page'}>
       <header className="adm-head">
         <div className="adm-stack-8">
           <Mono size="sm" className="muted">
@@ -119,7 +174,11 @@ export function CasesTracker({ cases, jobs, places, people, buildings, me, now }
       {view === 'board' ? <Board cases={shown} {...ctx} /> : <List cases={shown} {...ctx} />}
 
       <TicketOverview job={ticketJob} cases={served} people={people} places={places} now={now} onClose={() => setOpenTicket(null)} />
-    </>
+      {resolving && <ResolveDialog c={resolving} busy={moving} onCancel={() => setResolving(null)} onResolve={(reason) => void move(resolving, 'resolved_today', reason)} />}
+      <Text size="sm" role="status" className={notice ? 'adm-move-notice' : 'ui-vh'}>
+        {notice}
+      </Text>
+    </div>
   )
 }
 
@@ -201,43 +260,88 @@ function Filters({ cases, filter, onChange, names, me }: { cases: TrackedCase[];
   )
 }
 
-type Ctx = { names: Names; now: Date; grouped: boolean; onOpenTicket(id: string): void }
+type Ctx = {
+  names: Names
+  now: Date
+  grouped: boolean
+  onOpenTicket(id: string): void
+  /** The case being dragged, if any. */
+  dragging: TrackedCase | null
+  setDragging(c: TrackedCase | null): void
+  verdict(c: TrackedCase, to: Stage): MoveVerdict
+  move(c: TrackedCase, to: Stage): void
+}
 
-function Board({ cases, names, now, grouped, onOpenTicket }: { cases: TrackedCase[] } & Ctx) {
+/** The columns a case can be moved into by hand (the others follow its tickets and the guest). */
+const MOVE_TARGETS: readonly Stage[] = ['needs_you', 'agent', 'resolved_today']
+
+function Board({ cases, ...ctx }: { cases: TrackedCase[] } & Ctx) {
+  const { names, grouped, dragging } = ctx
+  const [over, setOver] = useState<Stage | null>(null)
   return (
-    <div className="adm-tracker-board">
-      {boardColumns(cases).map((col) => (
-        <Card as="section" key={col.stage} aria-label={STAGE_LABEL[col.stage]} className="adm-column">
-          <div className="adm-row-8" style={{ padding: '4px 6px 8px' }}>
-            <Display size={20} as="h2">
+    <div className="adm-board adm-tracker-board">
+      {boardColumns(cases).map((col) => {
+        const v = dragging ? ctx.verdict(dragging, col.stage) : null
+        return (
+        <section
+          key={col.stage}
+          aria-label={STAGE_LABEL[col.stage]}
+          className="adm-column"
+          data-stage={col.stage}
+          data-drop={v ? (v.ok ? 'yes' : dragging?.stage === col.stage ? undefined : 'no') : undefined}
+          data-over={over === col.stage || undefined}
+          onDragOver={(e) => {
+            if (!v?.ok) return
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'move'
+            if (over !== col.stage) setOver(col.stage)
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null)
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            setOver(null)
+            if (dragging) ctx.move(dragging, col.stage)
+            ctx.setDragging(null)
+          }}
+        >
+          <header className="adm-column-head">
+            <Text as="h2" size="sm" className="adm-column-title">
               {STAGE_LABEL[col.stage]}
-            </Display>
-            <Text size="sm" tone="muted">
-              {col.count}
             </Text>
-          </div>
-          {col.count === 0 && (
-            <Text size="sm" tone="muted" style={{ padding: '0 6px' }}>
-              None.
+            <span className="adm-column-n">{col.count}</span>
+          </header>
+          {v && !v.ok && dragging?.stage !== col.stage && (
+            <Text size="xs" tone="muted" className="adm-drop-why">
+              {v.why}
             </Text>
           )}
-          <ul className="adm-plain adm-stack-8" aria-label={STAGE_LABEL[col.stage]}>
-            {(grouped ? col.items : col.items.flatMap(ungroup)).map((item) => (
-              <li key={item.kind === 'case' ? item.case.id : item.group.id}>
-                {item.kind === 'case' ? (
-                  <CaseCard c={item.case} names={names} now={now} onOpenTicket={onOpenTicket} />
-                ) : (
-                  <GroupBox group={item.group} names={names}>
-                    {item.cases.map((c) => (
-                      <CaseCard key={c.id} c={c} names={names} now={now} onOpenTicket={onOpenTicket} />
-                    ))}
-                  </GroupBox>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ))}
+          <div className="adm-column-cards">
+            {col.count === 0 && (
+              <Text size="sm" tone="muted" style={{ padding: '4px 6px' }}>
+                None.
+              </Text>
+            )}
+            <ul className="adm-plain adm-stack-8" aria-label={STAGE_LABEL[col.stage]}>
+              {(grouped ? col.items : col.items.flatMap(ungroup)).map((item) => (
+                <li key={item.kind === 'case' ? item.case.id : item.group.id}>
+                  {item.kind === 'case' ? (
+                    <CaseCard c={item.case} ctx={ctx} />
+                  ) : (
+                    <GroupBox group={item.group} names={names}>
+                      {item.cases.map((c) => (
+                        <CaseCard key={c.id} c={c} ctx={ctx} />
+                      ))}
+                    </GroupBox>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        )
+      })}
     </div>
   )
 }
@@ -264,10 +368,24 @@ function GroupBox({ group, names, children }: { group: CaseGroup; names: Names; 
 
 const OWNER = (c: TrackedCase, names: Names) => (c.owner.kind === 'agent' ? 'Agent' : names.person(c.owner.personId))
 
-function CaseCard({ c, names, now, onOpenTicket }: { c: TrackedCase; names: Names; now: Date; onOpenTicket(id: string): void }) {
+function CaseCard({ c, ctx }: { c: TrackedCase; ctx: Ctx }) {
+  const { names, now, onOpenTicket } = ctx
   const guest = c.guestName ?? 'Unverified contact'
+  const targets = MOVE_TARGETS.filter((to) => ctx.verdict(c, to).ok)
   return (
-    <Panel as="article" className="adm-job" aria-label={`${c.id}: ${c.title}, ${guest}`}>
+    <Panel
+      as="article"
+      className="adm-job"
+      aria-label={`${c.id}: ${c.title}, ${guest}`}
+      draggable={targets.length > 0}
+      data-dragging={ctx.dragging?.id === c.id || undefined}
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', c.id)
+        e.dataTransfer.effectAllowed = 'move'
+        ctx.setDragging(c)
+      }}
+      onDragEnd={() => ctx.setDragging(null)}
+    >
       <div className="adm-between">
         <UrgencyPill urgency={c.urgency} />
         <Mono size="sm" className="muted">
@@ -289,6 +407,18 @@ function CaseCard({ c, names, now, onOpenTicket }: { c: TrackedCase; names: Name
           open {ago(c.openedAt, now).replace(' ago', '')}
         </Text>
       </div>
+      {/* The same as dragging, by keyboard or a tap. */}
+      {targets.length > 0 && (
+        <Select
+          size="sm"
+          label={`Move ${c.id} to`}
+          hideLabel
+          className="adm-move"
+          value=""
+          options={[{ value: '', label: 'Move to…' }, ...targets.map((to) => ({ value: to, label: STAGE_LABEL[to] }))]}
+          onChange={(e) => e.target.value && ctx.move(c, e.target.value as Stage)}
+        />
+      )}
     </Panel>
   )
 }
@@ -425,6 +555,48 @@ function ListRow({ c, names, now, onOpenTicket }: { c: TrackedCase; names: Names
       <Text size="sm" tone="muted">
         {ago(c.lastChangeAt, now)}
       </Text>
+    </div>
+  )
+}
+
+/** Resolving from the board: the reason goes on the case's timeline, as on the case page. */
+function ResolveDialog({ c, busy, onCancel, onResolve }: { c: TrackedCase; busy: boolean; onCancel(): void; onResolve(reason: string): void }) {
+  const [reason, setReason] = useState('')
+  return (
+    <div className="adm-resolve-backdrop" onClick={(e) => e.target === e.currentTarget && onCancel()}>
+      <Panel as="section" role="dialog" aria-modal="true" aria-label={`Resolve ${c.id}`} className="adm-resolve">
+        <form
+          className="adm-stack-12"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (reason.trim()) onResolve(reason.trim())
+          }}
+          onKeyDown={(e) => e.key === 'Escape' && onCancel()}
+        >
+          <Display size={20} as="h2">
+            Resolve {c.id}
+          </Display>
+          <Text size="sm" tone="sec">
+            {c.title}
+          </Text>
+          <Input
+            label="Reason for closing"
+            hint="Recorded on the case timeline. The guest sees that their request is closed."
+            placeholder="e.g. Fixed on site, guest confirmed by phone"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            autoFocus
+          />
+          <div className="adm-row-8" style={{ justifyContent: 'flex-end' }}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" variant="primary" disabled={busy || !reason.trim()}>
+              {busy ? 'Resolving…' : 'Resolve case'}
+            </Button>
+          </div>
+        </form>
+      </Panel>
     </div>
   )
 }

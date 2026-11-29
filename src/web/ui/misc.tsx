@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { Link, NavLink, useLocation, type LinkProps } from 'react-router'
 import { initialsOf } from './initials'
+import { isUnder } from './paths'
 import { cx } from './internal/cx'
 
 const AVATAR_PX = { xs: 18, sm: 24, md: 32, lg: 48 } as const
@@ -79,24 +80,27 @@ export interface NavItemProps {
   end?: boolean
   /** Paths below `to` that belong to another entry: not current there. */
   except?: readonly string[]
+  /** Other paths this item also stands for (a grouped page's tabs): current there too. */
+  also?: readonly string[]
   className?: string
   style?: ComponentProps<'a'>['style']
 }
 
 /** A sidebar or top-bar link. Marked current (and announced so) when its route is open. */
-export function NavItem({ to, children, icon, count, countTone = 'muted', end, except, className, style }: NavItemProps) {
+export function NavItem({ to, children, icon, count, countTone = 'muted', end, except, also, className, style }: NavItemProps) {
   const { pathname } = useLocation()
-  const elsewhere = except?.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ?? false
+  const elsewhere = except?.some((p) => isUnder(pathname, p)) ?? false
+  const here = !elsewhere && (also?.some((p) => isUnder(pathname, p)) ?? false)
   return (
     <NavLink
       to={to}
       end={end}
-      aria-current={elsewhere ? false : undefined}
-      className={({ isActive }) => cx('nav-item', isActive && !elsewhere && 'on', className)}
+      aria-current={elsewhere ? false : here ? 'page' : undefined}
+      className={({ isActive }) => cx('nav-item', ((isActive && !elsewhere) || here) && 'on', className)}
       style={style}
     >
       {icon}
-      <span style={{ flex: 1 }}>{children}</span>
+      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</span>
       {count !== undefined && count !== null && ' '}
       {count !== undefined && count !== null && <Count value={count} tone={countTone} />}
     </NavLink>

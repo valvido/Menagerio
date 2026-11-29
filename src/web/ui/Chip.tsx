@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { Link, type LinkProps } from 'react-router'
 import { cx } from './internal/cx'
 
 export type ChipProps = Omit<ComponentProps<'button'>, 'children'> & {
@@ -26,5 +27,19 @@ export function Chip({ children, selected = false, count, shape = 'square', size
       {count !== undefined && ' '}
       {count !== undefined && <span className="n">{count}</span>}
     </button>
+  )
+}
+
+/**
+ * A filter chip that is a link, for a filter the URL holds (e.g. one team's work).
+ * Marked current, and shown selected, when `current`.
+ */
+export function ChipLink({ children, current = false, count, className, ...rest }: Omit<LinkProps, 'children'> & { children: ReactNode; current?: boolean; count?: number }) {
+  return (
+    <Link aria-current={current ? 'page' : undefined} className={cx('chip', 'chip-pill', 'chip-sm', current && 'on', className)} {...rest}>
+      {children}
+      {count !== undefined && ' '}
+      {count !== undefined && <span className="n">{count}</span>}
+    </Link>
   )
 }
