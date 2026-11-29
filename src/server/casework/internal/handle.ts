@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { actorKey, type CaseEvent, type CaseOutcome } from '../../../domain/events/index.ts'
 import type { AgentModel } from '../../agent/index.ts'
 import { retryOnDeadlock, type Pg } from '../../postgres/index.ts'
@@ -22,8 +23,25 @@ import { deviceReported, partnerReported, timePassed } from './world.ts'
 
 type Agent = { model: AgentModel; tools: Tool[]; stamps: (at: string) => Stamp; workflows?: WorkflowChoice }
 
-/** The outcome as handled_events stores it: with the agent's wakes and round until finished. */
-type Stored = CaseOutcome & { agentPending?: AgentWake[]; agentRound?: number }
+/** Who works the agent's pending wakes of an event right now, and until when that claim holds without a sign of life. */
+type Lease = { by: string; until: number }
+
+/** The outcome as handled_events stores it: with the agent's wakes, round and lease until finished. */
+type Stored = CaseOutcome & { agentPending?: AgentWake[]; agentRound?: number; agentLease?: Lease }
+
+/**
+ * How copies of one event wait for each other. A lease is renewed with every round, so it must
+ * outlast one round: the model's decisions for the pending wakes. Real time, not the server's
+ * clock, which may stand still in a demo.
+ */
+export type HandleTiming = { leaseMs: number; pollMs: number; now: () => number; wait: (ms: number) => Promise<void> }
+
+const TIMING: HandleTiming = {
+  leaseMs: 60_000,
+  pollMs: 500,
+  now: () => Date.now(),
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}
 
 /**
  * A job serving a case moved on: the agent tells that case's guest (or drafts
@@ -160,9 +178,10 @@ function merged(first: CaseOutcome, then: CaseOutcome): CaseOutcome {
   }
 }
 
-const withoutPending = ({ agentPending, agentRound, ...outcome }: Stored): CaseOutcome => {
+const withoutPending = ({ agentPending, agentRound, agentLease, ...outcome }: Stored): CaseOutcome => {
   void agentPending
   void agentRound
+  void agentLease
   return outcome
 }
 
@@ -177,9 +196,19 @@ const withoutPending = ({ agentPending, agentRound, ...outcome }: Stored): CaseO
  * until the agent's calls are applied, in a second transaction that checks
  * they are still pending: two copies of an event never both apply, and a
  * retry after a failure in between finishes what the first attempt started.
+ *
+ * Whoever works the wakes holds a lease on them, renewed every round. A copy
+ * of the event that finds a live lease (the sender's retry reached another
+ * server) waits for that answer instead of asking the model again, and takes
+ * the work over only once the lease ran out (that server died). A guest's
+ * message also waits for the agent to finish their earlier one, so two
+ * messages sent close together are not both answered from the same view.
  */
-export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promise<CaseOutcome> {
+export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent, timing: Partial<HandleTiming> = {}): Promise<CaseOutcome> {
   const actor = actorKey(event.actor)
+  const { leaseMs, pollMs, now, wait } = { ...TIMING, ...timing }
+  const me = randomUUID()
+  const lease = (): Lease => ({ by: me, until: now() + leaseMs })
 
   // Each transaction may run again if Postgres ends it to break a deadlock: the stored outcome makes that safe.
   const recorded = await retryOnDeadlock(() => pg.transaction(async (tx): Promise<{ stored: Stored; repeated: boolean }> => {
@@ -196,7 +225,7 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
     let stored: Stored
     try {
       await tx.savepoint((sp) => run({ tx: sp, event, out, stamp: agent.stamps(event.at), agent, wakes }))
-      stored = wakes.length ? { ...out.build(), agentPending: wakes, agentRound: 0 } : out.build()
+      stored = wakes.length ? { ...out.build(), agentPending: wakes, agentRound: 0, agentLease: lease() } : out.build()
     } catch (error) {
       if (!(error instanceof Refused)) throw error
       stored = { ...outcomeFor(event.id).build(), refused: error.refusal }
@@ -205,42 +234,93 @@ export async function handleEvent(pg: Pg, agent: Agent, event: CaseEvent): Promi
     return { stored, repeated: false }
   }))
 
-  let pending = recorded.stored.agentPending ?? []
-  let expectedRound = recorded.stored.agentRound ?? 0
-  if (!pending.length) return { ...withoutPending(recorded.stored), repeated: recorded.repeated }
+  if (!recorded.stored.agentPending?.length) return { ...withoutPending(recorded.stored), repeated: recorded.repeated }
+
+  // A copy: while someone else works the wakes, wait for their answer; take over only when their lease ran out.
+  let mine = recorded.stored
+  while (recorded.repeated) {
+    const found = await retryOnDeadlock(() => pg.transaction(async (tx): Promise<{ done: Stored } | { taken: Stored } | null> => {
+      const [row] = await tx<{ outcome: Stored }[]>`
+        select outcome from handled_events where actor = ${actor} and id = ${event.id} for update`
+      if (!row.outcome.agentPending?.length) return { done: row.outcome }
+      if (row.outcome.agentLease && row.outcome.agentLease.until > now()) return null
+      const taken: Stored = { ...row.outcome, agentLease: lease() }
+      await tx`update handled_events set outcome = ${tx.json(taken as never)} where actor = ${actor} and id = ${event.id}`
+      return { taken }
+    }))
+    if (found && 'done' in found) return { ...withoutPending(found.done), repeated: true }
+    if (found) {
+      mine = found.taken
+      break
+    }
+    await wait(pollMs)
+  }
+
+  // A guest who sends two messages close together gets them answered one after the other: the second
+  // waits until the agent is done with the first, so it knows that answer and does not give it again.
+  // Bounded by the first one's lease.
+  while (event.type === 'guest.said') {
+    const earlier = await pg.transaction((tx) => tx`
+      select 1 from handled_events earlier, handled_events this
+      where this.actor = ${actor} and this.id = ${event.id}
+        and earlier.actor = this.actor and earlier.type = 'guest.said' and (earlier.handled_at, earlier.id) < (this.handled_at, this.id)
+        and jsonb_array_length(coalesce(earlier.outcome -> 'agentPending', '[]'::jsonb)) > 0
+        and (earlier.outcome -> 'agentLease' ->> 'until')::numeric > ${now()}
+      limit 1`)
+    if (!earlier.length) break
+    await wait(pollMs)
+  }
+
+  let pending = mine.agentPending ?? []
+  let expectedRound = mine.agentRound ?? 0
 
   // The model decides with no transaction open: nothing is locked while it thinks. A decision may
   // ask for the model again (a workflow reached a step the model works): up to MAX_ROUNDS rounds.
   // Each round persists any follow-up wakes and its round counter so a retry after a failure
   // between rounds resumes cleanly without stranding the workflow or applying twice.
-  let outcome: CaseOutcome = withoutPending(recorded.stored)
-  while (pending.length && expectedRound < MAX_ROUNDS) {
-    const decisions: AgentDecision[] = []
-    for (const wake of pending) {
-      const decision = await decide(pg, agent, wake, new Date(event.at))
-      if (decision) decisions.push(decision)
-    }
-    const round = expectedRound
-    const result = await retryOnDeadlock(() => pg.transaction(async (tx) => {
-      const [row] = await tx<{ outcome: Stored }[]>`
-        select outcome from handled_events where actor = ${actor} and id = ${event.id} for update`
-      // Another copy of this event already applied this round or finished every pending wake.
-      if (!row.outcome.agentPending?.length || (row.outcome.agentRound ?? 0) !== round) {
-        return { outcome: withoutPending(row.outcome), next: [], repeated: true }
+  let outcome: CaseOutcome = withoutPending(mine)
+  try {
+    while (pending.length && expectedRound < MAX_ROUNDS) {
+      const decisions: AgentDecision[] = []
+      for (const wake of pending) {
+        const decision = await decide(pg, agent, wake, new Date(event.at))
+        if (decision) decisions.push(decision)
       }
-      const out = outcomeFor(event.id)
-      const ctx: Ctx = { tx, event, out, stamp: agent.stamps(event.at), agent, wakes: [] }
-      for (const decision of decisions) await tx.savepoint((sp) => apply({ ...ctx, tx: sp }, decision))
-      const after = merged(withoutPending(row.outcome), out.build())
-      const nextWakes = round + 1 < MAX_ROUNDS ? ctx.wakes : []
-      const nextStored: Stored = nextWakes.length ? { ...after, agentPending: nextWakes, agentRound: round + 1 } : after
-      await tx`update handled_events set outcome = ${tx.json(nextStored as never)} where actor = ${actor} and id = ${event.id}`
-      return { outcome: after, next: nextWakes, repeated: false }
-    }))
-    if (result.repeated) return { ...result.outcome, repeated: true }
-    outcome = result.outcome
-    pending = result.next
-    expectedRound = round + 1
+      const round = expectedRound
+      const result = await retryOnDeadlock(() => pg.transaction(async (tx) => {
+        const [row] = await tx<{ outcome: Stored }[]>`
+          select outcome from handled_events where actor = ${actor} and id = ${event.id} for update`
+        // Another copy of this event already applied this round or finished every pending wake.
+        if (!row.outcome.agentPending?.length || (row.outcome.agentRound ?? 0) !== round) {
+          return { outcome: withoutPending(row.outcome), next: [], repeated: true }
+        }
+        const out = outcomeFor(event.id)
+        const ctx: Ctx = { tx, event, out, stamp: agent.stamps(event.at), agent, wakes: [] }
+        for (const decision of decisions) await tx.savepoint((sp) => apply({ ...ctx, tx: sp }, decision))
+        const after = merged(withoutPending(row.outcome), out.build())
+        const nextWakes = round + 1 < MAX_ROUNDS ? ctx.wakes : []
+        const nextStored: Stored = nextWakes.length ? { ...after, agentPending: nextWakes, agentRound: round + 1, agentLease: lease() } : after
+        await tx`update handled_events set outcome = ${tx.json(nextStored as never)} where actor = ${actor} and id = ${event.id}`
+        return { outcome: after, next: nextWakes, repeated: false }
+      }))
+      if (result.repeated) return { ...result.outcome, repeated: true }
+      outcome = result.outcome
+      pending = result.next
+      expectedRound = round + 1
+    }
+  } catch (error) {
+    // Failed while the wakes are still pending: give the lease back, so a retry can finish them at once.
+    await pg
+      .transaction(async (tx) => {
+        const [row] = await tx<{ outcome: Stored | null }[]>`
+          select outcome from handled_events where actor = ${actor} and id = ${event.id} for update`
+        if (row?.outcome?.agentLease?.by !== me) return
+        const { agentLease, ...released } = row.outcome
+        void agentLease
+        await tx`update handled_events set outcome = ${tx.json(released as never)} where actor = ${actor} and id = ${event.id}`
+      })
+      .catch(() => {})
+    throw error
   }
   return { ...outcome, repeated: recorded.repeated }
 }

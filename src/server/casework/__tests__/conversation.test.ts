@@ -115,6 +115,51 @@ describe('a guest writes', () => {
   )
 
   it(
+    'two messages sent close together are answered one after the other: the second waits for the first answer and is decided knowing it',
+    () =>
+      rolledBack(root, async (pg) => {
+        let answerFirst: () => void = () => {}
+        const held = new Promise<void>((resolve) => (answerFirst = resolve))
+        // What the model was shown, per decision. It is slow on the first message only.
+        const shown: string[][] = []
+        const slowFirst: AgentModel = {
+          name: 'slow-first',
+          decide: async (context, tools, options) => {
+            shown.push(context.messages.map((m) => m.text))
+            if (shown.length === 1) await held
+            return scriptedModel.decide(context, tools, options)
+          },
+        }
+        // The second message's waiting is in the test's hands.
+        let waits = 0
+        let goOn: () => void = () => {}
+        const casework = createCasework({ pg, model: slowFirst, timing: { wait: () => new Promise<void>((resolve) => (waits++, (goOn = resolve))) } })
+        const tick = () => new Promise((resolve) => setImmediate(resolve))
+
+        const first = casework.handle(said(ANNA, 'The heating is off and it is freezing.'))
+        while (shown.length === 0) await tick()
+        const second = casework.handle(said(ANNA, 'It has been off since this morning.'))
+        while (waits === 0) await tick()
+        const decidedWhileFirstThinks = shown.length
+        answerFirst()
+        const firstAnswer = (await first).replies[0].text
+        goOn()
+        await second
+
+        const conversation = await query<{ author_kind: string }>(
+          pg,
+          `select author_kind from messages where reservation_resource_id = $1 and visibility = 'guest' and draft_status is null order by created_at desc limit 4`,
+          [ANNA],
+        )
+        expect({ decidedWhileFirstThinks, secondKnewFirstAnswer: shown.at(-1)?.includes(firstAnswer), conversation: conversation.reverse().map((m) => m.author_kind) }).toEqual({
+          decidedWhileFirstThinks: 1,
+          secondKnewFirstAnswer: true,
+          conversation: ['guest', 'guest', 'agent', 'agent'],
+        })
+      }),
+  )
+
+  it(
     'messages keep their order when events carry the same time, as under a frozen clock',
     scenario(async (casework, pg) => {
       const at = '2026-11-28T10:00:00+01:00'

@@ -3,7 +3,7 @@
 import { actorKey, outcomeForSender, type CaseEvent, type CaseOutcome } from '../../domain/events/index.ts'
 import type { AgentModel } from '../agent/index.ts'
 import type { Pg } from '../postgres/index.ts'
-import { handleEvent } from './internal/handle.ts'
+import { handleEvent, type HandleTiming } from './internal/handle.ts'
 import { askForCompensation, giveCompensation } from './internal/compensation.ts'
 import { bookTechnician, giveWifiDetails, sendEmailTool } from './internal/outreach.ts'
 import { findAnotherPlace } from './internal/moves.ts'
@@ -47,7 +47,8 @@ export type Casework = {
    *   one transaction. The model then decides with no transaction open, and
    *   the agent's calls commit in another transaction, one per model round
    *   (at most 8). It resolves once all of them have committed. One guest's
-   *   conversation and one job are written one transaction at a time.
+   *   conversation and one job are written one transaction at a time, and a
+   *   guest's message is decided on only once the agent finished their earlier one.
    * - Who holds the conversation decides the agent's words: replies to the
    *   guest while the agent holds it, drafts for the colleague who took over.
    * - A refusal (`outcome.refused`) changes nothing.
@@ -67,8 +68,9 @@ export type Casework = {
  * `tools`: more tools for the agent, e.g. package 8's unlock and backup key, next to its own.
  * `workflows`: which live workflows new cases may follow: all ('live', the default), none
  * ('off': the agent always works freely), or only one (Try it plays a single workflow).
+ * `timing`: how copies of an event and a guest's close messages wait for each other (tests hand in their own).
  */
-export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]; workflows?: WorkflowChoice }): Casework {
+export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]; workflows?: WorkflowChoice; timing?: Partial<HandleTiming> }): Casework {
   const agent = { model: deps.model, tools: allTools(deps.tools), workflows: deps.workflows }
   const stamps = createStamps()
   // Events this server is handling now. A sender that gives up waiting and sends the same event
@@ -79,7 +81,7 @@ export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]
       const key = `${actorKey(event.actor)}\u0000${event.id}`
       const running = inFlight.get(key)
       if (running) return outcomeForSender({ ...(await running), repeated: true }, event.actor)
-      const handled = handleEvent(deps.pg, { ...agent, stamps }, event)
+      const handled = handleEvent(deps.pg, { ...agent, stamps }, event, deps.timing)
       inFlight.set(key, handled)
       try {
         return outcomeForSender(await handled, event.actor)
