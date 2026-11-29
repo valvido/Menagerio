@@ -70,6 +70,17 @@
 .ar .wf-run-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; cursor: pointer; }
 .ar .wf-run-steps { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 
+/* Wide screens: the canvas view fills exactly one screen, so the builder's message box stays in view;
+   the canvas, the thread and the settings panels scroll inside it. */
+@media (min-width: 901px) {
+  .ar .wf-screen:has(.wf-work) { height: 100dvh; }
+  .ar .wf-work { flex-wrap: nowrap; overflow: hidden; }
+  .ar .wf-canvas { min-height: 0; }
+  .ar .wf-side-col, .ar .wf-side { min-height: 0; }
+  .ar .wf-chat { overflow: hidden; }
+  .ar .wf-chat-thread { min-height: 0; }
+}
+
 @media (max-width: 700px) {
   .ar .wf-side, .ar .wf-side-col { max-width: none; border-left: 0; border-top: 1px solid var(--divider); }
 }
