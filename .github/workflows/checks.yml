@@ -24,6 +24,11 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # The web app's Supabase client reads these when it is imported. Nothing
+    # here talks to Supabase, so placeholders do; no secret is needed.
+    env:
+      VITE_SUPABASE_URL: http://127.0.0.1:54321
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-not-a-key
     steps:
       - uses: actions/checkout@v4
 
