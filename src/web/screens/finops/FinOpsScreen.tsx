@@ -1,7 +1,6 @@
 import { Route, Routes } from 'react-router'
 import { signOut } from '../../session'
 import { Button, Display, DeskLayout, Text, type NavEntry } from '../../ui'
-import { DemoLauncher } from '../../demo'
 
 const NAV: NavEntry[] = [{ to: '/finops', label: 'Payments', icon: 'jobs', end: true }]
 
@@ -11,7 +10,7 @@ const NAV: NavEntry[] = [{ to: '/finops', label: 'Payments', icon: 'jobs', end: 
  */
 export function FinOpsScreen() {
   return (
-    <DeskLayout nav={NAV} team="FinOps" tools={<DemoLauncher />}>
+    <DeskLayout nav={NAV} team="FinOps">
       <Routes>
         <Route
           index

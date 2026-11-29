@@ -4,7 +4,6 @@ import { afterSignIn, signInGuest, signInStaff, signOut, useSession, type CodeSe
 import { Button, Display, Glass, Icon, Input, Orb, SegmentedToggle, TagBrand, Text, ThemeToggle, useTheme } from '../../ui'
 import loginPhoto from './login-photo.webp'
 import './login.css'
-import { DemoLauncher } from '../../demo'
 import { StaffCodeForm } from './StaffCodeForm.tsx'
 
 type Mode = 'guest' | 'team'
@@ -75,10 +74,7 @@ export function LoginScreen() {
           <span className="disp" style={{ fontSize: 32, letterSpacing: '-0.04em' }}>
             Arbio
           </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <DemoLauncher />
-            <ThemeToggle />
-          </div>
+          <ThemeToggle />
         </div>
 
         <div className="login-hero" style={{ position: 'relative', margin: 'auto 0', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: 480 }}>
