@@ -136,6 +136,7 @@ it('S01: heating stops, Property Management decides, the building is checked, An
       'We are booking a heating technician.',
       'We are sending someone to check.', // Camille's agent opened the building check; Anna gets the fixed line, not its words
       'A technician comes today at 16:00.',
+      'A colleague from our local team has taken on your request and will check it.',
       'Someone from our team is on site.',
       'The check is done.',
       'The repair is done.',

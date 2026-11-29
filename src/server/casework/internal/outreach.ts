@@ -69,14 +69,26 @@ const BOOKED_LINE = (company: string) => `We asked ${company} to come and fix it
  * its price (their answer comes back as a partner report). The guest is told a
  * company is asked, never a time or a price.
  */
-async function book(ctx: ToolCtx, args: { jobId: string; technicianId?: string; trade?: Trade; note?: string }): Promise<StepResult> {
+/** The case's newest open job nobody was booked for: the one an openJob earlier in the same decision opened. */
+async function newestUnbookedJob(ctx: ToolCtx, caseId: string): Promise<string | null> {
+  const [row] = await ctx.tx<{ id: string }[]>`
+    select j.id from jobs j join case_jobs cj on cj.job_id = j.id
+    where cj.case_id = ${caseId} and j.status not in ('done', 'cancelled') and j.dispatched_to_id is null and j.kind <> 'move'
+    order by j.created_at desc, j.id desc limit 1`
+  return row?.id ?? null
+}
+
+async function book(ctx: ToolCtx, input: { jobId?: string; technicianId?: string; trade?: Trade; note?: string }): Promise<StepResult> {
   const { session, tx } = ctx
   const { stay, kase } = session
   const refused = async (why: string): Promise<StepResult> => {
-    await note(ctx, 'agent_tool_refused', `Technician not booked: ${why}`, { call: 'bookTechnician', jobId: args.jobId })
+    await note(ctx, 'agent_tool_refused', `Technician not booked: ${why}`, { call: 'bookTechnician', jobId: input.jobId })
     return { outcome: 'failed', summary: why }
   }
   if (!stay || !kase) return refused('no case to book for')
+  const jobId = input.jobId ?? (await newestUnbookedJob(ctx, kase.id))
+  if (!jobId) return refused('no open job on this case to book for: open one first')
+  const args = { ...input, jobId }
   if (!(await openCasesOf(tx, args.jobId)).includes(kase.id)) return refused(`${args.jobId} does not serve this case`)
   const job = await lockJob(tx, args.jobId)
   if (!job || ['done', 'cancelled'].includes(job.status)) return refused(`${args.jobId} is not open`)
@@ -127,10 +139,11 @@ export const bookTechnician = tool({
   name: 'bookTechnician',
   description:
     'Book an outside company (from "partners") for a job that serves this case: the job goes to them by email, asking for their earliest time and price. ' +
+    'Call it right after openJob in the same decision to book for that job. ' +
     'Give technicianId, or a trade (heating_plumbing, electrician, appliances, pest_control) and the city\'s company for it is picked. ' +
     'Their answer comes back as a partner report: then offerDecision. The guest is told a company is asked; never promise a time or price before it is booked.',
   parameters: z.object({
-    jobId,
+    jobId: jobId.optional().describe('Leave out for the job you just opened (the case\'s newest job nobody is booked for)'),
     technicianId: z.string().optional(),
     trade: z.enum(Object.keys(TRADES) as [Trade, ...Trade[]]).optional(),
     note: text.max(1000).optional().describe('Anything else the company needs: where the boiler is, what the guest tried'),
