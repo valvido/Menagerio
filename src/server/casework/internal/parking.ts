@@ -51,7 +51,8 @@ type ParkingCalendar = {
   accessInstructions: string | null
   alternative: string | null
   uses: SpaceUse[]
-  own: { status: 'held'; expiresAt: Date; amountEur: number } | { status: 'booked' } | null
+  /** `on_booking`: the space is an extra on a booking not paid yet: no instructions until it is. */
+  own: { status: 'held'; expiresAt: Date; amountEur: number } | { status: 'on_booking' } | { status: 'booked' } | null
 }
 
 /** One car per space and night: what is read here is still true when the hold is written. */
@@ -85,10 +86,11 @@ async function loadCalendar(tx: Tx, reservationId: string): Promise<ParkingCalen
       select reservation_resource_id as reservation, nights_from::text as from, nights_to::text as to, status::text as status, expires_at, amount_eur as amount
       from parking_holds where unit_resource_id = ${r.unit_id} and space = ${space.name} and status in ('held', 'booked')`
     // Bookings that bought the space with the reservation: Arbio's extra names no space, so one on this unit is this space.
+    // Paid: the extra says so, or (Arbio's own extras say nothing) the whole booking is paid.
     const bought = await tx<{ reservation: string; from: string; to: string; paid: boolean }[]>`
       select r.resource_id as reservation,
              coalesce(e ->> 'from', r.arrival_date::text) as from, coalesce(e ->> 'to', r.departure_date::text) as to,
-             coalesce(e ->> 'status', 'paid') <> 'unpaid' as paid
+             coalesce(e ->> 'status', case when r.payment_state = 'paid' then 'paid' else 'unpaid' end) = 'paid' as paid
       from reservations r cross join lateral jsonb_array_elements(coalesce(r.doc #> '{pricing,extras}', '[]'::jsonb)) e
       where e ->> 'name' = ${GARAGE_FEE} and r.lifecycle_state <> all(${NOT_CURRENT_STATES as unknown as string[]})
         and (e ->> 'space' = ${space.name} or (e ->> 'space' is null and r.unit_resource_id = ${r.unit_id}))`
@@ -98,8 +100,8 @@ async function loadCalendar(tx: Tx, reservationId: string): Promise<ParkingCalen
       ? mine.status === 'held'
         ? { status: 'held', expiresAt: mine.expires_at, amountEur: Number(mine.amount) }
         : { status: 'booked' }
-      : bought.some((b) => b.reservation === reservationId && b.paid)
-        ? { status: 'booked' }
+      : bought.some((b) => b.reservation === reservationId)
+        ? { status: bought.some((b) => b.reservation === reservationId && b.paid) ? 'booked' : 'on_booking' }
         : null
   }
   return {
@@ -195,6 +197,7 @@ async function hold(ctx: ToolCtx, cal: ParkingCalendar, kase: CaseRow, h: { spac
   })
   await guestLine(ctx, kase.id, 'parking_held', `Garage space held for you until ${until}: pay with the link in your email.`)
   // The payment link only: how to get into the garage follows once it is paid.
+  if (!cal.guestEmail) await line(ctx, kase.id, 'parking_no_email', `The booking has no email address: send the guest the payment link for ${money(h.priceEur)} (payment ${item.id}) by hand.`)
   await emailGuest(ctx, {
     to: cal.guestEmail,
     caseId: kase.id,
@@ -234,7 +237,7 @@ export const bookParking = tool({
       stay: cal,
       space: cal.space && { unitId: cal.unitId, ...cal.space },
       uses: cal.uses,
-      own: cal.own?.status ?? null,
+      own: cal.own ? (cal.own.status === 'booked' ? 'booked' : 'held') : null,
       alternative: cal.alternative,
       accepted: args.accept === true && open ? open : null,
       now: session.now,
@@ -256,6 +259,10 @@ export const bookParking = tool({
           // Paid: the instructions are theirs.
           await line(ctx, kase.id, 'parking_told', 'Told the guest their paid garage space and how to get in')
           return sayToGuest(ctx, `Your garage space is booked and paid.${cal.accessInstructions ? ` How to get in: ${cal.accessInstructions}` : ''}`)
+        }
+        if (cal.own?.status === 'on_booking') {
+          await line(ctx, kase.id, 'parking_told', 'Told the guest the garage space is on their booking, instructions once the booking is paid')
+          return sayToGuest(ctx, 'The garage space is already on your booking. How to get into the garage follows here as soon as your booking is paid.')
         }
         const own = cal.own as { expiresAt: Date; amountEur: number }
         await line(ctx, kase.id, 'parking_told', 'Told the guest their held garage space waits for the payment')

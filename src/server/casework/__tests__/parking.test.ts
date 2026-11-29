@@ -206,6 +206,22 @@ describe('a guest who bought the space with the booking', () => {
     })
   }))
 
+  it('the space bought with a booking that is not paid yet: no instructions until it is, and no second hold', scenario(async (casework, pg) => {
+    await query(
+      pg,
+      `update reservations set payment_state = 'awaiting_charge',
+         doc = jsonb_set(doc, '{pricing,extras}', '[{"name": "Garage space", "amount": 30, "currency": "EUR"}]'::jsonb, true)
+       where resource_id = $1`,
+      [TIM],
+    )
+    await casework.handle(said(TIM, ASK, at('10:20')))
+    expect({ reply: await lastReply(pg, TIM), holds: await holdsOf(pg, TIM), instructions: (await guestSees(pg, TIM)).filter((t) => INSTRUCTIONS.test(t)) }).toEqual({
+      reply: expect.stringMatching(/already on your booking\. How to get into the garage follows here as soon as your booking is paid/),
+      holds: [],
+      instructions: [],
+    })
+  }))
+
   it('S05: asking for the parking money back is not a parking booking', scenario(async (casework, pg) => {
     await casework.handle(said(CARLOS, 'We never used the garage because of the remote. Can we get the parking money back?', at('11:00', '30')))
     expect(await holdsOf(pg, CARLOS)).toEqual([])
