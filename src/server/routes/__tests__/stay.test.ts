@@ -6,6 +6,7 @@ import { createSessions } from '../../sessions/index.ts'
 import { createStay, type GuestStay } from '../../stay/index.ts'
 import { createServiceClient } from '../../supabase/index.ts'
 import { stayRoutes } from '../stay.ts'
+import { staffToken as signInStaff } from './staff.ts'
 
 // Runs against the local Supabase with Arbio's data loaded (npm run db:reset).
 
@@ -53,9 +54,7 @@ beforeAll(async () => {
   })
   cancelledGuestToken = (await cancelled.auth.refreshSession()).data.session!.access_token
 
-  const staff = await browserClient().auth.signInWithPassword({ email: 'aylin.demir@arbio.example', password: 'menagerio-demo' })
-  if (staff.error) throw new Error(`staff sign-in failed: ${staff.error.message}`)
-  staffToken = staff.data.session.access_token
+  staffToken = await signInStaff('aylin.demir@arbio.example')
 })
 
 describe('GET /stay', () => {

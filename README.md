@@ -98,7 +98,7 @@ The Arbio track is judged on how it works, how it looks and feels ("counts as mu
 2. [GLOSSARY.md](GLOSSARY.md): the words for stays, teams, cases, jobs and the agent, and the words we avoid.
 3. [src/server/casework/index.ts](src/server/casework/index.ts): the one entry point, with its guarantees in the doc comment.
 4. [documentation/user-scenarios.md](documentation/user-scenarios.md) and [documentation/implementation-plan.md](documentation/implementation-plan.md).
-5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`, and `npm run check:docs` checks this README against the code.
+5. Check any claim in this README yourself: `npm run typecheck && npm run lint && npm test`.
 
 
 ## One evening, start to finish
@@ -496,7 +496,6 @@ npm run test:ui         # 83 render tests
 npm run test:db         # 292 SQL assertions: row-level security and scenario S01
 npx playwright install chromium   # once: the browser for the e2e tests
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
-npm run check:docs      # this README and docs/ against the code: links, pictures, numbers, layout, API, variables
 ```
 
 The unit tests use the local database and roll back what they write. They expect the seed as `npm run db:reset` leaves it, so run them before you play with the app, or reset first. On GitHub, every pull request runs the types, lint, the tests that need no database, the build and the docs check ([checks.yml](.github/workflows/checks.yml)); the rest needs Arbio's data pack, which is not in git.

@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import type { Workflow } from '../../../domain/workflows/index.ts'
@@ -6,6 +5,7 @@ import { createPg } from '../../postgres/index.ts'
 import { createServiceClient } from '../../supabase/index.ts'
 import type { Scenario, TryResult } from '../../workflow-try/index.ts'
 import { workflowTryRoutes } from '../workflow-try.ts'
+import { staffToken as tokenOf } from './staff.ts'
 
 // Who may try a workflow and what the route reads. The scenario itself is
 // faked here; src/server/workflow-try has its own tests. Runs against the
@@ -17,15 +17,7 @@ try {
   // No .env: use the real environment.
 }
 
-const PASSWORD = 'menagerio-demo' // local demo accounts only, see supabase/seed_app.sql
 const LOCKOUT_V1 = '8a0c1f3e-5b1d-4c2a-9f00-000000000101'
-
-async function tokenOf(email: string) {
-  const browser = createClient(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false } })
-  const { data, error } = await browser.auth.signInWithPassword({ email, password: PASSWORD })
-  if (error || !data.session) throw new Error(`sign-in as ${email} failed: ${error?.message}`)
-  return data.session.access_token
-}
 
 const pg = createPg()
 afterAll(() => pg.end())

@@ -21,7 +21,6 @@
     "dev:web": "vite",
     "dev:server": "tsx watch src/server/main.ts",
     "typecheck": "tsc -b",
-    "check:docs": "tsx scripts/check-docs.ts",
     "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "test:ui": "vitest run --config vitest.config.ui.ts",

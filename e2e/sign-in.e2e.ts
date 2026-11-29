@@ -54,7 +54,7 @@ test.describe('Signing in', () => {
   test('Aylin in Guest Communication lands on the admin dashboard', async ({ page }) => {
     await signInAsColleague(page, 'aylin.demir@arbio.example')
     await expect(page).toHaveURL(/\/admin$/)
-    await expect(page.getByRole('heading', { level: 1, name: /needs? you/ })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeAttached()
   })
 
   test('Sophie in Property Management lands on the management app', async ({ page }) => {

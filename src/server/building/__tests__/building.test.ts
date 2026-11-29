@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { scriptedModel, type AgentModel } from '../../agent/index.ts'
 import { createCasework } from '../../casework/index.ts'
-import { event, KOWALCZYK, management, query, said } from '../../casework/__tests__/fixtures.ts'
+import { event, KOWALCZYK, management, quietBuildingOf, query, said } from '../../casework/__tests__/fixtures.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { fakeOutbox } from '../../dispatch/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
@@ -26,12 +26,13 @@ const PM = { ...management(KATHARINA), teamId: 'e309a2241b05cd22a6e76725' } as C
 const APP = 'https://menagerio.example'
 const PLANNED = { status: 'planned', backOn: '2026-11-30T12:00:00+01:00', company: 'Heizung Nord GmbH', name: 'Frau Kaiser', note: 'Notice in the staircase since Thursday.' }
 
-/** Casework with the building tool, the building module on a fake outbox, and Anna's and Camille's reports. */
+/** Casework with the building tool, the building module on a fake outbox, and Arjun's and Rhys's reports. */
 async function twoColdFlats(pg: Pg) {
   const outbox = fakeOutbox()
   const casework = createCasework({ pg, model: scriptedModel, tools: buildingTools() })
   const clock = fixedClock(at('10:40'))
   const building = createBuilding({ pg, email: outbox.email, showReplyLink: true, casework, clock })
+  await quietBuildingOf(pg, ARJUN, at('09:00'))
   const arjun = await casework.handle(said(ARJUN, 'The heating is off and the radiators are cold.', at('10:20')))
   const rhys = await casework.handle(said(RHYS, 'Hello, we have no heating either since this morning.', at('10:25')))
   const [email] = await query<{ id: string; status: string; case_ids: string[]; to_address: string; facts: Record<string, string> }>(
