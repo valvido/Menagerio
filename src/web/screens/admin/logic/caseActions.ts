@@ -19,9 +19,11 @@ export type CaseActions = {
   openJob: boolean
   /** Call the guest in Live assist: the call is yours and you hold the conversation. */
   callGuest: boolean
+  /** Close the case manually with a recorded reason (decision D3), including unverified contacts. */
+  resolve: boolean
 }
 
-const NOTHING = { takeOver: false, handBack: false, reply: false, answerDraft: false, openJob: false, callGuest: false }
+const NOTHING = { takeOver: false, handBack: false, reply: false, answerDraft: false, openJob: false, callGuest: false, resolve: false }
 
 export function heldBy(c: Pick<CaseRow, 'taken_over_by_id'>, me: string): HeldBy {
   if (c.taken_over_by_id === null) return 'agent'
@@ -53,14 +55,14 @@ export function caseActions(
   const held = heldBy(c, me.personId)
   if (c.status === 'resolved') return { heldBy: held, ...NOTHING }
   if (!mayTalkToGuests(me.desk)) return { heldBy: held, ...NOTHING, openJob: me.desk !== null }
-  if (c.reservation_resource_id === null) return { heldBy: held, ...NOTHING, takeOver: held !== 'me', openJob: true }
+  if (c.reservation_resource_id === null) return { heldBy: held, ...NOTHING, takeOver: held !== 'me', openJob: true, resolve: true }
   switch (held) {
     case 'agent':
-      return { heldBy: held, ...NOTHING, takeOver: true, openJob: true, callGuest: true }
+      return { heldBy: held, ...NOTHING, takeOver: true, openJob: true, callGuest: true, resolve: true }
     case 'me':
-      return { heldBy: held, takeOver: false, handBack: true, reply: true, answerDraft: true, openJob: true, callGuest: true }
+      return { heldBy: held, takeOver: false, handBack: true, reply: true, answerDraft: true, openJob: true, callGuest: true, resolve: true }
     case 'colleague':
-      return { heldBy: held, ...NOTHING, takeOver: true, openJob: true }
+      return { heldBy: held, ...NOTHING, takeOver: true, openJob: true, resolve: true }
   }
 }
 

@@ -58,6 +58,11 @@ function Harness({ initial, sent, language = null, translations = new Map() }: {
       sent.push({ type: `draft.${how}`, text })
       return CHANGED[how]
     },
+    onResolve: async (reason) => {
+      sent.push({ type: 'staff.resolved', text: reason })
+      setC({ ...c, status: 'resolved', needs_you_reason: null })
+      return true
+    },
   }
   return <CaseView {...props} />
 }
