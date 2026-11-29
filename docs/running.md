@@ -13,6 +13,7 @@ The short version is in the [README](../README.md#run-it). This page has the res
 | `GEMINI_MODEL` | Optional. The Gemini model for all three. Default: `gemini-4-neon` for the agent, `gemini-3.8-flash` for the language help and the builder chat |
 | `GEMINI_MODEL_FAST`, `GEMINI_MODEL_CAREFUL` | Optional. The model for the agent's decisions at the agent level `fast` or `careful` (a workflow step's level, or the level a colleague set for a case). Unset: `GEMINI_MODEL`. The level `balanced` always runs on `GEMINI_MODEL` |
 | `GRADIUM_API_KEY`, `GRADIUM_VOICE_ID`, `GRADIUM_API_URL` | Voice. Without a key the guest app offers typing |
+| `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | Optional. A TURN relay for direct calls on strict networks (hotel or office Wi-Fi); `TURN_URL` may list several, comma-separated. Without it the browsers connect through a public STUN server only |
 | `TAVILY_API_KEY` | Web lookups. Without a key the agent gets fixed sample findings |
 | `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_TABLE` | The event log. Without a URL it is kept in memory, refilled from Postgres at start |
 | `VONAGE_API_KEY`, `VONAGE_API_SECRET`, `VONAGE_SMS_FROM` | SMS. Without keys, texts go to a fake outbox in the server log |

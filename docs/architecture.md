@@ -62,6 +62,7 @@ src/
     ├── session/            who is signed in, signing in and out
     ├── places/             every unit and building, for saying where a job is
     ├── voice/              microphone and speaker through Gradium
+    ├── line/               a direct call: the guest's and the colleague's browsers, voice to voice (WebRTC)
     ├── photos/             shrinking a photo to send, showing stored ones
     └── screens/            one folder per app and desk
         ├── login/          the sign-in page

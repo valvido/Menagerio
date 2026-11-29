@@ -46,6 +46,8 @@ All for admins. Casework and the night module decide who may talk to the guest: 
 | `POST /api/language/rewrite` | Admin | The agent's draft `{ text, how }` rewritten `shorter` or `warmer`, in its own language. Stores nothing |
 | `POST /api/language/translate` | Admin | 1 to 20 `texts` into the language `to`: the guest's messages into English, or the draft into the guest's language. Stores nothing |
 | `POST /api/language/brief` | Admin | The case `{ title, guestName, unit, holder, needsPerson, tickets, lines }` (at most 80 lines: the case page sends the newest 80, more is 400 `invalid`) summed up for the operator: `{ summary, facts, nextSteps }`. Stores nothing |
+| `GET /api/calls/mine` | A signed-in guest | The guest's own live call `{ line }`: the room to connect to, the mode and their colleague; `null` when there is none. Never cached |
+| `GET /api/calls/ice` | A signed-in guest or an admin | How the two browsers of a direct call reach each other `{ iceServers }`: a public STUN server, and the TURN relay when `TURN_URL` is set. Never cached |
 | `POST /api/calls` | Admin | Call guest: the colleague calls the guest of `{ caseId }`. The call is theirs, and they hold the conversation |
 | `GET /api/calls/:id/assist` | Admin | What Live assist shows for a call: the agent's draft to say next, the Playbook steps, the jobs the agent proposes, what it looked up, its tags |
 | `POST /api/calls/:id/answer` | Admin | The colleague answers a ringing call and takes the guest's conversation. The first to answer gets it |
