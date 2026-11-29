@@ -10,8 +10,8 @@
 //    where it is shown, and stays under its size budget.
 // 3. Numbers: the README's test counts agree wherever they appear, and the
 //    ones that can be counted from files (browser, SQL, render) match.
-// 4. Project layout: every path in the README's tree exists, and every module
-//    folder is named in it.
+// 4. Project layout: every path in docs/architecture.md's tree exists, and
+//    every module folder is named in it.
 // 5. API: every route and every event type in the code is in docs/api.md.
 // 6. Running: every environment variable the code reads and every npm script
 //    is in docs/running.md, and the server's variables are in .env.example.
@@ -126,8 +126,10 @@ function checkLinks() {
 // ---------------------------------------------------------------- Pictures
 
 const KB = 1024
-/** GIFs over 2 MB do not load on a phone; stills over 600 KB make the README slow. */
-const BUDGET: Record<string, number> = { '.gif': 2 * KB * KB, '.jpg': 600 * KB, '.jpeg': 600 * KB, '.png': 600 * KB, '.svg': 200 * KB, '.webp': 600 * KB }
+/** The README must load fast, on a phone too: a still is shown at most 1200 px wide, a GIF stays short. */
+const BUDGET: Record<string, number> = { '.gif': 1.2 * KB * KB, '.jpg': 200 * KB, '.jpeg': 200 * KB, '.png': 200 * KB, '.svg': 100 * KB, '.webp': 200 * KB }
+/** Everything the README itself loads, together. */
+const README_BUDGET = 4 * KB * KB
 
 function checkPictures() {
   const pictures = tracked.filter((f) => f.startsWith('docs/images/'))
@@ -146,7 +148,10 @@ function checkPictures() {
     }
     for (const img of text.matchAll(/!\[([^\]]*)\]\(/g)) if (img[1].trim() === '') problem(file, `picture without alt text: ${img[0]}`)
   }
-  passed.push(`${pictures.length} pictures in docs/images, all shown, with alt text, within budget`)
+  const loaded = [...new Set(linksOf('README.md').map((l) => l.target).filter((target) => target.startsWith('docs/images/')))]
+  const weight = loaded.reduce((sum, picture) => sum + (existsSync(join(ROOT, picture)) ? statSync(join(ROOT, picture)).size : 0), 0)
+  if (weight > README_BUDGET) problem('README.md', `loads ${(weight / KB / KB).toFixed(1)} MB of pictures, over its budget of ${README_BUDGET / KB / KB} MB`)
+  passed.push(`${pictures.length} pictures in docs/images, all shown, with alt text, within budget; the README loads ${(weight / KB / KB).toFixed(1)} MB`)
 }
 
 // ---------------------------------------------------------------- Numbers
@@ -203,9 +208,10 @@ const foldersIn = (path: string) =>
     .map((entry) => entry.name)
 
 function checkLayout() {
-  const readme = read('README.md')
-  const block = /## Project layout\s+```[a-z]*\n([\s\S]*?)```/.exec(readme)
-  if (!block) return problem('README.md', 'no code block under "## Project layout"')
+  // The full tree lives in docs/architecture.md; the README keeps a five-line summary.
+  const doc = read('docs/architecture.md')
+  const block = /## Project layout\s+```[a-z]*\n([\s\S]*?)```/.exec(doc)
+  if (!block) return problem('docs/architecture.md', 'no code block under "## Project layout"')
   const named = new Set<string>()
   const parents: string[] = []
   for (const line of block[1].split('\n')) {
@@ -220,14 +226,14 @@ function checkLayout() {
     for (const name of names) {
       const path = normalize(join(...parents, name)).replace(/\/$/, '')
       named.add(path)
-      if (!existsSync(join(ROOT, path))) problem('README.md', `Project layout names ${path}, which does not exist`)
+      if (!existsSync(join(ROOT, path))) problem('docs/architecture.md', `Project layout names ${path}, which does not exist`)
     }
     if (names.length === 1 && names[0].endsWith('/')) parents[depth] = names[0]
   }
   for (const parent of ['src', 'src/domain', 'src/server', 'src/web', 'src/web/screens']) {
     for (const folder of foldersIn(parent)) {
       const path = `${parent}/${folder}`
-      if (!named.has(path)) problem('README.md', `Project layout leaves out ${path}/`)
+      if (!named.has(path)) problem('docs/architecture.md', `Project layout leaves out ${path}/`)
     }
   }
   passed.push(`project layout: ${named.size} paths, every module folder named`)
