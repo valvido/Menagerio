@@ -1520,6 +1520,92 @@ export type Database = {
           },
         ]
       }
+      parking_holds: {
+        Row: {
+          amount_eur: number
+          booked_at: string | null
+          case_id: string
+          expires_at: string
+          held_at: string
+          id: string
+          money_item_id: string | null
+          nights_from: string
+          nights_to: string
+          released_at: string | null
+          remind_at: string
+          reminded_at: string | null
+          reservation_resource_id: string
+          space: string
+          status: Database["public"]["Enums"]["parking_status"]
+          unit_resource_id: string
+        }
+        Insert: {
+          amount_eur: number
+          booked_at?: string | null
+          case_id: string
+          expires_at: string
+          held_at: string
+          id?: string
+          money_item_id?: string | null
+          nights_from: string
+          nights_to: string
+          released_at?: string | null
+          remind_at: string
+          reminded_at?: string | null
+          reservation_resource_id: string
+          space: string
+          status?: Database["public"]["Enums"]["parking_status"]
+          unit_resource_id: string
+        }
+        Update: {
+          amount_eur?: number
+          booked_at?: string | null
+          case_id?: string
+          expires_at?: string
+          held_at?: string
+          id?: string
+          money_item_id?: string | null
+          nights_from?: string
+          nights_to?: string
+          released_at?: string | null
+          remind_at?: string
+          reminded_at?: string | null
+          reservation_resource_id?: string
+          space?: string
+          status?: Database["public"]["Enums"]["parking_status"]
+          unit_resource_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parking_holds_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parking_holds_money_item_id_fkey"
+            columns: ["money_item_id"]
+            isOneToOne: true
+            referencedRelation: "money_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parking_holds_reservation_resource_id_fkey"
+            columns: ["reservation_resource_id"]
+            isOneToOne: false
+            referencedRelation: "reservations"
+            referencedColumns: ["resource_id"]
+          },
+          {
+            foreignKeyName: "parking_holds_unit_resource_id_fkey"
+            columns: ["unit_resource_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["resource_id"]
+          },
+        ]
+      }
       people: {
         Row: {
           doc: Json
@@ -2180,6 +2266,7 @@ export type Database = {
       offer_kind: "move" | "hotel" | "refund"
       offer_status: "open" | "accepted" | "declined" | "expired" | "withdrawn"
       owner_consent: "asked" | "given" | "refused"
+      parking_status: "held" | "booked" | "released"
       rule_category:
         | "access"
         | "building"
@@ -2383,6 +2470,7 @@ export const Constants = {
       offer_kind: ["move", "hotel", "refund"],
       offer_status: ["open", "accepted", "declined", "expired", "withdrawn"],
       owner_consent: ["asked", "given", "refused"],
+      parking_status: ["held", "booked", "released"],
       rule_category: [
         "access",
         "building",
