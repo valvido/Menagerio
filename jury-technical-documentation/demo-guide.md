@@ -1,6 +1,8 @@
 # Demo guide
 
-How to show Erio: the live walkthrough where you start the app locally, sign in as every test user and play S01 and S02 step by step. (A **▶ Demo** button that played the scenarios in the browser was removed on 29 November because it did not work reliably; the README's tour GIF shows the app instead.) Words follow [GLOSSARY.md](../GLOSSARY.md); the scenarios are in [user-scenarios.md](user-scenarios.md).
+**The quickest way: nothing to install.** Open **[menagerio.vercel.app](https://menagerio.vercel.app)**, press **Demo** on the sign-in page and pick Aylin (Guest Communication), Anna (the guest) or Jonas (Property Management). It is the same app with the same demo data, already hosted on Vercel; see [Start here](../README.md#start-here-try-it-in-one-minute) in the README.
+
+The rest of this guide is for running your own copy: the walkthrough where you start the app locally, sign in as every test user and play S01 and S02 step by step. Words follow [GLOSSARY.md](../GLOSSARY.md); the scenarios are in [user-scenarios.md](user-scenarios.md).
 
 The demo data is Arbio's data pack, frozen at the **snapshot: Saturday 28 November 2026, 10:00, Berlin**. The app only works as intended when the server's clock stands at that time, which is why the demo always starts with `CLOCK_FIXED_AT`.
 
