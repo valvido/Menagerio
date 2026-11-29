@@ -303,7 +303,7 @@ The model never writes to the database. It proposes tool calls, and each tool en
 | `changeLockBatteries` | Urgent job when a lock reports battery critical | One job per lock. When the next guest arrives within 24 hours it is urgent and due at their arrival, on the on-call colleague's route |
 | `notifyOnCall` | Texts the night phone or Property Management on call about the case | Fails when nobody is on call. The same alert twice sends one SMS |
 | `lateCheckOut` | Moves check-out later on the last day | One per stay, before check-out. At most 2 hours when a guest arrives that day and the cleaner keeps 2 hours, else until 15:00 or 2 hours after check-out, whichever is later. Books only an offer the guest accepted |
-| `extendStay` | Adds nights in the same unit | Only nights the unit is free. Over 30 nights goes to a person. Books only an offer the guest accepted |
+| `extendStay` | Adds nights, in the same unit or, when the next guest is in the way, in another free apartment (the same building first) | Only nights that are free. Over 30 nights goes to a person. Books only an offer the guest accepted |
 | `webLookup` | Looks up on the web what Arbio's data does not say: opening hours, the nearest pharmacy, a technician's company. The guest gets the finding with its source | Emails, phone numbers, booking codes, the guest's name, case and job ids and the stay's door codes are removed from the query in code |
 | `emailBuildingManagement` | Drafts the German emergency email to the building management. Property Management sends it | Only for a building with a contact on file. One draft per building, also when two guests report at once. The tool sends nothing |
 
