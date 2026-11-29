@@ -513,5 +513,5 @@ The code is [MIT licensed](LICENSE).
 - **Big Berlin Hack** and its partners: Google Gemini, Gradium, Vonage, Tavily, ClickHouse and Aikido.
 - **Design**: the *Arbio Ops* design system in [design/](design/), with Inter, Inter Tight and Geist Mono.
 - **Logos** in the header image: from [Simple Icons](https://simpleicons.org/) and [LobeHub Icons](https://lobehub.com/icons), and Gradium's monogram from [gradium.ai](https://gradium.ai/). Google Gemini, Gradium, Tavily, Vonage, ClickHouse, Supabase, React, Vite, Hono, TypeScript, Vercel and Claude are trademarks of their owners, shown here only to say what Erio runs on.
-- The lock screen in the header image is Jure's own phone, with a photo of him as a child. The SMS on it is the text Erio really sent through Vonage at 00:12 on 29 November, redrawn as a notification.
+- The lock screen in the header image is Jure's own phone, with a photo of him as a child. The SMS on it is the one Erio really sent through Vonage at 00:12 on 29 November, shortened and redrawn as a notification; the full text is in [One evening, start to finish](#one-evening-start-to-finish).
 - Every screenshot on this page is the running app, on the data pack. Nothing is mocked up.
