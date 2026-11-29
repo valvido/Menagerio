@@ -12,7 +12,7 @@ One Vercel project serves both halves:
 
 ## Before the first deploy
 
-1. **The online Supabase is ready:** migrations pushed (`supabase db push`), auth settings pushed (`supabase config push`, including the access token hook), Arbio's data loaded. The demo accounts exist online too, with the same ids, emails and password (`menagerio-demo`) as in `supabase/seed_app.sql`, so the [demo guide](../documentation/demo-guide.md) works on both. Load only the accounts from that file, and change the password before real data goes in. The Playbook (rules and workflows) is in `supabase/seed_playbook.sql`: it can be run again against the online database to bring its rules and workflows up to date.
+1. **The online Supabase is ready:** migrations pushed (`supabase db push` the first time; after that `.github/workflows/migrate.yml` applies them on every merge to `main`, see Deploy by hand), auth settings pushed (`supabase config push`, including the access token hook), Arbio's data loaded. The demo accounts exist online too, with the same ids, emails and password (`menagerio-demo`) as in `supabase/seed_app.sql`, so the [demo guide](../documentation/demo-guide.md) works on both. Load only the accounts from that file, and change the password before real data goes in. The Playbook (rules and workflows) is in `supabase/seed_playbook.sql`: it can be run again against the online database to bring its rules and workflows up to date.
 2. **Import the repo** in Vercel (Add New → Project → `valvido/Menagerio`). `vercel.json` sets the framework, build and output. Set the Node.js version to 24.x in Project Settings.
 3. **Add the environment variables** in Project Settings → Environment Variables. Use the online project's values, never the local ones, and mark every secret as Sensitive:
 
@@ -21,7 +21,9 @@ One Vercel project serves both halves:
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | online project, from its Supabase dashboard. Built into the web app, so public by design | Production, Preview |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | online project | Production, Preview |
 | `DATABASE_URL` | the online project's **transaction pooler** connection string (port 6543, `pooler.supabase.com`); casework detects it and turns off prepared statements | Production, Preview |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` (optional `GEMINI_MODEL_FAST`, `GEMINI_MODEL_CAREFUL`), `GRADIUM_API_KEY`, `TAVILY_API_KEY`, `CLICKHOUSE_*`, `VONAGE_*` | the partner keys | Production (and Preview if previews should use them) |
+| `GEMINI_API_KEY` (optional `GEMINI_MODEL`, `GEMINI_MODEL_FAST`, `GEMINI_MODEL_CAREFUL`), `GRADIUM_API_KEY`, `TAVILY_API_KEY`, `CLICKHOUSE_*`, `VONAGE_API_KEY`, `VONAGE_API_SECRET` | the partner keys | Production (and Preview if previews should use them) |
+| `DEMO_SMS_TO` or `VONAGE_REAL_RECIPIENTS=true` | who really gets a text. Without one of them the Vonage keys are not used, and `/api/health` says `fake-sms` and `fake-codes` | Production |
+| `STAFF_2FA`, `RESEND_API_KEY`, `EMAIL_FROM`, `DEMO_EMAIL_TO`, `EMAIL_REAL_RECIPIENTS`, `APP_URL` | optional: the SMS code at sign-in, and the building management's email and its reply link, as in [running.md](running.md) | Production |
 | `CLOCK_FIXED_AT` | optional, e.g. `2026-11-28T10:00:00+01:00` on demo day so the snapshot's reservations stay current | Production |
 | `CRON_SECRET` | a long random string (`openssl rand -hex 32`); turns on `GET /api/timers/tick` for the scheduler, see Background work | Production |
 
@@ -29,7 +31,9 @@ One Vercel project serves both halves:
 
 ## Deploy by hand
 
-Pushing to GitHub deploys nothing: `vercel.json` sets `"git": { "deploymentEnabled": false }`, so no branch, including `main`, builds on push. Deploy from your machine after `vercel link`:
+Pushing to GitHub builds nothing on Vercel: `vercel.json` sets `"git": { "deploymentEnabled": false }`, so no branch, including `main`, builds on push. The database is different: when a change under `supabase/migrations/` lands on `main`, `.github/workflows/migrate.yml` applies the new migrations to the online Supabase project (it needs the repository secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` and `SUPABASE_PROJECT_REF`). So deploy the server soon after merging a migration: until then the online database is ahead of the deployed code.
+
+Deploy from your machine after `vercel link`:
 
 ```sh
 npx vercel           # Preview deploy of the current folder
