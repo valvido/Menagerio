@@ -2,6 +2,7 @@
 // back-office team): rows of notifications with channel 'email'. The fake
 // sender delivers nothing; the admin sees who was told what. Pure, no React.
 import type { Tables } from '../../../../domain/db.types'
+import { teamLabel } from '../../../../domain/teams'
 
 export type NotificationRow = Tables<'notifications'>
 
@@ -59,5 +60,5 @@ export function emailFromEventData(data: unknown): EmailOnTimeline | null {
   const d = data as Record<string, unknown>
   const text = (v: unknown) => (typeof v === 'string' ? v : '')
   if (!text(d.body) && !text(d.subject)) return null
-  return { to: text(d.to) || text(d.address), address: text(d.address), subject: text(d.subject), body: text(d.body) }
+  return { to: teamLabel(text(d.to)) || text(d.address), address: text(d.address), subject: text(d.subject), body: text(d.body) }
 }

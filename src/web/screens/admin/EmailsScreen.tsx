@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { teamLabel } from '../../../domain/teams'
 import { Display, Input, Mono, Panel, Pill, Text, TextLink, type PillTone } from '../../ui'
 import { useLive } from '../../live'
 import { useAdmin } from './data'
@@ -17,7 +18,12 @@ export function EmailsScreen() {
   const data = useAdmin()
   const notifications = useLive('notifications', { filter: { channel: 'email' }, order: { column: 'created_at', ascending: false } })
   const [search, setSearch] = useState('')
-  const all = emailList(notifications.rows, (id) => data.people.get(id)?.name)
+  // Teams by their label ("Property Management DE"), people by name.
+  const nameOf = (id: string) => {
+    const name = data.people.get(id)?.name
+    return name && teamLabel(name)
+  }
+  const all = emailList(notifications.rows, nameOf)
   const shown = all.filter((e) => matchesEmail(e, search))
 
   return (

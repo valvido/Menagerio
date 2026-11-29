@@ -248,6 +248,7 @@
 .ar .adm-email-subject { overflow-wrap: anywhere; }
 .ar .adm-email-when { align-items: flex-end; }
 .ar .adm-email-refs { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding-top: 2px; min-width: 64px; }
+.ar .adm-email-refs:empty { display: none; }
 .ar .adm-email-open { padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .ar .adm-letter { border-radius: 14px; padding: 14px 16px; background: var(--background-secondary); display: flex; flex-direction: column; gap: 10px; }
 .ar .adm-letter-head { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding-bottom: 10px; border-bottom: 1px solid var(--divider); }
