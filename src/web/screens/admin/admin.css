@@ -52,6 +52,18 @@
 .ar .adm-composer { margin: 0 24px; padding-top: 16px; border-top: 1px solid var(--divider); display: flex; flex-direction: column; gap: 10px; }
 .ar .adm-conversation > .ui-error { padding: 0 24px; }
 .ar .adm-case-side { flex: 1 1 320px; max-width: 400px; border-left: 1px solid var(--divider); padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+/* Wide screens: the window holds the case; the queue, the thread and the details each scroll on their own,
+   so the case header and the composer stay in view. */
+@media (min-width: 901px) {
+  .ar .ui-admin > .ui-admin-main:has(.adm-case-screen) { height: 100dvh; overflow: hidden; gap: 0; }
+  .ar .ui-admin-main:has(.adm-case-screen) > * { flex: none; }
+  .ar .ui-admin-main > .adm-case-screen { flex: 1 1 auto; min-height: 0; flex-wrap: nowrap; }
+  .ar .adm-queue, .ar .adm-case-side { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .ar .adm-conversation { min-height: 0; }
+  .ar .adm-conversation > * { flex: none; }
+  .ar .adm-conversation > .adm-thread, .ar .adm-conversation > .adm-live { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 8px; }
+  .ar .adm-conversation.adm-empty { overflow-y: auto; }
+}
 .ar .adm-brief-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .ar .adm-job { border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .ar .adm-job-foot { padding-top: 8px; border-top: 1px solid var(--divider); }
