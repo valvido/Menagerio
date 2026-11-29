@@ -100,7 +100,7 @@ select results_eq($$select id from cases$$, $$values ('C-1'::text)$$, 'managemen
 select is((select count(*) from events)::int, 3, 'management Berlin: events of her case and job, internal too');
 select is((select count(*) from messages)::int, 0, 'management: never the guest''s messages');
 select is((select count(*) from conversations)::int, 0, 'management: no guest conversations');
-select is((select count(*) from rules)::int, 7, 'management: reads the playbook');
+select is((select count(*) from rules)::int, 18, 'management: reads the playbook');
 select ok((select count(*) from access_codes) > 0, 'management: reads access codes');
 select ok((select count(*) from people) > 0, 'management: reads people');
 select is((select count(*) from job_members)::int, 1, 'management Berlin: members of her jobs');
