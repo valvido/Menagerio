@@ -58,7 +58,9 @@ const stayOf = async (pg: Pg) =>
       [ANNA],
     )
   )[0]
-const emailedTo = (pg: Pg) => query<{ to_address: string }>(pg, `select to_address from notifications where channel = 'email' order by to_address`)
+// Only what this test queued: its rows carry the transaction's start time (now()), the admin mock's and earlier runs' never do.
+const emailedTo = (pg: Pg) =>
+  query<{ to_address: string }>(pg, `select to_address from notifications where channel = 'email' and created_at = transaction_timestamp() order by to_address`)
 
 describe('HOW_WE_WORK 1: a guest asks to check out late', () => {
   it(

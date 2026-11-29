@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { scriptedModel, type AgentModel, type ToolCall } from '../../agent/index.ts'
 import { createCasework, type Casework } from '../../casework/index.ts'
-import { ANNA, CAMILLE, query, said } from '../../casework/__tests__/fixtures.ts'
+import { ANNA, CAMILLE, quietBuildingOf, query, said } from '../../casework/__tests__/fixtures.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
 import { stayChangeTools } from '../index.ts'
@@ -52,7 +52,9 @@ const changes = (pg: Pg, reservationId: string) =>
      where c.reservation_resource_id = $1 and e.visibility = 'internal' and e.kind like 'stay_change_%' order by e.id`,
     [reservationId],
   )
-const emails = (pg: Pg) => query<{ to_address: string }>(pg, `select to_address from notifications where channel = 'email' order by created_at, to_address`)
+// Only what this test queued: its rows carry the transaction's start time (now()), the admin mock's and earlier runs' never do.
+const emails = (pg: Pg) =>
+  query<{ to_address: string }>(pg, `select to_address from notifications where channel = 'email' and created_at = transaction_timestamp() order by created_at, to_address`)
 
 const LATER = 'Could I check out later on my last day?'
 
@@ -175,6 +177,7 @@ describe('staying longer when the next guest is in the way (S07)', () => {
   it(
     'the longest stretch another apartment has free is offered, from the day he leaves, and nothing is booked before his yes',
     scenario(async (casework, pg) => {
+      await quietBuildingOf(pg, ARJUN, '2026-11-28T09:00:00+01:00')
       const before = await hisBookings(pg)
       const asked = await casework.handle(said(ARJUN, WEEK))
       const [offered] = (await changes(pg, ARJUN)).map((e) => e.data)
@@ -189,6 +192,7 @@ describe('staying longer when the next guest is in the way (S07)', () => {
   it(
     'after his yes the nights are booked there by hand: the payment and the invoice reach FinOps, the cleaning partner and Central Ops are emailed',
     scenario(async (casework, pg) => {
+      await quietBuildingOf(pg, ARJUN, '2026-11-28T09:00:00+01:00')
       await casework.handle(said(ARJUN, WEEK))
       const [{ unitId }] = (await changes(pg, ARJUN)).map((e) => e.data as { unitId: string })
       const booked = await casework.handle(said(ARJUN, 'Yes please'))

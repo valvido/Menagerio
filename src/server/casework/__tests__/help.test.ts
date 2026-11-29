@@ -40,14 +40,16 @@ describe('a verified guest asks for help from the sign-in page', () => {
   it(
     'their problem opens a case in their chat, the agent answers, and Guest Communication sees they could not sign in',
     scenario(async (casework, pg) => {
+      // Daniel's chat may already hold messages (the e2e run, the dev app): only the ones this request adds count.
+      const earlier = (await query<{ id: string }>(pg, `select id::text from messages where reservation_resource_id = $1`, [DANIEL])).map((m) => m.id)
       const outcome = await casework.handle(
         help({ reservationId: DANIEL, signIn: 'matches', given: { lastName: 'Okafor', bookingCode: '5173388875' } }),
       )
       const caseId = outcome.changed.cases[0]
       const messages = await query<{ author_kind: string; body: string; case_id: string }>(
         pg,
-        `select author_kind, body, case_id from messages where reservation_resource_id = $1 order by created_at`,
-        [DANIEL],
+        `select author_kind, body, case_id from messages where reservation_resource_id = $1 and not (id::text = any($2)) order by created_at`,
+        [DANIEL, earlier],
       )
       expect({
         kase: await caseOf(pg, caseId),
@@ -156,11 +158,13 @@ describe('an unverified contact asks for help', () => {
   it(
     'a repeated request opens one case',
     scenario(async (casework, pg) => {
+      // Cases without a booking may exist already (the e2e run, the dev app): count what this request adds.
+      const casesWithoutBooking = async () => (await query<{ n: number }>(pg, `select count(*)::int as n from cases where reservation_resource_id is null`))[0].n
+      const before = await casesWithoutBooking()
       const once = help({ signIn: 'no_booking_code', given: { contact: 'a@b.de' } })
       await casework.handle(once)
       const again = await casework.handle(once)
-      const cases = await query(pg, `select id from cases where reservation_resource_id is null`)
-      expect({ repeated: again.repeated, cases: cases.length }).toEqual({ repeated: true, cases: 1 })
+      expect({ repeated: again.repeated, cases: (await casesWithoutBooking()) - before }).toEqual({ repeated: true, cases: 1 })
     }),
   )
 })

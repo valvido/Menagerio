@@ -6,7 +6,7 @@ import { rolledBack } from '../../postgres/testing.ts'
 import { createTimers } from '../../timers/index.ts'
 import { fixedClock } from '../../clock/index.ts'
 import { createCasework, type Casework } from '../index.ts'
-import { ANNA, CAMILLE, event, GUEST_EXPERIENCE, guest, guestExperience, needsYouReasonOf, PRIYA, query, said } from './fixtures.ts'
+import { ANNA, CAMILLE, event, GUEST_EXPERIENCE, guest, guestExperience, needsYouReasonOf, quietBuildingOf, PRIYA, query, said } from './fixtures.ts'
 
 // S01 13:30 "book us a hotel for tonight" and 17:10 "move to another
 // apartment or money back", through casework.handle with the scripted agent,
@@ -14,6 +14,17 @@ import { ANNA, CAMILLE, event, GUEST_EXPERIENCE, guest, guestExperience, needsYo
 
 const root = createPg()
 afterAll(() => root.end())
+
+const SARAH = 'rsv-03585cf0370c' // in Lindenhof Balcony 21 until 29 Nov
+/**
+ * Each test, rolled back, starts with a quiet building around Balcony 21 (no open case or building job): the flat
+ * Anna is offered. A case or building job left there (by the e2e run or the dev app) would keep it out of her options.
+ */
+const quiet = (fn: (pg: Pg) => Promise<void>) =>
+  rolledBack(root, async (pg) => {
+    await quietBuildingOf(pg, SARAH, at('09:00'))
+    await fn(pg)
+  })
 
 const CENTRAL_OPS = 'd615bfffe2e77d0a4438ee2d'
 const FELIX = 'b98583a0916569eacd8924b7'
@@ -40,7 +51,7 @@ const optionIds = async (pg: Pg, jobId: string) =>
   (await one<{ ids: string[] }>(pg, `select array(select o ->> 'id' from jsonb_array_elements(decision_options) o) as ids from jobs where id = $1`, [jobId])).ids
 
 it('S01: a hotel for tonight, then the rest of the stay: one option at a time, the guest says yes or no, a refund goes to Guest Experience', () =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })
 
     // 13:30 Anna asks for a hotel tonight. No Arbio flat is free tonight: Central Ops gets a hotel up to the cap, or a refund of the night.
@@ -117,7 +128,7 @@ it('S01: a hotel for tonight, then the rest of the stay: one option at a time, t
   }))
 
 it('no answer is not a yes: the offer runs out, nothing is booked, and a person takes the case', () =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })
     const asked = await casework.handle(said(ANNA, 'Can you book us a hotel for tonight?', at('13:30')))
     const [caseId] = asked.changed.cases
@@ -136,7 +147,7 @@ it('no answer is not a yes: the offer runs out, nothing is booked, and a person 
   }))
 
 it('a flat another guest holds for the same nights is never offered twice', () =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })
     // Sunday morning: Lindenhof Balcony 21 is free from tonight until Anna leaves.
     const asked = await casework.handle(said(ANNA, 'We want to move to another apartment or get money back.', '2026-11-29T09:00:00+01:00'))
@@ -157,7 +168,7 @@ it.each([
   ['an open building job keeps its flats out', 'to_do', null, false],
   ['a cancelled building job does not', 'cancelled', 'now()', true],
 ])('a problem in the building: %s', (_, status, cancelledAt, offered) =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })
     // A building job on Lindenhof Balcony 21's building.
     await query(
@@ -172,7 +183,7 @@ it.each([
   }))
 
 it('an option whose first night has passed is not offered', () =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })
     const asked = await casework.handle(said(ANNA, 'Can you book us a hotel for tonight?', at('13:30')))
     const [jobId] = asked.changed.jobs
@@ -181,7 +192,7 @@ it('an option whose first night has passed is not offered', () =>
   }))
 
 it('a move job cancelled while the guest has its offer: the offer is withdrawn, and a late yes is refused, not applied', () =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     // The agent cancels the job when the guest writes CANCEL; otherwise it is the scripted agent.
     let jobId = ''
     const model: AgentModel = {
@@ -216,7 +227,7 @@ const secondCase = async (pg: Pg, reservationId: string) =>
   ).id
 
 it('nights refunded on one case of the stay are not prepared again on another case', () =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })
     // Anna's heating case: she accepts a refund for the rest of her stay.
     const asked = await casework.handle(said(ANNA, 'We want to move to another apartment or get money back.', at('13:30')))
@@ -235,7 +246,7 @@ it('nights refunded on one case of the stay are not prepared again on another ca
   }))
 
 it('one open offer per stay: an option is not offered on one case while the guest has one to answer on another', () =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     const casework = createCasework({ pg, model: scriptedModel })
     const first = await casework.handle(said(ANNA, 'Can you book us a hotel for tonight?', at('13:30')))
     const [heatingJob] = first.changed.jobs
@@ -257,7 +268,7 @@ it('one open offer per stay: an option is not offered on one case while the gues
   }))
 
 it('a cancelled move job lets go of the flat its accepted offer held', () =>
-  rolledBack(root, async (pg) => {
+  quiet(async (pg) => {
     let jobId = ''
     const model: AgentModel = {
       name: 'cancels',
