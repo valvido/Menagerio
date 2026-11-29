@@ -1,20 +1,42 @@
-// The workflows in supabase/seed_app.sql are what the Playbook screens and the
-// first runs use: each must read back and be ready to publish.
+// The workflows in supabase/seed_playbook.sql are what the Playbook screens
+// and the agent's runs use: each must read back and be ready to publish.
 import { describe, expect, it } from 'vitest'
 import { fromVersionColumns, toVersionColumns, validate, type VersionColumns } from '../index.ts'
 import { lockout } from './fixtures.ts'
-import seed from '../../../../supabase/seed_app.sql?raw'
+import seed from '../../../../supabase/seed_playbook.sql?raw'
 
 const seeded = [...seed.matchAll(/\$workflow\$([\s\S]*?)\$workflow\$/g)].map((m) => JSON.parse(m[1]) as VersionColumns)
+const topicOf = (w: VersionColumns) => (w.trigger as { topic: string }).topic
 
 describe('the seeded workflows', () => {
-  it('are the lockout and the heating workflow', () => {
-    expect(seeded.map((w) => (w.trigger as { topic: string }).topic)).toEqual(['access', 'heating, hot water'])
+  it('cover each process of HOW_WE_WORK and the situations it leaves out, once each', () => {
+    expect(seeded.map(topicOf)).toEqual([
+      'access',
+      'heating, hot water',
+      'check-out time',
+      'check-in time',
+      'extension',
+      'parking',
+      'items',
+      'repair',
+      'wifi, internet',
+      'cleanliness',
+      'move',
+      'building',
+      'noise',
+      'pests',
+      'pets',
+      'compensation',
+    ])
   })
 
-  it.each(seeded.map((w, i) => [i, w] as const))('workflow %i reads back and may be published', (_, columns) => {
+  it.each(seeded.map((w) => [topicOf(w), w] as const))('the %s workflow reads back and may be published', (_, columns) => {
     const read = fromVersionColumns(columns)
     expect(read.ok && validate(read.value)).toEqual([])
+  })
+
+  it('all start on a guest\'s message, the only event the agent picks a workflow on', () => {
+    expect(seeded.filter((w) => (w.trigger as { event: string }).event !== 'guest.said').map(topicOf)).toEqual([])
   })
 })
 

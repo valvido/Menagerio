@@ -69,10 +69,10 @@ reset role;
 select pg_temp.as_user(jsonb_build_object('role', 'authenticated', 'app_metadata', jsonb_build_object(
   'role', 'management', 'person_id', 'ee1603d1d91df0af67ac0065', 'team_id', '9b16942684b928b98f33f5f4')));
 set local role authenticated;
-select is((select count(*) from workflow_versions)::int, 3, 'management: reads the playbook''s workflows');
+select is((select count(*) from workflow_versions)::int, 17, 'management: reads the playbook''s workflows');
 select is((select count(*) from workflow_versions where source = 'drafted_by_agent')::int, 0,
   'management: not a version the agent drafted from a case');
-select is((select count(*) from workflows)::int, 2, 'management: not the workflow the agent drafted, named after its case');
+select is((select count(*) from workflows)::int, 16, 'management: not the workflow the agent drafted, named after its case');
 select is((select count(*) from workflow_runs)::int, 0, 'management: no run of a case none of its jobs serves');
 
 reset role;
@@ -85,7 +85,7 @@ select is((select count(*) from workflow_runs)::int, 1, 'management: the run of 
 reset role;
 select pg_temp.as_user('{"role": "authenticated", "app_metadata": {"role": "admin"}}');
 set local role authenticated;
-select is((select count(*) from workflows)::int, 3, 'admin: reads the workflows');
+select is((select count(*) from workflows)::int, 17, 'admin: reads the workflows');
 select is((select count(*) from workflow_versions where source = 'drafted_by_agent')::int, 1, 'admin: reads the versions the agent drafted');
 select is((select count(*) from workflow_runs)::int, 1, 'admin: reads the runs');
 select throws_ok($$update workflows set name = 'x'$$, '42501', null, 'admin: writes only through the server');
