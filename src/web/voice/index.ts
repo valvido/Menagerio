@@ -3,6 +3,7 @@
 //   const listening = await voice.listen({ onPartial, onTurn, onSpeech })   // mic → Gradium speech to text, turn by turn
 //   const listening = await voice.listen({ …, onQuiet }, { manual: true })  // the guest ends each turn: await listening.finish()
 //   const speaking = voice.speak('The cleaner is on her way.')              // Gradium text to speech → speaker
+//   voice.listen(handlers, { manual: true, warm: true })                    // a call: the mic stays open between turns, until voice.rest()
 //   speaking.stop()                                                         // the guest talked over it
 //
 // Each socket gets a single-use pass from GET /api/voice-token, so the key

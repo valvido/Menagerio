@@ -2,6 +2,9 @@
 // WebSockets straight from the browser with single-use passes from our
 // server (GET /api/voice-token). The API key never reaches the browser.
 //   Speech to text:  wss://…/speech/asr, setup → ready → audio… / text, step, flushed
+// A guest's call keeps one mic open between turns (listen with `warm`), and a
+// turn is heard from the moment listen() resolves: what is said while its
+// socket opens is held and sent once Gradium is ready.
 //   Text to speech:  wss://…/speech/tts, setup → text → end_of_stream / audio… end_of_stream
 // Not unit tested (browser audio and sockets); the framing and turn rules it
 // uses are, and the live check in the PR ran it against Gradium.
@@ -9,6 +12,7 @@ import { createPassKeeper } from '../pass.ts'
 import { base64ToFloat, createMicEncoder, TTS_RATE } from '../pcm.ts'
 import { spokenPart } from '../spoken.ts'
 import { createTurnDetector, type SttMessage } from '../turns.ts'
+import { createWarm } from '../warm.ts'
 import { VoiceError, type Listening, type ListenHandlers, type ListenOptions, type Speaking, type Voice, type VoicePass } from '../types.ts'
 
 /** Collects the mic's samples on the audio thread and posts them in ~20 ms batches. */
@@ -31,14 +35,16 @@ class MicTap extends AudioWorkletProcessor {
 registerProcessor('mic-tap', MicTap)
 `
 
-/** Frames sent before Gradium is ready are held, up to about 2 s. */
-const MAX_HELD_FRAMES = 25
+/** Frames (80 ms each) the guest says before Gradium is ready are held, up to about 12 s: the whole time a connection may take. */
+const MAX_HELD_FRAMES = 150
 /** A Gradium socket that has not opened by then counts as unavailable, so the mic is never left open on a hung connection. */
 const CONNECT_TIMEOUT_MS = 10_000
 /** A reply with no audio this long after its socket opened is given up. */
 const FIRST_AUDIO_TIMEOUT_MS = 5_000
 /** After the guest taps "done", the turn closes with what was heard by then even if Gradium never answers the flush. */
 const FINISH_TIMEOUT_MS = 2_500
+/** One frame of the mic's audio, as sent to Gradium. */
+const FRAME_MS = 80
 /** A speaker the browser keeps suspended (no tap yet) is given up rather than waited on forever. */
 const RESUME_TIMEOUT_MS = 1_500
 
@@ -70,6 +76,50 @@ export function createGradiumVoice(deps: Deps): Voice {
   let activeSources = 0
   let micLevel = 0
 
+  /** An open microphone: its samples go to whoever listens now (`onSamples`), or nowhere. */
+  type Mic = { stream: MediaStream; context: AudioContext; onSamples: ((samples: Float32Array) => void) | null }
+  const closeMic = (mic: Mic) => {
+    mic.onSamples = null
+    mic.stream.getTracks().forEach((t) => t.stop())
+    void mic.context.close().catch(() => {})
+  }
+  /** Asks for the microphone and taps its samples. Throws VoiceError: no_mic when refused, unavailable when the tap can't start. */
+  const openMic = async (): Promise<Mic> => {
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+    } catch {
+      throw new VoiceError('no_mic')
+    }
+    const mic: Mic = { stream, context: new AudioContext(), onSamples: null }
+    const workletUrl = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
+    try {
+      await mic.context.audioWorklet.addModule(workletUrl)
+      await mic.context.resume()
+      const tap = new AudioWorkletNode(mic.context, 'mic-tap')
+      tap.port.onmessage = (event: MessageEvent<Float32Array>) => mic.onSamples?.(event.data)
+      mic.context.createMediaStreamSource(stream).connect(tap)
+    } catch {
+      closeMic(mic)
+      throw new VoiceError('unavailable')
+    } finally {
+      URL.revokeObjectURL(workletUrl)
+    }
+    return mic
+  }
+  // The mic kept open between the guest's turns (listen with `warm`), so a turn starts at once. rest() closes it,
+  // also one that is still opening (the guest left while the browser asked for the microphone).
+  const warmMic = createWarm<Mic>({
+    open: openMic,
+    close: closeMic,
+    alive: (mic) => mic.context.state !== 'closed' && mic.stream.getTracks().every((t) => t.readyState === 'live'),
+  })
+  const sharedMic = async (): Promise<Mic> => {
+    const mic = await warmMic.take()
+    await mic.context.resume().catch(() => {})
+    return mic
+  }
+
   const speaker = () => {
     if (!output) {
       output = new AudioContext()
@@ -95,117 +145,109 @@ export function createGradiumVoice(deps: Deps): Voice {
       return micLevel
     },
 
-    async listen(handlers: ListenHandlers, options: ListenOptions = {}): Promise<Listening> {
-      // Told before the mic prompt when voice is off; the socket gets a fresh pass if the guest took long to allow the mic.
-      const passes = createPassKeeper(deps.getPass)
-      await passes.check()
-      let stream: MediaStream
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
-      } catch {
-        throw new VoiceError('no_mic')
-      }
+    rest() {
+      warmMic.rest()
+    },
 
-      const context = new AudioContext()
+    async listen(handlers: ListenHandlers, options: ListenOptions = {}): Promise<Listening> {
+      const warm = options.warm ?? false
+      const passes = createPassKeeper(deps.getPass)
+      // Told before the mic prompt when voice is off. With the mic already open there is no prompt to wait for:
+      // the pass is fetched while the guest already speaks.
+      if (!(warm && warmMic.current())) await passes.check()
+      const mic = warm ? await sharedMic() : await openMic()
+
       let stopped = false
       let socket: WebSocket | null = null
-      let workletUrl: string | null = null
+      // Gradium said `ready`: audio flows. Until then the guest's words are held, not lost.
+      let ready = false
+      const held: string[] = []
+      // Frames sent and steps answered: the difference is how far Gradium is behind (held audio goes out in one go).
+      let framesSent = 0
+      let stepsSeen = 0
       // The guest tapped "done": resolved with the turn once Gradium flushed it.
       let finishing: ((text: string) => void) | null = null
+      // They tapped before Gradium was ready: the flush is asked for as soon as it is.
+      let finishAsked = false
       let finishTimer: ReturnType<typeof setTimeout> | undefined
+      const turns = createTurnDetector({ manual: options.manual ?? false })
+      const encode = createMicEncoder(mic.context.sampleRate)
+      const send = (message: object) => {
+        if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+      }
+      const sendAudio = (audio: string) => {
+        framesSent++
+        send({ type: 'audio', audio })
+      }
+
       const settleFinish = (text: string) => {
         clearTimeout(finishTimer)
         const resolve = finishing
         finishing = null
         resolve?.(text)
       }
+      const onSamples = (samples: Float32Array) => {
+        if (stopped) return
+        const rms = Math.min(1, rmsOf(samples) * 7.5)
+        micLevel = micLevel * 0.45 + rms * 0.55
+        for (const frame of encode(samples)) {
+          if (ready) sendAudio(frame)
+          else if (held.push(frame) > MAX_HELD_FRAMES) held.shift()
+        }
+      }
       const stop = () => {
         if (stopped) return
         stopped = true
         micLevel = 0
+        clearTimeout(connectTimer)
         settleFinish('')
-        stream.getTracks().forEach((t) => t.stop())
-        void context.close().catch(() => {})
-        if (workletUrl) URL.revokeObjectURL(workletUrl)
-        if (socket && socket.readyState === WebSocket.OPEN) {
-          try {
-            socket.send(JSON.stringify({ type: 'end_of_stream' }))
-          } catch {
-            // Closing anyway.
-          }
-        }
+        if (mic.onSamples === onSamples) mic.onSamples = null
+        // A warm mic stays open for the guest's next turn, until rest().
+        if (!warm) closeMic(mic)
+        send({ type: 'end_of_stream' })
         socket?.close()
       }
 
-      try {
-        workletUrl = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
-        await context.audioWorklet.addModule(workletUrl)
-        await context.resume()
-      } catch {
-        stop()
-        throw new VoiceError('unavailable')
-      }
-
-      let pass: VoicePass
-      try {
-        pass = await passes.take()
-      } catch (e) {
-        stop()
-        throw e
-      }
-      const ws = openSocket(pass, pass.sttUrl)
-      socket = ws
-      const turns = createTurnDetector({ manual: options.manual ?? false })
-      const encode = createMicEncoder(context.sampleRate)
-      let ready = false
-      const held: string[] = []
-      const sendAudio = (audio: string) => ws.send(JSON.stringify({ type: 'audio', audio }))
-
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => {
-          stop()
-          reject(new VoiceError('unavailable'))
-        }, CONNECT_TIMEOUT_MS)
-        ws.onopen = () => {
-          clearTimeout(timer)
-          ws.send(JSON.stringify({ type: 'setup', model_name: 'default', input_format: 'pcm', json_config: { language: deps.language ?? 'any', delay_in_frames: 10 } }))
-          resolve()
-        }
-        ws.onerror = () => {
-          clearTimeout(timer)
-          stop()
-          reject(new VoiceError('unavailable'))
-        }
+      // Without `warm`, listen() resolves once the socket is open and rejects when it can't be, as before.
+      // With it, listen() resolves as soon as the mic is heard, and a failed connection says onLost.
+      let opened = false
+      let resolveOpen: () => void = () => {}
+      let rejectOpen: (e: unknown) => void = () => {}
+      const open = new Promise<void>((resolve, reject) => {
+        resolveOpen = resolve
+        rejectOpen = reject
       })
-
-      ws.onmessage = (event) => {
-        let message: SttMessage
-        try {
-          message = JSON.parse(String(event.data)) as SttMessage
-        } catch {
-          return
-        }
-        if (message.type === 'ready') {
-          ready = true
-          held.splice(0).forEach(sendAudio)
-          return
-        }
-        act(turns.feed(message))
+      open.catch(() => {})
+      const lost = (reason: VoiceError['reason']) => {
+        if (stopped) return
+        stop()
+        if (!warm && !opened) rejectOpen(new VoiceError(reason))
+        else handlers.onLost?.(reason)
       }
+
       const act = (actions: ReturnType<typeof turns.feed>) => {
         for (const action of actions) {
           if (action.kind === 'speech') handlers.onSpeech?.()
           else if (action.kind === 'partial') handlers.onPartial(action.text)
           else if (action.kind === 'quiet') handlers.onQuiet?.()
-          else if (action.kind === 'flush') ws.send(JSON.stringify({ type: 'flush', flush_id: action.id }))
+          else if (action.kind === 'flush') send({ type: 'flush', flush_id: action.id })
           else if (action.kind === 'turn') {
             if (finishing) settleFinish(action.text)
             else if (action.text) handlers.onTurn(action.text)
           } else if (action.kind === 'error') {
-            stop()
-            handlers.onLost?.('unavailable')
+            lost('unavailable')
           }
         }
+      }
+      const askFlush = () => {
+        // Audio Gradium has not answered yet is not waiting time: the turn is not closed before its words can arrive.
+        const behind = Math.max(0, framesSent - stepsSeen)
+        clearTimeout(finishTimer)
+        finishTimer = setTimeout(() => {
+          act(turns.close())
+          settleFinish('')
+        }, FINISH_TIMEOUT_MS + behind * FRAME_MS)
+        act(turns.finish(behind))
       }
       const finish = () =>
         new Promise<string>((resolve) => {
@@ -215,32 +257,55 @@ export function createGradiumVoice(deps: Deps): Voice {
             previous?.(text)
             resolve(text)
           }
-          clearTimeout(finishTimer)
-          finishTimer = setTimeout(() => {
-            act(turns.close())
-            settleFinish('')
-          }, FINISH_TIMEOUT_MS)
-          act(turns.finish())
+          // Not connected yet: what was said is held; it is sent and flushed once Gradium is ready (or the connection is given up).
+          if (ready) askFlush()
+          else finishAsked = true
         })
-      ws.onerror = null
-      ws.onclose = () => {
-        if (stopped) return
-        stop()
-        handlers.onLost?.('unavailable')
-      }
 
-      const tap = new AudioWorkletNode(context, 'mic-tap')
-      tap.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        if (stopped || ws.readyState !== WebSocket.OPEN) return
-        const rms = Math.min(1, rmsOf(event.data) * 7.5)
-        micLevel = micLevel * 0.45 + rms * 0.55
-        for (const frame of encode(event.data)) {
-          if (ready) sendAudio(frame)
-          else if (held.push(frame) > MAX_HELD_FRAMES) held.shift()
+      // From here the guest is heard: what they say while the socket opens is held and sent once it is ready.
+      mic.onSamples = onSamples
+      const connectTimer = setTimeout(() => lost('unavailable'), CONNECT_TIMEOUT_MS)
+      void (async () => {
+        let pass: VoicePass
+        try {
+          pass = await passes.take()
+        } catch (e) {
+          return lost(e instanceof VoiceError ? e.reason : 'unavailable')
         }
-      }
-      context.createMediaStreamSource(stream).connect(tap)
+        if (stopped) return
+        const ws = openSocket(pass, pass.sttUrl)
+        socket = ws
+        ws.onopen = () => {
+          ws.send(JSON.stringify({ type: 'setup', model_name: 'default', input_format: 'pcm', json_config: { language: deps.language ?? 'any', delay_in_frames: 10 } }))
+          opened = true
+          resolveOpen()
+        }
+        ws.onerror = () => lost('unavailable')
+        ws.onclose = () => lost('unavailable')
+        ws.onmessage = (event) => {
+          if (stopped) return
+          let message: SttMessage
+          try {
+            message = JSON.parse(String(event.data)) as SttMessage
+          } catch {
+            return
+          }
+          if (message.type === 'ready') {
+            clearTimeout(connectTimer)
+            ready = true
+            held.splice(0).forEach(sendAudio)
+            if (finishAsked) {
+              finishAsked = false
+              askFlush()
+            }
+            return
+          }
+          if (message.type === 'step' || message.type === 'vad') stepsSeen++
+          act(turns.feed(message))
+        }
+      })()
 
+      if (!warm) await open
       return { stop, finish }
     },
 

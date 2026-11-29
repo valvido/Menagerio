@@ -5,6 +5,7 @@ import type { HelpAnswer, HelpRequest } from '../../session'
 import { Bubble, Button, ButtonLink, Icon, Input, Mono, Orb, OrbButton, PhoneLayout, Text, type OrbState } from '../../ui'
 import type { Listening, Speaking, Voice, VoiceErrorReason } from '../../voice'
 import { AGENT_NAME } from '../guest/chat'
+import { HeardLine } from '../guest/HeardLine'
 import { answer, answerFromServer, start, type Ask, type Intake } from './intake'
 
 type Line = { id: number; from: 'agent' | 'guest'; text: string }
@@ -53,6 +54,10 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
   const [recording, setRecording] = useState(false)
   const [ending, setEnding] = useState(false)
   const [heard, setHeard] = useState('')
+  // The mic is open and the guest can be heard. Until then the orb says it is connecting.
+  const [live, setLive] = useState(false)
+  // The last spoken turn ended with nothing heard: the screen says so, until they press to speak again or type.
+  const [missed, setMissed] = useState(false)
   const [quiet, setQuiet] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [voiceError, setVoiceError] = useState<VoiceErrorReason | null>(null)
@@ -186,13 +191,15 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
             if (reason !== 'no_mic') canSpeak.current = false
           },
         },
-        { manual: true },
+        // The mic stays open between turns, so each one is heard from its first word.
+        { manual: true, warm: true },
       )
       .then(
         (listening) => {
           if (cancelled) return listening.stop()
           stop = listening.stop
           listeningRef.current = listening
+          setLive(true)
         },
         (e: unknown) => {
           if (cancelled) return
@@ -209,9 +216,12 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
     return () => {
       cancelled = true
       listeningRef.current = null
+      setLive(false)
       stop?.()
     }
   }, [recording, voice])
+  // The mic kept open between turns closes when the guest leaves.
+  useEffect(() => () => voice.rest?.(), [voice])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -223,6 +233,7 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
       setQuiet(false)
     }
     setDraft('')
+    setMissed(false)
     handleGuestText(text)
   }
 
@@ -236,6 +247,7 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
         setRecording(false)
         setHeard('')
         setQuiet(false)
+        setMissed(true)
         return
       }
       finishingRef.current = true
@@ -249,6 +261,7 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
         setHeard('')
         setQuiet(false)
         if (text.trim()) handleGuestTextRef.current(text)
+        else setMissed(true)
       })
     } else {
       activeSpeech.current?.stop()
@@ -257,6 +270,7 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
       setVoiceError(null)
       setHeard('')
       setQuiet(false)
+      setMissed(false)
       setRecording(true)
     }
   }
@@ -269,9 +283,10 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
   const done = intake.step === 'signed_in' || intake.step === 'handed_to_person'
   const voiceBlocked = voiceError === 'no_mic' || voiceError === 'off' || voiceError === 'signed_out'
   const showQuiet = recording && !ending && quiet && Boolean(heard)
-  const orbState: OrbState = ending || waiting ? 'think' : recording ? 'listen' : speaking ? 'speak' : 'idle'
+  const connecting = recording && !live && !ending
+  const orbState: OrbState = ending || waiting || connecting ? 'think' : recording ? 'listen' : speaking ? 'speak' : 'idle'
   const actionLabel = recording ? 'Press to stop speaking' : 'Press to start speaking'
-  const visibleHint = ending ? 'One moment…' : waiting ? 'Looking up your booking…' : showQuiet ? 'Done? Press to stop speaking' : actionLabel
+  const visibleHint = ending ? 'One moment…' : waiting ? 'Looking up your booking…' : connecting ? 'Connecting…' : missed && !recording ? 'I didn’t catch that. Press and try again.' : showQuiet ? 'Done? Press to stop speaking' : actionLabel
 
   return (
     <PhoneLayout
@@ -346,7 +361,7 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
           )}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, textAlign: 'center' }}>
             <Mono size="sm" className="muted">
-              {voiceBlocked ? 'Voice off' : WORD[orbState]}
+              {voiceBlocked ? 'Voice off' : connecting ? 'Connecting' : WORD[orbState]}
             </Mono>
             {voiceError ? (
               <Text size="xs" tone="sec">
@@ -360,6 +375,7 @@ export function HelpView({ loading, session, voice, askForHelp }: HelpViewProps)
               )
             )}
           </div>
+          {!voiceError && <HeardLine heard={heard} reserve={recording} />}
           <span className="ui-vh" role="status">
             {voiceBlocked ? '' : showQuiet ? 'Done? Press to stop speaking' : waiting ? ORB_LABEL.think : ORB_LABEL[orbState]}
           </span>

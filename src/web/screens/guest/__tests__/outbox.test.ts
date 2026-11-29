@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Pending } from '../chat.ts'
 import { createOutbox } from '../outbox.ts'
 
-const message = (id: string, text: string): Pending => ({ id, text, state: 'sending', waitsFor: 1 })
+const message = (id: string, text: string): Pending => ({ id, text, state: 'sending', waitsFor: 1, repliesBefore: 0 })
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** An outbox whose sends the test answers by hand, recording the ids sent. */
@@ -23,6 +23,29 @@ function setup() {
 const states = (pending: readonly Pending[]) => pending.map((p) => [p.id, p.state])
 
 describe('messages on their way', () => {
+  it('a handled message still counts as on its way until the chat has loaded its answer, so the screen never says ready in between', async () => {
+    const answers: (() => void)[] = []
+    let loaded: () => void = () => {}
+    const outbox = createOutbox({
+      send: () => new Promise<void>((resolve) => answers.push(resolve)),
+      afterSend: () => new Promise<void>((resolve) => (loaded = resolve)),
+    })
+    outbox.add(message('m1', 'The heating is off'))
+    answers[0]()
+    await settle()
+    const handled = states(outbox.pending())
+    loaded()
+    await settle()
+    expect({ handled, loaded: states(outbox.pending()) }).toEqual({ handled: [['m1', 'sending']], loaded: [['m1', 'sent']] })
+  })
+
+  it('a message is sent even when loading the chat afterwards fails', async () => {
+    const outbox = createOutbox({ send: async () => {}, afterSend: () => Promise.reject(new Error('offline')) })
+    outbox.add(message('m1', 'Hello'))
+    await settle()
+    expect(states(outbox.pending())).toEqual([['m1', 'sent']])
+  })
+
   it('a message that fails after the guest left the chat still says not sent when they come back', async () => {
     const { outbox, answers } = setup()
     const stop = outbox.subscribe(() => {}) // the chat is open

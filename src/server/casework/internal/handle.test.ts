@@ -54,6 +54,8 @@ function fakePg() {
         if (row) row.outcome = structuredClone(outcome)
         return []
       }
+      // No earlier message of this guest is being worked on.
+      if (sql.startsWith('select 1 from handled_events earlier')) return []
       throw new Error(`unexpected SQL in fakePg: ${sql}`)
     }) as unknown as {
       (strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]>
@@ -145,13 +147,14 @@ describe('handleEvent multi-round persistence', () => {
     expect(retried.replies.map((r) => r.text)).toEqual(['Step 0 reply', 'Step 1 reply'])
     expect(stored('guest:rsv-1', EVENT.id)).not.toHaveProperty('agentPending')
     expect(stored('guest:rsv-1', EVENT.id)).not.toHaveProperty('agentRound')
+    expect(stored('guest:rsv-1', EVENT.id)).not.toHaveProperty('agentLease')
   })
 
-  it('never double-applies round 1 when a concurrent copy finishes it first', async () => {
+  it('a copy of the event that arrives while the agent still works on it waits for that answer, and the model is not asked again', async () => {
     const { pg } = fakePg()
     let releaseFirstRound1!: () => void
+    let round1Prepares = 0
     const firstReachedRound1 = new Promise<void>((resolve) => {
-      let round1Prepares = 0
       prepareMock.mockImplementation(async (_tx: unknown, wake: AgentWake) => {
         if (wake.run) {
           round1Prepares += 1
@@ -181,15 +184,50 @@ describe('handleEvent multi-round persistence', () => {
     const first = handleEvent(pg, agent, EVENT)
     await firstReachedRound1
 
-    // Second copy arrives while first is deciding round 1, picks up round 1, and completes it first.
-    const second = await handleEvent(pg, agent, EVENT)
+    // The copy (another server got the sender's retry) finds the first still at work and waits.
+    let waits = 0
+    const second = handleEvent(pg, agent, EVENT, { wait: () => new Promise((r) => setImmediate(() => (waits++, r()))) })
+    await new Promise((r) => setImmediate(r))
+    await new Promise((r) => setImmediate(r))
+    const waitedBeforeRelease = waits > 0
     releaseFirstRound1()
-    const firstResult = await first
+    const [firstResult, secondResult] = await Promise.all([first, second])
 
-    expect(applied).toEqual(['round-0', 'round-1'])
-    expect(second.replies.map((r) => r.text)).toEqual(['Done once'])
-    expect(firstResult.repeated).toBe(true)
-    expect(firstResult.replies.map((r) => r.text)).toEqual(['Done once'])
+    expect({ applied, round1Prepares, waitedBeforeRelease, first: [firstResult.repeated, firstResult.replies.map((r) => r.text)], second: [secondResult.repeated, secondResult.replies.map((r) => r.text)] }).toEqual({
+      applied: ['round-0', 'round-1'],
+      round1Prepares: 1,
+      waitedBeforeRelease: true,
+      first: [false, ['Done once']],
+      second: [true, ['Done once']],
+    })
+  })
+
+  it('a copy finishes the work itself once the first has given no sign for too long (its server died)', async () => {
+    const { pg, stored } = fakePg()
+    let prepares = 0
+    prepareMock.mockImplementation(async () => {
+      prepares += 1
+      // The first attempt never comes back from the model.
+      if (prepares === 1) await new Promise<void>(() => {})
+      return { context: { case: { id: 'C-1' } }, partnerIds: [] }
+    })
+    applyMock.mockImplementation(async (ctx: Ctx) => {
+      ctx.out.replies.push({ reservationId: 'rsv-1', caseId: 'C-1', text: 'Finished by the copy' })
+    })
+    let now = 1_000_000
+    const timing = { now: () => now, leaseMs: 60_000, wait: async () => void (now += 20_000) }
+
+    const agent = makeAgent(async () => [])
+    void handleEvent(pg, agent, EVENT, timing)
+    await new Promise((r) => setImmediate(r))
+    const second = await handleEvent(pg, agent, EVENT, timing)
+
+    expect({ replies: second.replies.map((r) => r.text), repeated: second.repeated, waitedMs: now - 1_000_000 }).toEqual({
+      replies: ['Finished by the copy'],
+      repeated: true,
+      waitedMs: 60_000,
+    })
+    expect(stored('guest:rsv-1', EVENT.id)).not.toHaveProperty('agentLease')
   })
 
   it('clears agentPending once MAX_ROUNDS is reached so retries do not loop forever', async () => {

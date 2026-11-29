@@ -18,7 +18,7 @@ import { refreshCase } from './jobs.ts'
 import { knowledgeFor } from './knowledge.ts'
 import { directoryFor } from './email.ts'
 import { loadStay, partnersIn } from './stay.ts'
-import { insertEvent, lockCase, lockOpenCase, lockReservation, type CaseRow } from './store.ts'
+import { insertEvent, lockCase, lockOpenCase, lockReservation, newestRowOf, type CaseRow } from './store.ts'
 import { withCaseOpening, type Planned } from './opening.ts'
 import { applyRun, candidatesFor, type WorkflowChoice } from './runtime.ts'
 import { CORE_TOOLS, ensureCase, runCalls, type AgentSession, type Fetched, type Tool, type ToolCtx } from './tools.ts'
@@ -290,7 +290,9 @@ export async function openLockJob(tx: Tx, lockId: string): Promise<string | null
 export async function apply(ctx: Ctx, decision: AgentDecision) {
   const { wake, calls } = decision
   const { tx } = ctx
-  if (wake.trigger.kind === 'guest_message' && wake.reservationId) await lockReservation(tx, wake.reservationId)
+  if (wake.trigger.kind === 'guest_message' && wake.reservationId) await lockReservation(tx, wake.reservationId, ctx.stamp)
+  // Any other wake about a guest's conversation (a job moved on, a timer): after its newest row too, as it is now.
+  else if (wake.reservationId) ctx.stamp.after?.(await newestRowOf(tx, wake.reservationId))
   if (wake.lockId) {
     // One job per lock, however often and however fast the lock reports.
     await tx`select pg_advisory_xact_lock(hashtext(${'lock-job:' + wake.lockId}))`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentThinking, asksIfInside, chatItems, newPending, stillPending, type EventRow, type MessageRow, type Pending } from '../chat.ts'
+import { agentStage, agentThinking, asksIfInside, chatItems, newPending, stillPending, type EventRow, type MessageRow, type Pending } from '../chat.ts'
 
 const msg = (id: string, author_kind: MessageRow['author_kind'], body: string, created_at: string, extra: Partial<MessageRow> = {}): MessageRow => ({
   id,
@@ -16,7 +16,7 @@ const event = (id: number, guest_line: string | null, occurred_at: string, visib
   occurred_at,
   visibility,
 })
-const pending = (id: string, text: string, waitsFor = 1, state: Pending['state'] = 'sending'): Pending => ({ id, text, waitsFor, state })
+const pending = (id: string, text: string, waitsFor = 1, state: Pending['state'] = 'sending', repliesBefore = 0): Pending => ({ id, text, waitsFor, state, repliesBefore })
 
 const STUCK = 'I’m at the apartment door and the code doesn’t work'
 
@@ -106,13 +106,28 @@ describe('a message on its way', () => {
     ])
   })
 
+  it('the guest waits for the agent until their message reached it, then the agent thinks until it answers', () => {
+    const earlier = msg('m0', 'agent', 'Welcome to Berlin!', '2026-11-28T20:00:00+01:00')
+    const asked = msg('m1', 'guest', STUCK, '2026-11-28T23:47:00+01:00')
+    const answer = msg('m2', 'agent', 'Let me open the door for you.', '2026-11-28T23:47:09+01:00')
+    // Sent when the chat had one answer (the welcome).
+    const sending = [pending('e1', STUCK, 1, 'sending', 1)]
+    expect({
+      nothingSent: agentStage([earlier], []),
+      onItsWay: agentStage([earlier], sending),
+      reachedTheAgent: agentStage([earlier, asked], sending),
+      answered: agentStage([earlier, asked, answer], sending),
+      notSent: agentStage([earlier], [pending('e1', STUCK, 1, 'failed')]),
+    }).toEqual({ nothingSent: 'none', onItsWay: 'waiting', reachedTheAgent: 'thinking', answered: 'none', notSent: 'none' })
+  })
+
   it('the agent stops thinking once its answer is in the chat, while the request still runs', () => {
     const asked = msg('m1', 'guest', STUCK, '2026-11-28T23:47:00+01:00')
     const earlier = msg('m0', 'agent', 'Welcome to Berlin!', '2026-11-28T20:00:00+01:00')
     const answer = msg('m2', 'agent', 'Let me open the door for you.', '2026-11-28T23:47:09+01:00')
     const colleague = msg('m3', 'colleague', 'Marek here, calling you now.', '2026-11-28T23:47:09+01:00')
     const internal = msg('m4', 'agent', 'Internal note', '2026-11-28T23:47:10+01:00', { visibility: 'internal' })
-    const sending = [pending('e1', STUCK)]
+    const sending = [pending('e1', STUCK, 1, 'sending', 1)]
     expect({
       notArrivedYet: agentThinking([earlier], sending),
       arrivedNoAnswer: agentThinking([earlier, asked], sending),
@@ -120,6 +135,36 @@ describe('a message on its way', () => {
       colleagueAnswered: agentThinking([earlier, asked, colleague], sending),
       onlyInternalSinceThen: agentThinking([earlier, asked, internal], sending),
     }).toEqual({ notArrivedYet: true, arrivedNoAnswer: true, answered: false, colleagueAnswered: false, onlyInternalSinceThen: true })
+  })
+
+  // The hosted app: the clock is frozen and each server instance counts its rows' times from the same
+  // moment, so a new message can be stamped earlier than answers that were already in the chat.
+  it('the agent thinks until one more answer is in the chat, also when a new row carries an earlier time than older ones', () => {
+    const at = (ms: number) => new Date(Date.UTC(2026, 10, 28, 9, 0, 0, ms)).toISOString()
+    const before = [msg('m0', 'guest', 'Can I speak to a person?', at(0)), msg('m1', 'agent', 'A colleague has your case.', at(1)), msg('m2', 'agent', 'They will join this chat.', at(39))]
+    const asked = msg('m3', 'guest', STUCK, at(1))
+    const answer = msg('m4', 'agent', 'Let me open the door for you.', at(2))
+    const sending = [newPending(before, [], 'e1', STUCK, 'voice')]
+    expect({
+      notedWhenSent: sending[0].repliesBefore,
+      onItsWay: agentStage(before, sending),
+      reachedTheAgent: agentStage([...before, asked], sending),
+      answered: agentStage([...before, asked, answer], sending),
+      handled: agentStage([...before, asked, answer], [{ ...sending[0], state: 'sent' }]),
+    }).toEqual({ notedWhenSent: 2, onItsWay: 'waiting', reachedTheAgent: 'thinking', answered: 'none', handled: 'none' })
+  })
+
+  it('a second message sent after the first was answered is thought about on its own', () => {
+    const asked = msg('m1', 'guest', STUCK, '2026-11-28T23:47:00+01:00')
+    const answer = msg('m2', 'agent', 'Let me open the door for you.', '2026-11-28T23:47:09+01:00')
+    const first = newPending([], [], 'e1', STUCK)
+    const second = newPending([asked, answer], [first], 'e2', 'It still does not open')
+    const again = msg('m3', 'guest', 'It still does not open', '2026-11-28T23:48:00+01:00')
+    expect({
+      firstAnswered: agentStage([asked, answer], [first]),
+      secondReachedTheAgent: agentStage([asked, answer, again], [first, second]),
+      secondAnswered: agentStage([asked, answer, again, msg('m4', 'agent', 'I am calling a colleague.', '2026-11-28T23:48:09+01:00')], [first, second]),
+    }).toEqual({ firstAnswered: 'none', secondReachedTheAgent: 'thinking', secondAnswered: 'none' })
   })
 })
 

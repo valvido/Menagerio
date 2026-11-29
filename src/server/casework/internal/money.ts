@@ -23,7 +23,7 @@ import { insertEvent, lockReservation, type ActorRow } from './store.ts'
 export async function requestMoney(ctx: Ctx, request: MoneyRequest, by: ActorRow): Promise<string> {
   const { tx } = ctx
   // One stay's events one at a time (the lock every casework event on it takes), so two refunds are counted one after the other.
-  await lockReservation(tx, request.reservationId)
+  await lockReservation(tx, request.reservationId, ctx.stamp)
   const [stay] = await tx<{ unit_resource_id: string; paid: string }[]>`
     select unit_resource_id, coalesce((doc ->> 'totalPaid')::numeric, 0) as paid
     from reservations where resource_id = ${request.reservationId}`

@@ -40,7 +40,7 @@ export async function runOutWaits(tx: Tx, now: Date, caseId?: string): Promise<W
  */
 export async function escalateWait(ctx: Ctx<EventOf<'time.passed'>>, caseId: string): Promise<boolean> {
   const { tx } = ctx
-  const kase = await lockCase(tx, caseId)
+  const kase = await lockCase(tx, caseId, ctx.stamp)
   if (!kase) return false
   const [wait] = await runOutWaits(tx, new Date(ctx.event.at), caseId)
   if (!wait) return false

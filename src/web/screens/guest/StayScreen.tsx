@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { Route, Routes } from 'react-router'
 import { send, useServerNow } from '../../api'
 import { useSession } from '../../session'
@@ -12,6 +12,9 @@ import './guest.css'
 import { createOutbox } from './outbox'
 import { RequestScreen, RequestsScreen } from './RequestScreen'
 import { VoiceScreen } from './VoiceScreen'
+
+/** How long a sent message waits for the chat to load its answer before it counts as sent anyway. */
+const AFTER_SEND_LOAD_MS = 5000
 
 /**
  * The guest app under /stay: Stay, Chat and Requests (a pill switch in the top bar), and
@@ -34,13 +37,18 @@ export function StayScreen() {
   )
 
   // Messages on their way outlive the Chat tab: a failed send still offers Try again when the guest comes back.
+  // Realtime brings the reply; the chat loads once more before a message counts as sent, in case the connection
+  // missed it or is slower than the request: the screens say the agent is thinking until the answer is really there.
+  // messages.reload always reaches the current loader, so the one from the first render serves for good.
+  const reloadMessages = messages.reload
   const [outbox] = useState(() =>
-    createOutbox({ send: (m) => send({ type: 'guest.said', reservationId, text: m.text, channel: m.channel ?? 'chat', ...(m.photos?.length ? { photos: m.photos } : {}) }, { id: m.id }) }),
+    createOutbox({
+      send: (m) => send({ type: 'guest.said', reservationId, text: m.text, channel: m.channel ?? 'chat', ...(m.photos?.length ? { photos: m.photos } : {}) }, { id: m.id }),
+      // A load that hangs does not keep the guest waiting for ever.
+      afterSend: () => Promise.race([reloadMessages(), new Promise((resolve) => setTimeout(resolve, AFTER_SEND_LOAD_MS))]),
+    }),
   )
   const pending = useSyncExternalStore(outbox.subscribe, outbox.pending)
-  // Realtime brings the reply; load once more in case the connection missed it.
-  const reloadMessages = messages.reload
-  useEffect(() => outbox.onDelivered(reloadMessages), [outbox, reloadMessages])
 
   const open = (requests.value ?? []).filter((r) => r.status !== 'resolved').length
   const sections: GuestSection[] = [

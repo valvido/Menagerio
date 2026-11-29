@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MessageRow } from '../chat.ts'
-import { callReducer, GREETING_ID, initialCall, orbFor, tapFor, wantsMic, type CallEvent, type CallState } from '../voice-call.ts'
+import { callReducer, GREETING_ID, heardTail, initialCall, orbFor, tapFor, wantsMic, type CallEvent, type CallState } from '../voice-call.ts'
 
 const msg = (id: string, author_kind: MessageRow['author_kind'], body: string, extra: Partial<MessageRow> = {}): MessageRow => ({
   id,
@@ -121,7 +121,7 @@ describe('taking turns', () => {
 
   it('pressing while Arbio speaks stops the reply and queue, and opens the mic', () => {
     const s = play([{ type: 'messages', rows: [EARLIER, REPLY, COLLEAGUE], loading: false }, { type: 'startSpeaking' }], ready)
-    expect({ speaking: s.speaking, queue: s.queue, mic: wantsMic(s), orb: orbFor(s, false) }).toEqual({ speaking: null, queue: [], mic: true, orb: 'listen' })
+    expect({ speaking: s.speaking, queue: s.queue, mic: wantsMic(s), orb: orbFor(s, false) }).toEqual({ speaking: null, queue: [], mic: true, orb: 'connect' })
   })
 
   it('keeps the mic open to flush while ending, then closes it once sent', () => {
@@ -131,8 +131,38 @@ describe('taking turns', () => {
       ending: { orb: orbFor(ending, false), mic: wantsMic(ending) },
       sent: { heard: sent.heard, quiet: sent.quiet, ending: sent.ending, mic: wantsMic(sent), orb: orbFor(sent, false) },
     }).toEqual({
-      ending: { orb: 'think', mic: true },
+      ending: { orb: 'wait', mic: true },
       sent: { heard: '', quiet: false, ending: false, mic: false, orb: 'idle' },
+    })
+  })
+
+  it('says connecting while the mic opens, and listening only once the guest can be heard', () => {
+    const pressed = play([{ type: 'startSpeaking' }], ready)
+    const heard = play([{ type: 'listening' }], pressed)
+    expect({ pressed: orbFor(pressed, false), heard: orbFor(heard, false) }).toEqual({ pressed: 'connect', heard: 'listen' })
+  })
+
+  it('pressing stop shows waiting for the agent at once, and thinking only once the turn reached the agent', () => {
+    const pressed = play([{ type: 'partial', text: 'The heating' }, { type: 'ending' }], listening)
+    const sent = play([{ type: 'turn' }], pressed)
+    expect({
+      pressed: orbFor(pressed, false),
+      onItsWay: orbFor(sent, true, false),
+      reachedTheAgent: orbFor(sent, true, true),
+    }).toEqual({ pressed: 'wait', onItsWay: 'wait', reachedTheAgent: 'think' })
+  })
+
+  it('a turn stopped before anything was heard is said to be missed, until the guest presses to speak again', () => {
+    const tooEarly = play([{ type: 'startSpeaking' }, { type: 'nothingSaid' }], ready)
+    const silent = play([{ type: 'ending' }, { type: 'nothingSaid' }], listening)
+    const again = play([{ type: 'startSpeaking' }], silent)
+    const sent = play([{ type: 'ending' }, { type: 'turn' }], listening)
+    expect({ tooEarly: tooEarly.missed, silent: silent.missed, again: again.missed, sent: sent.missed, initial: initialCall.missed }).toEqual({
+      tooEarly: true,
+      silent: true,
+      again: false,
+      sent: false,
+      initial: false,
     })
   })
 
@@ -171,9 +201,29 @@ describe('falling back to typing', () => {
     expect([[wantsMic(dropped), dropped.canSpeak], wantsMic(noMic), wantsMic(off)]).toEqual([[true, true], false, false])
   })
 
-  it('when speaking fails the conversation goes on in silence', () => {
+  it('a reply that cannot be spoken is shown instead, with the ones waiting behind it, and the guest can go on', () => {
     const s = play([{ type: 'messages', rows: [EARLIER, REPLY, COLLEAGUE], loading: false }, { type: 'speechFailed' }], ready)
-    expect({ canSpeak: s.canSpeak, speaking: s.speaking, queue: s.queue, mode: s.mode }).toEqual({ canSpeak: false, speaking: null, queue: [], mode: 'ready' })
+    expect({ unheard: s.unheard, speaking: s.speaking, queue: s.queue, orb: orbFor(s, false), tap: tapFor(s, false) }).toEqual({
+      unheard: `${REPLY.body} ${COLLEAGUE.body}`,
+      speaking: null,
+      queue: [],
+      orb: 'idle',
+      tap: 'start',
+    })
+  })
+
+  it('after a reply that could not be spoken, the next one is spoken again', () => {
+    const NEXT = msg('m4', 'agent', 'The technician is on the way.')
+    const failed = play([{ type: 'messages', rows: [EARLIER, REPLY], loading: false }, { type: 'speechFailed' }], ready)
+    const next = play([{ type: 'messages', rows: [EARLIER, REPLY, NEXT], loading: false }], failed)
+    const heard = play([{ type: 'audible' }], next)
+    expect({ speaking: next.speaking?.id, stillShown: next.unheard, onceHeard: heard.unheard }).toEqual({ speaking: 'm4', stillShown: REPLY.body, onceHeard: null })
+  })
+
+  it('the shown reply goes when the guest presses to speak again, and a hello that cannot be spoken is not shown twice', () => {
+    const failed = play([{ type: 'messages', rows: [EARLIER, REPLY], loading: false }, { type: 'speechFailed' }], ready)
+    const hello = play([{ type: 'greet', text: 'Hi Carlos' }, { type: 'speechFailed' }])
+    expect({ pressed: play([{ type: 'startSpeaking' }], failed).unheard, hello: hello.unheard }).toEqual({ pressed: null, hello: null })
   })
 })
 
@@ -215,5 +265,16 @@ describe('a direct call with a colleague', () => {
 
   it('Arbio does not greet a guest who is already talking to a person', () => {
     expect(play([{ type: 'greet', text: 'Hi' }], play([{ type: 'direct', on: true }]))).toMatchObject({ greeted: true, speaking: null, queue: [] })
+  })
+})
+
+describe('what the guest said, shown small under the orb', () => {
+  it.each([
+    ['a short sentence is shown whole', 'The heating is off', 20, 'The heating is off'],
+    ['a long one shows its latest words, from a word’s start', 'The heating is off and the window does not close', 20, '…does not close'],
+    ['a word longer than the limit is cut', 'Donaudampfschifffahrtsgesellschaft', 10, '…sellschaft'],
+    ['nothing said shows nothing', '   ', 20, ''],
+  ])('%s', (_, heard, max, shown) => {
+    expect(heardTail(heard, max)).toBe(shown)
   })
 })

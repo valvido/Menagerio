@@ -28,8 +28,8 @@ export type LiveRows<R> = {
   connection: Connection
   /** The last load failed; rows are from before. */
   error: string | null
-  /** Loads again now. */
-  reload: () => void
+  /** Loads again now. Resolves once that load was answered; never rejects. */
+  reload: () => Promise<void>
 }
 
 export type LiveValue<V> = Omit<LiveRows<never>, 'rows'> & { value: V | undefined }
@@ -57,7 +57,7 @@ export function useLive<T extends Table>(table: T, options: LiveOptions<T> = {})
   })
   const spec = JSON.stringify({ table, filter, order, enabled })
   const [state, setState] = useState<State<R[]> & { spec: string }>({ ...INITIAL, spec })
-  const reloadRef = useRef<() => void>(() => {})
+  const reloadRef = useRef<() => Promise<void>>(() => Promise.resolve())
 
   useEffect(() => {
     if (!enabled) return
@@ -112,7 +112,7 @@ export function useLiveQuery<V>(name: string, load: () => Promise<V>, watch: Wat
   })
   const spec = JSON.stringify({ name, watch, enabled })
   const [state, setState] = useState<State<V> & { spec: string }>({ ...INITIAL, spec })
-  const reloadRef = useRef<() => void>(() => {})
+  const reloadRef = useRef<() => Promise<void>>(() => Promise.resolve())
 
   useEffect(() => {
     if (!enabled) return

@@ -2,7 +2,7 @@
 // replies get spoken, and when the guest falls back to typing. Pure: no React,
 // no audio. VoiceScreen feeds it what happens and acts on what it says.
 //
-//   greet (Arbio speaks first) ──spoken──▶ ready ──press──▶ listen ──press──▶ think (the outbox sends guest.said, channel voice)
+//   greet (Arbio speaks first) ──spoken──▶ ready ──press──▶ connect (the mic opens) ──▶ listen ──press──▶ wait (the outbox sends guest.said, channel voice) ──it reached the agent──▶ think
 //                                           ▲                                  │ the reply arrives through live
 //                                           └──────────spoken ─────── speak ◀──┘
 //                                                                       │ press: interrupt ──▶ listen
@@ -28,14 +28,18 @@ export type CallState = {
   fallback: FallbackReason | null
   /** Arbio greeted the guest (it speaks first, once). */
   greeted: boolean
-  /** Replies are spoken out loud. False once speaking failed or voice is off. */
+  /** Replies are spoken out loud. False once voice is off or its connection dropped. */
   canSpeak: boolean
+  /** A reply that could not be spoken (with the ones waiting behind it): the screen shows it instead, so the guest still gets the answer. */
+  unheard: string | null
   /** What the guest is saying in the current turn, as heard so far. */
   heard: string
   /** The guest said something and went quiet: the screen hints that pressing the orb sends it. */
   quiet: boolean
   /** The guest pressed to stop speaking: the turn is being flushed before closing the mic. */
   ending: boolean
+  /** The guest's last turn ended with nothing heard (stopped before the mic was open, or no words): the screen says so, until they press to speak again. */
+  missed: boolean
   /** Ids of the replies already in the conversation (spoken or not). Null until the conversation first loaded. */
   known: readonly string[] | null
   /** Replies waiting to be spoken, oldest first. */
@@ -86,9 +90,11 @@ export const initialCall: CallState = {
   fallback: null,
   greeted: false,
   canSpeak: true,
+  unheard: null,
   heard: '',
   quiet: false,
   ending: false,
+  missed: false,
   known: null,
   queue: [],
   speaking: null,
@@ -106,7 +112,7 @@ const recordingOf = (s: CallState) => s.mode === 'starting' || s.mode === 'voice
 const next = (s: CallState): CallState =>
   s.speaking || s.queue.length === 0 || recordingOf(s) || s.ending ? s : { ...s, speaking: s.queue[0], queue: s.queue.slice(1), audible: false }
 
-const turnOver = { heard: '', quiet: false, ending: false }
+const turnOver = { heard: '', quiet: false, ending: false, missed: false }
 
 const silenced = (s: CallState): CallState => ({ ...s, canSpeak: false, speaking: null, queue: [] })
 
@@ -114,11 +120,11 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
   switch (e.type) {
     case 'startSpeaking':
       if (s.mode === 'typed' || s.ending) return s
-      return { ...s, ...turnOver, mode: 'starting', fallback: null, speaking: null, queue: [] }
+      return { ...s, ...turnOver, mode: 'starting', fallback: null, speaking: null, queue: [], unheard: null }
     case 'listening':
       return s.mode === 'starting' ? { ...s, mode: 'voice', fallback: null } : s
     case 'fellBack': {
-      const typed = { ...s, ...turnOver, mode: 'typed' as const, fallback: e.reason }
+      const typed = { ...s, ...turnOver, mode: 'typed' as const, fallback: e.reason, unheard: null }
       // Without a mic the agent can still be heard; without Gradium it can't.
       return e.reason === 'no_mic' ? typed : silenced(typed)
     }
@@ -135,9 +141,9 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
     case 'ending':
       return recordingOf(s) ? { ...s, ending: true, quiet: false } : s
     case 'nothingSaid':
-      return next({ ...s, ...turnOver, mode: s.mode === 'typed' ? 'typed' : 'ready' })
+      return next({ ...s, ...turnOver, missed: recordingOf(s), mode: s.mode === 'typed' ? 'typed' : 'ready' })
     case 'turn':
-      return next({ ...s, ...turnOver, mode: s.mode === 'typed' ? 'typed' : 'ready' })
+      return next({ ...s, ...turnOver, unheard: null, mode: s.mode === 'typed' ? 'typed' : 'ready' })
     case 'guestTalked':
       return { ...s, quiet: false }
     case 'messages': {
@@ -152,26 +158,37 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       return s.canSpeak && !s.direct ? next({ ...withKnown, queue: [...s.queue, ...fresh] }) : withKnown
     }
     case 'audible':
-      return s.speaking ? { ...s, audible: true } : s
+      return s.speaking ? { ...s, audible: true, unheard: null } : s
     case 'spoken':
       return next({ ...s, speaking: null, audible: false })
-    case 'speechFailed':
-      return silenced(s)
+    case 'speechFailed': {
+      // One reply that cannot be spoken does not mute the call: it is shown instead, and the next one is tried again.
+      const lost = [...(s.speaking && s.speaking.id !== GREETING_ID ? [s.speaking] : []), ...s.queue]
+      const unheard = [...(s.unheard ? [s.unheard] : []), ...lost.map((r) => r.text)].join(' ')
+      return { ...s, speaking: null, queue: [], audible: false, unheard: unheard || null }
+    }
     case 'direct':
       if (e.on === s.direct) return s
       // Arbio stops mid-sentence: the person speaks now. Whatever was queued was heard from them.
-      return e.on ? { ...s, ...turnOver, direct: true, mode: s.mode === 'typed' ? 'typed' : 'ready', speaking: null, queue: [], audible: false } : { ...s, direct: false }
+      return e.on ? { ...s, ...turnOver, direct: true, mode: s.mode === 'typed' ? 'typed' : 'ready', speaking: null, queue: [], audible: false, unheard: null } : { ...s, direct: false }
   }
 }
 
-export type OrbLook = 'idle' | 'listen' | 'think' | 'speak'
+export type OrbLook = 'idle' | 'connect' | 'listen' | 'wait' | 'think' | 'speak'
 
-/** What the orb shows: speaking wins, then thinking while a turn is closing or on its way, then listening while recording. */
-export function orbFor(s: CallState, thinking: boolean): OrbLook {
+/**
+ * What the orb shows: speaking wins; then waiting from the moment the guest
+ * presses stop until their turn reached the agent (`reached`), and thinking
+ * from then until its reply can be heard; then connecting while the mic opens,
+ * and listening only once the guest can be heard.
+ */
+export function orbFor(s: CallState, thinking: boolean, reached = true): OrbLook {
   // A reply that arrived but cannot be heard yet: still thinking, so the screen does not fall silent. A hello is not thought about.
   if (s.speaking) return s.audible || s.speaking.id === GREETING_ID ? 'speak' : 'think'
-  if (thinking || s.ending) return 'think'
-  if (recordingOf(s)) return 'listen'
+  if (s.ending) return 'wait'
+  if (thinking) return reached ? 'think' : 'wait'
+  if (s.mode === 'starting') return 'connect'
+  if (s.mode === 'voice') return 'listen'
   return 'idle'
 }
 
@@ -190,6 +207,22 @@ export function tapFor(s: CallState, thinking: boolean): OrbTap {
   if (recordingOf(s)) return 'stop'
   if (thinking) return 'none'
   return 'start'
+}
+
+/** How much of what the guest said the screen shows under the orb. */
+export const HEARD_SHOWN = 80
+
+/**
+ * The latest words of what the guest said, for the small line under the orb:
+ * the whole text while it is short, otherwise its end from a word's start,
+ * after "…". A single word longer than the limit is cut.
+ */
+export function heardTail(heard: string, max = HEARD_SHOWN): string {
+  const text = heard.trim()
+  if (text.length <= max) return text
+  const end = text.slice(-max)
+  const space = end.indexOf(' ')
+  return `…${space === -1 ? end : end.slice(space + 1)}`
 }
 
 /** The guest may try talking again: the voice connection dropped (it may work again). */

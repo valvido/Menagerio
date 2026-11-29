@@ -57,7 +57,7 @@ export async function compensationAsked(ctx: Ctx<EventOf<'compensation.asked'>>)
   const [kase] = await tx<{ reservation_resource_id: string | null }[]>`select reservation_resource_id from cases where id = ${event.caseId}`
   if (!kase) return refuse('not_found', `no case ${event.caseId}`)
   if (!kase.reservation_resource_id) return refuse('not_allowed', 'the case has no stay to compensate')
-  await lockReservation(tx, kase.reservation_resource_id)
+  await lockReservation(tx, kase.reservation_resource_id, ctx.stamp)
   if (!(await askCompensation(ctx, { caseId: event.caseId, reservationId: kase.reservation_resource_id, ask: event.ask, by: actorRow(event.actor) }))) {
     return refuse('conflict', `${event.caseId} is already waiting for a compensation decision`)
   }
@@ -125,7 +125,7 @@ export async function compensationDecided(ctx: Ctx<EventOf<'compensation.decided
   const [found] = await tx<{ reservation_resource_id: string }[]>`select reservation_resource_id from compensation_requests where id = ${event.requestId}::uuid`
   if (!found) return refuse('not_found', `no compensation request ${event.requestId}`)
   // The stay's lock first (as every casework event on it, and requestMoney), then the row.
-  await lockReservation(tx, found.reservation_resource_id)
+  await lockReservation(tx, found.reservation_resource_id, ctx.stamp)
   const [request] = await tx<RequestRow[]>`
     select q.id::text, q.case_id, q.reservation_resource_id, q.status::text, q.reason::text, q.problem, q.core_function, q.nights_affected,
            q.asked_percent::float8 as asked_percent, q.asked_eur::float8 as asked_eur, coalesce(q.fixed_at, c.resolved_at) as fixed_at

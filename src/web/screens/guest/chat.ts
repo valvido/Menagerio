@@ -18,6 +18,8 @@ export type Pending = {
   state: 'sending' | 'sent' | 'failed'
   /** It has arrived once the chat has this many guest messages with its text. */
   waitsFor: number
+  /** How many answers the chat had when it was sent: it is answered once there is one more. */
+  repliesBefore: number
   /** How the guest said it. Default chat. */
   channel?: 'chat' | 'voice'
   /** The photos attached, as stored (sent with the message). */
@@ -98,6 +100,9 @@ export function chatItems(messages: readonly MessageRow[], events: readonly Even
   return [...timed, ...waiting.map((p) => ({ kind: 'pending' as const, id: p.id, text: p.text, state: p.state, previews: p.previews ?? [] }))]
 }
 
+/** The answers in the chat: what the agent, a colleague or Arbio itself wrote to the guest. */
+const answersIn = (messages: readonly MessageRow[]) => messages.filter((m) => m.visibility === 'guest' && m.author_kind !== 'guest').length
+
 /** The pending messages that have not arrived in the chat yet. */
 export function stillPending(messages: readonly MessageRow[], pending: readonly Pending[]): Pending[] {
   return pending.filter((p) => guestMessagesWith(messages, p.text) < p.waitsFor)
@@ -106,7 +111,8 @@ export function stillPending(messages: readonly MessageRow[], pending: readonly 
 /**
  * A new pending message. It waits for one more copy of its text than the chat
  * has now, counting the copies still on their way, so two identical messages
- * each wait for their own.
+ * each wait for their own. It also notes how many answers the chat has now,
+ * so the screen can tell when its own answer came.
  */
 export function newPending(
   messages: readonly MessageRow[],
@@ -116,7 +122,7 @@ export function newPending(
   channel: 'chat' | 'voice' = 'chat',
 ): Pending {
   const onTheWay = stillPending(messages, pending).filter((p) => normal(p.text) === normal(text)).length
-  return { id, text: normal(text), state: 'sending', waitsFor: guestMessagesWith(messages, text) + onTheWay + 1, channel }
+  return { id, text: normal(text), state: 'sending', waitsFor: guestMessagesWith(messages, text) + onTheWay + 1, repliesBefore: answersIn(messages), channel }
 }
 
 /**
@@ -125,9 +131,24 @@ export function newPending(
  * after its first answer; the guest already has what they asked for then.
  */
 export function agentThinking(messages: readonly MessageRow[], pending: readonly Pending[]): boolean {
-  if (!pending.some((p) => p.state === 'sending')) return false
-  if (stillPending(messages, pending).some((p) => p.state === 'sending')) return true
-  const visible = messages.filter((m) => m.visibility === 'guest')
-  const newest = visible.reduce<MessageRow | null>((a, m) => (!a || Date.parse(m.created_at) >= Date.parse(a.created_at) ? m : a), null)
-  return newest?.author_kind === 'guest'
+  return agentStage(messages, pending) !== 'none'
+}
+
+/**
+ * Where a message on its way is.
+ * waiting: sent, but not in the chat yet, so the agent does not have it.
+ * thinking: it is in the chat and the agent works on its answer.
+ * none: nothing is on its way, or the answer is in the chat.
+ */
+export type AgentStage = 'none' | 'waiting' | 'thinking'
+
+export function agentStage(messages: readonly MessageRow[], pending: readonly Pending[]): AgentStage {
+  const sending = pending.filter((p) => p.state === 'sending')
+  if (sending.length === 0) return 'none'
+  if (stillPending(messages, sending).length > 0) return 'waiting'
+  // Answered once the chat has more answers than when the message was sent. Counted, not read from the
+  // rows' times: on the hosted app (a frozen clock, several server instances) a new row can carry an
+  // earlier time than rows written before it, and the newest row by time is then an old answer.
+  const answers = answersIn(messages)
+  return sending.some((p) => answers <= p.repliesBefore) ? 'thinking' : 'none'
 }

@@ -50,7 +50,7 @@ function setup(voice: FakeVoice) {
     const [rows, set] = useState<MessageRow[]>([row('m0', 'agent', 'Welcome to Lindenhof!')])
     setRows = set
     const pending = useSyncExternalStore(outbox.subscribe, outbox.pending)
-    const messages: LiveRows<MessageRow> = { rows, loading: false, connection: 'live' as LiveRows<MessageRow>['connection'], error: null, reload: () => {} }
+    const messages: LiveRows<MessageRow> = { rows, loading: false, connection: 'live' as LiveRows<MessageRow>['connection'], error: null, reload: async () => {} }
     return <VoiceScreen messages={messages} events={[]} outbox={outbox} pending={pending} voice={voice} guestName="Carlos" />
   }
 
@@ -73,6 +73,9 @@ const GREETING = 'Hi Carlos, I’m Arbio. What can I help you with?'
 /** What the screen tells a screen reader the orb is doing. */
 const orbIs = (doing: 'ready' | 'listening' | 'thinking' | 'speaking') =>
   waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(`Arbio is ${doing}`))
+
+/** The guest's turn is on its way: the screen says it waits for Arbio. */
+const waitingForArbio = () => waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Waiting for Arbio'))
 
 /** The guest presses to start speaking, says `text`, and presses to stop speaking. */
 async function speakTurn(user: ReturnType<typeof userEvent.setup>, voice: FakeVoice, text: string) {
@@ -109,18 +112,20 @@ describe('talking to the agent', () => {
 
     act(() => voice.say('The heating is off'))
     expect(sent).toEqual([])
+    // Their words show small under the orb as they arrive.
+    expect(screen.getByTestId('heard')).toHaveTextContent('The heating is off')
     act(() => voice.goQuiet())
     expect(await screen.findByRole('status')).toHaveTextContent('Done? Press to stop speaking')
 
     await user.click(screen.getByRole('button', { name: 'Listening · Press to stop speaking' }))
     await waitFor(() => expect(sent).toEqual([{ text: 'The heating is off', channel: 'voice' }]))
-    await orbIs('thinking')
+    await waitingForArbio()
     expect(voice.listening()).toBe(false)
-    expect(screen.getByText('Thinking…')).toBeVisible()
+    expect(screen.getByText('Waiting for Arbio…')).toBeVisible()
 
     await answer()
     await orbIs('speaking')
-    expect(screen.queryByText('Thinking…')).toBeNull()
+    expect(screen.queryByText('Waiting for Arbio…')).toBeNull()
     expect({ spoken: voice.spoken.at(-1), shown: screen.queryByText(REPLY), ownWords: screen.queryByText('The heating is off'), listening: voice.listening() }).toEqual({
       spoken: REPLY,
       shown: null,
@@ -157,6 +162,20 @@ describe('talking to the agent', () => {
 
 })
 
+describe('a reply that cannot be spoken', () => {
+  it('is shown on the screen instead, so the guest still gets the answer and can speak again', async () => {
+    const user = userEvent.setup()
+    const voice = fakeVoice({ refuseSpeech: true })
+    const { answer } = setup(voice)
+    await orbIs('ready')
+    await speakTurn(user, voice, 'The heating is off')
+    await waitingForArbio()
+    await answer()
+    expect(await screen.findByText(REPLY)).toBeVisible()
+    expect(screen.getByRole('button', { name: /Press to start speaking/ })).toBeEnabled()
+  })
+})
+
 describe('talk to a person', () => {
   it('appears only once the conversation is not going well, and asks for a person when tapped', async () => {
     const user = userEvent.setup()
@@ -166,7 +185,7 @@ describe('talk to a person', () => {
 
     for (const turn of ['The heating is off', 'It is still cold']) {
       await speakTurn(user, voice, turn)
-      await orbIs('thinking')
+      await waitingForArbio()
       await answer()
       await orbIs('speaking')
       act(() => voice.finishSpeaking())
@@ -175,7 +194,7 @@ describe('talk to a person', () => {
     expect(screen.queryByRole('button', { name: 'Talk to a person' })).toBeNull()
 
     await speakTurn(user, voice, 'Nothing works here')
-    await orbIs('thinking')
+    await waitingForArbio()
     await answer()
     await user.click(await screen.findByRole('button', { name: 'Talk to a person' }))
     expect(sent.at(-1)).toEqual({ text: 'I’d like to talk to a person, please.', channel: 'voice' })
