@@ -38,7 +38,13 @@ describe('the event log', () => {
           'event agent_waiting agent internal',
           'event case_opened agent guest',
           'event case_opened agent internal',
+          // The heating technician is booked by email (package 31).
+          'event email_sent agent internal',
           'event job_opened agent guest',
+          // What the Playbook brain told the agent, one line per decision (package 29).
+          'event knowledge_used agent internal',
+          'event knowledge_used agent internal',
+          'event knowledge_used agent internal',
           'event rule_followed agent internal',
           'event workflow_started agent internal',
           'event workflow_step agent internal',

@@ -208,7 +208,7 @@ describe('when the lock still answers', () => {
       expect({
         jobs: await jobsOfCase(pg, caseId),
         battery: (await locks.status(APARTMENT_LOCK))?.battery,
-        kinds: (await timeline(pg, caseId)).map((e) => e.kind).filter((k) => k !== 'case_opened' && k !== 'rule_followed' && k !== 'agent_called'),
+        kinds: (await timeline(pg, caseId)).map((e) => e.kind).filter((k) => k !== 'case_opened' && k !== 'rule_followed' && k !== 'agent_called' && k !== 'knowledge_used'),
       }).toEqual({ jobs: [], battery: 8, kinds: ['lock_checked', 'rule_checked', 'door_unlock', 'agent_waiting'] })
     }),
   )
