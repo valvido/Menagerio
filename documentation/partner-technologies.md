@@ -81,7 +81,7 @@ The agent cites where a fact came from, and never treats a web result as a playb
 
 - **The admin dashboard numbers.** Cases solved by the agent today, open cases per team, first reply time.
 - **Patterns.** Units with the same problem again and again, time to fix per team, which rules the agent uses most.
-- **Learned rules.** Cases that keep coming back are where the agent proposes new rules.
+- **Drafted workflows.** A case that no workflow fitted becomes, once resolved, a drafted workflow for Guest Communication to approve; the history shows which cases keep coming back.
 
 Postgres (Supabase) stays the record of what is true now; ClickHouse holds the history for analysis. The server ships new events after every change to a case and every 30 s; the Overview reads three numbers from `GET /api/insights/overview` (handled by the agent today, first reply, time to fix). Without keys, an in-memory log stands in.
 

@@ -1,6 +1,6 @@
 # Glossary
 
-The words we use in code, on screens and when we talk about Menagerio. Arbio's own words come first, from [data/README.md](data/README.md) and [data/HOW_WE_WORK.md](data/HOW_WE_WORK.md). Where Arbio has no word, we picked the one that makes the most sense, mostly from the design.
+The words we use in code, on screens and when we talk about Menagerio. Arbio's own words come first, from `data/README.md` and `data/HOW_WE_WORK.md` in Arbio's data pack (the pack is not part of this repository). Where Arbio has no word, we picked the one that makes the most sense, mostly from the design.
 
 Code uses the same words: `snake_case` in the database, `camelCase` in TypeScript. Words for code design (module, interface, seam, adapter) are in [.claude/skills/codebase-design/SKILL.md](.claude/skills/codebase-design/SKILL.md).
 
@@ -92,8 +92,8 @@ Code uses the same words: `snake_case` in the database, `camelCase` in TypeScrip
 | **Agent draft** | A reply or next step the agent suggests to Guest Communication. |
 | **Live assist** | The agent following a live call or chat and suggesting what to say and do. |
 | **Playbook** | Everything the agent knows how to do: rules and workflows. |
-| **Rule** | A written rule: *when*, *agent does*, *tell the guest*, *hand to a person*, and the workflow it *runs as*. A **learned rule** is one the agent proposes from past cases; Guest Communication approves it. |
-| **Workflow** | A rule as runnable steps on a canvas. Versioned, either draft or active. One execution for a case is a **workflow run**. |
+| **Rule** | A written rule: *when*, *agent does*, *tell the guest*, *hand to a person*, and the workflow it *runs as*. A **learned rule** waits for Guest Communication to approve or reject it in the Playbook. The agent no longer writes them: it drafts a workflow instead (below). |
+| **Workflow** | A rule as runnable steps on a canvas. Versioned, either draft or active. One execution for a case is a **workflow run**. When a case no workflow fitted is resolved, the agent drafts one from what it did; it stays off until Guest Communication approves it. |
 | **Knowledge entry** | A note written by Arbio's team (`knowledge`). Some are out of date. Input for the agent, not a rule. |
 | **Conversation, message** | A guest's chat thread and its messages. A message is sent by the guest, by Auto-reply, by *Arbio (automatic message)*, by a colleague, or by our agent. |
 | **Visibility** | Every message and status is **guest-visible** or **internal**. Guests hear only what they need. |
