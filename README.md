@@ -8,7 +8,7 @@
 ![Server](https://img.shields.io/badge/server-Hono%20on%20Node-e36002)
 ![Data](https://img.shields.io/badge/data-Supabase%20Postgres%20%2B%20Realtime-3ecf8e)
 ![Agent](https://img.shields.io/badge/agent-Google%20Gemini-8e75ff)
-![Tests](https://img.shields.io/badge/tests-2047%20unit%20%C2%B7%2075%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20280%20SQL-2ea44f)
+![Tests](https://img.shields.io/badge/tests-2047%20unit%20%C2%B7%2075%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
@@ -454,7 +454,7 @@ The Arbio track is judged on four things, and says that "how your solution looks
 | **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 36 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
 | **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [The apps](#the-apps) |
 | **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. A case the agent solved without a workflow becomes a drafted workflow for a person to approve. The Playbook brain compares its own sources and lists where they disagree. |
-| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 2047 unit, 75 render, 14 browser and 280 SQL checks, and an eval of the brain against Arbio's situations. And it says what is not built: [Status](#status) |
+| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 2047 unit, 75 render, 14 browser and 292 SQL checks, and an eval of the brain against Arbio's situations. And it says what is not built: [Status](#status) |
 
 And the three layers of the brief:
 
@@ -522,6 +522,7 @@ src/
 │   ├── money/              payments, refunds, deposits and invoices FinOps closes
 │   ├── night/              the night phone's hours and handover
 │   ├── building/           the building management's emergency email and its answer
+│   ├── parking/            garage space holds, payment links and booking once paid
 │   ├── insights/           what the Overview's numbers mean
 │   └── time/               Berlin wall-clock time
 ├── server/                 Hono server, holds all secret keys
@@ -627,7 +628,7 @@ Then, as the guest, tap **Late check-out**, or write that the door will not open
 npm run typecheck && npm run lint
 npm test                # 2047 unit tests, on a freshly reset database
 npm run test:ui         # 75 render tests
-npm run test:db         # 280 SQL assertions: row-level security and scenario S01
+npm run test:db         # 292 SQL assertions: row-level security and scenario S01
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
 npm run check:docs      # this README and docs/ against the code: links, pictures, numbers, layout, API, variables
 ```
