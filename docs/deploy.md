@@ -21,7 +21,7 @@ One Vercel project serves both halves:
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | online project, from its Supabase dashboard. Built into the web app, so public by design | Production, Preview |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | online project | Production, Preview |
 | `DATABASE_URL` | the online project's **transaction pooler** connection string (port 6543, `pooler.supabase.com`); casework detects it and turns off prepared statements | Production, Preview |
-| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GRADIUM_API_KEY`, `TAVILY_API_KEY`, `CLICKHOUSE_*`, `VONAGE_*` | the partner keys | Production (and Preview if previews should use them) |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` (optional `GEMINI_MODEL_FAST`, `GEMINI_MODEL_CAREFUL`), `GRADIUM_API_KEY`, `TAVILY_API_KEY`, `CLICKHOUSE_*`, `VONAGE_*` | the partner keys | Production (and Preview if previews should use them) |
 | `CLOCK_FIXED_AT` | optional, e.g. `2026-11-28T10:00:00+01:00` on demo day so the snapshot's reservations stay current | Production |
 | `CRON_SECRET` | a long random string (`openssl rand -hex 32`); turns on `GET /api/timers/tick` for the scheduler, see Background work | Production |
 

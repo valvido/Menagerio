@@ -5,7 +5,7 @@ import { defineConfig, devices } from '@playwright/test'
 const WEB_PORT = '5180'
 const API_PORT = '8790'
 const NO_PARTNERS = Object.fromEntries(
-  ['GEMINI_API_KEY', 'TAVILY_API_KEY', 'VONAGE_API_KEY', 'VONAGE_API_SECRET', 'GRADIUM_API_KEY', 'CLICKHOUSE_URL', 'CLICKHOUSE_USER', 'CLICKHOUSE_PASSWORD'].map((key) => [key, '']),
+  ['GEMINI_API_KEY', 'TAVILY_API_KEY', 'VONAGE_API_KEY', 'VONAGE_API_SECRET', 'GRADIUM_API_KEY', 'CLICKHOUSE_URL', 'CLICKHOUSE_USER', 'CLICKHOUSE_PASSWORD', 'RESEND_API_KEY'].map((key) => [key, '']),
 )
 
 // End-to-end tests live in e2e/ and are named *.e2e.ts so Vitest
@@ -33,7 +33,7 @@ export default defineConfig({
       WEB_PORT,
       PORT: API_PORT,
       // E2E runs on the fakes: the scripted agent instead of Gemini, and no real
-      // web lookups, SMS, voice or ClickHouse writes. Empty values win over .env.
+      // web lookups, SMS, email, voice or ClickHouse writes. Empty values win over .env.
       ...NO_PARTNERS,
       // Colleagues sign in with the password alone, whatever an earlier dev server set.
       STAFF_2FA: 'off',

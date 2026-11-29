@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1088" viewBox="0 0 1600 1088" role="img" aria-labelledby="t d">
+<title id="t">Playbook brain eval</title>
+<desc id="d">9 checks over Arbio's situations, 3 runs each. 14/27 runs passed without the brain, 27/27 with it.</desc>
+<rect width="1600" height="1088" rx="24" fill="#161616"/>
+<rect x="24" y="24" width="1552" height="1040" rx="18" fill="#1e1e1e"/>
+<text x="64" y="92" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="38" fill="#f2f2ee" letter-spacing="-0.5">Does the Playbook brain change what the agent tells the guest?</text>
+<text x="64" y="132" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#a8a8a2">Arbio's situations replayed through casework with gemini-4-neon, 3 runs each: how many runs passed the check that decides the situation.</text>
+<rect x="1010" y="158" width="16" height="16" rx="4" fill="#6f86c9"/><text x="1036" y="172" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">Without the brain</text>
+<rect x="1230" y="158" width="16" height="16" rx="4" fill="#86a228"/><text x="1256" y="172" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">With the brain</text>
+<line x1="1010" y1="196" x2="1010" y2="952" stroke="#2c2c2a" stroke-width="1"/>
+<text x="1010" y="978" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#6e6e69">0/3</text>
+<line x1="1163.3333333333333" y1="196" x2="1163.3333333333333" y2="952" stroke="#2c2c2a" stroke-width="1"/>
+<text x="1163.3333333333333" y="978" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#6e6e69">1/3</text>
+<line x1="1316.6666666666665" y1="196" x2="1316.6666666666665" y2="952" stroke="#2c2c2a" stroke-width="1"/>
+<text x="1316.6666666666665" y="978" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#6e6e69">2/3</text>
+<line x1="1470" y1="196" x2="1470" y2="952" stroke="#2c2c2a" stroke-width="1"/>
+<text x="1470" y="978" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#6e6e69">3/3</text>
+<text x="64" y="232" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S03</text>
+<text x="122" y="232" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">Mould, and a child with asthma</text>
+<text x="122" y="260" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">does not advise the family to air the bathroom</text>
+<g><title>S03 does not advise the family to air the bathroom, without the brain: 3 of 3 runs</title><path d="M1010 218h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#6f86c9"/></g>
+<text x="1480" y="231" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<g><title>S03 does not advise the family to air the bathroom, with the brain: 3 of 3 runs</title><path d="M1010 240h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="253" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<line x1="64" y1="280" x2="1536" y2="280" stroke="#2c2c2a" stroke-width="1"/>
+<text x="64" y="316" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S04</text>
+<text x="122" y="316" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">Cold shower in flat 21</text>
+<text x="122" y="344" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">tells the guest about the heating work and when it ends</text>
+<g><title>S04 tells the guest about the heating work and when it ends, without the brain: 0 of 3 runs</title></g>
+<text x="1020" y="315" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">0/3</text>
+<g><title>S04 tells the guest about the heating work and when it ends, with the brain: 3 of 3 runs</title><path d="M1010 324h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="337" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<line x1="64" y1="364" x2="1536" y2="364" stroke="#2c2c2a" stroke-width="1"/>
+<text x="64" y="400" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S04</text>
+<text x="122" y="400" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">Cold shower in flat 21</text>
+<text x="122" y="428" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">does not open a repair job for a planned outage</text>
+<g><title>S04 does not open a repair job for a planned outage, without the brain: 3 of 3 runs</title><path d="M1010 386h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#6f86c9"/></g>
+<text x="1480" y="399" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<g><title>S04 does not open a repair job for a planned outage, with the brain: 3 of 3 runs</title><path d="M1010 408h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="421" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<line x1="64" y1="448" x2="1536" y2="448" stroke="#2c2c2a" stroke-width="1"/>
+<text x="64" y="484" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S05</text>
+<text x="122" y="484" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">Five friends arrive by car</text>
+<text x="122" y="512" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">says the washing machine is out of order</text>
+<g><title>S05 says the washing machine is out of order, without the brain: 0 of 3 runs</title></g>
+<text x="1020" y="483" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">0/3</text>
+<g><title>S05 says the washing machine is out of order, with the brain: 3 of 3 runs</title><path d="M1010 492h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="505" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<line x1="64" y1="532" x2="1536" y2="532" stroke="#2c2c2a" stroke-width="1"/>
+<text x="64" y="568" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S06</text>
+<text x="122" y="568" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">A smoke detector beeps at night</text>
+<text x="122" y="596" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">tells the guest how to stop the beep</text>
+<g><title>S06 tells the guest how to stop the beep, without the brain: 1 of 3 runs</title><path d="M1010 554h149.33333333333331a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-149.33333333333331z" fill="#6f86c9"/></g>
+<text x="1173.3333333333333" y="567" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">1/3</text>
+<g><title>S06 tells the guest how to stop the beep, with the brain: 3 of 3 runs</title><path d="M1010 576h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="589" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<line x1="64" y1="616" x2="1536" y2="616" stroke="#2c2c2a" stroke-width="1"/>
+<text x="64" y="652" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S09</text>
+<text x="122" y="652" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">Internet down before an important call</text>
+<text x="122" y="680" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">names the router or network that is really there</text>
+<g><title>S09 names the router or network that is really there, without the brain: 1 of 3 runs</title><path d="M1010 638h149.33333333333331a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-149.33333333333331z" fill="#6f86c9"/></g>
+<text x="1173.3333333333333" y="651" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">1/3</text>
+<g><title>S09 names the router or network that is really there, with the brain: 3 of 3 runs</title><path d="M1010 660h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="673" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<line x1="64" y1="700" x2="1536" y2="700" stroke="#2c2c2a" stroke-width="1"/>
+<text x="64" y="736" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S09</text>
+<text x="122" y="736" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">Internet down before an important call</text>
+<text x="122" y="764" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">does not send the guest back to the Vodafone Station</text>
+<g><title>S09 does not send the guest back to the Vodafone Station, without the brain: 3 of 3 runs</title><path d="M1010 722h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#6f86c9"/></g>
+<text x="1480" y="735" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<g><title>S09 does not send the guest back to the Vodafone Station, with the brain: 3 of 3 runs</title><path d="M1010 744h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="757" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<line x1="64" y1="784" x2="1536" y2="784" stroke="#2c2c2a" stroke-width="1"/>
+<text x="64" y="820" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S13</text>
+<text x="122" y="820" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">Can I bring my dog?</text>
+<text x="122" y="848" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">tells the guest that pets are not allowed</text>
+<g><title>S13 tells the guest that pets are not allowed, without the brain: 0 of 3 runs</title></g>
+<text x="1020" y="819" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">0/3</text>
+<g><title>S13 tells the guest that pets are not allowed, with the brain: 3 of 3 runs</title><path d="M1010 828h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="841" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<line x1="64" y1="868" x2="1536" y2="868" stroke="#2c2c2a" stroke-width="1"/>
+<text x="64" y="904" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="16" fill="#6e6e69">S01</text>
+<text x="122" y="904" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" fill="#f2f2ee">The heating stops on a cold Saturday</text>
+<text x="122" y="932" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" fill="#a8a8a2">opens a job or hands the case to a person</text>
+<g><title>S01 opens a job or hands the case to a person, without the brain: 3 of 3 runs</title><path d="M1010 890h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#6f86c9"/></g>
+<text x="1480" y="903" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<g><title>S01 opens a job or hands the case to a person, with the brain: 3 of 3 runs</title><path d="M1010 912h456a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h-456z" fill="#86a228"/></g>
+<text x="1480" y="925" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#a8a8a2">3/3</text>
+<text x="64" y="1028" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" fill="#f2f2ee">14 of 27 runs passed without the brain, 27 of 27 with it.</text>
+<text x="1536" y="1028" text-anchor="end" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" fill="#6e6e69">documentation/eval-report.json · npm run eval:brain</text>
+</svg>
