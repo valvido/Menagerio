@@ -8,7 +8,7 @@
 ![Server](https://img.shields.io/badge/server-Hono%20on%20Node-e36002)
 ![Data](https://img.shields.io/badge/data-Supabase%20Postgres%20%2B%20Realtime-3ecf8e)
 ![Agent](https://img.shields.io/badge/agent-Google%20Gemini-8e75ff)
-![Tests](https://img.shields.io/badge/tests-2047%20unit%20%C2%B7%2077%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
+![Tests](https://img.shields.io/badge/tests-2107%20unit%20%C2%B7%2077%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
@@ -171,11 +171,15 @@ Your stay, the chat and the requests are in [One evening, start to finish](#one-
   </tr>
   <tr>
     <td><img src="docs/images/admin-playbook.jpg" alt="The Playbook: a learned rule waiting for approval with Approve rule and Reject, the active rules by category, and the Building emergency rule with its when and its numbered steps"></td>
-    <td><img src="docs/images/admin-brain.jpg" alt="The Playbook brain: a knowledge graph of places, knowledge, people and teams, topics, equipment and rules, and a list of eight things that need checking, such as two key box codes for one studio"></td>
+    <td><img src="docs/images/admin-brain.jpg" alt="The Playbook brain in 3D: 247 entries and 520 links as a glowing network of places, knowledge, people and teams, topics, equipment and rules, with Live synapses and Fire wave, crimson rings on records that disagree, and beside it Needs checking with eight findings such as two key box codes for one studio"></td>
   </tr>
   <tr>
     <td><b>Playbook.</b> The rules the agent follows, in words people can read. A learned rule waits here for <i>Approve</i> or <i>Reject</i>; the one in the picture comes with the demo data.</td>
-    <td><b>The brain.</b> What Arbio knows about each place, as a graph the agent reads before it answers. It compares its sources and lists what disagrees: here, two key box codes for one studio.</td>
+    <td><b>The brain.</b> What Arbio knows about each place, as a 3D graph the agent reads before it answers: pulses travel along connected knowledge, and crimson rings mark records whose sources disagree. Beside it, what needs checking: here, two key box codes for one studio.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/admin-ontology.jpg" alt="The Playbook ontology as a blueprint: six building blocks, Places, Knowledge, People and teams, Topics, Equipment, and Rules and workflows, on a dark circuit board with their link rules, counts of 6 building blocks, 21 types, 15 link rules and 8 automatic checks, and the side panel One shared model with the two links worked out automatically, is newer than and disagrees with"></td>
+    <td><b>The ontology.</b> The blueprint the brain is built on: 6 building blocks, 21 types and 15 link rules, and every record fits one of them. Two links are never written by hand, <i>is newer than</i> and <i>disagrees with</i>: the brain works them out, so a conflict shows before a guest gets the wrong code.</td>
   </tr>
   <tr>
     <td><img src="docs/images/admin-workflow-canvas.jpg" alt="The workflow No heating or hot water on its canvas: a trigger, a branch on whether the reset was tried, a step that walks the guest through it, waits, a repair job, and a builder chat on the right"></td>
@@ -209,6 +213,7 @@ Since the first version, the same events reach more people. Each of these is on 
 | FinOps and Guest Experience | Payments, refunds, deposit claims and invoices, marked done in one click; compensation decided within written limits | #96, #105 |
 | Owners | Written consent for a costly repair, asked from Decisions | #60 |
 | Building management | The agent drafts the German emergency email, Property Management sends it, and the answer comes back through a form without a login | #67 |
+| Guests with a car | The agent holds the garage space, emails the payment link and books it once FinOps marks it paid; no space, and the guest hears where else to park | #134 |
 | Guest Communication, at night | The agent stands in for the desk: it emails partners, books technicians, gives the wifi and compensation within the limits, and tells the guest at every stage of a job. An *Emails* page shows every email it sent | #125, #126 |
 | Guest Communication, after midnight | *Urgent now* at the top of the Overview, the dashboard on a phone, the brain's citations on the case and in Agent live, and *Resolve case* with a reason | #106, #107, #108, #114 |
 
@@ -277,7 +282,7 @@ sequenceDiagram
 
 ### The agent's tools
 
-The model never writes to the database. It proposes tool calls, and each tool enforces its own rules. It has 26. On top of those, **Agent control** can switch any tool off, give it a limit per stay or make it ask a colleague first, and while a colleague holds the conversation the tools that change work only suggest ([control.ts](src/server/casework/internal/control.ts)).
+The model never writes to the database. It proposes tool calls, and each tool enforces its own rules. It has 27. On top of those, **Agent control** can switch any tool off, give it a limit per stay or make it ask a colleague first, and while a colleague holds the conversation the tools that change work only suggest ([control.ts](src/server/casework/internal/control.ts)).
 
 | Tool | What it does | Enforced in code |
 |---|---|---|
@@ -304,6 +309,7 @@ The model never writes to the database. It proposes tool calls, and each tool en
 | `notifyOnCall` | Texts the night phone or Property Management on call about the case | Fails when nobody is on call. The same alert twice sends one SMS |
 | `lateCheckOut` | Moves check-out later on the last day | One per stay, before check-out. At most 2 hours when a guest arrives that day and the cleaner keeps 2 hours, else until 15:00 or 2 hours after check-out, whichever is later. Books only an offer the guest accepted |
 | `extendStay` | Adds nights, in the same unit or, when the next guest is in the way, in another free apartment (the same building first) | Only nights that are free. Over 30 nights goes to a person. Books only an offer the guest accepted |
+| `bookParking` | Books the guest's garage space: offers the nights and the price, holds the space on their yes and emails the payment link | Only a space of Arbio's own for the guest's apartment, free for the nights left of the stay, one car per space and night (held in the database). Booked, and the garage instructions sent, only once FinOps marks it paid; unpaid, one reminder, then the hold is released |
 | `webLookup` | Looks up on the web what Arbio's data does not say: opening hours, the nearest pharmacy, a technician's company. The guest gets the finding with its source | Emails, phone numbers, booking codes, the guest's name, case and job ids and the stay's door codes are removed from the query in code |
 | `emailBuildingManagement` | Drafts the German emergency email to the building management. Property Management sends it | Only for a building with a contact on file. One draft per building, also when two guests report at once. The tool sends nothing |
 
@@ -323,7 +329,7 @@ flowchart TD
     ga & va & ta & wr --> control{"Agent control<br/>agent on? case paused?<br/>tool on, ask or off?"}
     control -- "off or paused" --> person(["Needs you:<br/>a person takes it"])
     control -- "a live workflow fits" --> wf["followWorkflow:<br/>the workflow's steps decide"]
-    control -- "no workflow fits" --> tools["26 tools, each<br/>checks its own rules"]
+    control -- "no workflow fits" --> tools["27 tools, each<br/>checks its own rules"]
     wf --> tools
     tools --> holder{"Who holds the<br/>conversation?"}
     holder -- "the agent" --> reply(["Reply to the guest"])
@@ -387,7 +393,7 @@ An agent that opens doors and changes bookings has to be safe by construction, n
 - **Consent before money.** A late check-out or extra nights are booked only when an earlier message offered exactly that time and price. An offer and an accept in the same decision book nothing.
 - **Nothing is locked while the model thinks.** The model runs between two transactions. The second one reads the case again, so a colleague who took over meanwhile gets a draft instead of the guest getting a reply.
 - **Every event is handled once.** Events are recorded by sender and id. A retry gets the stored outcome and changes nothing; a retry that arrives while the agent still thinks waits for that answer, so the model is asked once. See [handle.ts](src/server/casework/internal/handle.ts).
-- **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 36 tables, and the access rules are checked by SQL tests.
+- **One guest cannot reach another.** About neighbours' cases the agent only sees the unit, a short title and the kind of work open, never their words. Row-level security is on all 37 tables, and the access rules are checked by SQL tests.
 - **It never goes silent.** If Gemini fails or takes longer than 30 seconds, a scripted agent answers. While a case waits for a person, the agent keeps answering the guest.
 - **Guest sign-in is limited.** Five failed attempts in 15 minutes lock it, and a wrong code never says which field was wrong.
 - **Can't sign in is not a back door.** The *Can't get in?* chat checks booking code and last name exactly like the form, under the same limit. Someone who does not check out goes to a person as an unverified contact and never gets door codes; why their sign-in failed is shown only to Guest Communication, so the chat never tells whether a booking code exists.
@@ -451,10 +457,10 @@ The Arbio track is judged on four things, and says that "how your solution looks
 
 | Criterion | Where to see it |
 |---|---|
-| **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 36 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
+| **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 37 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
 | **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [The apps](#the-apps) |
 | **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. A case the agent solved without a workflow becomes a drafted workflow for a person to approve. The Playbook brain compares its own sources and lists where they disagree. |
-| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 2047 unit, 77 render, 14 browser and 292 SQL checks, and an eval of the brain against Arbio's situations. And it says what is not built: [Status](#status) |
+| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 2107 unit, 77 render, 14 browser and 292 SQL checks, and an eval of the brain against Arbio's situations. And it says what is not built: [Status](#status) |
 
 And the three layers of the brief:
 
@@ -626,7 +632,7 @@ Then, as the guest, tap **Late check-out**, or write that the door will not open
 
 ```bash
 npm run typecheck && npm run lint
-npm test                # 2047 unit tests, on a freshly reset database
+npm test                # 2107 unit tests, on a freshly reset database
 npm run test:ui         # 77 render tests
 npm run test:db         # 292 SQL assertions: row-level security and scenario S01
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
@@ -646,8 +652,8 @@ Honest, as of 29 November 2026.
 |---|---|
 | Sign-in for guests and staff, roles from Arbio's teams, and an SMS code after the password for colleagues (Vonage Verify, `STAFF_2FA=on`) | An Aikido scan report |
 | *Can't get in?*: help without signing in, verified or handed to a person, flagged for Guest Communication | A voice call from the sign-in page, and linking an unverified contact to a booking once verified |
-| Guest app: Your stay, chat, voice, request status | A payment provider: extras are recorded as unpaid, no link is sent |
-| The agent, with the 26 tools above and the scripted fallback | Email: the cleaning partner's notice and the payment link go to a fake outbox |
+| Guest app: Your stay, chat, voice, request status | A payment provider: extras are recorded as unpaid, and the parking payment link goes to the fake email outbox until FinOps marks it paid |
+| The agent, with the 27 tools above and the scripted fallback | Email: the cleaning partner's notice and the payment link go to a fake outbox |
 | Playbook rules, the Playbook brain, workflows with a canvas, versions and *Try it*, and workflows the agent drafts from resolved cases, approved by Guest Communication | Learned rules: the Playbook still approves or rejects them, but nothing writes a new one since the agent drafts workflows instead |
 | Live assist on a call, the night phone, Conversations and the cases tracker | |
 | Desks for Central Ops, FinOps and Guest Experience, the owner app, and building management's emergency email | |
