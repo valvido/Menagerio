@@ -14,6 +14,7 @@ import { agentCounts } from './logic/agents'
 import { CaseScreen } from './CaseScreen'
 import { CasesTrackerScreen } from './CasesTrackerScreen'
 import { ConversationsScreen } from './ConversationsScreen'
+import { EmailsScreen } from './EmailsScreen'
 import { LiveAssistScreen } from './LiveAssistScreen'
 import { NightHandoverScreen } from './NightHandoverScreen'
 import { NightScreen } from './NightScreen'
@@ -45,6 +46,7 @@ import { useRun } from './useRun'
  *   /admin/compensation(/:requestId), /refunds, /reviews  Guest Experience desk: compensation decisions (package 18; Guest Communication at weekends)
  *   /admin/moves/:id?   Moves: Guest Experience sends the refunds guests said yes to (Central Ops decides in /central-ops/moves)
  *   /admin/work(/:teamId)  Work by team, or one team's column (the sidebar's Teams)
+ *   /admin/emails       Emails the agent sent to partners, technicians and back-office teams (package 31)
  *   /admin/workflows    Workflows: the list, the agent's drafts to approve
  *   /admin/workflows/:id One workflow: canvas and builder chat, versions, runs
  *   /admin/playbook     Playbook rules, learned rules to approve
@@ -98,6 +100,7 @@ function AdminShell() {
     ...(me.desk === 'guest_experience' ? [{ to: '/admin/moves', label: 'Moves', icon: 'forward', count: movesFor(data.jobs, me.teamId).length } as const] : []),
     { to: '/admin/conversations', label: 'Conversations', icon: 'chat', count: liveConversations, tab: 'Chats' },
     { to: '/admin/work', label: 'Work by team', icon: 'jobs', count: openJobs, end: true, desktopOnly: true },
+    { to: '/admin/emails', label: 'Emails', icon: 'mail' },
     // The dot while a call rings or you are on one.
     { to: '/admin/assist', label: 'Live assist', icon: 'call', tab: 'Calls', ...(callIsOn(data.calls, me.personId) ? { count: <span aria-label="Call on">●</span>, countTone: 'hl' as const } : {}) },
     // The dot while a call rings for you at night.
@@ -158,6 +161,7 @@ function AdminShell() {
         <Route path="moves/:jobId" element={<MovesScreen />} />
         <Route path="work" element={<BigScreenOnly><WorkByTeamScreen /></BigScreenOnly>} />
         <Route path="work/:teamId" element={<BigScreenOnly><WorkByTeamScreen /></BigScreenOnly>} />
+        <Route path="emails" element={<EmailsScreen />} />
         <Route path="workflows" element={<BigScreenOnly><WorkflowsScreen /></BigScreenOnly>} />
         <Route path="workflows/:id" element={<BigScreenOnly><WorkflowScreen /></BigScreenOnly>} />
         <Route path="playbook" element={<BigScreenOnly><PlaybookScreen /></BigScreenOnly>} />

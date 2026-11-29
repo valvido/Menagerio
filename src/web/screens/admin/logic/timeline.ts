@@ -3,6 +3,7 @@
 // Words follow GLOSSARY.md: Visibility, Agent draft.
 import type { Tables } from '../../../../domain/db.types'
 import { citationsFromEventData, type PlaybookCitation } from '../../../../domain/playbook'
+import { emailFromEventData, type EmailOnTimeline } from './emails'
 
 export type MessageRow = Tables<'messages'>
 export type EventRow = Tables<'events'>
@@ -22,7 +23,7 @@ export type TimelineItem =
       /** This message is a colleague sending a draft, edited or as it was. */
       fromDraft: boolean
     }
-  | { type: 'event'; key: string; at: string; summary: string; internal: boolean; actor: EventRow['actor_kind']; citations?: PlaybookCitation[] }
+  | { type: 'event'; key: string; at: string; summary: string; internal: boolean; actor: EventRow['actor_kind']; citations?: PlaybookCitation[]; email?: EmailOnTimeline }
 
 const authorOf = (m: MessageRow) => {
   switch (m.author_kind) {
@@ -58,6 +59,7 @@ export function caseTimeline(messages: readonly MessageRow[], events: readonly E
     // The agent's own record of each call (agent_called) is for Agent control; the case shows what the call did.
     ...events.filter((e) => e.kind !== 'agent_called').map((e) => {
       const citations = e.kind === 'knowledge_used' ? citationsFromEventData(e.data) : []
+      const email = e.kind === 'email_sent' ? emailFromEventData(e.data) : null
       return {
         type: 'event' as const,
         key: `e-${e.id}`,
@@ -66,6 +68,7 @@ export function caseTimeline(messages: readonly MessageRow[], events: readonly E
         internal: e.visibility === 'internal',
         actor: e.actor_kind,
         ...(citations.length ? { citations } : {}),
+        ...(email ? { email } : {}),
         order: 1,
       }
     }),

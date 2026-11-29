@@ -236,3 +236,29 @@
   .ar .adm-assist-transcript { min-height: 0; padding: 16px; }
   .ar .adm-assist-head { padding: 16px; }
 }
+
+/* Emails: what the agent sent to partners and teams, opened to read the body; the same letter on a case's timeline. */
+.ar .adm-emails-search { width: 300px; max-width: 100%; }
+.ar .adm-email { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding: 14px 20px; align-items: start; }
+.ar .adm-email + .adm-email { border-top: 1px solid var(--divider); }
+.ar .adm-email-row { display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 2fr) auto; gap: 16px; align-items: center; cursor: pointer; list-style: none; border-radius: 8px; }
+.ar .adm-email-row::-webkit-details-marker { display: none; }
+.ar .adm-email-row:focus-visible { outline: 2px solid var(--text-default); outline-offset: 4px; }
+.ar .adm-email-to { font-weight: 500; }
+.ar .adm-email-subject { overflow-wrap: anywhere; }
+.ar .adm-email-when { align-items: flex-end; }
+.ar .adm-email-refs { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; padding-top: 2px; min-width: 64px; }
+.ar .adm-email-refs:empty { display: none; }
+.ar .adm-email-open { padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ar .adm-letter { border-radius: 14px; padding: 14px 16px; background: var(--background-secondary); display: flex; flex-direction: column; gap: 10px; }
+.ar .adm-letter-head { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: baseline; padding-bottom: 10px; border-bottom: 1px solid var(--divider); }
+.ar .adm-letter-head dd { margin: 0; overflow-wrap: anywhere; }
+.ar .adm-letter-body { margin: 0; overflow-wrap: anywhere; }
+.ar .adm-email-event { align-self: center; width: min(100%, 560px); }
+.ar .adm-email-event > summary { cursor: pointer; width: fit-content; margin: 0 auto; color: var(--text-secondary); text-decoration: underline; text-decoration-color: var(--divider); text-underline-offset: 3px; }
+.ar .adm-email-event[open] > summary { margin-bottom: 8px; }
+@media (max-width: 760px) {
+  .ar .adm-email { padding: 14px 16px; }
+  .ar .adm-email-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .ar .adm-email-subject { grid-column: 1 / -1; grid-row: 2; }
+}
