@@ -61,7 +61,7 @@ export async function whenOff(ctx: ToolCtx, why: string) {
 /** The case an event names, locked; refused when it does not exist or is resolved. Only Guest Communication. */
 async function caseFor(ctx: Ctx, caseId: string): Promise<CaseRow> {
   await mustTalkToGuests(ctx)
-  const kase = await lockCase(ctx.tx, caseId)
+  const kase = await lockCase(ctx.tx, caseId, ctx.stamp)
   if (!kase) return refuse('not_found', `no case ${caseId}`)
   if (kase.status === 'resolved') return refuse('conflict', 'the case is resolved')
   ctx.out.changedCase(kase.id)

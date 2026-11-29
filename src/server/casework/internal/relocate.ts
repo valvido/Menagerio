@@ -29,7 +29,7 @@ const SOON_DAYS = 2
 export async function moveHeld(ctx: Ctx<EventOf<'move.held'>>, onUpdate: OnJobUpdate) {
   const { tx, event } = ctx
   if (event.actor.kind !== 'colleague' || event.actor.role !== 'central_ops') return refuse('not_allowed', 'only Central Ops relocates a guest')
-  await lockReservation(tx, event.reservationId)
+  await lockReservation(tx, event.reservationId, ctx.stamp)
   const [booking] = await tx<{ arrival: string; current: boolean }[]>`
     select arrival_date::text as arrival, lifecycle_state <> all(${NOT_CURRENT_STATES as unknown as string[]}) as current
     from reservations where resource_id = ${event.reservationId}`

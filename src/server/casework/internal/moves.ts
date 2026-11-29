@@ -285,7 +285,7 @@ const decideAgain = (tx: Tx, jobId: string) =>
 export async function guestAnswered(ctx: Ctx<EventOf<'guest.answered'>>) {
   const { tx, event } = ctx
   if (event.actor.kind !== 'guest') return refuse('not_allowed', 'only the guest answers an offer')
-  await lockReservation(tx, event.actor.reservationId)
+  await lockReservation(tx, event.actor.reservationId, ctx.stamp)
   const kase = await lockCase(tx, event.caseId)
   if (!kase || kase.reservation_resource_id !== event.actor.reservationId) return refuse('not_found', `no case ${event.caseId}`)
   const [offer] = await tx<OfferRow[]>`
@@ -425,7 +425,7 @@ async function flatStillFree(tx: Tx, offerId: string, ownReservationId: string |
  */
 export async function expireOffers(ctx: Ctx, caseId: string, at: Date): Promise<number> {
   const { tx } = ctx
-  const kase = await lockCase(tx, caseId)
+  const kase = await lockCase(tx, caseId, ctx.stamp)
   if (!kase) return 0
   const offers = await tx<OfferRow[]>`
     select id::text, case_id, job_id, option_id, kind, title, status, answer_by from offers

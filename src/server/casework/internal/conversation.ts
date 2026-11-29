@@ -40,7 +40,7 @@ export async function guestMessage(
   if (!(await isCurrentReservation(tx, reservationId, berlinDate(new Date(event.at))))) {
     refuse('not_allowed', 'this stay is over')
   }
-  await lockReservation(tx, reservationId)
+  await lockReservation(tx, reservationId, stamp)
 
   let kase = await lockOpenCase(tx, reservationId)
   const guestMessageId = await insertMessage(
@@ -70,7 +70,7 @@ export async function guestMessage(
 /** The case an event names, locked; refused when it does not exist or, unless allowed, is resolved. */
 async function openCase(ctx: Ctx<{ caseId: string } & EventOf<'staff.said' | 'staff.tookOver' | 'staff.handedBack' | 'draft.sent' | 'draft.dismissed' | 'staff.resolved'>>) {
   await mustTalkToGuests(ctx)
-  const kase = await lockCase(ctx.tx, ctx.event.caseId)
+  const kase = await lockCase(ctx.tx, ctx.event.caseId, ctx.stamp)
   if (!kase) return refuse('not_found', `no case ${ctx.event.caseId}`)
   if (kase.status === 'resolved') return refuse('conflict', 'the case is resolved')
   ctx.out.changedCase(kase.id)
