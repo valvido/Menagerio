@@ -5,6 +5,7 @@ import type { MoneyRequest } from '../../../domain/events/index.ts'
 import { doneLine, requestedLine, type MoneyKind } from '../../../domain/money/index.ts'
 import { actorRow, type Ctx, type EventOf } from './context.ts'
 import { refuse } from './outcome.ts'
+import { parkingPaid } from './parking.ts'
 import { insertEvent, lockReservation, type ActorRow } from './store.ts'
 
 /**
@@ -94,7 +95,7 @@ export async function moneyRequested(ctx: Ctx<EventOf<'money.requested'>>) {
   await requestMoney(ctx, item, actorRow(actor))
 }
 
-/** FinOps marks a money thing done: paid, charged, claimed or sent. Once. */
+/** FinOps marks a money thing done: paid, charged, claimed or sent. Once. A held garage space's payment books the space. */
 export async function moneyDone(ctx: Ctx<EventOf<'money.done'>>) {
   const { tx, event } = ctx
   const [item] = await tx<{ kind: MoneyKind; status: 'open' | 'done'; amount_eur: string; case_id: string | null; job_id: string | null }[]>`
@@ -125,4 +126,5 @@ export async function moneyDone(ctx: Ctx<EventOf<'money.done'>>) {
     if (item.case_id) ctx.out.changedCase(item.case_id)
     if (item.job_id) ctx.out.changedJob(item.job_id)
   }
+  await parkingPaid(ctx, event.itemId)
 }

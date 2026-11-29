@@ -8,6 +8,8 @@ const wakeAgentMock = vi.fn()
 const insertEventMock = vi.fn()
 
 vi.mock('./moves.ts', () => ({ expireOffers: (...args: unknown[]) => expireOffersMock(...args) }))
+// No garage space waits for a payment in these cases.
+vi.mock('./parking.ts', () => ({ parkingTimers: async () => 0 }))
 vi.mock('./runtime.ts', () => ({ runDue: (...args: unknown[]) => runDueMock(...args) }))
 vi.mock('./agent.ts', () => ({ wakeAgent: (...args: unknown[]) => wakeAgentMock(...args), openLockJob: vi.fn() }))
 vi.mock('./store.ts', () => ({ insertEvent: (...args: unknown[]) => insertEventMock(...args) }))

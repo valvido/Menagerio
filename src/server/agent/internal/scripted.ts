@@ -35,6 +35,9 @@ const NO_RULE = /\b(dog|pet|cat|travel cot|baby cot|crib|high chair|parking|gara
 const LATE_CHECK_OUT = /\b(late check[- ]?out|later check[- ]?out|check[- ]?out (later|late|at|until|by)|leave later|später auschecken)\b/i
 const EXTEND = /\b(extend|extension|stay longer|(more|extra|another) (night|week)s?|länger bleiben|verlängern)\b/i
 const YES = /^\s*(yes|yep|yeah|ok|okay|sure|please|book it|go ahead|ja|gerne)\b/i
+/** A guest asks for somewhere to park their car (S05, S14); a guest asking for the parking money back is a compensation question. */
+const PARKING = /\b(parking|park (a|the|my|our) (rental )?car|garage space|place to park|parkplatz|parcheggi\w*|posto auto)\b/i
+const MONEY_BACK = /\b(money back|refund|zurück)\b|rimbors/i
 
 const firstName = (context: AgentContext) => context.stay?.guestName.split(/\s+/)[0] ?? ''
 const ruleId = (context: AgentContext, title: RegExp) => context.rules.find((r) => title.test(r.title))?.id
@@ -212,6 +215,18 @@ function stayChange(context: AgentContext, text: string, tools: ToolSpec[]): Too
 }
 
 /**
+ * A parking space: bookParking checks the parking calendar, tells the guest
+ * the price or where else to park, and holds the space once the guest says
+ * yes to its offer ("Shall I hold it?"). No person, no job.
+ */
+function parking(context: AgentContext, text: string, tools: ToolSpec[]): ToolCall[] | null {
+  if (!has(tools, 'bookParking')) return null
+  const offered = [...context.messages].reverse().find((m) => m.from === 'agent')?.text ?? ''
+  if (YES.test(text) && /Shall I hold it/.test(offered)) return [call('bookParking', { accept: true })]
+  return PARKING.test(text) && !MONEY_BACK.test(text) ? [call('bookParking')] : null
+}
+
+/**
  * The guest cannot get in: open the door remotely; if its lock does not
  * answer, unlockDoor goes on to the backup key or a person (Arbio's process 6).
  * The door tools tell the guest how it went; their rules decide what is allowed.
@@ -290,6 +305,8 @@ function guestMessage(context: AgentContext, text: string, tools: ToolSpec[]): T
   if (WANTS_PERSON.test(text)) return handToPerson(context)
   const change = stayChange(context, text, tools)
   if (change) return change
+  const park = parking(context, text, tools)
+  if (park) return park
   // Inside: the case's work stays open (the batteries, the backup key must go back), only the guest's part is done.
   if (INSIDE.test(text) && context.case) {
     const battery = context.jobs.some((j) => /lock batteries/i.test(j.title) && j.status !== 'done' && j.status !== 'cancelled')

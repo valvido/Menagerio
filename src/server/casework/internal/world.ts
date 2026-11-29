@@ -11,6 +11,7 @@ import { resumeRunWaitingFor } from './run-store.ts'
 import { runDue } from './runtime.ts'
 import { loadStay } from './stay.ts'
 import { expireOffers } from './moves.ts'
+import { parkingTimers } from './parking.ts'
 import { insertEvent } from './store.ts'
 import { escalateWait } from './waits.ts'
 
@@ -144,12 +145,14 @@ export async function timePassed(ctx: Ctx<EventOf<'time.passed'>>) {
   // An offer that ran out: no answer is not a yes. Do not return early before runDue:
   // a workflow run's deadline/wait timer on the same case must still fire on the same tick.
   const expired = await expireOffers(ctx, event.caseId!, at)
+  // A garage space held for a payment: the reminder, or the release (src/domain/parking).
+  const parked = await parkingTimers(ctx, event.caseId!, at)
   // A workflow run's wait ran out, or the run is past its hand-over limit: the run moves on.
   const due = kase.status === 'resolved' ? null : await runDue(tx, event.caseId!, at)
   if (due) {
     wakeAgent(ctx, { trigger: { kind: 'workflow_timer', stepTitle: due.stepTitle }, reservationId: kase.reservation_resource_id, caseId: event.caseId!, run: due.wake })
   }
-  if (expired > 0 || due) return
+  if (expired > 0 || parked > 0 || due) return
   // The agent waited for the guest to say they are inside, and heard nothing: a person takes over (package 17).
   if (await escalateWait(ctx, event.caseId!)) return
   if (kase.status !== 'waiting_on_guest') return

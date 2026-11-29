@@ -7,6 +7,7 @@ import { handleEvent } from './internal/handle.ts'
 import { askForCompensation, giveCompensation } from './internal/compensation.ts'
 import { bookTechnician, giveWifiDetails, sendEmailTool } from './internal/outreach.ts'
 import { findAnotherPlace } from './internal/moves.ts'
+import { bookParking } from './internal/parking.ts'
 import { createStamps } from './internal/store.ts'
 import { followWorkflowTool, type WorkflowChoice } from './internal/runtime.ts'
 import { CORE_TOOLS, type Tool } from './internal/tools.ts'
@@ -34,6 +35,7 @@ export { freeFlats, loadMoveStay } from './internal/moves.ts'
 export type { WorkflowChoice } from './internal/runtime.ts'
 export { insertEvent as addToTimeline, type ActorRow } from './internal/store.ts'
 export { runOutWaits } from './internal/waits.ts'
+export { holdsWaiting } from './internal/parking.ts'
 
 export type Casework = {
   /**
@@ -87,7 +89,7 @@ export function createCasework(deps: { pg: Pg; model: AgentModel; tools?: Tool[]
 }
 
 /** Every tool the agent has: its own, followWorkflow, and the ones added through createCasework({ tools }). */
-const allTools = (more: Tool[] = []): Tool[] => [...CORE_TOOLS, followWorkflowTool, findAnotherPlace, askForCompensation, giveCompensation, sendEmailTool, bookTechnician, giveWifiDetails, ...more]
+const allTools = (more: Tool[] = []): Tool[] => [...CORE_TOOLS, followWorkflowTool, findAnotherPlace, askForCompensation, giveCompensation, sendEmailTool, bookTechnician, giveWifiDetails, bookParking, ...more]
 
 /**
  * The agent's tools as Agent control lists them: name, what it does, and

@@ -44,6 +44,21 @@ describe('which timers ran out', () => {
     ])
   })
 
+  it('a garage space held for a payment: the reminder once, then the release, each with its own key', () => {
+    const hold = { id: 'h-1', caseId: 'C-1', remindAt: at('12:40'), expiresAt: at('15:00'), reminded: false }
+    expect({
+      before: timersDue({ jobs: [], cases: [], holds: [hold], now: at('12:39') }),
+      remind: timersDue({ jobs: [], cases: [], holds: [hold], now: at('12:40') }),
+      reminded: timersDue({ jobs: [], cases: [], holds: [{ ...hold, reminded: true }], now: at('14:59') }),
+      release: timersDue({ jobs: [], cases: [], holds: [{ ...hold, reminded: true }], now: at('15:00') }),
+    }).toEqual({
+      before: [],
+      remind: [{ caseId: 'C-1', reason: 'wait_over', key: 'parking:h-1:remind' }],
+      reminded: [],
+      release: [{ caseId: 'C-1', reason: 'wait_over', key: 'parking:h-1:release' }],
+    })
+  })
+
   it('a case waiting on the guest for a day, once per wait', () => {
     const kase = { id: 'C-1', waitingSince: at('10:00'), sentWaitOver: false }
     const dayLater = new Date(at('10:00').getTime() + GUEST_WAIT_MS)
