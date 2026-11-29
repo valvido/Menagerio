@@ -70,6 +70,93 @@ export const ONTO_CAM_3D: MacroCamera = {
   centerY: 0.5,
 }
 
+/** Hero Blender-style 3D macro angle for the architectural 6-sector Brain diorama. */
+export const BRAIN_ARCH_CAM_3D: MacroCamera = {
+  pitch: 0.72,
+  yaw: -0.18,
+  roll: 0.014,
+  camDist: 2.48,
+  fov: 1.24,
+  centerX: 0.49,
+  centerY: 0.52,
+}
+
+export const BRAIN_ARCH_CAM_2D: MacroCamera = {
+  pitch: 0,
+  yaw: 0,
+  roll: 0,
+  camDist: 2.48,
+  fov: 1.06,
+  centerX: 0.49,
+  centerY: 0.51,
+}
+
+/**
+ * Projects a 3D parabolic fiber-optic arc between two elevated points `(a, zA)`
+ * and `(b, zB)` arching smoothly through 3D space up to `zPeak`.
+ */
+export function projectArc3D(
+  a: BoardPoint,
+  b: BoardPoint,
+  zA: number,
+  zPeak: number,
+  zB: number,
+  cam: MacroCamera,
+  parX: number,
+  parY: number,
+  W: number,
+  H: number,
+  steps = 16,
+): ProjectedPoly3D {
+  const pts: BoardPoint[] = []
+  const scales: number[] = []
+  const cum: number[] = [0]
+  let total = 0
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const bx = a.x + (b.x - a.x) * t
+    const by = a.y + (b.y - a.y) * t
+    // Smooth quadratic elevation arch rising above the 3D decks
+    const bz = (1 - t) * (1 - t) * zA + 2 * (1 - t) * t * zPeak + t * t * zB
+    const pr = projectBoard3D(bx, by, bz, cam, parX, parY, W, H)
+    pts.push({ x: pr.x, y: pr.y })
+    scales.push(pr.scale)
+    if (i > 0) {
+      total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+      cum.push(total)
+    }
+  }
+  return {
+    pts,
+    scales,
+    cum,
+    totalLength: Math.max(1, total),
+    end: pts[pts.length - 1] ?? { x: 0, y: 0 },
+    endScale: scales[scales.length - 1] ?? 1,
+  }
+}
+
+/** Projects the 4 corners of a horizontal rectangle at height `bz` into 3D perspective. */
+export function projectRect3D(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  bz: number,
+  cam: MacroCamera,
+  parX: number,
+  parY: number,
+  W: number,
+  H: number,
+): [Projected3D, Projected3D, Projected3D, Projected3D] {
+  return [
+    projectBoard3D(x0, y0, bz, cam, parX, parY, W, H),
+    projectBoard3D(x1, y0, bz, cam, parX, parY, W, H),
+    projectBoard3D(x1, y1, bz, cam, parX, parY, W, H),
+    projectBoard3D(x0, y1, bz, cam, parX, parY, W, H),
+  ]
+}
+
 /** Linearly interpolates between two macro camera presets (e.g. smooth 3D <-> 2D tilt). */
 export function blendMacroCamera(flat: MacroCamera, tilted: MacroCamera, tilt: number): MacroCamera {
   const t = Math.max(0, Math.min(1, tilt))
