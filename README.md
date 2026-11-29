@@ -314,16 +314,16 @@ Rules: [agent control](src/domain/agents/index.ts) · [doors](src/server/doors/i
 There is one agent model, and four agents named for what wakes them. Each can be switched off on its own in **Agent control**, and each tool can be set to *on*, *ask* (held for a person) or *off*, with a limit per stay. Whatever wakes an agent goes through the same `casework.handle`, so a switched-off agent or a paused case means the case goes to a person, never to silence.
 
 ```mermaid
-flowchart LR
-    chat["Guest writes<br/>guest.said, chat"] --> ga["Guest agent<br/>answers, opens cases, books extras"]
-    voice["Guest talks<br/>guest.said, voice"] --> va["Voice agent<br/>talks to guests, helps on a call"]
-    world["Job update, lock or partner report<br/>job.changed, device.reported, partner.reported"] --> ta["Ticket agent<br/>opens and updates jobs"]
-    world -.->|"a running workflow waits for it"| wr
-    timer["A workflow's wait runs out<br/>time.passed"] --> wr["Workflow runner<br/>runs live workflows step by step"]
-    ga & va & ta & wr --> control{"Agent control<br/>agent on? case paused?<br/>tool on, ask or off, limit per stay"}
-    control -- "off or paused" --> person(["Needs you: a person takes it"])
-    control -- "a live workflow fits" --> wf["followWorkflow<br/>the workflow's steps decide"]
-    control -- "no workflow fits" --> tools["26 tools<br/>each checks its own rules"]
+flowchart TD
+    chat["Guest writes<br/>guest.said, chat"] --> ga["Guest agent"]
+    voice["Guest talks<br/>guest.said, voice"] --> va["Voice agent"]
+    world["Job update, lock or<br/>partner report"] --> ta["Ticket agent"]
+    timer["A workflow's wait<br/>runs out"] --> wr["Workflow runner"]
+    world -.->|"a running workflow<br/>waits for it"| wr
+    ga & va & ta & wr --> control{"Agent control<br/>agent on? case paused?<br/>tool on, ask or off?"}
+    control -- "off or paused" --> person(["Needs you:<br/>a person takes it"])
+    control -- "a live workflow fits" --> wf["followWorkflow:<br/>the workflow's steps decide"]
+    control -- "no workflow fits" --> tools["26 tools, each<br/>checks its own rules"]
     wf --> tools
     tools --> holder{"Who holds the<br/>conversation?"}
     holder -- "the agent" --> reply(["Reply to the guest"])
