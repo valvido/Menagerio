@@ -9,6 +9,7 @@ import { send } from '../../api'
 import { canCallDirect, useLine } from '../../line'
 import { useLive, useLiveQuery } from '../../live'
 import { Card, Display, Mono, Orb, Panel, Tag, Text } from '../../ui'
+import { BackTo } from './CaseScreen'
 import { callsApi, type Assist } from './callsApi'
 import { useAdmin } from './data'
 import { LiveAssistView } from './LiveAssistView'
@@ -178,7 +179,7 @@ function OpenCall({ call }: { call: CallRow }) {
       return callsApi.mode(call.id, next)
     })
 
-  return (
+  const view = (
     <LiveAssistView
       call={call}
       guest={stay ? { name: stay.guestName, unitName: stay.unitName, bookingCode: stay.bookingCode } : null}
@@ -239,6 +240,16 @@ function OpenCall({ call }: { call: CallRow }) {
           : null
       }
     />
+  )
+  // An ended call is opened from Recent calls: give a way back to them.
+  if (call.status !== 'ended') return view
+  return (
+    <div className="adm-stack-8">
+      <div>
+        <BackTo to="/admin/assist" label="Calls" />
+      </div>
+      {view}
+    </div>
   )
 }
 
