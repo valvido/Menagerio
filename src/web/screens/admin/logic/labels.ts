@@ -28,3 +28,28 @@ export const RULE_CATEGORY: Record<Enums['category'], string> = {
   repair: 'Repair',
   stay: 'Stay',
 }
+
+type Jobs = Tables<'jobs'>
+
+/** Where the person holding a job is with it. */
+export const JOB_STAGE: Record<NonNullable<Jobs['stage']>, string> = {
+  accepted: 'Accepted',
+  en_route: 'On the way',
+  on_site: 'On site',
+  in_progress: 'Working on it',
+  done: 'Done',
+}
+
+/** What the job report says happened. */
+export const JOB_OUTCOME: Record<NonNullable<Jobs['outcome']>, string> = {
+  fixed_on_site: 'Fixed on site',
+  needs_technician: 'Needs a technician',
+  needs_owner_ok: "Needs the owner's OK",
+  needs_move: 'Guest needs to move',
+}
+
+export const OWNER_CONSENT: Record<NonNullable<Jobs['owner_consent']>, string> = {
+  asked: 'Asked, no answer yet',
+  given: 'Given',
+  refused: 'Refused',
+}

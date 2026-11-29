@@ -6,6 +6,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import type { PlaceBook } from '../../../../domain/places'
 import { ThemeProvider } from '../../../ui'
 import { CasesTracker } from '../CasesTrackerScreen'
 import type { Person } from '../data'
@@ -25,15 +26,17 @@ const people = new Map<string, Person>([
   [LENA, { id: LENA, name: 'Lena Hartmann', type: 'Employee', parentId: null }],
 ])
 const at = '2026-11-28T10:00:00+01:00'
+const jobs = [
+  aJob({ id: 'J-1', held_by_id: LENA, status: 'in_progress' }),
+  aJob({ id: 'J-2', scope: 'multi_unit', property_resource_id: BACK, title: 'Check the heating for the whole building', details: 'Two flats without heating since the morning.' }),
+]
+const places: PlaceBook = { properties: [], units: [], reservationUnits: new Map() }
 const cases = trackCases({
   cases: [
     aCase({ id: 'C-2040', reservation_resource_id: ANNA, title: 'Heating', status: 'needs_you', needs_you_reason: 'guest_asked' }),
     aCase({ id: 'C-2041', reservation_resource_id: CAMILLE, title: 'Heating, building', taken_over_by_id: null }),
   ],
-  jobs: [
-    aJob({ id: 'J-1', held_by_id: LENA, status: 'in_progress' }),
-    aJob({ id: 'J-2', scope: 'multi_unit', property_resource_id: BACK, title: 'Check the heating for the whole building' }),
-  ],
+  jobs,
   caseJobs: [
     { case_id: 'C-2040', job_id: 'J-1', created_at: at },
     { case_id: 'C-2040', job_id: 'J-2', created_at: at },
@@ -48,7 +51,7 @@ const renderTracker = () =>
   render(
     <ThemeProvider storage={null}>
       <MemoryRouter>
-        <CasesTracker cases={cases} people={people} buildings={buildings} me={AYLIN} now={NOW} />
+        <CasesTracker cases={cases} jobs={new Map(jobs.map((j) => [j.id, j]))} places={places} people={people} buildings={buildings} me={AYLIN} now={NOW} />
       </MemoryRouter>
     </ThemeProvider>,
   )
@@ -77,5 +80,22 @@ describe('the Cases tracker', () => {
 
     await user.type(screen.getByRole('searchbox', { name: 'Guest or booking code' }), 'hmw3m')
     expect(within(screen.getByRole('list', { name: 'Cases' })).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/admin/cases/C-2041'])
+  })
+
+  it('opening a ticket by keyboard shows the whole ticket and every case it serves, and Close hides it again', async () => {
+    const user = userEvent.setup()
+    renderTracker()
+    const anna = screen.getByRole('article', { name: /C-2040/ })
+    within(anna).getByRole('button', { name: /Open ticket J-2/ }).focus()
+    await user.keyboard('{Enter}')
+
+    const ticket = screen.getByRole('dialog', { name: 'Check the heating for the whole building' })
+    expect(ticket).toHaveTextContent('Two flats without heating since the morning.')
+    expect(ticket).toHaveTextContent('Property Management Berlin')
+    expect(within(ticket).getByRole('link', { name: /C-2040/ })).toHaveAttribute('href', '/admin/cases/C-2040')
+    expect(within(ticket).getByRole('link', { name: /C-2041/ })).toHaveAttribute('href', '/admin/cases/C-2041')
+
+    await user.click(within(ticket).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
