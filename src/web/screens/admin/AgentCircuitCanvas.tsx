@@ -3,6 +3,7 @@
 // hairlines, crisp pinpoint star terminals, optical tilt-shift DOF bokeh, and
 // smooth cursor-following #DDF299 illumination (with zero background dots).
 import { useEffect, useRef } from 'react'
+import { useTheme } from '../../ui'
 import {
   buildDormantHighways,
   matchesCircuitFilter,
@@ -54,10 +55,21 @@ const CAM = {
 
 const DORMANT_HIGHWAYS = buildDormantHighways()
 
+/**
+ * The board's inks. Dark: Arbio lime light on obsidian. Light: the same lime
+ * deepened to olive, so traces and glows still read on a pale board.
+ */
+type Inks = { brand: string; substrate: string; hole: string; bloom: GlobalCompositeOperation; bloomAlpha: number }
+const DARK_INKS: Inks = { brand: '221, 242, 153', substrate: '255, 255, 255', hole: 'rgba(9, 9, 11, 0.92)', bloom: 'lighter', bloomAlpha: 0.38 }
+const LIGHT_INKS: Inks = { brand: '96, 128, 16', substrate: '18, 18, 22', hole: 'rgba(250, 250, 246, 0.94)', bloom: 'multiply', bloomAlpha: 0.22 }
+/** The inks of the frame being drawn (one board on screen at a time). */
+let inks: Inks = DARK_INKS
+
 function paletteFor(status: CircuitStatus) {
-  if (status === 'takeover') return { rgb: '255, 107, 94', hot: '255, 234, 228' }
-  if (status === 'paused') return { rgb: '147, 147, 147', hot: '212, 212, 216' }
-  return { rgb: '221, 242, 153', hot: '255, 255, 248' }
+  const light = inks === LIGHT_INKS
+  if (status === 'takeover') return light ? { rgb: '205, 52, 40', hot: '130, 22, 12' } : { rgb: '255, 107, 94', hot: '255, 234, 228' }
+  if (status === 'paused') return light ? { rgb: '120, 120, 126', hot: '60, 60, 66' } : { rgb: '147, 147, 147', hot: '212, 212, 216' }
+  return light ? { rgb: '96, 128, 16', hot: '44, 62, 4' } : { rgb: '221, 242, 153', hot: '255, 255, 248' }
 }
 
 function projectPoint(bx: number, by: number, parX: number, parY: number, W: number, H: number) {
@@ -176,7 +188,7 @@ function drawTerminalRing(
   ctx.translate(c.x, c.y)
   ctx.rotate(ang)
   if (fillHole) {
-    ctx.fillStyle = 'rgba(9, 9, 11, 0.92)'
+    ctx.fillStyle = inks.hole
     ctx.beginPath()
     ctx.ellipse(0, 0, rx * 0.78, ry * 0.78, 0, 0, Math.PI * 2)
     ctx.fill()
@@ -302,6 +314,12 @@ function drawAnamorphic(ctx: CanvasRenderingContext2D, x: number, y: number, wid
 
 export function AgentCircuitCanvas(props: AgentCircuitCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Light or dark board, read by every frame.
+  const light = useTheme().theme === 'light'
+  const lightRef = useRef(light)
+  useEffect(() => {
+    lightRef.current = light
+  }, [light])
   const latestRef = useRef(props)
   const routesRef = useRef<RoutedBranch[]>([])
   const pulseRef = useRef(0)
@@ -490,22 +508,23 @@ export function AgentCircuitCanvas(props: AgentCircuitCanvasProps) {
       const my = ptr.smoothY
       const ptrA = ptr.active ? 1 : 0.22
 
+      inks = lightRef.current ? LIGHT_INKS : DARK_INKS
       sctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       sctx.clearRect(0, 0, W, H)
 
       // 1. Cursor-following Arbio light-green lantern
       const lantern = sctx.createRadialGradient(mx, my, 0, mx, my, 290)
-      lantern.addColorStop(0, `rgba(221, 242, 153, ${(0.105 * ptrA).toFixed(3)})`)
-      lantern.addColorStop(0.45, `rgba(221, 242, 153, ${(0.032 * ptrA).toFixed(3)})`)
-      lantern.addColorStop(1, 'rgba(221, 242, 153, 0)')
+      lantern.addColorStop(0, `rgba(${inks.brand}, ${(0.105 * ptrA).toFixed(3)})`)
+      lantern.addColorStop(0.45, `rgba(${inks.brand}, ${(0.032 * ptrA).toFixed(3)})`)
+      lantern.addColorStop(1, `rgba(${inks.brand}, 0)`)
       sctx.fillStyle = lantern
       sctx.fillRect(0, 0, W, H)
 
       // Soft board light pool directly beneath Helios
       const orbPool = sctx.createRadialGradient(orbX, orbY + 10, 8, orbX, orbY + 10, 185)
-      orbPool.addColorStop(0, `rgba(221, 242, 153, ${(0.16 + pulseRef.current * 0.14).toFixed(3)})`)
-      orbPool.addColorStop(0.45, 'rgba(221, 242, 153, 0.036)')
-      orbPool.addColorStop(1, 'rgba(221, 242, 153, 0)')
+      orbPool.addColorStop(0, `rgba(${inks.brand}, ${(0.16 + pulseRef.current * 0.14).toFixed(3)})`)
+      orbPool.addColorStop(0.45, `rgba(${inks.brand}, 0.036)`)
+      orbPool.addColorStop(1, `rgba(${inks.brand}, 0)`)
       sctx.fillStyle = orbPool
       sctx.fillRect(0, 0, W, H)
 
@@ -516,7 +535,7 @@ export function AgentCircuitCanvas(props: AgentCircuitCanvasProps) {
 
       for (const bg of DORMANT_HIGHWAYS) {
         const poly = projectPoly(bg.pts, parX, parY, W, H)
-        sctx.strokeStyle = `rgba(255, 255, 255, ${bg.alpha.toFixed(3)})`
+        sctx.strokeStyle = `rgba(${inks.substrate}, ${bg.alpha.toFixed(3)})`
         sctx.lineWidth = 0.75 * Math.max(0.65, Math.min(1.25, poly.endScale))
         strokeSharp(sctx, poly)
 
@@ -525,8 +544,8 @@ export function AgentCircuitCanvas(props: AgentCircuitCanvasProps) {
           if (near.dist < 185) {
             const w = Math.pow(1 - near.dist / 185, 2) * 0.38
             const rg = sctx.createRadialGradient(mx, my, 0, mx, my, 185)
-            rg.addColorStop(0, `rgba(221, 242, 153, ${w.toFixed(3)})`)
-            rg.addColorStop(1, 'rgba(221, 242, 153, 0)')
+            rg.addColorStop(0, `rgba(${inks.brand}, ${w.toFixed(3)})`)
+            rg.addColorStop(1, `rgba(${inks.brand}, 0)`)
             sctx.strokeStyle = rg
             sctx.lineWidth = 0.95 * Math.max(0.7, Math.min(1.25, poly.endScale))
             strokeSharp(sctx, poly)
@@ -651,7 +670,7 @@ export function AgentCircuitCanvas(props: AgentCircuitCanvasProps) {
             parY,
             W,
             H,
-            `rgba(221, 242, 153, ${((0.44 - br * 0.24 + hE * 0.24) * fE).toFixed(3)})`,
+            `rgba(${inks.brand}, ${((0.44 - br * 0.24 + hE * 0.24) * fE).toFixed(3)})`,
             0.95,
             false,
             false,
@@ -706,8 +725,8 @@ export function AgentCircuitCanvas(props: AgentCircuitCanvasProps) {
       mainCtx.drawImage(sharpC, 0, 0, W, H)
       mainCtx.drawImage(mBlurC, 0, 0, W, H)
       mainCtx.save()
-      mainCtx.globalCompositeOperation = 'lighter'
-      mainCtx.globalAlpha = 0.38
+      mainCtx.globalCompositeOperation = inks.bloom
+      mainCtx.globalAlpha = inks.bloomAlpha
       mainCtx.drawImage(bloomC, 0, 0, W, H)
       mainCtx.restore()
 

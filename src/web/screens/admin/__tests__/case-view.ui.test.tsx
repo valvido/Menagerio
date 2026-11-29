@@ -223,4 +223,50 @@ describe('a case', () => {
     const link = screen.getByRole('link', { name: 'Kanalblick 1.2 internet · check' })
     expect(link).toHaveAttribute('href', '/admin/playbook?view=brain&node=knowledge%3Akb-wifi')
   })
+
+  it('keeps prior resolved cases collapsed until expanded', async () => {
+    const user = userEvent.setup()
+    const priorMsg = aMessage({ id: 'm0', case_id: 'C-1970', created_at: '2026-11-27T08:15:00+01:00', body: 'Coffee machine stays cold.' })
+    render(
+      <ThemeProvider storage={null}>
+        <CaseView
+          c={MINE}
+          stay={undefined}
+          holderName={null}
+          myName="Aylin Demir"
+          actions={caseActions(MINE, ME)}
+          priorCases={[{ caseId: 'C-1970', title: 'Coffee machine', status: 'resolved', items: caseTimeline([priorMsg], []) }]}
+          timeline={caseTimeline([GUEST], [])}
+          draft={null}
+          guestLanguage={null}
+          translations={new Map()}
+          busy={false}
+          error={null}
+          onTakeOver={() => {}}
+          onHandBack={() => {}}
+          onSendDraft={() => {}}
+          onDismissDraft={() => {}}
+          onReply={() => {}}
+          onCallGuest={() => {}}
+          onChangeDraft={async () => null}
+          onResolve={() => {}}
+        />
+      </ThemeProvider>,
+    )
+    const summary = screen.getByText(/C-1970 · Coffee machine/)
+    const details = summary.closest('details')
+    expect(details).not.toHaveAttribute('open')
+    await user.click(summary)
+    expect(details).toHaveAttribute('open')
+    expect(screen.getByText('Coffee machine stays cold.')).toBeVisible()
+  })
+
+  it('shows the short handover note after taking over, keeping the live conversation clean beforehand', async () => {
+    const user = userEvent.setup()
+    renderCase(NEEDS_YOU)
+    expect(screen.queryByLabelText('Handover note')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Take over' }))
+    expect(screen.getByLabelText('Handover note')).toHaveTextContent('Reset failed twice.')
+  })
 })

@@ -23,6 +23,12 @@ const PATHS = {
   send: 'M4 12l16-8-6 16-2-6z',
   key: 'M7 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M10 12h11M18 12v3M21 12v3',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  chevron: 'M6 9l6 6 6-6',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6',
+  bolt: 'M13 2L4 14h7l-1 8 10-12h-7z',
+  building: 'M4 21V5h10v16M14 10h6v11M8 9h2M8 13h2M8 17h2M17 14h1M17 17h1',
+  hash: 'M9 4L7 20M17 4l-2 16M4 9h16M3 15h16',
+  device: 'M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4',
 } as const
 
 export type IconName = keyof typeof PATHS

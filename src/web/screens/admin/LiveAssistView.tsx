@@ -21,6 +21,8 @@ export type LiveAssistViewProps = {
   /** How long the call has run, e.g. "4:18". */
   length: string
   assist: Assist | null
+  /** The agent's summary of the call so far, when it has one. */
+  summarySoFar?: string | null
   /** Say next as shown: the agent's draft, maybe made shorter. */
   sayNext: string | null
   mic: 'off' | 'on' | 'unavailable'
@@ -242,6 +244,15 @@ function Copilot(props: LiveAssistViewProps) {
           {call.status === 'live' ? 'Listening' : call.status === 'ringing' ? 'Waiting' : 'Done'}
         </Mono>
       </div>
+
+      {props.summarySoFar && (
+        <Card as="section" aria-label="Summary so far" className="adm-assist-block">
+          <Mono size="sm" className="muted">
+            Summary so far
+          </Mono>
+          <Text size="sm">{props.summarySoFar}</Text>
+        </Card>
+      )}
 
       {props.sayNext && (
         <Attn as="section" aria-label="Say next" className="adm-assist-block">

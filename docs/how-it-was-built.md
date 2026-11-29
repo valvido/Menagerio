@@ -1,6 +1,6 @@
 # How Erio was built
 
-In order, from `git log --first-parent` on `main`. Times are Berlin time on 28 and 29 November; the first commit, a one-line README, is from the evening before. From the first code commit, Saturday 12:28, to the last merge, Sunday 04:41, took 16 hours and 13 minutes, with 135 pull requests merged (counted as the commits on `main` that merge a pull request).
+In order, from `git log --first-parent` on `main`. Times are Berlin time on 28 and 29 November; the first commit, a one-line README, is from the evening before. The core hackathon build ran from Saturday 12:28 to Sunday 04:41 (16 hours and 13 minutes, 135 pull requests merged), followed by Sunday morning polish on the Playbook brain and sign-in flow.
 
 | When | What landed | What it settled |
 |---|---|---|
@@ -32,5 +32,6 @@ In order, from `git log --first-parent` on `main`. Times are Berlin time on 28 a
 | 03:02 | Parking: the agent holds the garage space, sends the payment link, books it once paid | A paid extra, settled without a person |
 | 04:02 | The Playbook brain and its ontology in 3D | What the agent knows, and the blueprint every record fits, each on one screen |
 | 03:49 to 04:41 | The README: the agents and their workflows, 26 tools, parking, the 3D brain; then a lean README with the details in `docs/` | The README loads in half the bytes; this page is one of those details |
+| 10:55 | The Playbook brain reworked into 3D architectural sectors around the Helios core, and one-click demo sign-in | Six extruded knowledge decks with drag-to-orbit 3D view, place *AI briefs* with 3D beams, *Ask the AI Brain*, and *Needs checking* in one full-bleed workspace |
 
 Three things changed on the way. The product was called Menagerio until Saturday evening and is Erio where people read it; the code keeps the old name. A separate demo page with a "world player" was built and then removed, because a button that played the case in the browser explained it better; that button was removed too, the last night, because it did not work reliably. And the README was rewritten more than once, each time for what the product had turned out to be.

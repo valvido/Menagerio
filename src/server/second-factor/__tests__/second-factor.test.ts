@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { fixedClock } from '../../clock/index.ts'
 import { createPg, type Pg } from '../../postgres/index.ts'
 import { rolledBack } from '../../postgres/testing.ts'
-import { createSecondFactor, FAKE_CODE, fakeCodes, type Pending } from '../index.ts'
+import { createSecondFactor, FAKE_CODE, fakeCodes, isDemoAccount, type Pending } from '../index.ts'
 
 // Against the local database (npm run db:reset), rolled back after each test:
 // the demo accounts from supabase/seed_app.sql and the access token hook.
@@ -17,10 +17,10 @@ const FELIX = '5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a08' // Central Ops
 const NADIA = '5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a09' // FinOps
 const FRAU_WEISS = '5c1f3a52-6f0e-4d0b-9a35-0c7f5e7a1a0a' // owner
 
-function setup(pg: Pg, options: { required?: boolean; needsPhone?: boolean; demoSmsTo?: string | null } = {}) {
+function setup(pg: Pg, options: { required?: boolean; needsPhone?: boolean; demoSmsTo?: string | null; demoSignIn?: boolean } = {}) {
   const clock = fixedClock('2026-11-28T10:00:00+01:00')
   const codes = fakeCodes({ needsPhone: options.needsPhone })
-  const secondFactor = createSecondFactor({ pg, codes, clock, required: options.required ?? true, readClaims: async () => null, demoSmsTo: options.demoSmsTo })
+  const secondFactor = createSecondFactor({ pg, codes, clock, required: options.required ?? true, readClaims: async () => null, demoSmsTo: options.demoSmsTo, demoSignIn: options.demoSignIn })
   return { clock, codes, secondFactor }
 }
 
@@ -207,4 +207,40 @@ describe('where the code goes', () => {
       await secondFactor.applySetting()
       expect({ result: await secondFactor.send(session(AYLIN)), sent: codes.sentTo }).toEqual({ result: { ok: false, reason: 'no_phone' }, sent: [] })
     }))
+})
+
+describe('the Demo button', () => {
+  it('a seeded demo colleague skips the code: no SMS, and the session gets its role', () =>
+    rolledBack(root, async (pg) => {
+      const { secondFactor, codes } = setup(pg, { demoSignIn: true })
+      await secondFactor.applySetting()
+      const me = session(SOPHIE)
+      expect(await secondFactor.skipForDemo(me)).toEqual({ ok: true })
+      expect({ role: (await hook(pg, SOPHIE, me.sessionId)).role, sent: codes.sentTo }).toEqual({ role: 'management', sent: [] })
+    }))
+
+  it('skipping does not use up the colleague’s codes', () =>
+    rolledBack(root, async (pg) => {
+      const { secondFactor } = setup(pg, { demoSignIn: true })
+      await secondFactor.applySetting()
+      for (let i = 0; i < 4; i++) await secondFactor.skipForDemo(session(AYLIN))
+      expect((await secondFactor.send(session(AYLIN))).ok).toBe(true)
+    }))
+
+  it('with DEMO_SIGN_IN=off, demo colleagues type the code like anyone else', () =>
+    rolledBack(root, async (pg) => {
+      const { secondFactor } = setup(pg, { demoSignIn: false })
+      await secondFactor.applySetting()
+      const me = session(AYLIN)
+      expect(await secondFactor.skipForDemo(me)).toEqual({ ok: false, reason: 'not_demo' })
+      expect(await hook(pg, AYLIN, me.sessionId)).toEqual({ second_factor: 'pending' })
+    }))
+
+  it.each([
+    ['aylin.demir@arbio.example', true],
+    ['Aylin.Demir@ARBIO.example', true],
+    ['aylin.demir@arbio.com', false],
+    ['someone@arbio.example.com', false],
+    [null, false],
+  ])('only seeded demo accounts may skip: %s → %s', (email, demo) => expect(isDemoAccount(email)).toBe(demo))
 })

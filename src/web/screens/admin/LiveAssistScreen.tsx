@@ -8,27 +8,118 @@ import { useNavigate, useParams } from 'react-router'
 import { send } from '../../api'
 import { canCallDirect, useLine } from '../../line'
 import { useLive, useLiveQuery } from '../../live'
-import { Text } from '../../ui'
+import { Card, Display, Mono, Orb, Panel, Tag, Text } from '../../ui'
 import { callsApi, type Assist } from './callsApi'
 import { useAdmin } from './data'
 import { LiveAssistView } from './LiveAssistView'
 import { useMic } from './useMic'
 import { callLength, callToShow, transcript, type CallLineRow, type CallRow } from './logic/calls'
+import { EXAMPLE_ASSIST, EXAMPLE_CALL, EXAMPLE_GUEST, EXAMPLE_LENGTH, EXAMPLE_LINES, EXAMPLE_SUMMARY } from './logic/exampleCall'
+import { ago } from './logic/time'
 
 export function LiveAssistScreen() {
   const data = useAdmin()
   const { id } = useParams()
   const call = callToShow(data.calls, data.me.personId, id)
-  if (!call) {
-    return (
-      <div className="adm-stack-8">
-        <Text tone="sec" role="status">
-          {data.loading ? 'Loading calls…' : 'No call right now. When a guest talking to Arbio by voice asks for a person, the call rings here.'}
-        </Text>
-      </div>
-    )
-  }
+  if (!call) return <NoCall />
   return <OpenCall key={call.id} call={call} />
+}
+
+const NOOP = () => {}
+
+/**
+ * No call on: what Live assist does, the calls that ended (each opens with its
+ * summary), and an example call with the copilot filled in, read-only.
+ */
+function NoCall() {
+  const data = useAdmin()
+  const ended = data.calls
+    .filter((c) => c.status === 'ended')
+    .sort((a, b) => (b.ended_at ?? b.rang_at).localeCompare(a.ended_at ?? a.rang_at))
+    .slice(0, 6)
+  return (
+    <div className="adm-page">
+      <Card as="section" className="adm-standby" aria-labelledby="standby-title">
+        <Orb state="idle" size={44} />
+        <span className="adm-stack-4" style={{ flex: 1, minWidth: 240 }}>
+          <Display size={24} as="h1" id="standby-title">
+            {data.loading ? 'Loading calls…' : 'No call right now'}
+          </Display>
+          <Text size="sm" tone="sec" role="status">
+            When a guest talking to Arbio by voice asks for a person, the call rings here. The copilot listens with you: it translates the guest, suggests what to say,
+            follows the playbook and fills in the tickets.
+          </Text>
+        </span>
+      </Card>
+
+      {ended.length > 0 && (
+        <section aria-labelledby="recent-calls" className="adm-stack-8">
+          <Mono size="sm" className="muted" id="recent-calls">
+            Recent calls
+          </Mono>
+          <ul className="adm-plain adm-recent-calls">
+            {ended.map((c) => {
+              const stay = data.stays.get(c.reservation_resource_id)
+              return (
+                <li key={c.id}>
+                  <Panel to={`/admin/assist/${c.id}`} className="adm-recent-call">
+                    <span className="adm-between">
+                      <Text size="sm" style={{ fontWeight: 600 }}>
+                        {stay?.guestName ?? 'Guest'}
+                      </Text>
+                      <Text size="xs" tone="muted">
+                        {ago(c.ended_at ?? c.rang_at, data.now)}
+                      </Text>
+                    </span>
+                    <Text size="xs" tone="muted">
+                      {[stay?.unitName, c.case_id].filter(Boolean).join(' · ')}
+                    </Text>
+                    <Text size="sm" tone="sec" className="adm-clamp-2">
+                      {c.summary ?? 'No summary.'}
+                    </Text>
+                  </Panel>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="example-call" className="adm-stack-8">
+        <span className="adm-row-8">
+          <Mono size="sm" className="muted" id="example-call">
+            Example · how a call looks
+          </Mono>
+          <Tag>Example</Tag>
+        </span>
+        {/* Read-only: nothing in the example can be clicked or focused. */}
+        <div className="adm-example" inert>
+          <LiveAssistView
+            call={EXAMPLE_CALL}
+            guest={EXAMPLE_GUEST}
+            mine
+            holderName={null}
+            lines={EXAMPLE_LINES}
+            heard=""
+            length={EXAMPLE_LENGTH}
+            assist={EXAMPLE_ASSIST}
+            summarySoFar={EXAMPLE_SUMMARY}
+            sayNext={EXAMPLE_ASSIST.sayNext?.text ?? null}
+            mic="on"
+            busy={false}
+            error={null}
+            onAnswer={NOOP}
+            onSay={NOOP}
+            onSayNext={NOOP}
+            onShorter={NOOP}
+            onOpenJob={NOOP}
+            onEnd={NOOP}
+            onMic={NOOP}
+          />
+        </div>
+      </section>
+    </div>
+  )
 }
 
 function OpenCall({ call }: { call: CallRow }) {

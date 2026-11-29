@@ -72,8 +72,33 @@ export function PlaybookScreen() {
     rules.reload()
   }
 
+  const viewToggle = (
+    <SegmentedToggle
+      label="Playbook view"
+      size={view === 'brain' && brain ? 'sm' : 'md'}
+      options={VIEWS}
+      value={view}
+      onChange={(next) => setParams(next === 'rules' ? {} : { view: next })}
+    />
+  )
+
+  // Full-bleed Obsidian Macro 3D stage for the AI Brain (matching Agents overview),
+  // with the Playbook view switch integrated seamlessly into its floating glass top bar.
+  if (view === 'brain' && brain) {
+    return (
+      <BrainView
+        key={`${initialSelect ?? 'all'}|${initialTopic ?? ''}`}
+        brain={brain}
+        initialSelect={initialSelect}
+        initialTopic={initialTopic}
+        viewSwitch={viewToggle}
+      />
+    )
+  }
+
   return (
-    <>
+    // Rules and Voice fit the window: the list and the open rule each scroll on their own.
+    <div className={view === 'rules' || view === 'voice' ? 'adm-page adm-fill adm-playbook' : 'adm-page'}>
       <header className="adm-head">
         <div className="adm-stack-8">
           <Mono size="sm" className="muted">
@@ -84,22 +109,18 @@ export function PlaybookScreen() {
             Playbook
           </Display>
         </div>
-        <SegmentedToggle label="Playbook view" options={VIEWS} value={view} onChange={(next) => setParams(next === 'rules' ? {} : { view: next })} />
+        {viewToggle}
       </header>
 
       {view === 'voice' ? (
         <VoiceView />
       ) : view !== 'rules' ? (
         brain ? (
-          view === 'brain' ? (
-            <BrainView key={`${initialSelect ?? 'all'}|${initialTopic ?? ''}`} brain={brain} initialSelect={initialSelect} initialTopic={initialTopic} />
-          ) : (
-            <OntologyView
-              brain={brain}
-              onOpenBrain={() => setParams({ view: 'brain' })}
-              onExploreTopic={(t) => setParams({ view: 'brain', topic: t })}
-            />
-          )
+          <OntologyView
+            brain={brain}
+            onOpenBrain={() => setParams({ view: 'brain' })}
+            onExploreTopic={(t) => setParams({ view: 'brain', topic: t })}
+          />
         ) : (
           <Text tone={brainError ? 'default' : 'sec'} role={brainError ? 'alert' : 'status'} className={brainError ? 'ui-error' : undefined}>
             {brainError ? `The brain could not be built: ${brainError}` : brainLoading ? 'Building the brain…' : ''}
@@ -108,7 +129,7 @@ export function PlaybookScreen() {
       ) : (
         <RulesView {...{ loading: rules.loading, waiting, categories, shown, selected, category, setCategory, busy, error, canDecide, decide, workflows: workflows.rows }} />
       )}
-    </>
+    </div>
   )
 }
 
@@ -139,7 +160,7 @@ function RulesView({ loading, waiting, categories, shown, selected, category, se
       )}
 
       {waiting.length > 0 && (
-        <section aria-labelledby="learned" className="adm-stack-8">
+        <section aria-labelledby="learned" className="adm-stack-8 adm-learned-list">
           <Display size={24} id="learned">
             Learned rules waiting for approval
           </Display>

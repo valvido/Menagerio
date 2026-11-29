@@ -126,7 +126,39 @@ export async function signInStaff(email: string, password: string): Promise<Staf
   }
 }
 
-async function postCode(path: 'send' | 'verify', body?: { code: string }) {
+export type DemoSignInError = 'invalid_credentials' | 'no_access' | 'not_demo' | 'failed'
+
+/**
+ * The Demo button: signs a seeded demo colleague in with the public demo
+ * password. When the server asks for a second factor, it skips the code for
+ * demo accounts (POST /api/session/second-factor/demo), so no SMS goes out.
+ */
+export async function signInDemoStaff(email: string, password: string): Promise<{ ok: true } | { ok: false; error: DemoSignInError }> {
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) return { ok: false, error: error.status === 400 ? 'invalid_credentials' : 'failed' }
+    let token = data.session.access_token
+    if (secondFactorPending(token)) {
+      const res = await postCode('demo')
+      if (!res?.ok) {
+        await supabase.auth.signOut({ scope: 'local' })
+        return { ok: false, error: res?.status === 403 ? 'not_demo' : 'failed' }
+      }
+      const refreshed = await supabase.auth.refreshSession()
+      if (refreshed.error || !refreshed.data.session) return { ok: false, error: 'failed' }
+      token = refreshed.data.session.access_token
+    }
+    if (!signsInWithEmail(sessionFromAccessToken(token).role)) {
+      await supabase.auth.signOut({ scope: 'local' })
+      return { ok: false, error: 'no_access' }
+    }
+    return { ok: true }
+  } catch {
+    return { ok: false, error: 'failed' }
+  }
+}
+
+async function postCode(path: 'send' | 'verify' | 'demo', body?: { code: string }) {
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
   if (!token) return null

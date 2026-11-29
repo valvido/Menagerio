@@ -61,6 +61,20 @@ export type SecondFactor = {
   send(who: Pending): Promise<SendResult>
   /** Checks a typed code against the latest one sent for this session; on success the next token refresh carries the role. */
   verify(who: Pending & { code: string }): Promise<VerifyResult>
+  /**
+   * The Demo button (DEMO_SIGN_IN, on unless 'off'): a seeded demo colleague
+   * (DEMO_EMAIL_DOMAIN, whose password is public in seed_app.sql) skips the
+   * code, and the next token refresh carries its role. No SMS goes out.
+   */
+  skipForDemo(who: Pending): Promise<{ ok: true } | { ok: false; reason: 'not_needed' | 'not_demo' }>
+}
+
+/** The seeded demo colleagues' email domain (.example never delivers, so no real person has it). */
+export const DEMO_EMAIL_DOMAIN = '@arbio.example'
+
+/** Whether an account is one of the seeded demo colleagues. */
+export function isDemoAccount(email: string | null | undefined): boolean {
+  return typeof email === 'string' && email.toLowerCase().endsWith(DEMO_EMAIL_DOMAIN)
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -86,6 +100,8 @@ export function createSecondFactor(deps: {
   readClaims: (accessToken: string) => Promise<Record<string, unknown> | null>
   /** DEMO_SMS_TO: every code goes to this number instead (the data pack's numbers are fake). */
   demoSmsTo?: string | null
+  /** Whether seeded demo colleagues may skip the code (skipForDemo). Off unless set. */
+  demoSignIn?: boolean
   sendLimits?: SendLimits
   onError?: (error: unknown) => void
 }): SecondFactor {
@@ -140,7 +156,7 @@ export function createSecondFactor(deps: {
         await tx`select pg_advisory_xact_lock(hashtext('second_factor:' || ${who.userId}::text))`
         const sent = await tx<{ sent_at: Date }[]>`
           select sent_at from private.second_factor_codes
-          where user_id = ${who.userId} and sent_at > ${new Date(now.getTime() - limits.windowMs)}`
+          where user_id = ${who.userId} and sent_at > ${new Date(now.getTime() - limits.windowMs)} and request_id is distinct from 'demo'`
         const wait = sendWait(
           sent.map((r) => r.sent_at),
           now,
@@ -199,6 +215,22 @@ export function createSecondFactor(deps: {
       await pg.transaction((tx) => tx`update private.second_factor_codes set verified_at = ${clock.now()} where id = ${claimed.id}`)
       return { ok: true }
     },
+
+    async skipForDemo(who) {
+      if (!deps.demoSignIn) return { ok: false, reason: 'not_demo' }
+      const need = await needs(who)
+      if (!need.needed) return { ok: false, reason: 'not_needed' }
+      const now = clock.now()
+      const done = await pg.transaction(async (tx) => {
+        const [user] = await tx<{ email: string | null }[]>`select email from auth.users where id = ${who.userId}`
+        if (!isDemoAccount(user?.email)) return false
+        // Verified at once, as if the code had been typed. No SMS went out, so it does not count towards the send limit.
+        await tx`insert into private.second_factor_codes (user_id, session_id, request_id, sent_at, expires_at, verified_at)
+                 values (${who.userId}, ${who.sessionId}, 'demo', ${now}, ${now}, ${now})`
+        return true
+      })
+      return done ? { ok: true } : { ok: false, reason: 'not_demo' }
+    },
   }
 }
 
@@ -216,5 +248,5 @@ export function secondFactorFromEnv(env: NodeJS.ProcessEnv = process.env, log: (
   const codes = vonage
     ? vonageVerify({ apiKey: vonage.apiKey, apiSecret: vonage.apiSecret, brand: env.VONAGE_VERIFY_BRAND || 'Arbio' })
     : fakeCodes({ log: (line) => log(`second factor (fake): ${line}`) })
-  return { codes, demoSmsTo, required: env.STAFF_2FA === 'on' ? true : env.STAFF_2FA === 'off' ? false : null }
+  return { codes, demoSmsTo, required: env.STAFF_2FA === 'on' ? true : env.STAFF_2FA === 'off' ? false : null, demoSignIn: env.DEMO_SIGN_IN !== 'off' }
 }

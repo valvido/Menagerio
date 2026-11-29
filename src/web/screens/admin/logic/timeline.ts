@@ -7,6 +7,17 @@ import { emailFromEventData, type EmailOnTimeline } from './emails'
 
 export type MessageRow = Tables<'messages'>
 export type EventRow = Tables<'events'>
+type CaseSummary = Pick<Tables<'cases'>, 'id' | 'title' | 'status'>
+
+export type PriorCaseThread = {
+  caseId: string
+  title: string | null
+  status: Tables<'cases'>['status'] | null
+  items: TimelineItem[]
+}
+
+export type EventTimelineItem = Extract<TimelineItem, { type: 'event' }>
+export type DisplayTimelineItem = TimelineItem | { type: 'event_group'; key: string; events: EventTimelineItem[] }
 
 export type TimelineItem =
   | {
@@ -82,4 +93,72 @@ export function caseTimeline(messages: readonly MessageRow[], events: readonly E
 export function openDraft(messages: readonly MessageRow[]): MessageRow | null {
   const drafts = messages.filter((m) => m.draft_status === 'open')
   return drafts.reduce<MessageRow | null>((latest, m) => (!latest || m.created_at > latest.created_at ? m : latest), null)
+}
+
+/**
+ * Splits a reservation's messages into earlier/other cases (shown collapsed for progressive disclosure)
+ * and messages belonging to the open case (or not tied to a specific case).
+ */
+export function splitPriorCases(
+  messages: readonly MessageRow[],
+  currentCaseId: string,
+  cases: readonly CaseSummary[],
+): { priorCases: PriorCaseThread[]; currentMessages: MessageRow[] } {
+  const byCaseId = new Map(cases.map((c) => [c.id, c]))
+  const grouped = new Map<string, MessageRow[]>()
+  const currentMessages: MessageRow[] = []
+
+  for (const m of messages) {
+    if (m.case_id && m.case_id !== currentCaseId) {
+      const list = grouped.get(m.case_id) ?? []
+      list.push(m)
+      grouped.set(m.case_id, list)
+    } else {
+      currentMessages.push(m)
+    }
+  }
+
+  const priorCases: PriorCaseThread[] = [...grouped.entries()]
+    .map(([caseId, msgs]) => {
+      const meta = byCaseId.get(caseId)
+      return {
+        caseId,
+        title: meta?.title ?? null,
+        status: meta?.status ?? null,
+        items: caseTimeline(msgs, []),
+      }
+    })
+    .sort((a, b) => new Date(a.items[0]?.at ?? 0).getTime() - new Date(b.items[0]?.at ?? 0).getTime())
+
+  return { priorCases, currentMessages }
+}
+
+const isPlainInternalEvent = (item: TimelineItem): item is EventTimelineItem =>
+  item.type === 'event' && item.internal && !item.citations?.length && !item.email
+
+/**
+ * Collapses runs of 2+ consecutive internal log events (without citations or emails) into a single
+ * expandable activity summary so the conversation stays readable instead of flooding with system logs.
+ */
+export function groupTimelineEvents(timeline: readonly TimelineItem[]): DisplayTimelineItem[] {
+  const out: DisplayTimelineItem[] = []
+  let run: EventTimelineItem[] = []
+
+  const flush = () => {
+    if (run.length === 0) return
+    if (run.length === 1) out.push(run[0])
+    else out.push({ type: 'event_group', key: `eg-${run[0].key}-${run.length}`, events: run })
+    run = []
+  }
+
+  for (const item of timeline) {
+    if (isPlainInternalEvent(item)) {
+      run.push(item)
+    } else {
+      flush()
+      out.push(item)
+    }
+  }
+  flush()
+  return out
 }

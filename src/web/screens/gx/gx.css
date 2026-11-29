@@ -19,3 +19,5 @@
 .gx-table tbody th { font-weight: 500; }
 .gx-table tbody tr:last-child > * { border-bottom: 0; }
 .gx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Inside the admin shell the page area already has its padding. */
+.ar .ui-admin-main > .gx-desk { padding: 0; }

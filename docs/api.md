@@ -4,7 +4,7 @@ Everything goes through `/api`. Most calls carry `Authorization: Bearer <Supabas
 
 - `GET /api/health`, `GET /api/clock` and the building management's reply form (`/api/building/reply/:token`) need no sign-in. The reply form's key is the one-time token in its link.
 - `POST /api/session/guest` and `POST /api/help` take the token of an anonymous Supabase session: the caller is not signed in yet.
-- `POST /api/session/second-factor/send` and `/verify` take the token of a colleague's password session that still waits for its SMS code.
+- `POST /api/session/second-factor/send`, `/verify` and `/demo` take the token of a colleague's password session that still waits for its SMS code.
 - `GET /api/timers/tick` takes `Authorization: Bearer <CRON_SECRET>`, not a Supabase token.
 
 Without a valid token a call answers 401 `invalid_session` (`timers/tick`: 401 `unauthorized`). A signed-in sender with the wrong role gets 403 `forbidden`. The sign-in calls and `GET /api/stay` answer 401 instead when the session is not the kind they expect. The calls and night phone routes have refusals of their own, listed with them.
@@ -25,6 +25,7 @@ The role is in the token: `guest`, `admin` (Guest Communication and Guest Experi
 | `POST /api/help` | An anonymous session | The *Can't get in?* chat: checks booking code and last name (signs the guest in on a match, same limit as sign-in), or with a phone or email hands the request to a person. Answers `signed_in` or `handed_to_person`. One session hands at most three requests to a person per hour, all sessions together 30 |
 | `POST /api/session/second-factor/send` | A colleague after the password, while the token says `second_factor: 'pending'` | Sends the SMS code for this session. At most three codes per colleague in 15 minutes, 30 seconds apart. With the fake sender the answer carries the code (`devCode`) |
 | `POST /api/session/second-factor/verify` | The same session | Checks the typed `{ code }`. A code lives five minutes and can be tried five times. After a match, the next session refresh carries the role |
+| `POST /api/session/second-factor/demo` | The same session, for a seeded `@arbio.example` demo colleague | The Demo button on the sign-in page: skips the code without an SMS, and the next session refresh carries the role. `403 not_demo` for any other account or with `DEMO_SIGN_IN=off` |
 
 ## Guest
 

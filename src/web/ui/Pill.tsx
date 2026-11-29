@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { Icon } from './Icon'
 import { cx } from './internal/cx'
 import {
   caseStatusLook,
@@ -16,11 +17,17 @@ export type PillProps = Omit<ComponentProps<'span'>, 'children'> & {
   children: ReactNode
 }
 
-/** A status pill. `done` shows a check, every other tone a dot. */
+/** A status pill. Never color alone: `done` shows a check, `high`/`urgent` a bolt, every other tone a dot. */
 export function Pill({ tone, children, className, ...rest }: PillProps) {
   return (
     <span className={cx('pill', `p-${tone}`, className)} {...rest}>
-      {tone === 'done' ? <span aria-hidden="true">✓</span> : <i aria-hidden="true" />}
+      {tone === 'done' ? (
+        <span aria-hidden="true">✓</span>
+      ) : tone === 'high' || tone === 'urgent' ? (
+        <Icon name="bolt" size={12} />
+      ) : (
+        <i aria-hidden="true" />
+      )}
       {children}
     </span>
   )
