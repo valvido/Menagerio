@@ -45,8 +45,10 @@ const ASSIST: Assist = {
 type Done = { what: string; value?: unknown }
 
 /** The view with the call state an answer brings, recording what the colleague does. */
-function Harness({ done }: { done: Done[] }) {
+function Harness({ done, direct = false }: { done: Done[]; direct?: boolean }) {
   const [call, setCall] = useState(RINGING)
+  const [mode, setMode] = useState<'direct' | 'relayed'>(direct ? 'direct' : 'relayed')
+  const [muted, setMuted] = useState(false)
   const mine = call.status === 'live'
   const props: LiveAssistViewProps = {
     call,
@@ -71,15 +73,29 @@ function Harness({ done }: { done: Done[] }) {
     onOpenJob: (id) => done.push({ what: 'openJob', value: id }),
     onEnd: (handBack) => done.push({ what: 'end', value: handBack }),
     onMic: () => done.push({ what: 'mic' }),
+    line: mine
+      ? {
+          mode,
+          state: 'connected',
+          muted,
+          level: () => 0,
+          canDirect: true,
+          onSwitch: (next) => {
+            done.push({ what: 'mode', value: next })
+            setMode(next)
+          },
+          onMute: () => setMuted((m) => !m),
+        }
+      : null,
   }
   return <LiveAssistView {...props} />
 }
 
-const renderAssist = (done: Done[]) =>
+const renderAssist = (done: Done[], direct = false) =>
   render(
     <ThemeProvider storage={null}>
       <MemoryRouter>
-        <Harness done={done} />
+        <Harness done={done} direct={direct} />
       </MemoryRouter>
     </ThemeProvider>,
   )
@@ -131,5 +147,26 @@ describe('Live assist', () => {
     await user.click(screen.getByRole('button', { name: 'Answer' }))
     await user.click(screen.getByRole('button', { name: 'End, keep the case' }))
     expect(done.at(-1)).toEqual({ what: 'end', value: false })
+  })
+
+  it('voice to voice, nothing is read out for Marek: he reads the suggestion himself, and can switch to translated', async () => {
+    const user = userEvent.setup()
+    const done: Done[] = []
+    renderAssist(done, true)
+    await user.click(screen.getByRole('button', { name: 'Answer' }))
+
+    const how = screen.getByRole('region', { name: 'How the guest hears you' })
+    expect(how).toHaveTextContent('Voice to voice · Connected')
+    expect(within(screen.getByRole('region', { name: 'Say next' })).queryByRole('button', { name: 'Copy to chat' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('What you say')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Mute' }))
+    expect(screen.getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(within(how).getByRole('button', { name: 'Translate for me' }))
+    expect(done.at(-1)).toEqual({ what: 'mode', value: 'relayed' })
+    expect(how).toHaveTextContent('Translated · Polish')
+    expect(screen.getByLabelText('What you say')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Say next' })).getByRole('button', { name: 'Copy to chat' })).toBeInTheDocument()
   })
 })

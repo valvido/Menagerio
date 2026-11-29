@@ -287,3 +287,64 @@ describe('Call guest', () => {
     }),
   )
 })
+
+describe('voice to voice', () => {
+  const chat = (text: string, time: string): CaseEvent => ({ ...voice(text, time), channel: 'chat' }) as CaseEvent
+  /** Anna writes in English in the chat and gets a case; nobody called yet. */
+  async function annaWritesEnglish({ calls, pg }: World) {
+    await calls.handle(chat('The heating is off again, the boiler shows F.28. Our two year old son is cold.', '10:20'))
+    return (await one<{ id: string }>(pg, `select id from cases where reservation_resource_id = $1 order by created_at desc limit 1`, [ANNA])).id
+  }
+
+  it(
+    'a guest who speaks English is called voice to voice, with a fresh secret room',
+    scenario(async (w) => {
+      const dialled = await w.calls.dial(marek, await annaWritesEnglish(w))
+      expect(dialled).toMatchObject({ ok: true, call: { guest_language: 'en', voice_mode: 'direct', room: expect.stringMatching(/^[0-9a-f]{32}$/) } })
+    }),
+  )
+
+  it(
+    'a guest who speaks another language is relayed: translated, in the agent\'s voice',
+    scenario(async (w) => {
+      const call = await annaCalls(w)
+      expect(await w.calls.answer(marek, call.id)).toMatchObject({ ok: true, call: { guest_language: 'pl', voice_mode: 'relayed', room: expect.stringMatching(/^[0-9a-f]{32}$/) } })
+    }),
+  )
+
+  it(
+    'the colleague on the call can switch it either way; nobody else can, nor on a call that is over',
+    scenario(async (w) => {
+      const call = await annaCalls(w)
+      await w.calls.answer(marek, call.id)
+      expect(await w.calls.setMode(marek, call.id, 'direct')).toMatchObject({ ok: true, call: { voice_mode: 'direct' } })
+      expect(await w.calls.setMode(aylin, call.id, 'relayed')).toEqual({ ok: false, refusal: { code: 'not_allowed', reason: expect.any(String) } })
+      await w.calls.end(marek, call.id, { handBack: false })
+      expect(await w.calls.setMode(marek, call.id, 'relayed')).toEqual({ ok: false, refusal: { code: 'conflict', reason: expect.any(String) } })
+    }),
+  )
+
+  it(
+    'the guest gets her line only once the call is live, with her colleague\'s first name, and loses it when it ends',
+    scenario(async (w) => {
+      const call = await annaCalls(w)
+      expect(await w.calls.lineFor(ANNA)).toBeNull()
+      const answered = await w.calls.answer(marek, call.id)
+      const room = answered.ok ? answered.call.room : null
+      const marekFirst = (await one<{ name: string }>(w.pg, `select name from people where id = $1`, [MAREK])).name.split(/\s+/)[0]
+      expect(await w.calls.lineFor(ANNA)).toEqual({ callId: call.id, room, mode: 'relayed', colleagueName: marekFirst })
+      await w.calls.end(marek, call.id, { handBack: true })
+      expect(await w.calls.lineFor(ANNA)).toBeNull()
+    }),
+  )
+
+  it(
+    'another guest never gets the room of Anna\'s call',
+    scenario(async (w) => {
+      const call = await annaCalls(w)
+      await w.calls.answer(marek, call.id)
+      // Sarah Whitfield, another guest staying at the same time.
+      expect(await w.calls.lineFor('rsv-03585cf0370c')).toBeNull()
+    }),
+  )
+})

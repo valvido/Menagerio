@@ -11,6 +11,10 @@
 // speaks (so it never hears itself), while it thinks, and while waiting for the
 // guest to press the orb. Pressing the orb starts speaking (interrupting Arbio
 // if it is speaking); pressing again flushes and sends the turn.
+//
+// On a direct call (a colleague's voice, browser to browser) nothing is spoken
+// by Arbio: the two talk as on a phone (the screen mutes and unmutes the guest
+// with the orb). The colleague's words, transcribed, are not read out again.
 import type { MessageRow } from './chat.ts'
 
 /** Why voice stopped and the screen offers typing. no_mic: the mic was refused. off: no voice on this server. unavailable: Gradium broke. */
@@ -40,6 +44,8 @@ export type CallState = {
   speaking: Reply | null
   /** Its sound has started. Until then (a pass, a socket, the first audio) Arbio still looks like it is thinking. */
   audible: boolean
+  /** On a direct call with a colleague: their own voice, nothing spoken by Arbio. */
+  direct: boolean
 }
 
 export type CallEvent =
@@ -69,6 +75,8 @@ export type CallEvent =
   /** The reply being spoken has finished. */
   | { type: 'spoken' }
   | { type: 'speechFailed' }
+  /** A direct call with a colleague started (on) or ended (off). */
+  | { type: 'direct'; on: boolean }
 
 /** The greeting's id while it is spoken; it is not a message. */
 export const GREETING_ID = 'greeting'
@@ -85,6 +93,7 @@ export const initialCall: CallState = {
   queue: [],
   speaking: null,
   audible: false,
+  direct: false,
 }
 
 /** The messages the agent speaks: what the agent and colleagues said to the guest. */
@@ -117,6 +126,7 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       // When the connection dropped: worth another try. Without a mic or a key, not.
       return s.mode === 'typed' && canTalkAgain(s) ? { ...s, ...turnOver, mode: 'starting', fallback: null, canSpeak: true } : s
     case 'greet':
+      if (s.direct) return { ...s, greeted: true }
       return s.greeted ? s : s.canSpeak ? next({ ...s, greeted: true, queue: [{ id: GREETING_ID, text: e.text }, ...s.queue] }) : { ...s, greeted: true }
     case 'partial':
       return recordingOf(s) ? { ...s, heard: e.text, quiet: false } : s
@@ -138,7 +148,8 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       const fresh = all.filter((r) => !known.has(r.id))
       if (fresh.length === 0) return s
       const withKnown = { ...s, known: [...s.known, ...fresh.map((r) => r.id)] }
-      return s.canSpeak ? next({ ...withKnown, queue: [...s.queue, ...fresh] }) : withKnown
+      // On a direct call the guest heard them already, in the colleague's own voice.
+      return s.canSpeak && !s.direct ? next({ ...withKnown, queue: [...s.queue, ...fresh] }) : withKnown
     }
     case 'audible':
       return s.speaking ? { ...s, audible: true } : s
@@ -146,6 +157,10 @@ export function callReducer(s: CallState, e: CallEvent): CallState {
       return next({ ...s, speaking: null, audible: false })
     case 'speechFailed':
       return silenced(s)
+    case 'direct':
+      if (e.on === s.direct) return s
+      // Arbio stops mid-sentence: the person speaks now. Whatever was queued was heard from them.
+      return e.on ? { ...s, ...turnOver, direct: true, mode: s.mode === 'typed' ? 'typed' : 'ready', speaking: null, queue: [], audible: false } : { ...s, direct: false }
   }
 }
 

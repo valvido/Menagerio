@@ -14,6 +14,7 @@ const ACTORS: Record<string, Actor> = {
 }
 const sessions = { actorFor: async (token: string) => ACTORS[token] ?? null }
 const CALL = '0f6c5a8e-2a63-4a8b-9a7a-8a1b6c3d2e10'
+const LINE = { callId: CALL, room: 'a'.repeat(32), mode: 'direct', colleagueName: 'Marek' }
 
 /** Calls that answer `result` to everything, and remember what they were asked. */
 function fakeCalls(result: { ok: true } | { ok: false; refusal: Refusal }) {
@@ -22,7 +23,7 @@ function fakeCalls(result: { ok: true } | { ok: false; refusal: Refusal }) {
     asked.push(args)
     return result.ok ? { ok: true, call: { id: CALL } } : result
   }
-  const calls = { handle: async () => ({}), answer, dial: answer, say: answer, end: answer, shorter: async () => ({ ok: true, text: 'Short.' }), assist: async () => null } as unknown as Calls
+  const calls = { handle: async () => ({}), answer, dial: answer, say: answer, end: answer, setMode: answer, lineFor: async (reservationId: string) => (asked.push([reservationId]), LINE), shorter: async () => ({ ok: true, text: 'Short.' }), assist: async () => null } as unknown as Calls
   return { calls, asked }
 }
 
@@ -82,5 +83,45 @@ describe('call routes', () => {
     expect(await post(calls, 'jonas', '/calls', { caseId: 'C-2040' })).toEqual({ status: 403, body: { error: 'forbidden' } })
     expect(await post(calls, 'marek', '/calls', { caseId: 'C-2040; drop' })).toMatchObject({ status: 400 })
     expect(asked).toEqual([[ACTORS.marek, 'C-2040']])
+  })
+})
+
+async function get(calls: Calls, token: string | null, path: string) {
+  const app = new Hono().route('/', callRoutes({ sessions, calls, iceServers: [{ urls: 'turn:relay.example:3478', username: 'u', credential: 'c' }] }))
+  const res = await app.request(path, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+  return { status: res.status, body: await res.json() }
+}
+
+describe('voice to voice', () => {
+  it('a guest gets the line of her own reservation, never another one', async () => {
+    const { calls, asked } = fakeCalls({ ok: true })
+    expect(await get(calls, 'anna', '/calls/mine')).toEqual({ status: 200, body: { line: LINE } })
+    expect(asked).toEqual([['rsv-1']])
+  })
+
+  it.each([
+    ['no token', null, 401, 'invalid_session'],
+    ['an admin', 'marek', 403, 'forbidden'],
+  ])('%s gets no guest line', async (_, token, status, error) => {
+    const { calls, asked } = fakeCalls({ ok: true })
+    expect(await get(calls, token, '/calls/mine')).toEqual({ status, body: { error } })
+    expect(asked).toEqual([])
+  })
+
+  it.each([
+    ['a guest', 'anna', 200],
+    ['an admin', 'marek', 200],
+    ['Property Management', 'jonas', 403],
+    ['no token', null, 401],
+  ])('%s asking how to connect: %i', async (_, token, status) => {
+    const { calls } = fakeCalls({ ok: true })
+    expect((await get(calls, token, '/calls/ice')).status).toBe(status)
+  })
+
+  it('the admin on the call switches it by mode; any other mode is invalid', async () => {
+    const { calls, asked } = fakeCalls({ ok: true })
+    expect(await post(calls, 'marek', `/calls/${CALL}/mode`, { mode: 'direct' })).toEqual({ status: 200, body: { call: { id: CALL } } })
+    expect(asked).toEqual([[ACTORS.marek, CALL, 'direct']])
+    expect((await post(calls, 'marek', `/calls/${CALL}/mode`, { mode: 'loud' })).status).toBe(400)
   })
 })

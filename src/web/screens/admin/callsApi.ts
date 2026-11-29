@@ -41,4 +41,6 @@ export const callsApi = {
   say: (id: string, turn: { id: string; text: string; draftId?: string }) => request<unknown>('POST', `${id}/say`, turn),
   shorter: (id: string, text: string) => request<{ text: string }>('POST', `${id}/shorter`, { text }),
   end: (id: string, handBack: boolean) => request<unknown>('POST', `${id}/end`, { handBack }),
+  /** Voice to voice (direct), or translated in the agent's voice (relayed). */
+  mode: (id: string, mode: 'direct' | 'relayed') => request<unknown>('POST', `${id}/mode`, { mode }),
 }

@@ -16,7 +16,7 @@ import { createPlaybook } from './playbook/index.ts'
 import { createPg } from './postgres/index.ts'
 import { agentRoutes } from './routes/agents.ts'
 import { buildingRoutes } from './routes/building.ts'
-import { callRoutes } from './routes/calls.ts'
+import { callRoutes, DEFAULT_ICE } from './routes/calls.ts'
 import { languageRoutes } from './routes/language.ts'
 import { eventRoutes } from './routes/events.ts'
 import { helpRoutes } from './routes/help.ts'
@@ -139,7 +139,11 @@ export function createApp(env: NodeJS.ProcessEnv = process.env) {
   app.route('/', eventRoutes({ sessions, casework, clock }))
   app.route('/', stayRoutes({ db, stay }))
   app.route('/', voiceRoutes({ sessions, voice, clock }))
-  app.route('/', callRoutes({ sessions, calls }))
+  // A TURN relay for strict networks (hotel or office Wi-Fi), when set: TURN_URL, TURN_USERNAME, TURN_CREDENTIAL.
+  const iceServers = env.TURN_URL
+    ? [...DEFAULT_ICE, { urls: env.TURN_URL.split(',').map((u) => u.trim()), username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL }]
+    : DEFAULT_ICE
+  app.route('/', callRoutes({ sessions, calls, iceServers }))
   // The case page: the agent's draft shorter, warmer or in the guest's language; the guest's messages in English.
   app.route('/', languageRoutes({ sessions, language }))
   app.route('/', nightRoutes({ sessions, night }))

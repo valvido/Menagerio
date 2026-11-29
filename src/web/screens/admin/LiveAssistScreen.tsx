@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { send } from '../../api'
+import { canCallDirect, useLine } from '../../line'
 import { useLive, useLiveQuery } from '../../live'
 import { Text } from '../../ui'
 import { callsApi, type Assist } from './callsApi'
@@ -70,6 +71,22 @@ function OpenCall({ call }: { call: CallRow }) {
   const say = (text: string, draftId?: string) => run(() => callsApi.say(call.id, { id: crypto.randomUUID(), text, ...(draftId ? { draftId } : {}) }))
   const mic = useMic(mine, (text) => void say(text))
 
+  // Voice to voice: the guest hears this colleague's own voice. Their words are still transcribed, for the copilot.
+  const mode = call.voice_mode ?? 'relayed'
+  const direct = mine && call.status === 'live' && mode === 'direct' && canCallDirect()
+  const line = useLine(direct ? (call.room ?? null) : null, 'colleague')
+  const [muted, setMuted] = useState(false)
+  const setLineMuted = line.setMuted
+  useEffect(() => {
+    setLineMuted(muted)
+  }, [muted, setLineMuted])
+  const switchTo = (next: 'direct' | 'relayed') =>
+    void run(async () => {
+      // The guest's screen hears it at once; the server keeps it for whoever asks next.
+      line.sendMode(next)
+      return callsApi.mode(call.id, next)
+    })
+
   return (
     <LiveAssistView
       call={call}
@@ -118,6 +135,18 @@ function OpenCall({ call }: { call: CallRow }) {
         })
       }}
       onMic={mic.toggle}
+      line={
+        mine && call.status === 'live'
+          ? { mode, state: direct ? line.state : 'off', muted, level: line.level, canDirect: canCallDirect(),
+              onSwitch: switchTo,
+              // Muted on the line is muted for the copilot too: what is not said is not transcribed.
+              onMute: () => {
+                setMuted((m) => !m)
+                if (mic.state !== 'unavailable') mic.toggle()
+              },
+            }
+          : null
+      }
     />
   )
 }
