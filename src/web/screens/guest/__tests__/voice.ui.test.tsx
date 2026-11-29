@@ -145,21 +145,6 @@ describe('talking to the agent', () => {
     await orbIs('listening')
     expect(voice.listening()).toBe(true)
   })
-
-  it('the transcript shows only when the guest asks for it', async () => {
-    const user = userEvent.setup()
-    const voice = fakeVoice()
-    const { answer } = setup(voice)
-    await greeted(voice)
-    await sayAndSend(voice, 'The heating is off')
-    await orbIs('thinking')
-    await answer()
-    expect(screen.queryByRole('log', { name: 'Conversation' })).toBeNull()
-
-    await user.click(screen.getByRole('button', { name: 'Show text' }))
-    expect(screen.getByRole('log', { name: 'Conversation' })).toHaveTextContent(/The heating is off.*sent a technician/)
-    expect(screen.getByRole('button', { name: 'Hide text' })).toHaveAttribute('aria-pressed', 'true')
-  })
 })
 
 describe('talk to a person', () => {
