@@ -8,13 +8,13 @@
 ![Server](https://img.shields.io/badge/server-Hono%20on%20Node-e36002)
 ![Data](https://img.shields.io/badge/data-Supabase%20Postgres%20%2B%20Realtime-3ecf8e)
 ![Agent](https://img.shields.io/badge/agent-Google%20Gemini-8e75ff)
-![Tests](https://img.shields.io/badge/tests-2006%20unit%20%C2%B7%2074%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20280%20SQL-2ea44f)
+![Tests](https://img.shields.io/badge/tests-2047%20unit%20%C2%B7%2075%20UI%20%C2%B7%2014%20e2e%20%C2%B7%20292%20SQL-2ea44f)
 
 **Guest problems, fixed end to end. An agent settles them without a person, a colleague who takes over finds the work already done, and the jobs behind it keep themselves up to date.**
 
 **[Try it live: menagerio.vercel.app](https://menagerio.vercel.app)** · sign-ins in the [demo guide](documentation/demo-guide.md) · or watch the tour below
 
-[What it does](#what-it-does) · [One evening, start to finish](#one-evening-start-to-finish) · [The apps](#the-apps) · [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) · [Does the brain help?](#does-the-playbook-brain-help) · [For the judges](#for-the-judges) · [Run it](#run-it)
+[What it does](#what-it-does) · [One evening, start to finish](#one-evening-start-to-finish) · [The apps](#the-apps) · [How it works](#how-it-works) · [The agents and their workflows](#the-agents-and-their-workflows) · [Why you can trust the agent](#why-you-can-trust-the-agent) · [Does the brain help?](#does-the-playbook-brain-help) · [For the judges](#for-the-judges) · [Run it](#run-it)
 
 </div>
 
@@ -49,17 +49,18 @@ Erio does that in three layers, on Arbio's own data pack: 10 apartments, about 1
 2. [One evening, start to finish](#one-evening-start-to-finish)
 3. [The apps](#the-apps)
 4. [How it works](#how-it-works)
-5. [Why you can trust the agent](#why-you-can-trust-the-agent)
-6. [Arbio's situations, replayed](#arbios-situations-replayed)
-7. [Does the Playbook brain help?](#does-the-playbook-brain-help)
-8. [How it was built](#how-it-was-built)
-9. [For the judges](#for-the-judges)
-10. [Built with](#built-with)
-11. [Project layout](#project-layout)
-12. [Run it](#run-it)
-13. [Status](#status)
-14. [Team](#team)
-15. [License and credits](#license-and-credits)
+5. [The agents and their workflows](#the-agents-and-their-workflows)
+6. [Why you can trust the agent](#why-you-can-trust-the-agent)
+7. [Arbio's situations, replayed](#arbios-situations-replayed)
+8. [Does the Playbook brain help?](#does-the-playbook-brain-help)
+9. [How it was built](#how-it-was-built)
+10. [For the judges](#for-the-judges)
+11. [Built with](#built-with)
+12. [Project layout](#project-layout)
+13. [Run it](#run-it)
+14. [Status](#status)
+15. [Team](#team)
+16. [License and credits](#license-and-credits)
 
 More in [docs/](docs/): [running it in detail](docs/running.md) · [deploying to Vercel](docs/deploy.md) · [the server's API](docs/api.md) · [each partner](documentation/partner-technologies.md) · [the demo guide](documentation/demo-guide.md) · [the user scenarios](documentation/user-scenarios.md)
 
@@ -161,11 +162,11 @@ Your stay, the chat and the requests are in [One evening, start to finish](#one-
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/admin-agents.jpg" alt="Agents: two live conversations with what each is doing now, buttons to watch, pause or take over, switches per agent and per tool, and Stop all: hand to people"></td>
+    <td width="50%"><img src="docs/images/agents-circuit.jpg" alt="The Agents overview: the Helios orb at the centre of a dark circuit, each case the agents work on as a node on its own line, filters for Needs takeover, Needs approval, Working and Solved, and one solved case opened on the right with its unit, booking, channel, the conversation and every tool call the agent made"></td>
     <td width="50%"><img src="docs/images/admin-tracker.jpg" alt="The cases tracker: a board with the columns Agent handling, Needs you, Waiting on a team, Waiting on the guest and Resolved, with filters by team, building, apartment and urgency"></td>
   </tr>
   <tr>
-    <td><b>Agents.</b> Everything the agent is doing, live. Pause one case or all of them, switch each agent and each tool on, off or to <i>ask first</i>, undo an action. <i>Stop all</i> hands every live case to people.</td>
+    <td><b>Agents.</b> Every case the agents work on is a node on a circuit around the orb, filtered by <i>Needs takeover</i>, <i>Needs approval</i>, <i>Working</i> and <i>Solved</i>. A node opens the case: the conversation and every tool call. <i>Switches</i> turns each agent and tool on, off or to <i>ask first</i>, and <i>Pause flow</i> stops them all.</td>
     <td><b>Cases.</b> Every guest problem by stage, grouped by building when one cause is behind several. The Overview and a single case are shown <a href="#one-evening-start-to-finish">above</a>.</td>
   </tr>
   <tr>
@@ -208,6 +209,7 @@ Since the first version, the same events reach more people. Each of these is on 
 | FinOps and Guest Experience | Payments, refunds, deposit claims and invoices, marked done in one click; compensation decided within written limits | #96, #105 |
 | Owners | Written consent for a costly repair, asked from Decisions | #60 |
 | Building management | The agent drafts the German emergency email, Property Management sends it, and the answer comes back through a form without a login | #67 |
+| Guest Communication, at night | The agent stands in for the desk: it emails partners, books technicians, gives the wifi and compensation within the limits, and tells the guest at every stage of a job. An *Emails* page shows every email it sent | #125, #126 |
 | Guest Communication, after midnight | *Urgent now* at the top of the Overview, the dashboard on a phone, the brain's citations on the case and in Agent live, and *Resolve case* with a reason | #106, #107, #108, #114 |
 
 <table>
@@ -275,7 +277,7 @@ sequenceDiagram
 
 ### The agent's tools
 
-The model never writes to the database. It proposes tool calls, and each tool enforces its own rules. It has 22. On top of those, **Agent control** can switch any tool off, give it a limit per stay or make it ask a colleague first, and while a colleague holds the conversation the tools that change work only suggest ([control.ts](src/server/casework/internal/control.ts)).
+The model never writes to the database. It proposes tool calls, and each tool enforces its own rules. It has 26. On top of those, **Agent control** can switch any tool off, give it a limit per stay or make it ask a colleague first, and while a colleague holds the conversation the tools that change work only suggest ([control.ts](src/server/casework/internal/control.ts)).
 
 | Tool | What it does | Enforced in code |
 |---|---|---|
@@ -291,17 +293,90 @@ The model never writes to the database. It proposes tool calls, and each tool en
 | `assistCall` | On a call, tags what the copilot notices and the rule step the case is on, for the colleague | Only while a colleague holds the conversation. At most 6 short tags, internal only |
 | `findAnotherPlace` | A move job for Central Ops: a free flat in the building, a hotel, or the nights refunded | Only when the guest asks. Flats must be free on those nights, a hotel at most 150 € a night, a refund never more than was paid. One undecided move per stay |
 | `askForCompensation` | Puts the case on the Guest Experience desk with the facts for a decision | One waiting request per case. The agent never names an amount |
+| `giveCompensation` | Gives compensation itself, as Guest Communication does: the guest is told the amount, the refund goes to FinOps | Fix first: refused while the problem is not fixed. Code works out the amount within Guest Communication's limits for the whole stay; above them it goes to Guest Experience. Once per case |
+| `sendEmail` | Emails an outside party or a team about the case: the cleaning partner, the technician, a desk | Addressed by role, the address found for the stay's city, never the owner. The guest does not see it |
+| `bookTechnician` | Asks a technician company for its earliest time and price, for a job serving this case | Only an open job serving this case, a company of that trade in the stay's city, not one already booked elsewhere. The guest hears a company is asked, never a time or price before it is booked |
+| `giveWifiDetails` | Sends the wifi name, password and where the router is | Only when the guest asks, only during the stay. Code writes the password, never the model |
 | `unlockDoor` | Opens a door of the stay remotely | Signed-in guest only, check-in to check-out, the stay's own doors, at most 2 per stay, every attempt logged |
 | `giveBackupKey` | Gives the key box code | Only after the door's lock failed. Opens *backup key must go back*, texts the night phone |
 | `checkLock` | Reads whether a door's lock answers, and its battery. Nothing opens | Only the stay's own doors |
 | `changeLockBatteries` | Urgent job when a lock reports battery critical | One job per lock. When the next guest arrives within 24 hours it is urgent and due at their arrival, on the on-call colleague's route |
 | `notifyOnCall` | Texts the night phone or Property Management on call about the case | Fails when nobody is on call. The same alert twice sends one SMS |
 | `lateCheckOut` | Moves check-out later on the last day | One per stay, before check-out. At most 2 hours when a guest arrives that day and the cleaner keeps 2 hours, else until 15:00 or 2 hours after check-out, whichever is later. Books only an offer the guest accepted |
-| `extendStay` | Adds nights in the same unit | Only nights the unit is free. Over 30 nights goes to a person. Books only an offer the guest accepted |
+| `extendStay` | Adds nights, in the same unit or, when the next guest is in the way, in another free apartment (the same building first) | Only nights that are free. Over 30 nights goes to a person. Books only an offer the guest accepted |
 | `webLookup` | Looks up on the web what Arbio's data does not say: opening hours, the nearest pharmacy, a technician's company. The guest gets the finding with its source | Emails, phone numbers, booking codes, the guest's name, case and job ids and the stay's door codes are removed from the query in code |
 | `emailBuildingManagement` | Drafts the German emergency email to the building management. Property Management sends it | Only for a building with a contact on file. One draft per building, also when two guests report at once. The tool sends nothing |
 
-Rules: [doors](src/server/doors/internal/rules.ts) · [stay changes](src/server/stay-changes/internal/rules.ts) · [jobs](src/domain/jobs/index.ts) · [case status](src/domain/cases/index.ts) · [moves](src/domain/moves/index.ts) · [compensation](src/domain/compensation/index.ts) · [what a web query may carry](src/server/lookup/internal/scrub.ts)
+Rules: [agent control](src/domain/agents/index.ts) · [doors](src/server/doors/internal/rules.ts) · [stay changes](src/server/stay-changes/internal/rules.ts) · [jobs](src/domain/jobs/index.ts) · [case status](src/domain/cases/index.ts) · [moves](src/domain/moves/index.ts) · [compensation](src/domain/compensation/index.ts) · [what a web query may carry](src/server/lookup/internal/scrub.ts)
+
+## The agents and their workflows
+
+There is one agent model, and four agents named for what wakes them. Each can be switched off on its own in **Agent control**, and each tool can be set to *on*, *ask* (held for a person) or *off*, with a limit per stay. Whatever wakes an agent goes through the same `casework.handle`, so a switched-off agent or a paused case means the case goes to a person, never to silence.
+
+```mermaid
+flowchart TD
+    chat["Guest writes<br/>guest.said, chat"] --> ga["Guest agent"]
+    voice["Guest talks<br/>guest.said, voice"] --> va["Voice agent"]
+    world["Job update, lock or<br/>partner report"] --> ta["Ticket agent"]
+    timer["A workflow's wait<br/>runs out"] --> wr["Workflow runner"]
+    world -.->|"a running workflow<br/>waits for it"| wr
+    ga & va & ta & wr --> control{"Agent control<br/>agent on? case paused?<br/>tool on, ask or off?"}
+    control -- "off or paused" --> person(["Needs you:<br/>a person takes it"])
+    control -- "a live workflow fits" --> wf["followWorkflow:<br/>the workflow's steps decide"]
+    control -- "no workflow fits" --> tools["26 tools, each<br/>checks its own rules"]
+    wf --> tools
+    tools --> holder{"Who holds the<br/>conversation?"}
+    holder -- "the agent" --> reply(["Reply to the guest"])
+    holder -- "a colleague" --> copilot(["Draft and suggestions<br/>for the colleague"])
+```
+
+**How hard it thinks.** Every workflow has an agent level, a step can have its own, and a colleague can set one for a case: *Fast* (up to 10 s a decision), *Balanced* (30 s) or *Careful* (90 s, and every message to the guest waits for a person). The server maps each level to a Gemini model and its thinking ([catalog.ts](src/domain/workflows/internal/catalog.ts), [agents](src/domain/agents/index.ts)).
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/agent-switches.jpg" alt="The Switches panel beside the agents circuit: Pause all, a switch each for the Guest agent, Voice agent, Ticket agent and Workflow runner, and for every tool On, Ask or Off with a limit per stay; reply has no Off, so no guest is left without an answer"></td>
+    <td width="50%"><img src="docs/images/workflow-agent-step.jpg" alt="The workflow No heating or hot water on its canvas with the step Repair job for a heating technician selected: an Agent decides step at level Careful, its goal, and the tools it may use ticked, openJob, offerDecision and reply, out of all the agent's tools"></td>
+  </tr>
+  <tr>
+    <td><b>Agent control.</b> The <i>Switches</i> panel beside the circuit: every agent and every tool, switched live. <code>reply</code> and <code>handToPerson</code> cannot be switched off, so a guest is never left without an answer.</td>
+    <td><b>An agent step.</b> Inside a workflow, the model gets a goal and only the tools ticked for that step: here a repair job, the technician's offers and a reply, at level <i>Careful</i>.</td>
+  </tr>
+</table>
+
+### What a workflow is made of
+
+A workflow is what Guest Communication writes so the agent knows what to do in a kind of case ([src/domain/workflows](src/domain/workflows/index.ts)). The Playbook starts with 18 rules and 16 live workflows, one per process in Arbio's *How we work* plus the situations it does not cover, from late check-out to a whole-building emergency ([seed_playbook.sql](supabase/seed_playbook.sql)).
+
+| Part | What it holds |
+|---|---|
+| **Trigger** | The event that starts it (*Guest says*, *Lock report*, *Job update*, *Partner reports*, *Timer*), a topic and a condition in words, which the agent matches |
+| **Steps** | 15 kinds. Talk: *ask the guest*, *tell the guest*. Act: *check the lock*, *unlock the door*, *give the key box code*, *open a job*, *update a job*, *notify whoever is on call*, *send an email*, *book a technician*. Flow: *wait*, *branch on a condition*, *agent decides*. End: *hand to a person*, *resolve the case* |
+| **Outcomes** | Every step ends *worked*, *failed* or *timed out*, and each outcome points to the next step. A graph with a step that leads nowhere does not publish |
+| **Who acts** | A step that acts on the world *runs*, *runs and asks at night* (the night phone approves) or always *asks a person* first |
+| **Level and limits** | An agent level and a time budget per decision; the runtime takes at most 30 steps per event |
+
+This is the live workflow for a guest who cannot get in, drawn from its graph in the database:
+
+```mermaid
+flowchart TD
+    trigger(["Guest says: a code does not work<br/>or the lock does not react"]) --> unlock["Act: unlock the apartment door"]
+    unlock -- worked --> inside["Wait: the guest says they are inside<br/>up to 10 min"]
+    unlock -- failed --> keybox["Act: give the key box code"]
+    keybox -- worked --> inside
+    keybox -- failed --> job["Act: urgent job for Property Management<br/>the guest hears a colleague is on the way"]
+    job -- worked --> night["Act: wake the night phone"]
+    night -- "worked or failed" --> hand(["End: hand to a person<br/>what was tried, which job is open"])
+    inside -- worked --> resolve(["End: resolve the case"])
+    inside -- "timed out" --> hand
+```
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/workflow-access.jpg" alt="The workflow Guest can't get in on its canvas: the trigger, Unlock the door, Give the key box code, Urgent job for Property Management, Wake the night phone, Guest confirms they are in, Hand to a person and Resolve the case, connected by worked, failed and timed out, with the builder chat on the right"></td>
+    <td width="50%"><b>The same workflow on the canvas.</b> Each outcome is an arrow. The builder chat on the right edits the canvas from a sentence (<i>when a guest is locked out, try a remote unlock, then the key box</i>), and every edit is checked before it is saved.<br><br>
+    <b>Its life.</b> A draft is edited and checked, then published; the live version is what new cases follow, and an older one can be rolled back while running cases keep theirs. <i>Try it</i> plays a draft against S01 or S02 in a transaction that is rolled back. A case the agent solved without any workflow becomes a drafted one, off until Guest Communication approves it.</td>
+  </tr>
+</table>
 
 ## Why you can trust the agent
 
@@ -379,7 +454,7 @@ The Arbio track is judged on four things, and says that "how your solution looks
 | **Technical complexity** | One event entry point for every change, a model that only proposes, rules as tested pure functions, events handled exactly once, a model that never runs inside a transaction, row-level security on all 36 tables, live data. [How it works](#how-it-works) · [Why you can trust the agent](#why-you-can-trust-the-agent) |
 | **User experience** | Three apps from one design system, light and dark, each built for where it is used: a phone for the guest and the field, a desk for Guest Communication. The guest sees what was really done, in their words, never internal notes. [The apps](#the-apps) |
 | **Creativity** | The bot and the copilot are one piece of logic: who holds the conversation decides whether a decision becomes a reply or a draft. Time, locks and partner calls are events like a guest message. A case the agent solved without a workflow becomes a drafted workflow for a person to approve. The Playbook brain compares its own sources and lists where they disagree. |
-| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 2006 unit, 74 render, 14 browser and 280 SQL checks, and an eval of the brain against Arbio's situations. And it says what is not built: [Status](#status) |
+| **How well it works: "would we use it on Monday"** | It runs on the shape of Arbio's data, uses Arbio's words ([GLOSSARY.md](GLOSSARY.md)) and follows Arbio's written processes. Each vendor we have no connection to sits behind a seam with a simulated adapter, so a real one replaces it without touching the agent. 2047 unit, 75 render, 14 browser and 292 SQL checks, and an eval of the brain against Arbio's situations. And it says what is not built: [Status](#status) |
 
 And the three layers of the brief:
 
@@ -447,6 +522,7 @@ src/
 │   ├── money/              payments, refunds, deposits and invoices FinOps closes
 │   ├── night/              the night phone's hours and handover
 │   ├── building/           the building management's emergency email and its answer
+│   ├── parking/            garage space holds, payment links and booking once paid
 │   ├── insights/           what the Overview's numbers mean
 │   └── time/               Berlin wall-clock time
 ├── server/                 Hono server, holds all secret keys
@@ -550,9 +626,9 @@ Then, as the guest, tap **Late check-out**, or write that the door will not open
 
 ```bash
 npm run typecheck && npm run lint
-npm test                # 2006 unit tests, on a freshly reset database
-npm run test:ui         # 74 render tests
-npm run test:db         # 280 SQL assertions: row-level security and scenario S01
+npm test                # 2047 unit tests, on a freshly reset database
+npm run test:ui         # 75 render tests
+npm run test:db         # 292 SQL assertions: row-level security and scenario S01
 npm run test:e2e        # 14 browser tests, on their own ports, never on real partner services
 npm run check:docs      # this README and docs/ against the code: links, pictures, numbers, layout, API, variables
 ```
@@ -571,7 +647,7 @@ Honest, as of 29 November 2026.
 | Sign-in for guests and staff, roles from Arbio's teams, and an SMS code after the password for colleagues (Vonage Verify, `STAFF_2FA=on`) | An Aikido scan report |
 | *Can't get in?*: help without signing in, verified or handed to a person, flagged for Guest Communication | A voice call from the sign-in page, and linking an unverified contact to a booking once verified |
 | Guest app: Your stay, chat, voice, request status | A payment provider: extras are recorded as unpaid, no link is sent |
-| The agent, with the 22 tools above and the scripted fallback | Email: the cleaning partner's notice and the payment link go to a fake outbox |
+| The agent, with the 26 tools above and the scripted fallback | Email: the cleaning partner's notice and the payment link go to a fake outbox |
 | Playbook rules, the Playbook brain, workflows with a canvas, versions and *Try it*, and workflows the agent drafts from resolved cases, approved by Guest Communication | Learned rules: the Playbook still approves or rejects them, but nothing writes a new one since the agent drafts workflows instead |
 | Live assist on a call, the night phone, Conversations and the cases tracker | |
 | Desks for Central Ops, FinOps and Guest Experience, the owner app, and building management's emergency email | |
