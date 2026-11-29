@@ -8,7 +8,7 @@
 // Needs the local database (npm run db:reset) and GEMINI_API_KEY: the scripted
 // model ignores knowledge, so without a key both columns would be the same.
 // Every run happens in a transaction that is rolled back: the database is left
-// as it was. Writes documentation/eval-report.json and prints a Markdown table.
+// as it was. Writes jury-technical-documentation/eval-report.json and prints a Markdown table.
 import { writeFileSync } from 'node:fs'
 import type { CaseOutcome } from '../src/domain/events/index.ts'
 import { createAgentModel, type AgentModel } from '../src/server/agent/index.ts'

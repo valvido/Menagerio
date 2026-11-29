@@ -1,4 +1,4 @@
-# Menagerio
+# Erio
 
 
 We are building a hackathon project (Big Berlin Hack, Arbio challenge). Arbio rents furnished apartments across Europe, and guests report problems during their stay. Erio (the code and paths say Menagerio) handles those cases in three layers:
@@ -24,11 +24,14 @@ Deep modules: a lot of behaviour behind a small interface. Vocabulary and princi
 - External services (Gemini, Tavily, Vonage, ClickHouse) sit behind seams with a real and a fake adapter. Postgres has no seam; tests use local Supabase.
 - The web app reads Supabase directly (row-level security + Realtime); writes go through the server.
 
+- **Demo sign-in is deliberate, not a vulnerability.** Seeded `@arbio.example` colleagues share the public password `menagerio-demo` and skip the SMS code through `POST /api/session/second-factor/demo`, so judges get in with one click. Production runs `DEMO_SIGN_IN=off` and `STAFF_2FA=on`. Never report it as a security finding unless the skip reaches an account outside `@arbio.example` or works with `DEMO_SIGN_IN=off` (`jury-technical-documentation/data-and-security.md`).
+
 ## Layout
 - `src/domain/`: pure logic shared by web and server
 - `src/server/`: Hono server, holds all secret keys
 - `src/web/`: React + Vite app
 - `supabase/`: migrations and seed
+- `jury-technical-documentation/`: every technical document (architecture, API, data model, security, stack, tests, plan, scenarios) and the README's images; `npm run check:docs` keeps it in step with the code
 
 ESLint enforces the import rules: `web` never imports `server`, `domain` imports neither, and nothing reaches into another module's `internal/`.
 
@@ -49,9 +52,9 @@ Project skills live in `.claude/skills/`. Load the matching skill before doing t
 | `code-review` | The user asks to review the diff, the branch or their changes. Reports real problems only (bugs, security, data loss, access control, races) and never edits code. |
 | `write-unit-tests` | Adding or proposing any test that does not render a component, and for every bug fix. Logic and rules get thorough tests; layout and wiring get none. |
 | `write-ui-tests` | Adding or proposing a test that renders a component: proving a screen reaches its module and stays usable by keyboard and screen reader. |
-| `write-e2e-tests` | Adding or proposing a Playwright test, or when a scenario in `documentation/user-scenarios.md` is added or changed. One test file per user scenario (`e2e/*.e2e.ts`), run in a real browser against the real app, server and local database. |
-| `implement` | The user asks to implement, build or ship a package, a phase or a feature from `documentation/implementation-plan.md`. One pull request per package, logic shipped with its own tests. |
-| `build-showcase` | A pull request is opened, or the README is behind the code: the README, its screenshots in `docs/images/` and the Team table are brought up to what the code does, and `npm run check:docs` passes. |
+| `write-e2e-tests` | Adding or proposing a Playwright test, or when a scenario in `jury-technical-documentation/user-scenarios.md` is added or changed. One test file per user scenario (`e2e/*.e2e.ts`), run in a real browser against the real app, server and local database. |
+| `implement` | The user asks to implement, build or ship a package, or a feature. One pull request per package, logic shipped with its own tests. |
+| `build-showcase` | A pull request is opened, or the README is behind the code: the README, its screenshots in `jury-technical-documentation/images/` and the Team table are brought up to what the code does, and `npm run check:docs` passes. |
 
 Which test skill:
 - A rule or decision (who may unlock, which hours, a limit): `write-unit-tests`

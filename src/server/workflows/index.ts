@@ -2,7 +2,7 @@
 // a case. This module keeps their versions: one draft (or one the agent
 // drafted, waiting for approval) that only changes through `applyEdit`, and
 // published versions that never change. New cases start the live version.
-// Words follow GLOSSARY.md; see "Workflows" in documentation/implementation-plan.md.
+// Words follow GLOSSARY.md; see "Workflows" in jury-technical-documentation/ai-agent.md.
 //
 // The web reads workflows straight from Supabase (RLS, Realtime); every write
 // goes through here. Each write locks the workflow's row, so two colleagues

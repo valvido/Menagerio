@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: 'Thorough, scored review of the current changes in Menagerio (Vite + React SPA, Hono API, Supabase/Postgres with RLS, Gemini/Tavily/Vonage/ClickHouse). Reports real problems only: bugs, security holes, data loss, broken access control, race conditions. Use when the user asks to review the diff, the branch or their changes. Investigates only; never edits code.'
+description: 'Thorough, scored review of the current changes in Erio (Vite + React SPA, Hono API, Supabase/Postgres with RLS, Gemini/Tavily/Vonage/ClickHouse). Reports real problems only: bugs, security holes, data loss, broken access control, race conditions. Use when the user asks to review the diff, the branch or their changes. Investigates only; never edits code.'
 ---
 
 DON'T MAKE ANY CODE CHANGES, JUST INVESTIGATE.
@@ -56,6 +56,8 @@ This is explicitly NOT a place for:
 - Recommending refactors unrelated to the diff's purpose
 - Demanding test coverage for trivial changes
 - Flagging pre-existing issues in unchanged code (note them separately if severe)
+
+- Reporting the **demo sign-in** as a security finding. The Demo button, the public demo password `menagerio-demo` and the skipped SMS code for `@arbio.example` accounts are deliberate, for judges and reviewers, and off in production with `DEMO_SIGN_IN=off` and `STAFF_2FA=on` (see "Demo sign-in" in `jury-technical-documentation/data-and-security.md`). Report it only if the skip reaches an account outside `@arbio.example`, or still works with `DEMO_SIGN_IN=off`.
 
 > **The standard** (per Google's Engineering Practices): "Approve code that definitely improves the overall code health of the system, even if it isn't perfect." The question is: **does this diff make things worse?** Not: is this diff how I would have written it?
 

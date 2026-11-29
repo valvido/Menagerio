@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { JONAS_ALBRECHT, seedFieldJob, SOPHIE_WENDT } from './support/jobs.ts'
 
-// 1. Late arrival, and the door won't open (documentation/user-scenarios.md),
+// 1. Late arrival, and the door won't open (jury-technical-documentation/user-scenarios.md),
 // Sophie's part: the lock battery job on her field route. She marks I'm here
 // and reports when done. The job starts where casework leaves it after the
 // 18:30 battery alert (opening it from the alert is the lock package's step).

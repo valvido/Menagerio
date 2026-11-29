@@ -1,13 +1,13 @@
 ---
 user-invocable: true
 name: write-e2e-tests
-description: 'Turn a user scenario into an end-to-end test: a real browser drives the real app, server and local database, the way the people in the scenario would. Use before adding or proposing any Playwright test, when a scenario in documentation/user-scenarios.md is added or changed, or when the user asks to test a whole flow.'
+description: 'Turn a user scenario into an end-to-end test: a real browser drives the real app, server and local database, the way the people in the scenario would. Use before adding or proposing any Playwright test, when a scenario in jury-technical-documentation/user-scenarios.md is added or changed, or when the user asks to test a whole flow.'
 ---
 
 # Write End-to-End Tests
 
 An end-to-end test runs one **user scenario** from
-`documentation/user-scenarios.md` in a real browser: the real web app, the real
+`jury-technical-documentation/user-scenarios.md` in a real browser: the real web app, the real
 Hono server, the local Supabase database. It answers the one question nothing
 else can: does the whole situation work out for the people in it, from start to
 "Done when".
@@ -44,7 +44,7 @@ Each part of a scenario maps to one part of the test:
 |---|---|
 | Title and number | File `e2e/s01-late-arrival.e2e.ts`, `test.describe('1. Late arrival, and the door won't open')` |
 | **The situation** (unit, reservation, time, device state) | The starting point: seeded data plus the fixed time |
-| **What Menagerio does**, numbered steps | One `test.step()` per step, named in the scenario's words |
+| **What Erio does**, numbered steps | One `test.step()` per step, named in the scenario's words |
 | **What each person sees** | The assertions, on each person's own screen |
 | **Done when** | The last step: every line checked |
 | **What can follow** | Not tested here. It is its own scenario |

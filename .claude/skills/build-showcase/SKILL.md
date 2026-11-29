@@ -23,7 +23,7 @@ But there are two passes, not one. During the build, docs are written per featur
 Run this pass on the PR branch, after the code is pushed and before review:
 1. Read the PR diff and its description. Name what a user, operator or judge can now see or do that they could not before.
 2. Update the README sections the change touches: what it is, the feature list, the tech table (Stage 4), running it (Stage 6). Remove anything the PR made untrue.
-3. If the PR changes something visible, capture or replace its screenshot in `docs/images/` (Stage 5 recipe), in the state the README text describes.
+3. If the PR changes something visible, capture or replace its screenshot in `jury-technical-documentation/images/` (Stage 5 recipe), in the state the README text describes.
 4. Run `npm run check:docs` and fix what it names: a broken link, a picture nothing shows, a test count or a module folder the README has behind, a route or a variable the docs leave out.
 5. Commit the README and images to the same PR branch, in the same voice as the feature commit (see Commit Rhythm), e.g. `Show the operator copilot suggestions in the README`.
 6. If the PR changes nothing a reader of the README would notice (refactor, tests, CI), say so in the PR description and change nothing.
@@ -58,7 +58,7 @@ If line 1 needs two sentences, cut scope until it fits in one.
 Before code, gather what the thing should look like.
 ```
 images/refs/            brand assets, product photos, reference shots (not shipped in the README)
-docs/images/reference.jpg  the one image that sets the look
+jury-technical-documentation/images/reference.jpg  the one image that sets the look
 ```
 LBQ committed brand wordmarks, reference product photos and a lighting series before it had a working pipeline. Every later screenshot was measured against them.
 Gate: you can point at one image and say "it should feel like that".
@@ -80,12 +80,12 @@ Gate: the README could already tell one honest end to end story with real files.
 Add this table as you integrate, not at the end.
 | Part | Tool | What it does | Proof |
 |---|---|---|---|
-| concept art | FLUX | generates style frames | `docs/images/refs` plus the LoRA card |
+| concept art | FLUX | generates style frames | `jury-technical-documentation/images/refs` plus the LoRA card |
 | film | BFL LoRA | renders the Balthazar look | `bfl-challenge/film.mp4` and training images |
 For each partner, the evidence is: the exact call or component, the artifact it produced, what visibly breaks without it, and a command or link that proves it ran. A logo and an import statement are not evidence.
 Gate: four partners, four artifacts, four rows.
 ## Stage 5: Capture Media Per Stage, Not At The End
-This is the part everyone skips. Every stage in this skill ends with a screenshot committed to `docs/images/`, named for the step, not the date.
+This is the part everyone skips. Every stage in this skill ends with a screenshot committed to `jury-technical-documentation/images/`, named for the step, not the date.
 Series LBQ shipped, and the pattern to copy:
 - `story-step-1.jpg` ... `story-step-4.jpg` for a four step process
 - `lighting-iterations.jpg`, `blender-progress.jpg` for visual convergence
@@ -97,7 +97,7 @@ Capture recipe:
 - Stills through `browser_exec` `capture_screenshot()` at 1440x900, device scale 2, then crop to the interesting region.
 - Motion: record mp4, trim 6 to 12 seconds, palette-convert:
 ```sh
-ffmpeg -i raw.mp4 -vf "fps=15,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 docs/images/app-demo.gif
+ffmpeg -i raw.mp4 -vf "fps=15,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" -loop 0 jury-technical-documentation/images/app-demo.gif
 ```
 Gate: every claim in the README has an image, a table or a number next to it, and the image was captured in the state the text describes.
 ## Stage 6: Reproduce

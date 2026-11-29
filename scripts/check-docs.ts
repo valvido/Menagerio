@@ -6,15 +6,15 @@
 // would trip over first:
 // 1. Links: every relative link, picture and #anchor in a tracked Markdown
 //    file leads to a file git tracks, so it works on GitHub, not only here.
-// 2. Pictures: every file in docs/images is shown somewhere, has alt text
+// 2. Pictures: every file in jury-technical-documentation/images is shown somewhere, has alt text
 //    where it is shown, and stays under its size budget.
 // 3. Numbers: the README's test counts agree wherever they appear, and the
 //    ones that can be counted from files (browser, SQL, render) match.
-// 4. Project layout: every path in docs/architecture.md's tree exists, and
+// 4. Project layout: every path in jury-technical-documentation/architecture.md's tree exists, and
 //    every module folder is named in it.
-// 5. API: every route and every event type in the code is in docs/api.md.
+// 5. API: every route and every event type in the code is in jury-technical-documentation/api.md.
 // 6. Running: every environment variable the code reads and every npm script
-//    is in docs/running.md, and the server's variables are in .env.example.
+//    is in jury-technical-documentation/running.md, and the server's variables are in .env.example.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, extname, join, normalize, relative, resolve } from 'node:path'
@@ -116,7 +116,7 @@ function checkLinks() {
         problem(where, existsSync(join(ROOT, target)) ? `link to a file git does not track (it will not work on GitHub): ${link.target}` : `broken link: ${link.target}`)
         continue
       }
-      if (target.startsWith('docs/images/')) shownPictures.add(target)
+      if (target.startsWith('jury-technical-documentation/images/')) shownPictures.add(target)
       if (fragment && target.endsWith('.md') && !anchorsOf(target).has(fragment.toLowerCase())) problem(where, `no heading for the anchor #${fragment} in ${target}`)
     }
   }
@@ -132,7 +132,7 @@ const BUDGET: Record<string, number> = { '.gif': 1.2 * KB * KB, '.jpg': 200 * KB
 const README_BUDGET = 4 * KB * KB
 
 function checkPictures() {
-  const pictures = tracked.filter((f) => f.startsWith('docs/images/'))
+  const pictures = tracked.filter((f) => f.startsWith('jury-technical-documentation/images/'))
   for (const picture of pictures) {
     if (!shownPictures.has(picture)) problem(picture, 'no Markdown file shows this picture: use it or remove it')
     const budget = BUDGET[extname(picture).toLowerCase()]
@@ -148,10 +148,10 @@ function checkPictures() {
     }
     for (const img of text.matchAll(/!\[([^\]]*)\]\(/g)) if (img[1].trim() === '') problem(file, `picture without alt text: ${img[0]}`)
   }
-  const loaded = [...new Set(linksOf('README.md').map((l) => l.target).filter((target) => target.startsWith('docs/images/')))]
+  const loaded = [...new Set(linksOf('README.md').map((l) => l.target).filter((target) => target.startsWith('jury-technical-documentation/images/')))]
   const weight = loaded.reduce((sum, picture) => sum + (existsSync(join(ROOT, picture)) ? statSync(join(ROOT, picture)).size : 0), 0)
   if (weight > README_BUDGET) problem('README.md', `loads ${(weight / KB / KB).toFixed(1)} MB of pictures, over its budget of ${README_BUDGET / KB / KB} MB`)
-  passed.push(`${pictures.length} pictures in docs/images, all shown, with alt text, within budget; the README loads ${(weight / KB / KB).toFixed(1)} MB`)
+  passed.push(`${pictures.length} pictures in jury-technical-documentation/images, all shown, with alt text, within budget; the README loads ${(weight / KB / KB).toFixed(1)} MB`)
 }
 
 // ---------------------------------------------------------------- Numbers
@@ -208,10 +208,10 @@ const foldersIn = (path: string) =>
     .map((entry) => entry.name)
 
 function checkLayout() {
-  // The full tree lives in docs/architecture.md; the README keeps a five-line summary.
-  const doc = read('docs/architecture.md')
+  // The full tree lives in jury-technical-documentation/architecture.md; the README keeps a five-line summary.
+  const doc = read('jury-technical-documentation/architecture.md')
   const block = /## Project layout\s+```[a-z]*\n([\s\S]*?)```/.exec(doc)
-  if (!block) return problem('docs/architecture.md', 'no code block under "## Project layout"')
+  if (!block) return problem('jury-technical-documentation/architecture.md', 'no code block under "## Project layout"')
   const named = new Set<string>()
   const parents: string[] = []
   for (const line of block[1].split('\n')) {
@@ -226,14 +226,14 @@ function checkLayout() {
     for (const name of names) {
       const path = normalize(join(...parents, name)).replace(/\/$/, '')
       named.add(path)
-      if (!existsSync(join(ROOT, path))) problem('docs/architecture.md', `Project layout names ${path}, which does not exist`)
+      if (!existsSync(join(ROOT, path))) problem('jury-technical-documentation/architecture.md', `Project layout names ${path}, which does not exist`)
     }
     if (names.length === 1 && names[0].endsWith('/')) parents[depth] = names[0]
   }
   for (const parent of ['src', 'src/domain', 'src/server', 'src/web', 'src/web/screens']) {
     for (const folder of foldersIn(parent)) {
       const path = `${parent}/${folder}`
-      if (!named.has(path)) problem('docs/architecture.md', `Project layout leaves out ${path}/`)
+      if (!named.has(path)) problem('jury-technical-documentation/architecture.md', `Project layout leaves out ${path}/`)
     }
   }
   passed.push(`project layout: ${named.size} paths, every module folder named`)
@@ -242,7 +242,7 @@ function checkLayout() {
 // ---------------------------------------------------------------- API
 
 function checkApi() {
-  const doc = read('docs/api.md')
+  const doc = read('jury-technical-documentation/api.md')
   const lines = doc.split('\n')
   const routeFiles = tracked.filter((f) => /^src\/server\/(routes\/[^/]+|app)\.ts$/.test(f))
   let routes = 0
@@ -253,15 +253,15 @@ function checkApi() {
       // Up to the first parameter: `/night/cases/:id/take` is documented under `/api/night/cases/`.
       const prefix = `/api${m[2].split('/:')[0]}`
       const about = lines.filter((line) => line.includes(prefix))
-      if (about.length === 0) problem('docs/api.md', `${method} /api${m[2]} (${file}) is not documented`)
-      else if (!about.some((line) => line.includes(method))) problem('docs/api.md', `${prefix} is documented, but not as ${method} (${file})`)
+      if (about.length === 0) problem('jury-technical-documentation/api.md', `${method} /api${m[2]} (${file}) is not documented`)
+      else if (!about.some((line) => line.includes(method))) problem('jury-technical-documentation/api.md', `${prefix} is documented, but not as ${method} (${file})`)
     }
   }
   const eventFiles = tracked.filter((f) => f.startsWith('src/domain/events/') && !f.includes('__tests__'))
   const events = new Set<string>()
   for (const file of eventFiles) for (const m of read(file).matchAll(/type:\s*z\.literal\('([a-zA-Z]+\.[a-zA-Z]+)'\)/g)) events.add(m[1])
-  for (const event of events) if (!doc.includes(`\`${event}\``)) problem('docs/api.md', `the event ${event} is not listed`)
-  passed.push(`docs/api.md: ${routes} routes and ${events.size} event types`)
+  for (const event of events) if (!doc.includes(`\`${event}\``)) problem('jury-technical-documentation/api.md', `the event ${event} is not listed`)
+  passed.push(`jury-technical-documentation/api.md: ${routes} routes and ${events.size} event types`)
 }
 
 // ---------------------------------------------------------------- Running
@@ -270,7 +270,7 @@ function checkApi() {
 const NOT_OURS = new Set(['CI', 'NODE_ENV', 'VERCEL', 'VERCEL_ENV', 'VERCEL_URL'])
 
 function checkRunning() {
-  const doc = read('docs/running.md')
+  const doc = read('jury-technical-documentation/running.md')
   const example = read('.env.example')
   const code = tracked.filter((f) => /\.(ts|tsx)$/.test(f) && !f.includes('__tests__') && !/\.test\.tsx?$/.test(f) && f !== relative(ROOT, import.meta.filename))
   const variables = new Map<string, string>()
@@ -279,16 +279,16 @@ function checkRunning() {
     for (const m of text.matchAll(/\b(?:process\.env|import\.meta\.env|env)\.([A-Z][A-Z0-9_]+)\b/g)) if (!NOT_OURS.has(m[1]) && !variables.has(m[1])) variables.set(m[1], file)
   }
   for (const [name, file] of variables) {
-    if (!doc.includes(`\`${name}\``)) problem('docs/running.md', `the environment variable ${name} (read in ${file}) is not explained`)
+    if (!doc.includes(`\`${name}\``)) problem('jury-technical-documentation/running.md', `the environment variable ${name} (read in ${file}) is not explained`)
     const serverOrWeb = file.startsWith('src/') || file.startsWith('api/')
     if (serverOrWeb && !new RegExp(`^#?\\s*${name}=`, 'm').test(example)) problem('.env.example', `${name} (read in ${file}) is missing`)
   }
   const scripts = Object.keys((JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts)
   for (const script of scripts) {
     const call = script === 'test' ? 'npm test' : `npm run ${script}`
-    if (!doc.includes(`\`${call}\``)) problem('docs/running.md', `the script ${call} is not in the table of scripts`)
+    if (!doc.includes(`\`${call}\``)) problem('jury-technical-documentation/running.md', `the script ${call} is not in the table of scripts`)
   }
-  passed.push(`docs/running.md: ${variables.size} environment variables and ${scripts.length} npm scripts`)
+  passed.push(`jury-technical-documentation/running.md: ${variables.size} environment variables and ${scripts.length} npm scripts`)
 }
 
 // ---------------------------------------------------------------- Run

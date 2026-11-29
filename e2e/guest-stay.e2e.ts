@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-// Scenario 1 (documentation/user-scenarios.md), what Daniel sees in the guest
+// Scenario 1 (jury-technical-documentation/user-scenarios.md), what Daniel sees in the guest
 // app: his stay and check-in steps, and the agent answering him in the chat.
 // Runs against the local Supabase with Arbio's data (npm run db:reset), the
 // server's clock at the snapshot (Sat 28 Nov 2026, 10:00 in Berlin) and its

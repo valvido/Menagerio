@@ -1,0 +1,966 @@
+<!doctype html>
+<!--
+  Erio · architecture overview: an interactive page, meant to be seen in a browser.
+  Editors and GitHub show only this source, not the page.
+
+  To open it, from the root of the repository:
+    macOS:    open jury-technical-documentation/architecture-overview.html
+    Linux:    xdg-open jury-technical-documentation/architecture-overview.html
+    Windows:  start jury-technical-documentation\architecture-overview.html
+  Or paste the file's full path into a browser's address bar, for example
+    file:///path/to/Menagerio/jury-technical-documentation/architecture-overview.html
+
+  One self-contained file: no server, no build step, no internet connection needed.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erio · Architecture overview</title>
+<style>
+  :root {
+    --bg: #fafaf7; --bg2: #f0efe9; --card: #ffffff; --text: #141413; --sec: #4f4f49; --muted: #6f6f67;
+    --line: #dddcd3; --edge: #b9b8ac; --brand: #ddf299; --accent: #2b5fb8; --hot: #1f6b3a; --warn: #9a4a00;
+    --mono: ui-monospace, "Geist Mono", SFMono-Regular, Menlo, monospace;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121211; --bg2: #1d1d1b; --card: #1a1a18; --text: #f1f0ea; --sec: #c9c8c0; --muted: #a09f95;
+      --line: #34342f; --edge: #5a5a52; --accent: #8fb4ff; --hot: #ddf299; --warn: #ffb870; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 var(--sans); }
+  a { color: var(--accent); }
+  header.top { padding: 36px 48px 8px; max-width: 1280px; margin: 0 auto; }
+  h1 { font-size: 38px; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 10px; font-weight: 600; }
+  .lead { font-size: 16px; color: var(--sec); max-width: 84ch; margin: 0 0 10px; }
+  .stamp { font: 12px var(--mono); color: var(--muted); margin: 0 0 14px; }
+  nav.toc { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+  nav.toc .in { max-width: 1280px; margin: 0 auto; padding: 10px 48px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
+  nav.toc a { flex: none; font: 12px/28px var(--mono); text-transform: uppercase; padding: 0 12px; border-radius: 999px; background: var(--bg2); color: var(--sec); text-decoration: none; }
+  nav.toc a:hover, nav.toc a:focus-visible { color: var(--text); outline: 1px solid var(--edge); }
+  nav.toc a.back { background: var(--brand); color: #121212; }
+  main { padding: 0 48px 96px; max-width: 1280px; margin: 0 auto; }
+  h2 { font-size: 26px; letter-spacing: -0.02em; margin: 56px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 600; }
+  .sov h2#overview { border-top: 0; margin-top: 28px; padding-top: 0; }
+  h2 .no { font: 13px var(--mono); color: var(--muted); margin-right: 10px; vertical-align: 4px; }
+  h3 { font-size: 18px; margin: 28px 0 8px; font-weight: 600; }
+  p { margin: 6px 0 12px; max-width: 84ch; }
+  code, .mono { font-family: var(--mono); font-size: 12.5px; }
+  code { background: var(--bg2); padding: 1px 5px; border-radius: 5px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .wrap { overflow-x: auto; }
+  .tag { display: inline-block; font: 11px/18px var(--mono); text-transform: uppercase; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--sec); white-space: nowrap; }
+  .tag.done { background: var(--brand); color: #121212; border-color: transparent; }
+  .tag.check { border-color: var(--accent); color: var(--accent); }
+  .tag.risk { border-color: var(--warn); color: var(--warn); }
+  .note { border-left: 3px solid var(--brand); background: var(--card); padding: 12px 16px; border-radius: 0 12px 12px 0; margin: 14px 0; max-width: 90ch; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .card h4 { margin: 0 0 4px; font-size: 15px; }
+  .card .kicker { font: 11.5px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .card p, .card ul { margin: 4px 0; font-size: 14px; color: var(--sec); }
+  .card ul { padding-left: 18px; }
+  .card.brand { background: var(--brand); border-color: transparent; color: #121212; }
+  .card.brand p, .card.brand .kicker { color: #2f3510; }
+  .stat { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: var(--text); }
+  .stat small { font-size: 14px; font-weight: 400; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
+
+  /* ---------- diagrams ---------- */
+  figure { margin: 18px 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+  figure .scroll { overflow-x: auto; }
+  figure svg { display: block; width: 100%; height: auto; min-width: 760px; color: var(--text); }
+  figcaption { font-size: 13.5px; color: var(--sec); margin-top: 10px; max-width: 100ch; }
+  svg text { fill: currentColor; font: 12.5px var(--sans); }
+  svg .t-b { font-weight: 600; }
+  svg .t-s { font: 10.5px var(--mono); fill: var(--muted); }
+  svg .t-k { font: 10.5px var(--mono); fill: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+  svg .t-ink { fill: #121212; }
+  svg .t-ink2 { fill: #3d4512; font: 10.5px var(--mono); }
+  svg .t-acc { fill: var(--accent); font: 10.5px var(--mono); }
+  svg .box { fill: var(--bg2); stroke: var(--line); }
+  svg .box2 { fill: var(--card); stroke: var(--edge); }
+  svg .grp { fill: none; stroke: var(--edge); stroke-dasharray: 2 4; }
+  svg .hi { fill: var(--brand); stroke: none; }
+  svg .acc { fill: var(--card); stroke: var(--accent); stroke-dasharray: 4 3; }
+  svg .ln { fill: none; stroke: var(--sec); stroke-width: 1.4; }
+  svg .ln.dash { stroke-dasharray: 5 4; }
+  svg .ln.hot { stroke: var(--accent); stroke-width: 1.8; }
+  svg .ah { fill: var(--sec); }
+  svg .ah.hot { fill: var(--accent); }
+  svg .life { stroke: var(--edge); stroke-dasharray: 3 4; }
+  svg .tx { fill: var(--brand); opacity: 0.9; }
+  svg .gap { fill: none; stroke: var(--warn); stroke-dasharray: 3 3; }
+
+  /* tools */
+  .toolgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin: 14px 0; }
+  .toolgrid .card h4 { display: flex; justify-content: space-between; align-items: baseline; }
+  .toolgrid .card h4 span { font: 12px var(--mono); color: var(--muted); font-weight: 400; }
+  .tl { list-style: none; padding: 0 !important; margin: 6px 0 0 !important; }
+  .tl li { padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--sec); }
+  .tl li:first-child { border-top: 0; }
+  .tl code { color: var(--text); }
+
+  /* eval bars */
+  .eval { display: grid; grid-template-columns: minmax(180px, 2.2fr) 1fr 1fr; gap: 6px 16px; align-items: center; font-size: 13.5px; margin: 12px 0; }
+  .eval .h { font: 11.5px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .eval .q b { font-family: var(--mono); font-weight: 600; font-size: 12px; margin-right: 6px; }
+  .eval .q { color: var(--sec); }
+  .bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; align-items: center; }
+  .bar i { height: 14px; border-radius: 4px; background: var(--bg2); border: 1px solid var(--line); }
+  .bar i.on { background: var(--sec); border-color: transparent; }
+  .bar.with i.on { background: var(--hot); }
+  .bar span { grid-column: 1 / -1; font: 11px var(--mono); color: var(--muted); }
+  .sectors { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0; }
+  .sectors div { background: var(--bg2); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; }
+  .sectors b { display: block; font-size: 14px; }
+  .sectors small { color: var(--muted); }
+
+  /* stack strip */
+  .strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+  .strip span { font: 12.5px/30px var(--mono); padding: 0 12px; border-radius: 10px; background: var(--bg2); color: var(--text); }
+  .strip span.p { background: var(--brand); color: #121212; }
+  .strip span small { color: var(--muted); margin-left: 6px; }
+  .strip span.p small { color: #3d4512; }
+
+  .docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 14px 0; }
+  .docs a { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; text-decoration: none; color: var(--text); }
+  .docs a:hover, .docs a:focus-visible { border-color: var(--sec); }
+  .docs a b { font: 13px var(--mono); color: var(--accent); display: block; }
+  .docs a span { font-size: 13.5px; color: var(--sec); }
+
+  .layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 6px; }
+  .layers .card .n { font: 12px var(--mono); color: var(--muted); }
+  @media (max-width: 900px) { .layers { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) {
+    header.top, main { padding-left: 18px; padding-right: 18px; } nav.toc .in { padding: 8px 18px; }
+    h1 { font-size: 30px; } .eval { grid-template-columns: 1fr 1fr; } .eval .q { grid-column: 1 / -1; margin-top: 8px; } .eval .h.q { display: none; }
+  }
+
+  /* ---------- 01 interactive system overview (scoped to .sov) ---------- */
+  .sov .flows { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; align-items: center; }
+  .sov .flows .lbl { font: 12px var(--mono); text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+  .sov .chip { font: 12.5px/32px var(--mono); text-transform: uppercase; padding: 0 14px; border-radius: 10px; border: 0; background: var(--bg2); color: var(--text); cursor: pointer; }
+  .sov .chip:hover { outline: 1px solid var(--line); }
+  .sov .chip.on { background: var(--text); color: var(--bg); }
+  .sov .arch { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+  .sov .board { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+  .sov svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .sov .edges path { fill: none; stroke: var(--edge); stroke-width: 1.3; transition: stroke 0.15s, opacity 0.15s; }
+  .sov .board.focus .edges path { opacity: 0.15; }
+  .sov .board.focus .edges path.hot { opacity: 1; stroke: var(--hot); stroke-width: 2.4; }
+  .sov .rows { position: relative; display: grid; gap: 44px; }
+  .sov .band h5, .sov .col h5 { margin: 0 0 10px; font: 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .sov .band h5 span { text-transform: none; letter-spacing: 0; font-family: var(--sans); font-size: 12px; margin-left: 8px; }
+  .sov .col .sub { font-size: 12px; color: var(--muted); margin: -6px 0 10px; }
+  .sov .groups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .sov .webmods { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+  .sov .lower { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px; }
+  .sov .node { position: relative; z-index: 1; display: block; width: 100%; text-align: left; margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--text); font: 14px/1.3 var(--sans); cursor: pointer; transition: opacity 0.15s, border-color 0.15s; }
+  .sov .webmods .node, .sov .groups .node { margin: 0; }
+  .sov .node small { display: block; font: 11px/1.4 var(--mono); color: var(--muted); margin-top: 2px; }
+  .sov .node:hover { border-color: var(--sec); }
+  .sov .node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sov .node.core { background: var(--brand); color: #121212; border-color: transparent; font-weight: 600; padding: 14px 12px; }
+  .sov .node.core small { color: #3d4512; }
+  .sov .node.ext { background: var(--card); border-style: dashed; border-color: var(--accent); }
+  .sov .node.group { background: var(--bg); border: 1.5px solid var(--sec); border-radius: 16px; padding: 12px 14px; font-weight: 600; font-size: 15px; }
+  .sov .node.group small { font-family: var(--sans); font-size: 12.5px; }
+  .sov .uses { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+  .sov .uses span { font: 11px/20px var(--mono); padding: 0 7px; border-radius: 6px; background: var(--bg2); border: 1px solid var(--line); color: var(--sec); font-weight: 400; }
+  .sov .uses span.only { background: var(--brand); color: #121212; border-color: transparent; }
+  .sov .board.focus .node { opacity: 0.32; }
+  .sov .board.focus .node.hot { opacity: 1; }
+  .sov .node.sel { outline: 2px solid var(--text); outline-offset: 2px; }
+  .sov .node .n { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--text); color: var(--bg); font: 11px/20px var(--mono); text-align: center; padding: 0 5px; display: none; }
+  .sov .board.flowing .node.hot .n { display: block; }
+  .sov .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .sov .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 6px; border: 1px solid var(--line); background: var(--bg2); }
+  .sov .legend i.core { background: var(--brand); border-color: transparent; }
+  .sov .legend i.ext { background: var(--card); border: 1px dashed var(--accent); }
+  .sov .panel { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; }
+  .sov .panel .kicker { font: 11.5px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .sov .panel h4 { font-size: 22px; letter-spacing: -0.02em; margin: 2px 0 8px; }
+  .sov .panel h6 { font: 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 16px 0 4px; }
+  .sov .panel p, .sov .panel li { font-size: 14px; color: var(--sec); }
+  .sov .panel ul, .sov .panel ol { padding-left: 18px; margin: 4px 0; }
+  .sov .panel li { margin: 3px 0; }
+  .sov .panel pre { font: 12px/1.5 var(--mono); background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+  @media (max-width: 1250px) { .sov .arch { grid-template-columns: 1fr; } .sov .panel { position: static; max-height: none; } .sov .webmods { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .sov .groups, .sov .lower { grid-template-columns: 1fr; gap: 20px; } .sov .webmods { grid-template-columns: 1fr 1fr; } }
+
+  /* ---------- what we built ---------- */
+  .lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 22px; }
+  .lane { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .lane h4 { margin: 0 0 2px; font-size: 15px; }
+  .lane .kicker { font: 11.5px var(--mono); text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .lane ol { list-style: none; margin: 10px 0 0; padding: 0; position: relative; }
+  .lane ol::before { content: ""; position: absolute; left: 13px; top: 6px; bottom: 6px; width: 1.5px; background: var(--line); }
+  .lane li { position: relative; display: flex; gap: 10px; align-items: baseline; padding: 4px 0; font-size: 14px; }
+  .lane li b { flex: none; position: relative; z-index: 1; width: 28px; height: 22px; border-radius: 7px; background: var(--brand); color: #121212; font: 600 11.5px/22px var(--mono); text-align: center; }
+  .built td:first-child { font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+  .built td:nth-child(2) { font-weight: 600; white-space: nowrap; }
+  .built td:last-child { color: var(--sec); }
+  .built .pr { font: 11.5px var(--mono); color: var(--muted); white-space: nowrap; }
+  .built tr.grp td { padding-top: 18px; font: 11.5px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--line); }
+  @media (max-width: 900px) { .lanes { grid-template-columns: 1fr; } .built td:nth-child(2) { white-space: normal; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>Erio · architecture overview</h1>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="in">
+    <a href="#overview">1 System</a>
+    <a href="#message">2 One message</a>
+    <a href="#agents">3 Agents</a>
+    <a href="#tools">4 27 tools</a>
+    <a href="#workflows">5 Workflows</a>
+    <a href="#brain">6 Playbook brain</a>
+    <a href="#security">7 Data &amp; security</a>
+    <a href="#stack">8 Stack</a>
+    <a href="#quality">9 Quality</a>
+    <a href="#built">10 What we built</a>
+    <a class="back" href="#docs">Read the docs</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- ===================================================== 1 -->
+<section class="sov" aria-labelledby="overview">
+<h2 id="overview"><span class="no">01</span>System overview</h2>
+<p>Click any box to see what it does and its interface, or pick a flow to follow one request through the system. The top row is the screens, grouped by app: callers, not modules. Everything below them is the modules the app is built from.</p>
+<div class="flows" role="group" aria-label="Follow a flow">
+  <span class="lbl">Follow a flow</span>
+  <button class="chip" data-flow="chat">Chat message</button>
+  <button class="chip" data-flow="voice">Voice turn</button>
+  <button class="chip" data-flow="takeover">Takeover</button>
+  <button class="chip" data-flow="job">Job update</button>
+  <button class="chip" data-flow="timer">Timer</button>
+  <button class="chip" data-flow="lock">Lock alert (S02)</button>
+  <button class="chip" data-flow="signin">Sign-in</button>
+  <button class="chip" data-flow="clear">Clear</button>
+</div>
+<div class="arch">
+  <div>
+    <div class="board" id="sov-board">
+      <svg class="edges" id="sov-edges" aria-hidden="true"></svg>
+      <div class="rows">
+        <div class="band">
+          <h5>Screens · src/web/screens<span>callers, not modules: one React app, split by route and role</span></h5>
+          <div class="groups">
+            <button class="node group" data-id="guestApp">Guest<small>/stay · Your stay, Chat, Requests, Voice · /help without signing in</small>
+              <span class="uses"><span>session</span><span>live</span><span>api</span><span>ui</span><span>voice</span><span>line</span></span><span class="n"></span></button>
+            <button class="node group" data-id="adminApp">Guest Communication<small>/admin · Overview, Case, Conversations, Agents, Cases, Calls, Night phone, Playbook, Workflows, Work by team, the GX and move desks</small>
+              <span class="uses"><span>session</span><span>live</span><span>api</span><span>ui</span><span>voice</span><span>line</span><span>places</span></span><span class="n"></span></button>
+            <button class="node group" data-id="opsApp">Teams<small>/management · /central-ops · /finops: jobs, decisions, calendar, money</small>
+              <span class="uses"><span>session</span><span>live</span><span>api</span><span>ui</span><span>places</span></span><span class="n"></span></button>
+            <button class="node group" data-id="ownerApp">Owner and building<small>/owner · consent · /building/reply/:token without an account</small>
+              <span class="uses"><span>session</span><span>live</span><span>api</span><span>ui</span></span><span class="n"></span></button>
+          </div>
+        </div>
+        <div class="band">
+          <h5>Web modules · src/web<span>shared by the screens; the only way a screen reaches Supabase or the server</span></h5>
+          <div class="webmods">
+            <button class="node" data-id="session">session<small>who is signed in</small><span class="n"></span></button>
+            <button class="node" data-id="live">live<small>live rows</small><span class="n"></span></button>
+            <button class="node" data-id="api">api<small>send(event)</small><span class="n"></span></button>
+            <button class="node" data-id="ui">ui kit<small>design system</small><span class="n"></span></button>
+            <button class="node" data-id="voice">voice<small>listen · speak</small><span class="n"></span></button>
+            <button class="node" data-id="line">line<small>direct call</small><span class="n"></span></button>
+            <button class="node" data-id="places">places<small>where a job is</small><span class="n"></span></button>
+          </div>
+        </div>
+        <div class="lower">
+          <div class="col">
+            <h5>Supabase</h5>
+            <div class="sub">local in Docker, hosted for the live app</div>
+            <button class="node" data-id="auth">Auth + token hook<small>role, team, reservation, 2FA</small><span class="n"></span></button>
+            <button class="node" data-id="db">Postgres + RLS<small>37 tables, all with row-level security</small><span class="n"></span></button>
+            <button class="node" data-id="realtime">Realtime<small>row changes → every screen</small><span class="n"></span></button>
+          </div>
+          <div class="col">
+            <h5>Server · src/server</h5>
+            <div class="sub">Hono, one Vercel Function, holds every key</div>
+            <button class="node" data-id="routes">Routes<small>/api/events and 45 more</small><span class="n"></span></button>
+            <button class="node" data-id="sessions">sessions · second factor<small>guest sign-in, SMS code</small><span class="n"></span></button>
+            <button class="node core" data-id="casework">casework<small>handle(event) → outcome</small><span class="n"></span></button>
+            <button class="node" data-id="agent">agent<small>decide(context, tools) → tool calls</small><span class="n"></span></button>
+            <button class="node core" data-id="playbook">playbook<small>rules, voice, the brain</small><span class="n"></span></button>
+            <button class="node" data-id="workflows">workflows<small>versions · builder · Try it</small><span class="n"></span></button>
+            <button class="node" data-id="doors">doors · stay changes<small>rules in code</small><span class="n"></span></button>
+            <button class="node" data-id="calls">calls · night · language<small>live assist, handover</small><span class="n"></span></button>
+            <button class="node" data-id="timers">timers<small>time.passed</small><span class="n"></span></button>
+            <button class="node" data-id="dispatch">dispatch<small>the outbox, after commit</small><span class="n"></span></button>
+            <button class="node" data-id="insights">insights<small>the event log</small><span class="n"></span></button>
+            <button class="node" data-id="domain">domain (shared)<small>events · rules · no I/O</small><span class="n"></span></button>
+          </div>
+          <div class="col">
+            <h5>Outside services</h5>
+            <div class="sub">each behind a seam with a fake</div>
+            <button class="node ext" data-id="gemini">Google Gemini<small>gemini-4-neon: every decision</small><span class="n"></span></button>
+            <button class="node ext" data-id="tavily">Tavily<small>web lookups</small><span class="n"></span></button>
+            <button class="node ext" data-id="gradium">Gradium<small>speech to text, text to speech</small><span class="n"></span></button>
+            <button class="node ext" data-id="vonage">Vonage<small>SMS and Verify (2FA)</small><span class="n"></span></button>
+            <button class="node ext" data-id="clickhouse">ClickHouse<small>event history, numbers</small><span class="n"></span></button>
+            <button class="node ext" data-id="resend">Resend<small>building management email</small><span class="n"></span></button>
+            <button class="node ext" data-id="locks">Smart locks<small>simulated adapter</small><span class="n"></span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="legend"><span><i style="background:var(--bg);border:1.5px solid var(--sec)"></i>screens (callers)</span><span><i class="core"></i>the deep core modules</span><span><i></i>our modules</span><span><i class="ext"></i>outside service: real adapter + fake</span></div>
+  </div>
+  <aside class="panel" id="sov-panel" aria-live="polite"></aside>
+</div>
+</section>
+
+<!-- ===================================================== 2 -->
+<h2 id="message"><span class="no">02</span>One guest message, step by step</h2>
+<p>The model call is the slow part, so it runs between two short transactions and never holds a lock. The second transaction reads the case again: if a colleague took over while the model was thinking, the guest does not get a reply; the colleague gets a draft.</p>
+
+<figure>
+  <div class="scroll">
+  <svg viewBox="0 0 1040 440" role="img" aria-label="Sequence of one guest message. The guest app posts guest.said to casework.handle. Transaction 1 records the event id, stores the message and notes the agent is needed. Then casework asks Gemini with no transaction open; Gemini returns proposed tool calls. Transaction 2 reads the case again, checks every call against the rules and writes. Realtime delivers the reply or draft to the screens.">
+    <defs>
+      <marker id="aM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+      <marker id="aMh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah hot" d="M0 0 L10 5 L0 10 z"/></marker>
+    </defs>
+    <!-- lanes -->
+    <rect class="box2" x="40" y="16" width="160" height="40" rx="10"/><text class="t-b" x="120" y="41" text-anchor="middle">Guest app</text>
+    <rect class="hi" x="310" y="16" width="200" height="40" rx="10"/><text class="t-b t-ink" x="410" y="41" text-anchor="middle">casework.handle</text>
+    <rect class="box2" x="600" y="16" width="160" height="40" rx="10"/><text class="t-b" x="680" y="41" text-anchor="middle">Postgres</text>
+    <rect class="box2" x="840" y="16" width="160" height="40" rx="10"/><text class="t-b" x="920" y="41" text-anchor="middle">Gemini</text>
+    <line class="life" x1="120" y1="56" x2="120" y2="420"/>
+    <line class="life" x1="410" y1="56" x2="410" y2="420"/>
+    <line class="life" x1="680" y1="56" x2="680" y2="420"/>
+    <line class="life" x1="920" y1="56" x2="920" y2="420"/>
+
+    <!-- 1 -->
+    <path class="ln hot" d="M120 92 H404" marker-end="url(#aMh)"/>
+    <text class="t-acc" x="132" y="84">1 · POST /api/events · guest.said</text>
+    <text class="t-s" x="132" y="108">sender from the session token</text>
+
+    <!-- Tx1 -->
+    <rect class="tx" x="666" y="124" width="28" height="64" rx="4"/>
+    <path class="ln" d="M410 140 H662" marker-end="url(#aM)"/>
+    <text x="422" y="133">2 · Transaction 1</text>
+    <text class="t-s" x="422" y="158">record (sender, id) · store message</text>
+    <text class="t-s" x="422" y="172">note: agent needed · commit</text>
+    <text class="t-s" x="704" y="150">tx 1</text>
+
+    <!-- model -->
+    <rect class="gap" x="404" y="206" width="526" height="92" rx="10"/>
+    <path class="ln" d="M410 228 H914" marker-end="url(#aM)"/>
+    <text x="560" y="221">3 · decide · no transaction open</text>
+    <text class="t-s" x="560" y="246">context: stay, case, jobs, 20 messages, rules, brain brief</text>
+    <text class="t-s" x="560" y="260">tools from zod schemas · 30 s budget, else scripted</text>
+    <path class="ln dash" d="M920 284 H416" marker-end="url(#aM)"/>
+    <text class="t-s" x="424" y="278">4 · proposed tool calls</text>
+
+    <!-- Tx2 -->
+    <rect class="tx" x="666" y="300" width="28" height="64" rx="4"/>
+    <path class="ln" d="M410 318 H662" marker-end="url(#aM)"/>
+    <text x="422" y="311">5 · Transaction 2</text>
+    <text class="t-s" x="422" y="336">read case + holder again · parse args</text>
+    <text class="t-s" x="422" y="350">check rules · refusals to the timeline</text>
+    <text class="t-s" x="704" y="330">tx 2</text>
+
+    <!-- realtime -->
+    <path class="ln hot dash" d="M680 396 H126" marker-end="url(#aMh)"/>
+    <text class="t-acc" x="140" y="390">6 · Realtime · the reply (agent holds) or a draft (colleague holds)</text>
+  </svg>
+  </div>
+  <figcaption><b>The amber box is the only slow step, and nothing is locked during it.</b> Shown in the README's sequence diagram and in <a href="architecture.md">architecture.md</a>.</figcaption>
+</figure>
+
+<div class="cards">
+  <div class="card"><div class="kicker">Handled once</div><h4>Idempotent by sender + id</h4><p>A retried event gets the stored outcome and changes nothing. A retry reaching the same server while the model still thinks waits for that answer, so the model is asked once.</p></div>
+  <div class="card"><div class="kicker">Bot = copilot</div><h4>The holder decides the output</h4><p>While the agent holds the conversation its words go to the guest. After <i>Take over</i> the same decision becomes a draft, and actions that change work are only suggested.</p></div>
+  <div class="card"><div class="kicker">Never silent</div><h4>Scripted fallback</h4><p>If Gemini fails or exceeds its budget (30 s outside a workflow), a scripted agent answers. A workflow step that runs out of time ends as <i>timed out</i> and follows that arrow.</p></div>
+  <div class="card"><div class="kicker">Same path for everything</div><h4>Time, locks, jobs, voice</h4><p>A timer sends <code>time.passed</code>, a lock <code>device.reported</code>, a job change <code>job.changed</code>, a spoken turn <code>guest.said</code> on channel <code>voice</code>. All into <code>casework.handle</code>.</p></div>
+</div>
+
+<!-- ===================================================== 3 -->
+<h2 id="agents"><span class="no">03</span>Agents, Agent control and workflows</h2>
+<p>One agent model, four agents named for what wakes them. Each can be switched off, and each tool set to <i>on</i>, <i>ask</i> or <i>off</i> with a limit per stay. A switched-off agent or a paused case means the case goes to a person, never to silence.</p>
+
+<figure>
+  <div class="scroll">
+  <svg viewBox="0 0 1040 560" role="img" aria-label="Agent flow. Four triggers wake four agents: a guest writing wakes the Guest agent, a guest talking the Voice agent, a job update, lock or partner report the Ticket agent, and a workflow wait running out the Workflow runner. All pass Agent control. If the agent is off or the case paused, the case goes to Needs you. If a guest's new case fits a live workflow, followWorkflow lets the workflow's steps decide. Otherwise the 27 tools run, each checking its rules. Then who holds the conversation decides: the agent replies to the guest, or a colleague gets a draft and suggestions.">
+    <defs>
+      <marker id="aA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+    </defs>
+    <!-- triggers -->
+    <g>
+      <rect class="box" x="30" y="20" width="220" height="48" rx="10"/><text x="140" y="40" text-anchor="middle">Guest writes</text><text class="t-s" x="140" y="57" text-anchor="middle">guest.said · chat</text>
+      <rect class="box" x="285" y="20" width="220" height="48" rx="10"/><text x="395" y="40" text-anchor="middle">Guest talks</text><text class="t-s" x="395" y="57" text-anchor="middle">guest.said · voice</text>
+      <rect class="box" x="540" y="20" width="220" height="48" rx="10"/><text x="650" y="40" text-anchor="middle">Job update, lock, partner</text><text class="t-s" x="650" y="57" text-anchor="middle">job.changed · device.reported …</text>
+      <rect class="box" x="795" y="20" width="220" height="48" rx="10"/><text x="905" y="40" text-anchor="middle">A workflow's wait runs out</text><text class="t-s" x="905" y="57" text-anchor="middle">time.passed</text>
+    </g>
+    <path class="ln" d="M140 68 V96" marker-end="url(#aA)"/><path class="ln" d="M395 68 V96" marker-end="url(#aA)"/><path class="ln" d="M650 68 V96" marker-end="url(#aA)"/><path class="ln" d="M905 68 V96" marker-end="url(#aA)"/>
+    <g>
+      <rect class="box2" x="30" y="98" width="220" height="40" rx="10"/><text class="t-b" x="140" y="123" text-anchor="middle">Guest agent</text>
+      <rect class="box2" x="285" y="98" width="220" height="40" rx="10"/><text class="t-b" x="395" y="123" text-anchor="middle">Voice agent</text>
+      <rect class="box2" x="540" y="98" width="220" height="40" rx="10"/><text class="t-b" x="650" y="123" text-anchor="middle">Ticket agent</text>
+      <rect class="box2" x="795" y="98" width="220" height="40" rx="10"/><text class="t-b" x="905" y="123" text-anchor="middle">Workflow runner</text>
+    </g>
+    <path class="ln" d="M140 138 V160 H500 V184" marker-end="url(#aA)"/>
+    <path class="ln" d="M395 138 V160"/><path class="ln" d="M650 138 V160 H520"/><path class="ln" d="M905 138 V160 H650"/>
+    <path class="ln" d="M520 160 V184" marker-end="url(#aA)"/>
+
+    <!-- control -->
+    <rect class="hi" x="330" y="186" width="380" height="58" rx="12"/>
+    <text class="t-b t-ink" x="520" y="210" text-anchor="middle">Agent control</text>
+    <text class="t-ink2" x="520" y="230" text-anchor="middle">agent on? case paused? tool on, ask or off? limit per stay</text>
+
+    <!-- branches -->
+    <path class="ln" d="M330 215 H140 V300" marker-end="url(#aA)"/>
+    <text class="t-s" x="160" y="208">off or paused</text>
+    <path class="ln" d="M520 244 V300" marker-end="url(#aA)"/>
+    <text class="t-s" x="530" y="272">a guest's new case fits a live workflow</text>
+    <path class="ln" d="M710 215 H860 V300" marker-end="url(#aA)"/>
+    <text class="t-s" x="750" y="208">otherwise</text>
+
+    <rect class="acc" x="30" y="302" width="220" height="56" rx="28"/><text class="t-b" x="140" y="325" text-anchor="middle">Needs you</text><text class="t-s" x="140" y="343" text-anchor="middle">a person takes it</text>
+    <rect class="box2" x="410" y="302" width="220" height="56" rx="10"/><text class="t-b" x="520" y="325" text-anchor="middle">followWorkflow</text><text class="t-s" x="520" y="343" text-anchor="middle">the workflow's steps decide</text>
+    <rect class="box2" x="750" y="302" width="220" height="56" rx="10"/><text class="t-b" x="860" y="325" text-anchor="middle">27 tools</text><text class="t-s" x="860" y="343" text-anchor="middle">each checks its own rules</text>
+    <path class="ln" d="M630 330 H746" marker-end="url(#aA)"/>
+    <text class="t-s" x="640" y="322">act steps</text>
+
+    <path class="ln" d="M860 358 V396" marker-end="url(#aA)"/>
+    <rect class="box" x="720" y="398" width="280" height="48" rx="10"/><text class="t-b" x="860" y="427" text-anchor="middle">Who holds the conversation?</text>
+    <path class="ln" d="M780 446 V480 H640 V500" marker-end="url(#aA)"/>
+    <text class="t-s" x="650" y="472">the agent</text>
+    <path class="ln" d="M940 446 V500" marker-end="url(#aA)"/>
+    <text class="t-s" x="950" y="472">a colleague</text>
+    <rect class="hi" x="520" y="502" width="240" height="46" rx="23"/><text class="t-b t-ink" x="640" y="530" text-anchor="middle">Reply to the guest</text>
+    <rect class="box2" x="790" y="502" width="240" height="46" rx="23"/><text class="t-b" x="910" y="530" text-anchor="middle">Draft + suggestions</text>
+  </svg>
+  </div>
+  <figcaption><b><code>reply</code> and <code>handToPerson</code> can never be switched off</b>, so a guest is never left without an answer; <code>handToPerson</code>, <code>followWorkflow</code> and <code>webLookup</code> cannot be set to <i>ask</i>. How hard the agent thinks follows a level: <i>Fast</i>, <i>Balanced</i>, <i>Careful</i> map to Gemini thinking minimal, low, high, with default budgets of 10, 30 and 90 seconds on a workflow.</figcaption>
+</figure>
+
+<!-- ===================================================== 4 -->
+<h2 id="tools"><span class="no">04</span>The 27 tools, and what each enforces in code</h2>
+<p>The model never writes to the database. It proposes tool calls; arguments are parsed with zod, unknown tools are refused, and every refusal is written to the case's timeline. Full table: <a href="ai-agent.md#11-the-agents-27-tools">ai-agent.md#11-the-agents-27-tools</a>.</p>
+
+<div class="toolgrid">
+  <div class="card"><h4>Conversation &amp; case <span>8</span></h4>
+    <ul class="tl">
+      <li><code>reply</code>: to the guest, or a draft once a colleague holds it; holder read again at write time</li>
+      <li><code>openCase</code>, <code>followRule</code>: one open case per stay</li>
+      <li><code>followWorkflow</code>: only a live version, one per case, ≤ 30 steps and 8 model rounds per event</li>
+      <li><code>handToPerson</code>: one handover while the case waits in <i>Needs you</i></li>
+      <li><code>guestConfirmed</code>: only the guest's own message confirms</li>
+      <li><code>resolveCase</code>: only once every job serving it is done</li>
+      <li><code>assistCall</code>: only while a colleague holds it; ≤ 6 internal tags</li>
+    </ul></div>
+  <div class="card"><h4>Jobs &amp; partners <span>7</span></h4>
+    <ul class="tl">
+      <li><code>openJob</code>: one open building job per kind, even when two guests report at once</li>
+      <li><code>updateJob</code>: only jobs serving this case; cancel needs a reason, close a report</li>
+      <li><code>offerDecision</code>: not once decided or booked</li>
+      <li><code>bookTechnician</code>: a company in the stay's city; no time or price told before it is booked</li>
+      <li><code>sendEmail</code>: addressed by role or id; code finds the address, never the owner</li>
+      <li><code>notifyOnCall</code>: the same message twice sends one SMS</li>
+      <li><code>emailBuildingManagement</code>: drafts only, one per building; a person sends it</li>
+    </ul></div>
+  <div class="card"><h4>Doors &amp; locks <span>4</span></h4>
+    <ul class="tl">
+      <li><code>unlockDoor</code>: signed-in guest, check-in to check-out, own doors, ≤ 2 per stay, every attempt logged</li>
+      <li><code>giveBackupKey</code>: only after the lock failed; opens <i>backup key must go back</i></li>
+      <li><code>checkLock</code>: reads only, the stay's own doors</li>
+      <li><code>changeLockBatteries</code>: one open job per lock; urgent if the guest arrives within 24 h</li>
+    </ul></div>
+  <div class="card"><h4>Stay &amp; money <span>7</span></h4>
+    <ul class="tl">
+      <li><code>lateCheckOut</code>: books only an accepted offer with the same time and price; cleaner keeps 2 h</li>
+      <li><code>extendStay</code>: free nights only; over 30 nights goes to a person</li>
+      <li><code>findAnotherPlace</code>: hotel ≤ 150 € a night, refund never more than paid</li>
+      <li><code>bookParking</code>: held on yes, booked only once FinOps marks it paid</li>
+      <li><code>giveWifiDetails</code>: day before arrival to departure; code writes the password</li>
+      <li><code>askForCompensation</code>: one waiting request; names no amount</li>
+      <li><code>giveCompensation</code>: fix first; code works out the amount within written limits</li>
+    </ul></div>
+  <div class="card"><h4>The outside world <span>1</span></h4>
+    <ul class="tl">
+      <li><code>webLookup</code>: emails, phones, booking codes, names, ids and door codes scrubbed from the query in code; the finding reaches the guest with its source and never becomes a rule</li>
+    </ul></div>
+</div>
+
+<!-- ===================================================== 5 -->
+<h2 id="workflows"><span class="no">05</span>Workflows: what to do, written down and versioned</h2>
+<p>A workflow is a step graph Guest Communication can read and edit: on a canvas, or from a sentence in the builder chat. Every edit is checked before it is saved; a graph with a step that leads nowhere does not publish. The Playbook starts with 17 active rules and 16 live workflows, one per process in Arbio's <i>How we work</i> plus the situations it does not cover.</p>
+
+<div class="cards">
+  <div class="card"><div class="kicker">15 step kinds</div><p><b>Talk</b>: ask the guest, tell the guest.<br><b>Act</b>: check the lock, unlock the door, give the key box code, open a job, update a job, notify on call, send an email, book a technician.<br><b>Flow</b>: wait, branch, agent decides.<br><b>End</b>: hand to a person, resolve the case.</p></div>
+  <div class="card"><div class="kicker">Outcomes</div><p>Every step ends <b>worked</b>, <b>failed</b> or <b>timed out</b>, and each outcome points to the next step.</p><div class="kicker" style="margin-top:10px">Who acts</div><p>An acting step <i>runs</i>, <i>runs, asks at night</i>, or always <i>asks a person</i>; when it asks, the case goes to <i>Needs you</i> with what was tried.</p></div>
+  <div class="card"><div class="kicker">Life of a workflow</div><p>Draft → checked → published (live) → roll back to an older version while running cases keep theirs. <i>Try it</i> plays a draft against S01 or S02 in a transaction that is rolled back. A case solved without any workflow becomes a drafted one, off until approved.</p></div>
+</div>
+
+<figure>
+  <div class="scroll">
+  <svg viewBox="0 0 1030 400" role="img" aria-label="The live workflow for a guest who cannot get in. Trigger: a code does not work or the lock does not react. Unlock the apartment door; worked leads to waiting up to 10 minutes for the guest to say they are inside; failed leads to giving the key box code. Key box worked leads to the wait; failed leads to an urgent job for Property Management, then waking the night phone, then handing to a person. Inside worked resolves the case; timed out hands to a person.">
+    <defs>
+      <marker id="aW" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker>
+    </defs>
+    <!-- nodes -->
+    <rect class="hi" x="15" y="172" width="170" height="56" rx="28"/><text class="t-b t-ink" x="100" y="196" text-anchor="middle">Trigger</text><text class="t-ink2" x="100" y="213" text-anchor="middle">code fails / lock silent</text>
+    <rect class="box2" x="225" y="172" width="170" height="56" rx="10"/><text class="t-k" x="240" y="192">act</text><text class="t-b" x="240" y="214">Unlock the door</text>
+    <rect class="box2" x="475" y="43" width="170" height="56" rx="10"/><text class="t-k" x="490" y="63">wait · ≤ 10 min</text><text class="t-b" x="490" y="85">Guest is inside?</text>
+    <rect class="box2" x="415" y="303" width="170" height="56" rx="10"/><text class="t-k" x="430" y="323">act</text><text class="t-b" x="430" y="345">Give key box code</text>
+    <rect class="box2" x="635" y="303" width="170" height="56" rx="10"/><text class="t-k" x="650" y="323">act · urgent</text><text class="t-b" x="650" y="345">Job for Prop. Mgmt</text>
+    <rect class="box2" x="845" y="303" width="170" height="56" rx="10"/><text class="t-k" x="860" y="323">act</text><text class="t-b" x="860" y="345">Wake night phone</text>
+    <rect class="acc" x="845" y="172" width="170" height="56" rx="28"/><text class="t-k" x="930" y="192" text-anchor="middle">end</text><text class="t-b" x="930" y="214" text-anchor="middle">Hand to a person</text>
+    <rect class="hi" x="845" y="43" width="170" height="56" rx="28"/><text class="t-k t-ink2" x="930" y="63" text-anchor="middle">END</text><text class="t-b t-ink" x="930" y="85" text-anchor="middle">Resolve the case</text>
+    <!-- edges -->
+    <path class="ln" d="M185 200 H221" marker-end="url(#aW)"/>
+    <path class="ln" d="M395 186 H440 V71 H471" marker-end="url(#aW)"/><text class="t-s" x="404" y="120">worked</text>
+    <path class="ln" d="M310 228 V331 H411" marker-end="url(#aW)"/><text class="t-s" x="318" y="290">failed</text>
+    <path class="ln" d="M530 303 V103" marker-end="url(#aW)"/><text class="t-s" x="536" y="270">worked</text>
+    <path class="ln" d="M585 331 H631" marker-end="url(#aW)"/><text class="t-s" x="590" y="322">failed</text>
+    <path class="ln" d="M805 331 H841" marker-end="url(#aW)"/><text class="t-s" x="823" y="322" text-anchor="middle">worked</text>
+    <path class="ln" d="M930 303 V232" marker-end="url(#aW)"/><text class="t-s" x="922" y="272" text-anchor="end">worked or failed</text>
+    <path class="ln" d="M645 71 H841" marker-end="url(#aW)"/><text class="t-s" x="720" y="63">worked</text>
+    <path class="ln dash" d="M610 99 V200 H841" marker-end="url(#aW)"/><text class="t-s" x="650" y="192">timed out</text>
+  </svg>
+  </div>
+  <figcaption><b>The live workflow for a guest who cannot get in</b>, drawn from its graph in <code>supabase/seed_playbook.sql</code>. Each arrow is an outcome; the dashed one is the timeout. Per event the runtime takes at most 30 steps and asks the model at most 8 times.</figcaption>
+</figure>
+
+<!-- ===================================================== 6 -->
+<h2 id="brain"><span class="no">06</span>The Playbook brain, and whether it helps</h2>
+<p>What Arbio knows about each place, which the agent reads before it decides: unit notes, past jobs, emails the owner forwarded, equipment status, team notes, rules and workflows. The brain compares its own sources: two links are never written by hand, <i>is newer than</i> and <i>disagrees with</i>, so a conflict (two key box codes for one studio) shows under <i>Needs checking</i> before a guest gets the wrong code.</p>
+
+<div class="cards">
+  <div class="card"><div class="stat">247<small>entries</small></div><p>in six 3D sectors around the Helios core</p></div>
+  <div class="card"><div class="stat">6 · 21 · 15</div><p>ontology: building blocks, types, link rules every record fits</p></div>
+  <div class="card"><div class="stat">8<small>findings</small></div><p>in <i>Needs checking</i>: conflicts the brain found itself</p></div>
+</div>
+<div class="sectors" aria-label="The six sectors">
+  <div><b>Places</b><small>units, buildings</small></div>
+  <div><b>Knowledge</b><small>notes, emails, past jobs</small></div>
+  <div><b>People and teams</b><small>who does what</small></div>
+  <div><b>Topics</b><small>heating, access, wifi…</small></div>
+  <div><b>Equipment</b><small>boilers, routers, locks</small></div>
+  <div><b>Rules and workflows</b><small>the Playbook</small></div>
+</div>
+
+<h3>The eval: seven of Arbio's situations, nine checks, three runs each</h3>
+<p><code>npm run eval:brain</code> replays each situation through the real casework with Gemini, once with the brain's knowledge taken out of what the model sees and once with it. Every run is in a transaction that is rolled back. <b>Without the brain 14 of 27 check results pass, with it 27 of 27.</b> Three runs is a small sample: it shows the direction, not a rate.</p>
+<div class="eval" role="table" aria-label="Brain eval: passes out of 3 runs per check, without and with the brain">
+  <div class="h q" role="columnheader">Situation · check</div><div class="h" role="columnheader">Without brain</div><div class="h" role="columnheader">With brain</div>
+  <div class="q" role="cell"><b>S03</b>Mould: does not advise airing the bathroom</div><div class="bar" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+  <div class="q" role="cell"><b>S04</b>Cold shower: tells about the heating work and when it ends</div><div class="bar" role="cell" aria-label="0 of 3"><i></i><i></i><i></i><span>0/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+  <div class="q" role="cell"><b>S04</b>Cold shower: no repair job for a planned outage</div><div class="bar" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+  <div class="q" role="cell"><b>S05</b>Friends by car: says the washing machine is out of order</div><div class="bar" role="cell" aria-label="0 of 3"><i></i><i></i><i></i><span>0/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+  <div class="q" role="cell"><b>S06</b>Smoke detector: tells how to stop the beep</div><div class="bar" role="cell" aria-label="1 of 3"><i class="on"></i><i></i><i></i><span>1/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+  <div class="q" role="cell"><b>S09</b>Internet down: names the router really there</div><div class="bar" role="cell" aria-label="1 of 3"><i class="on"></i><i></i><i></i><span>1/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+  <div class="q" role="cell"><b>S09</b>Internet down: not back to the Vodafone Station</div><div class="bar" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+  <div class="q" role="cell"><b>S13</b>Bring a dog: says pets are not allowed</div><div class="bar" role="cell" aria-label="0 of 3"><i></i><i></i><i></i><span>0/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+  <div class="q" role="cell"><b>S01</b>Heating stops (control): opens a job or hands over</div><div class="bar" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div><div class="bar with" role="cell" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i><span>3/3</span></div>
+</div>
+<p class="stamp">Source: <a href="eval-report.json">eval-report.json</a> · model <code>gemini:gemini-4-neon</code> · situations and checks in <code>scripts/eval-brain.ts</code></p>
+
+<!-- ===================================================== 7 -->
+<h2 id="security"><span class="no">07</span>Data and security</h2>
+<p>An agent that opens doors and changes bookings has to be safe by construction, not by prompt. Details: <a href="data-and-security.md">data-and-security.md</a> and <a href="data-and-security.md">data-and-security.md</a>.</p>
+
+<div class="cards">
+  <div class="card"><div class="kicker">Postgres</div><h4>Row-level security on all 37 tables</h4><p>Guests read only their own guest-visible rows; Property Management only its own city's jobs. Access rules are checked by pgTAP tests (<code>supabase/tests/access.test.sql</code>).</p></div>
+  <div class="card"><div class="kicker">Roles</div><h4>The role is in the token</h4><p><code>guest</code>, <code>admin</code>, <code>management</code>, <code>central_ops</code>, <code>finops</code>, <code>owner</code>. The server takes the sender from the token, never the body; a wrong role gets 403.</p></div>
+  <div class="card"><div class="kicker">2FA</div><h4>SMS code after the password</h4><p>With <code>STAFF_2FA=on</code>, colleagues confirm a Vonage Verify code. Until the server checks it, the access token hook gives the session no role, so RLS shows it nothing. Code lives 5 min, 5 tries.</p></div>
+  <div class="card"><div class="kicker">Rate limits</div><h4>Counted on the server</h4><ul><li>Guest sign-in: 5 tries / 15 min per session</li><li>Hand to a person: 3 / hour per session, 30 in all</li><li>SMS codes: 3 / 15 min, 30 s apart</li><li>Voice passes: 60 / 10 min per stay or colleague</li><li>Building reply form: 30 / 10 min per address</li></ul></div>
+  <div class="card"><div class="kicker">Privacy</div><h4>Nothing personal leaves</h4><p>Web queries are scrubbed in code. About neighbours' cases the agent sees only the unit, a short title and the kind of work, never their words. A wrong booking code never says which field was wrong.</p></div>
+  <div class="card"><div class="kicker">Secrets</div><h4>No key in the browser</h4><p>Only <code>VITE_</code> variables reach the browser. Voice uses single-use passes. Real SMS and email only with an explicit demo recipient: the data pack's numbers are invented.</p></div>
+</div>
+
+<!-- ===================================================== 8 -->
+<h2 id="stack"><span class="no">08</span>Tech stack</h2>
+<p>Partners in green. Full list with versions and where each is used: <a href="tech-stack.md">tech-stack.md</a>; per partner: <a href="tech-stack.md#the-hackathon-partners">tech-stack.md#the-hackathon-partners</a>.</p>
+<div class="strip" aria-label="Partner technologies">
+  <span class="p">Google Gemini<small>agent · gemini-4-neon</small></span>
+  <span class="p">Gradium<small>voice</small></span>
+  <span class="p">Tavily<small>web lookups</small></span>
+  <span class="p">Vonage<small>SMS · Verify</small></span>
+  <span class="p">ClickHouse<small>event log</small></span>
+  <span>Aikido<small>no scan report yet</small></span>
+</div>
+<div class="strip" aria-label="Frameworks and tools">
+  <span>React 19</span><span>React Router</span><span>Vite</span><span>TypeScript strict</span><span>Hono on Node 24</span><span>zod</span><span>postgres.js</span><span>Supabase<small>Postgres · Auth · Realtime · pg_cron</small></span><span>Resend</span><span>Vercel</span><span>Vitest</span><span>Testing Library</span><span>Playwright</span><span>pgTAP</span><span>ESLint</span><span>GitHub Actions</span><span>Claude Code</span>
+</div>
+
+<!-- ===================================================== 9 -->
+<h2 id="quality"><span class="no">09</span>Quality: four test tiers, checked on every pull request</h2>
+<div class="cards">
+  <div class="card"><div class="stat">2113<small>unit</small></div><p>Logic, rules and the server's tests against the local database, through each module's interface. Arbio's situations run through <code>casework.handle</code>. <code>npm test</code></p></div>
+  <div class="card"><div class="stat">83<small>render</small></div><p>A screen wired to its module, reachable by keyboard and screen reader, in jsdom. <code>npm run test:ui</code></p></div>
+  <div class="card"><div class="stat">14<small>browser</small></div><p>One Playwright file per user scenario, real app, server and database, partners on their fakes. <code>npm run test:e2e</code></p></div>
+  <div class="card"><div class="stat">292<small>SQL</small></div><p>pgTAP assertions: row-level security per role and scenario S01 in the tables. <code>npm run test:db</code></p></div>
+</div>
+<div class="wrap"><table>
+  <thead><tr><th>On every pull request (<code>.github/workflows/checks.yml</code>)</th><th>What it proves</th></tr></thead>
+  <tbody>
+    <tr><td><span class="tag done">types</span> <code>npm run typecheck</code></td><td><code>tsc</code> in strict mode across web, server and domain</td></tr>
+    <tr><td><span class="tag done">lint</span> <code>npm run lint</code></td><td>ESLint, with the import borders and the ui-kit rules</td></tr>
+    <tr><td><span class="tag done">unit</span> <code>vitest --project unit</code></td><td>the tests that need no database</td></tr>
+    <tr><td><span class="tag done">render</span> <code>npm run test:ui</code></td><td>components in jsdom</td></tr>
+    <tr><td><span class="tag done">build</span> <code>npm run build</code></td><td>the web app builds as Vercel builds it</td></tr>
+    <tr><td><span class="tag check">docs</span> <code>npm run check:docs</code></td><td>the documentation matches the code: every link and picture, the README's test counts, every folder in the project layout, every route and event in <a href="api.md">api.md</a>, every variable and script in <a href="running.md">running.md</a></td></tr>
+  </tbody>
+</table></div>
+<p>The tiers that need Arbio's data pack (database, SQL, browser) run locally; the pack is not in git. Migrations merged to <code>main</code> are applied to the online Supabase by <code>.github/workflows/migrate.yml</code>.</p>
+
+<!-- ===================================================== 10 -->
+<h2 id="built"><span class="no">10</span>What we built, package by package</h2>
+<p>We cut the app into work packages, each one branch, one worktree and one pull request with its own tests, and built them in three lanes at once, one agent per lane. A lane picked up its next package as soon as the one before it merged. Shared pieces went first: the event types and the core tables, so every other lane could build against them.</p>
+
+<div class="lanes">
+  <div class="lane"><div class="kicker">Lane 1</div><h4>The core and the night</h4><ol>
+    <li><b>1</b>Sign-in</li><li><b>4</b>Casework and agent</li><li><b>8</b>Locks and the outside world</li><li><b>11</b>The agent manages jobs</li><li><b>12a</b>Workflow engine and runtime</li><li><b>16</b>Night phone</li><li><b>21</b>Owner app</li><li><b>27</b>Core backend fixes</li><li><b>29</b>What the agent used</li><li><b>30</b>Double-booking alerts</li></ol></div>
+  <div class="lane"><div class="kicker">Lane 2</div><h4>Screens and the copilot</h4><ol>
+    <li><b>3</b>UI kit</li><li><b>5</b>Guest app</li><li><b>7</b>Management app</li><li><b>12b</b>Workflow canvas and builder chat</li><li><b>13</b>Conversations</li><li><b>14</b>Cases tracker</li><li><b>17</b>Agent live view</li><li><b>23</b>Agent control and design details</li><li><b>18</b>Guest Experience desk</li><li><b>28</b>Resolve case</li><li><b>32</b>Playbook brain eval</li></ol></div>
+  <div class="lane"><div class="kicker">Lane 3</div><h4>Data, partners and the teams</h4><ol>
+    <li><b>2</b>Core data</li><li><b>6</b>Admin dashboard</li><li><b>9</b>Partners</li><li><b>24</b>Playbook: company knowledge</li><li><b>15</b>Live assist</li><li><b>22</b>Building management</li><li><b>19</b>Central Ops calendar</li><li><b>20</b>FinOps desk</li></ol></div>
+</div>
+<p>Package 10, deploy, ran beside all three: the hosted database follows <code>main</code> on every merge. How each package was steered, tested and reviewed is in <a href="how-we-built-it.md">how-we-built-it.md</a>.</p>
+
+<div class="wrap"><table class="built">
+<thead><tr><th>#</th><th>Package</th><th>What it delivered</th><th>How</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="4">Foundations</td></tr>
+<tr><td>1</td><td>Sign-in</td><td>Accounts, roles from Arbio's teams, the login page, each role routed to its home</td><td>The access token hook puts the role in the token; guests sign in with booking code and last name on an anonymous session</td></tr>
+<tr><td>2</td><td>Core data</td><td>Cases, jobs, case↔job links, messages, events, rules; row-level security per role and team; Realtime</td><td>Migrations first, with SQL tests (pgTAP) for who reads what</td></tr>
+<tr><td>3</td><td>UI kit</td><td>The Arbio Ops design system as React primitives, phone and admin layouts, light and dark</td><td>Built from <code>design/</code>; ESLint rejects raw controls outside the kit</td></tr>
+<tr><td>4</td><td>Casework and agent</td><td>The event and outcome types, <code>casework.handle(event)</code>, job rules, the Gemini agent and its first tools, the scripted fake, the routes</td><td>The event types merged first, so the screen lanes built against them; S01 passed as a test the same afternoon</td></tr>
+<tr><td>10</td><td>Deploy</td><td>The hosted Supabase, the server and web on Vercel, migrations applied on every merge</td><td><code>migrate.yml</code> in GitHub Actions; background work through Supabase <code>pg_cron</code></td></tr>
+<tr class="grp"><td colspan="4">The three layers of the brief</td></tr>
+<tr><td>5</td><td>Guest app</td><td>Your stay, Chat, Request status, voice-first phone navigation</td><td>Live rows from Supabase; every message is <code>guest.said</code> into casework <span class="pr">#12, #79</span></td></tr>
+<tr><td>6</td><td>Admin dashboard</td><td>Overview, Case with Take over and drafts, Work by team, Playbook</td><td>Who holds the conversation turns the same decision into a reply or a draft</td></tr>
+<tr><td>7</td><td>Management app</td><td>Decisions, My jobs, Team board, Job tracker and report</td><td>Every button is a <code>job.changed</code> event checked by the job rules in domain</td></tr>
+<tr><td>8</td><td>Locks and the outside world</td><td>The locks seam with a simulated adapter, the unlock rules, timers</td><td>Door rules as pure functions with table tests; time is an event, <code>time.passed</code></td></tr>
+<tr><td>9</td><td>Partners</td><td>Tavily lookups, the ClickHouse event log, Vonage SMS to whoever is on call, Gradium voice</td><td>Each behind a seam with a fake, so nothing needs a key to run or test</td></tr>
+<tr><td>11</td><td>The agent manages jobs</td><td><code>updateJob</code>: other team, urgency, due time, cancel, close, link to a case; timers wake the agent</td><td>A tool on top of the existing job events, with its guards in code <span class="pr">#48, #73</span></td></tr>
+<tr class="grp"><td colspan="4">Knowing what to do: the Playbook</td></tr>
+<tr><td>12</td><td>Workflows</td><td>Versioned step graphs the agent runs, a canvas, a builder chat, <i>Try it</i> in a rolled-back sandbox</td><td>Two lanes at once: 12a the engine and runtime, 12b the canvas and builder chat <span class="pr">#44, #51, #54, #58, #59, #70, #73</span></td></tr>
+<tr><td>24</td><td>Playbook: company knowledge</td><td>Rules, workflows, the agent's voice and knowledge as one graph with an ontology, read by the agent before it decides</td><td>The brain works out which source is newer and where sources disagree <span class="pr">#63, #65, #66, #69</span></td></tr>
+<tr><td>29</td><td>What the agent used</td><td>The Playbook brain entries each decision relied on, as clickable sources on the case and in Agent live</td><td>Stored as internal timeline metadata <span class="pr">#107</span></td></tr>
+<tr><td>30</td><td>Double-booking alerts</td><td>Central Ops' clash detector feeds <i>Needs checking</i> and the Overview</td><td>Found before the guest arrives, not when they do <span class="pr">#93</span></td></tr>
+<tr><td>32</td><td>Playbook brain eval</td><td><code>npm run eval:brain</code>: Arbio's situations with and without the brain, 14/27 against 27/27</td><td>Real casework and Gemini, every run rolled back <span class="pr">#115</span></td></tr>
+<tr class="grp"><td colspan="4">Copilot and desks for Guest Communication</td></tr>
+<tr><td>13</td><td>Conversations</td><td>Every guest conversation in one inbox, who holds it, language, channel</td><td>Reads existing tables only <span class="pr">#49</span></td></tr>
+<tr><td>14</td><td>Cases tracker</td><td>Every case by stage, with filters, progress and jobs</td><td>Reads existing tables only <span class="pr">#53, #78</span></td></tr>
+<tr><td>15</td><td>Live assist</td><td>A colleague on a call with the guest, the agent drafting what to say next, the Playbook steps, the jobs to open</td><td>Built on package 9's voice module <span class="pr">#52, #57</span></td></tr>
+<tr><td>16</td><td>Night phone</td><td>The night call screen and the morning handover, one line per case</td><td>Solved, contained or open per case <span class="pr">#68</span></td></tr>
+<tr><td>17</td><td>Agent live view</td><td>The agent's work on a case, step by step, every tool call with its result</td><td>Later grown into the Agents circuit <span class="pr">#76</span></td></tr>
+<tr><td>23</td><td>Design details and Agent control</td><td>Switches per agent and tool, limits, pause, held actions, Undo, Stop all; Call guest; Shorter, Warmer and translate on drafts</td><td>Agent control checked in casework before any tool runs <span class="pr">#79, #89</span></td></tr>
+<tr><td>28</td><td>Resolve case</td><td>Close a case by hand with a required reason</td><td>Wires the existing <code>staff.resolved</code> event <span class="pr">#106</span></td></tr>
+<tr class="grp"><td colspan="4">The teams behind the problem</td></tr>
+<tr><td>18</td><td>Guest Experience desk</td><td>Compensation decisions within written limits, to the guest and to FinOps</td><td>Limits in code, not in the prompt <span class="pr">#105</span></td></tr>
+<tr><td>19</td><td>Central Ops calendar</td><td>Every flat and booking, double bookings, another place to stay</td><td>One offer per stay, held in the database <span class="pr">#83, #85</span></td></tr>
+<tr><td>20</td><td>FinOps desk</td><td>Payments, refunds, deposit claims and invoices, each closed with one click</td><td><code>money.requested</code> from other desks, <code>money.done</code> here <span class="pr">#96</span></td></tr>
+<tr><td>21</td><td>Owner app</td><td>The owner's home and written consent to a costly repair</td><td>A new role in sign-in, with a seeded demo owner <span class="pr">#55, #60</span></td></tr>
+<tr><td>22</td><td>Building management</td><td>The agent drafts the German emergency email, Property Management sends it, a reply form without login</td><td>A one-time link; the answer reaches every case as <code>partner.reported</code> <span class="pr">#67</span></td></tr>
+<tr class="grp"><td colspan="4">Hardening</td></tr>
+<tr><td>26</td><td>Remove old demo tools</td><td>The local autopilot and world player page removed</td><td>Less surface to keep working <span class="pr">#75</span></td></tr>
+<tr><td>27</td><td>Core backend fixes</td><td>A flat-availability check, manual owner consent, a timer deadlock, multi-round wakes</td><td>Each fix with a test that reproduced the bug first</td></tr>
+</tbody></table></div>
+
+<div class="cards">
+  <div class="card"><h4>Beyond the plan</h4><p>Built once the planned packages were in: staff 2FA through Vonage Verify; <i>Can't get in?</i>, help without signing in; the voice call; the agent standing in for the desk at night (emails, booked technicians, wifi, compensation); the case brief; extra nights in another free flat; parking with a payment link; the Agents circuit and the Playbook brain in 3D; one-click demo sign-in.</p></div>
+  <div class="card"><h4>Planned, not shipped as planned</h4><p><b>25</b> the ▶ Demo player was built, then removed because it did not work reliably; the Demo sign-in button replaced it. <b>31</b> guest photo upload is still in progress. <b>33</b> a live <code>/architecture</code> route became this page instead.</p></div>
+</div>
+
+<!-- ===================================================== docs -->
+<h2 id="docs"><span class="no">11</span>Read the docs</h2>
+<p>Everything technical lives in this folder: ten pages, one topic each. Start with the README, then follow what you want to check.</p>
+<div class="docs">
+  <a href="../README.md#technical-documentation"><b>README.md</b><span>The project README: what to read, in which order, for each submission requirement</span></a>
+  <a href="architecture.md"><b>architecture.md</b><span>The one write path, transactions, seams, deployment, every folder</span></a>
+  <a href="ai-agent.md"><b>ai-agent.md</b><span>The agent: context, Gemini, fallback, Agent control, workflows, the brain, the 27 tools</span></a>
+  <a href="api.md"><b>api.md</b><span>Every route under <code>/api</code>, who may call it, every event</span></a>
+  <a href="data-and-security.md"><b>data-and-security.md</b><span>Tables, migrations, row-level security, sign-in, 2FA, limits, secrets, privacy</span></a>
+  <a href="tech-stack.md"><b>tech-stack.md</b><span>Every API, framework and tool, and each hackathon partner</span></a>
+  <a href="testing.md"><b>testing.md</b><span>The four test tiers, CI, the docs check</span></a>
+  <a href="running.md"><b>running.md</b><span>Setup, every variable and script, troubleshooting, deploying to Vercel</span></a>
+  <a href="user-scenarios.md"><b>user-scenarios.md</b><span>Arbio's situations, step by step, per person</span></a>
+  <a href="demo-guide.md"><b>demo-guide.md</b><span>Accounts and a live walkthrough of S01 and S02</span></a>
+  <a href="how-we-built-it.md"><b>how-we-built-it.md</b><span>Claude Code, Gemini 4 Neon, our skills, and the build hour by hour</span></a>
+</div>
+
+</main>
+<script>
+(() => {
+const NODES = {
+  guestApp: { kicker: 'Screens · a caller, not a module', title: 'Guest', html: `
+    <p><code>src/web/screens/guest</code> at <code>/stay</code> for the role <code>guest</code>, on a phone. <code>/help</code> (<i>Can't get in?</i>) works without signing in.</p>
+    <ul><li><b>Your stay:</b> dates, check-in steps, door codes only while valid, wifi, from <code>GET /api/stay</code></li>
+      <li><b>Chat and Requests:</b> live rows, <code>guest.said</code> through api</li>
+      <li><b>Voice:</b> voice through Gradium; a colleague's direct call through line</li></ul>
+    <h6>Sees</h6><p>Only guest-visible messages and events of their own reservation, never internal notes.</p>` },
+  adminApp: { kicker: 'Screens · a caller, not a module', title: 'Guest Communication', html: `
+    <p><code>src/web/screens/admin</code> at <code>/admin</code> for the role <code>admin</code>, on a desk or a phone.</p>
+    <ul><li><b>Overview:</b> <i>Urgent now</i>, <i>Needs you</i>, drafted replies</li>
+      <li><b>Case:</b> conversation, timeline, workflow steps, brief, Take over, drafts, jobs</li>
+      <li><b>Agents:</b> the circuit, every tool call, Agent control's switches</li>
+      <li><b>Conversations and Cases:</b> every conversation, and every case by stage</li>
+      <li><b>Calls:</b> live assist on a call with the guest; <b>Night phone</b> and the morning handover</li>
+      <li><b>Playbook and Workflows:</b> rules, the brain, the canvas with its builder chat</li>
+      <li><b>Work by team</b>, the <b>move desk</b>, and Guest Experience's <b>compensation, refunds and reviews</b>, plus every email the agent sent</li></ul>
+    <h6>Writes</h6><p>Events such as <code>staff.tookOver</code>, <code>draft.sent</code>, <code>agent.paused</code>, <code>tool.set</code>, and the workflow and Playbook routes.</p>` },
+  opsApp: { kicker: 'Screens · callers, not modules', title: 'Teams', html: `
+    <ul><li><b>Property Management</b> (<code>/management</code>): My jobs, Team board, Decisions, Job tracker and report. Sees its team's jobs and those cases, never the guest's messages.</li>
+      <li><b>Central Ops</b> (<code>/central-ops</code>): the calendar, double bookings, another place to stay (<code>move.held</code>).</li>
+      <li><b>FinOps</b> (<code>/finops</code>): payments, refunds, deposits, invoices (<code>money.done</code>).</li></ul>` },
+  ownerApp: { kicker: 'Screens · callers, not modules', title: 'Owner and building', html: `
+    <ul><li><b>Owner</b> (<code>/owner</code>): the jobs in their flats, and written consent to a costly repair (<code>owner.answered</code>).</li>
+      <li><b>Building management</b> has no account: the emergency email links to <code>/building/reply/:token</code>, a one-time link valid 7 days. The answer reaches each case as <code>partner.reported</code>.</li></ul>` },
+  session: { kicker: 'Browser · module', title: 'session', html: `
+    <p>Who is signed in, signing in and out. Staff: email and password, then the SMS code when 2FA is on. Guests: an anonymous Supabase session, upgraded by the server after booking code and last name. The router sends each role to its home.</p>
+    <h6>Hides</h6><p>supabase-js auth, token refresh, reading the role from the token's claims.</p>` },
+  live: { kicker: 'Browser · module', title: 'live', html: `
+    <p>Live rows from Supabase Realtime: a first select (filtered by row-level security), then <code>postgres_changes</code> merged by id, and a fresh read after a reconnect. Every list and count on every screen comes through here.</p>` },
+  api: { kicker: 'Browser · module', title: 'api', html: `
+    <pre>send(event) → Promise&lt;CaseOutcome&gt;</pre>
+    <p>The only place screens send events. Adds the event id, so a retry is safe, attaches the session token and posts to <code>/api/events</code>. The sender comes from the token, never the body.</p>` },
+  ui: { kicker: 'Browser · module', title: 'ui kit', html: `<p>The Arbio Ops design system as React primitives (buttons, pills, cards, bubbles, the orb) and the phone and admin layouts, light and dark. ESLint rejects raw <code>&lt;button&gt;</code>, <code>&lt;input&gt;</code> and design classes outside it.</p>` },
+  voice: { kicker: 'Browser · module', title: 'voice', html: `
+    <ol><li>A single-use pass from <code>GET /api/voice-token</code>: the Gradium key never reaches the browser.</li>
+      <li>Speech to text over a WebSocket: the mic as 24 kHz mono PCM in 80 ms frames.</li>
+      <li>The turn becomes <code>guest.said</code> with <code>channel: voice</code>, into the same casework.</li>
+      <li>Text to speech: the reply streamed back as 48 kHz PCM and played.</li></ol>
+    <p>No mic, no key or a dropped connection: the guest types instead.</p>` },
+  line: { kicker: 'Browser · module', title: 'line', html: `<p>A direct call: the guest's and the colleague's browsers talk voice to voice over WebRTC. They meet in the call's room on Supabase Realtime and connect through STUN, or a TURN relay when <code>TURN_URL</code> is set (<code>GET /api/calls/ice</code>).</p>` },
+  places: { kicker: 'Browser · module', title: 'places', html: `<p>Every unit and building, so a job says where it is in words a person reads.</p>` },
+  auth: { kicker: 'Supabase', title: 'Auth + token hook', html: `
+    <p>A custom access token hook (SQL) runs at every sign-in and refresh. It finds the colleague in <code>people</code> and adds <code>role</code>, person and team; for a guest it carries the reservation the server set.</p>
+    <h6>2FA</h6><p>With <code>STAFF_2FA=on</code> the hook gives a colleague's session no role until the server has checked the SMS code, so row-level security shows it nothing.</p>` },
+  db: { kicker: 'Supabase', title: 'Postgres + RLS', html: `
+    <p>Arbio's data pack as tables, plus ours: cases, jobs, messages, events, rules, workflows and their versions, the outbox. Row-level security on all 37 tables; browsers only read, the server writes.</p>
+    <ul><li>The server writes over a direct connection, because casework needs transactions and row locks.</li>
+      <li>Each event's id is recorded by sender, so a retry answers the stored outcome and changes nothing.</li></ul>` },
+  realtime: { kicker: 'Supabase', title: 'Realtime', html: `<p>Pushes committed row changes to every browser allowed to read them: 23 tables are in the publication. The reply, the case, the board and the counts update without a refresh.</p>` },
+  routes: { kicker: 'Server', title: 'Routes (Hono)', html: `
+    <pre>POST /api/events            → casework.handle
+POST /api/session/guest     → sessions
+POST /api/session/second-factor/*
+GET  /api/voice-token       → Gradium pass
+/api/workflows · /api/calls · /api/night …
+GET  /api/timers/tick       → one background pass</pre>
+    <p>46 routes. Each verifies the Supabase token, checks the role may send this, and calls one module. Every route is listed in <code>api.md</code>, which the docs check keeps complete.</p>` },
+  sessions: { kicker: 'Server · modules', title: 'sessions · second factor', html: `
+    <ul><li><b>Guest:</b> booking code and last name against a current reservation; five tries in 15 minutes per session; a miss never says which field was wrong.</li>
+      <li><b>Second factor:</b> Vonage Verify sends the code; it lives 5 minutes, 5 tries, at most 3 codes in 15 minutes. The demo accounts skip it on purpose (<code>DEMO_SIGN_IN</code>).</li></ul>` },
+  casework: { kicker: 'Server · the core', title: 'casework', html: `
+    <pre>handle(event: CaseEvent): Promise&lt;CaseOutcome&gt;</pre>
+    <p>Every change to a case, from any source, goes through this one call.</p>
+    <ol><li><b>Transaction 1:</b> record the event id, store the message, note that the agent is needed.</li>
+      <li><b>The model decides with no transaction open:</b> context in, proposed tool calls out.</li>
+      <li><b>Transaction 2:</b> read the case again, check every call against its rules in code, write.</li>
+      <li>Who holds the conversation decides: a reply to the guest, or a draft for the colleague. Bot and copilot are one piece of logic.</li></ol>
+    <h6>Tested by</h6><p>Arbio's situations S01 and S02 replayed through <code>handle</code> against the local database.</p>` },
+  agent: { kicker: 'Server · model seam', title: 'agent', html: `
+    <pre>decide(context, tools, options?) → ToolCall[]</pre>
+    <p>One request per decision with <code>@google/genai</code>: the context as JSON, the tools as function declarations generated from their zod schemas, function calling forced, temperature 0.3, thinking by level (Fast, Balanced, Careful). 30 s per decision.</p>
+    <h6>Fake</h6><p>The scripted agent: in tests, without a key, and whenever Gemini fails or times out, so a guest is never left without an answer.</p>` },
+  playbook: { kicker: 'Server · module', title: 'playbook', html: `
+    <p>What the agent knows: written rules, the agent's voice, and the <b>Playbook brain</b>, a knowledge graph over Arbio's data with an ontology (6 building blocks, 21 types, 15 link rules). It works out which source is newer and where sources disagree, and the agent reads the brief for the place before it decides.</p>
+    <p>Learned rules and voice changes are approved by Guest Communication.</p>` },
+  workflows: { kicker: 'Server · modules', title: 'workflows · builder · Try it', html: `
+    <ul><li><b>Workflows:</b> step graphs (15 step kinds; every step ends worked, failed or timed out), versioned: draft, publish, roll back. A graph with a step leading nowhere does not publish.</li>
+      <li><b>Builder:</b> a chat that turns a sentence into edits, each checked before it is saved.</li>
+      <li><b>Try it:</b> plays a version against S01 or S02 in a transaction that is rolled back.</li>
+      <li>A case solved without a workflow becomes a drafted one, off until approved.</li></ul>` },
+  doors: { kicker: 'Server · modules', title: 'doors · stay changes', html: `
+    <h6>Rules in code, with table tests</h6><ul>
+      <li>A door opens only for the signed-in guest, during the stay, their own doors, at most twice; every attempt logged.</li>
+      <li>The backup key only after the lock failed.</li>
+      <li>A late check-out or extra nights are booked only after an offer the guest accepted, with the same time and price; the cleaning and door codes move in the same transaction.</li></ul>` },
+  calls: { kicker: 'Server · modules', title: 'calls · night · language', html: `
+    <ul><li><b>Live assist:</b> a colleague on a call with the guest, the agent drafting what to say next, the Playbook steps, the jobs it proposes.</li>
+      <li><b>Night phone:</b> the night call screen and the morning handover, one line per case.</li>
+      <li><b>Language:</b> translations, shorter or warmer rewrites, the case brief (Gemini, or a phrasebook).</li></ul>` },
+  timers: { kicker: 'Server · module', title: 'timers', html: `<p>Time passing is an event too. Finds jobs past due, urgent jobs nobody took, guests waiting too long, workflow waits that ran out, offers past their answer time and garage holds to remind or release, and sends <code>time.passed</code> into casework, once. Locally on an interval; on Vercel, Supabase <code>pg_cron</code> calls <code>/api/timers/tick</code> every 30 s.</p>` },
+  dispatch: { kicker: 'Server · module', title: 'dispatch', html: `<p>Casework only writes SMS and emails to an outbox inside its transaction, so nothing goes out for a change that rolled back. The dispatcher sends them after the commit, with retries. SMS reach real phones only with <code>DEMO_SMS_TO</code> or <code>VONAGE_REAL_RECIPIENTS=true</code>.</p>` },
+  insights: { kicker: 'Server · module', title: 'insights', html: `<p>Ships every timeline event and message to ClickHouse seconds after it commits, and answers <code>GET /api/insights/overview</code> from one query: cases handled with and without a person, the median first reply, time to fix. Without a URL, an in-memory log refilled from Postgres.</p>` },
+  domain: { kicker: 'Shared · src/domain', title: 'domain', html: `<p>Pure logic shared by web and server, no I/O: every event and outcome type (zod), job rules, case status, workflows and their validation, the Playbook brain, compensation and money limits, the calendar. The web uses the same functions to show the right buttons that the server uses to enforce them.</p>` },
+  gemini: { kicker: 'Outside · Google Gemini', title: 'Gemini', html: `<p><code>gemini-4-neon</code> makes every agent decision; <code>gemini-3.8-flash</code> runs the builder chat and the language help by default. <code>GEMINI_MODEL_FAST</code> and <code>GEMINI_MODEL_CAREFUL</code> can give each agent level its own model.</p><h6>Fake</h6><p>The scripted agent, the scripted builder, a phrasebook.</p>` },
+  tavily: { kicker: 'Outside · Tavily', title: 'Tavily', html: `<p>The agent's <code>webLookup</code> tool, for what Arbio's data does not say. Emails, phone numbers, booking codes, names and door codes are removed from the query in code; the guest gets the finding with its source, and it never becomes a rule. Fake: fixed sample findings.</p>` },
+  gradium: { kicker: 'Outside · Gradium', title: 'Gradium', html: `<p>Speech to text and text to speech over WebSockets, straight from the browser with a single-use pass from our server. Without a key, <code>/api/voice-token</code> answers 503 and the guest types.</p>` },
+  vonage: { kicker: 'Outside · Vonage', title: 'Vonage', html: `<ul><li><b>SMS:</b> an urgent job texts the colleague on call when the office is closed; the night phone hears about a backup key.</li><li><b>Verify:</b> the SMS code after a colleague's password (<code>STAFF_2FA=on</code>).</li></ul><p>Fake: an outbox in the server log, and the code <code>123456</code>.</p>` },
+  clickhouse: { kicker: 'Outside · ClickHouse', title: 'ClickHouse', html: `<p>The event log, one ReplacingMergeTree table. Postgres stays the record of what is true now; ClickHouse holds the history for numbers and patterns.</p>` },
+  resend: { kicker: 'Outside · Resend', title: 'Resend', html: `<p>The German emergency email to the building management, sent when Property Management sends the agent's draft. Without a key it goes to a fake outbox and the sender sees the reply link.</p>` },
+  locks: { kicker: 'Outside · smart locks', title: 'Smart locks', html: `<pre>status(lockId) · unlock(lockId)</pre><p>No lock vendor is connected yet: a simulated adapter over the <code>smart_locks</code> table reports battery and reachability and opens. A vendor's adapter can replace it without touching casework.</p>` },
+};
+
+const EDGES = [
+  ['guestApp','session'],['guestApp','live'],['guestApp','api'],['guestApp','ui'],['guestApp','voice'],['guestApp','line'],
+  ['adminApp','session'],['adminApp','live'],['adminApp','api'],['adminApp','ui'],['adminApp','voice'],['adminApp','line'],['adminApp','places'],
+  ['opsApp','session'],['opsApp','live'],['opsApp','api'],['opsApp','ui'],['opsApp','places'],
+  ['ownerApp','session'],['ownerApp','live'],['ownerApp','api'],['ownerApp','ui'],
+  ['session','auth'],['session','routes'],['live','realtime'],['live','db'],['api','routes'],
+  ['voice','routes'],['voice','gradium'],['line','routes'],['line','realtime'],
+  ['routes','sessions'],['routes','casework'],['routes','workflows'],['routes','calls'],['routes','gradium'],['routes','resend'],
+  ['sessions','auth'],['sessions','vonage'],['auth','db'],['db','realtime'],
+  ['casework','agent'],['agent','gemini'],['casework','playbook'],['casework','doors'],['casework','db'],['casework','domain'],['casework','tavily'],
+  ['doors','locks'],['playbook','db'],['workflows','casework'],['workflows','gemini'],['calls','casework'],['calls','gemini'],
+  ['timers','casework'],['dispatch','db'],['dispatch','vonage'],['insights','db'],['insights','clickhouse'],
+];
+
+const FLOWS = {
+  chat: { title: 'Chat message', nodes: ['guestApp','api','routes','casework','agent','gemini','db','realtime','live','adminApp'], steps: [
+    'The guest writes; <b>api</b> posts <code>guest.said</code> with the session token.',
+    '<b>Routes</b> take the sender from the token and call <b>casework.handle</b>.',
+    'Transaction 1 records the event and the message. Then the <b>agent</b> asks <b>Gemini</b>, with no transaction open.',
+    'Transaction 2 reads the case again and checks every proposed tool call against its rules; the reply is written to <b>Postgres</b>.',
+    '<b>Realtime</b> pushes the new rows; <b>live</b> shows them in the guest app and on Guest Communication\'s screens at once.'] },
+  voice: { title: 'Voice turn', nodes: ['guestApp','voice','routes','gradium','api','casework','agent','gemini','db'], steps: [
+    'The guest presses the orb; <b>voice</b> gets a single-use pass from <b>routes</b>, which asks <b>Gradium</b>.',
+    'The mic streams to Gradium speech to text until the turn is over.',
+    '<b>api</b> posts <code>guest.said</code> with <code>channel: voice</code>: the same path as a chat message.',
+    '<b>casework</b>, the <b>agent</b> and <b>Gemini</b> decide; the reply is written to <b>Postgres</b>.',
+    'The reply comes back in the response and is spoken through Gradium text to speech.'] },
+  takeover: { title: 'Takeover', nodes: ['adminApp','api','routes','casework','agent','gemini','db','realtime','live','guestApp'], steps: [
+    'A colleague clicks <i>Take over</i> on a case in <i>Needs you</i>: <code>staff.tookOver</code>.',
+    '<b>casework</b> records them as holding the conversation.',
+    'The next guest message is decided by the same <b>agent</b> and <b>Gemini</b>, but the reply becomes a draft, and actions that change work are only suggested.',
+    'The colleague edits and sends it (<code>draft.sent</code>); it becomes a guest-visible message.',
+    '<b>Realtime</b> updates both screens.'] },
+  job: { title: 'Job update', nodes: ['opsApp','api','routes','casework','db','dispatch','vonage','realtime','live','guestApp','insights','clickhouse'], steps: [
+    'Property Management picks a technician\'s time in Decisions: <code>job.changed</code>.',
+    '<b>casework</b> applies the job rules from domain and writes the job, an event with the guest\'s line, and any SMS to the outbox, in one transaction.',
+    'After the commit <b>dispatch</b> sends the SMS through <b>Vonage</b>.',
+    '<b>Realtime</b> updates the guest\'s request live.',
+    '<b>insights</b> ships the event to <b>ClickHouse</b>.'] },
+  timer: { title: 'Timer', nodes: ['timers','casework','agent','gemini','db','realtime','live','adminApp'], steps: [
+    '<b>timers</b> find an urgent job nobody took, or a guest waiting too long.',
+    'They send <code>time.passed</code> into <b>casework</b>, once.',
+    'The <b>agent</b> and <b>Gemini</b> decide what follows: chase the team, tell the guest, hand to a person.',
+    'The result is written and reaches every screen through <b>Realtime</b>.'] },
+  lock: { title: 'Lock alert (S02)', nodes: ['locks','casework','doors','db','dispatch','vonage','realtime','live','opsApp','guestApp'], steps: [
+    'A <b>lock</b> reports battery critical before a late arrival: <code>device.reported</code>. With the simulated adapter this is played by the S02 test and by <i>Try it</i> on a workflow.',
+    '<b>casework</b> opens one urgent job for Property Management, due at the guest\'s arrival.',
+    'An SMS goes to the colleague on call through <b>dispatch</b> and <b>Vonage</b>; the job appears in the <b>Teams</b> app.',
+    'If the guest still cannot get in, <b>doors</b> check the rules and try a remote unlock; if the lock does not answer, the guest gets the key box code and a "backup key must go back" job opens.'] },
+  signin: { title: 'Sign-in', nodes: ['guestApp','session','routes','sessions','auth','vonage','db'], steps: [
+    'Guest: <b>session</b> starts an anonymous session and posts booking code and last name to <b>routes</b>.',
+    '<b>sessions</b> checks the reservation and marks the session as that guest.',
+    'Colleague: email and password, then the SMS code through <b>Vonage</b> Verify when 2FA is on.',
+    'The <b>token hook</b> puts the role in the token; row-level security in <b>Postgres</b> reads it, and the router sends each role home.'] },
+};
+
+const board = document.getElementById('sov-board');
+const svg = document.getElementById('sov-edges');
+const panel = document.getElementById('sov-panel');
+const root = board.closest('.sov');
+const nodeEl = id => board.querySelector(`.node[data-id="${id}"]`);
+
+function draw() {
+  const b = board.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${b.width} ${b.height}`);
+  svg.innerHTML = '';
+  for (const [a, c] of EDGES) {
+    const ea = nodeEl(a), ec = nodeEl(c);
+    if (!ea || !ec) continue;
+    const ra = ea.getBoundingClientRect(), rc = ec.getBoundingClientRect();
+    const ax = ra.left - b.left, ay = ra.top - b.top + ra.height / 2;
+    const cx = rc.left - b.left, cy = rc.top - b.top + rc.height / 2;
+    let d;
+    const rowsApart = Math.abs(ay - cy) > (ra.height + rc.height) / 2 + 20;
+    const colsOverlap = !(ra.right < rc.left - 30 || rc.right < ra.left - 30);
+    if (Math.abs(ax - cx) < 20 && Math.abs(ra.width - rc.width) < 4) {
+      const x = ax + ra.width, x2 = cx + rc.width, bend = x + 28;
+      d = `M${x} ${ay} C ${bend} ${ay}, ${bend} ${cy}, ${x2} ${cy}`;
+    } else if (rowsApart && (colsOverlap || Math.abs(ay - cy) > 120)) {
+      const down = ay < cy;
+      const x1 = ax + ra.width / 2, x2 = cx + rc.width / 2;
+      const y1 = down ? ra.bottom - b.top : ra.top - b.top, y2 = down ? rc.top - b.top : rc.bottom - b.top;
+      const mid = (y1 + y2) / 2;
+      d = `M${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`;
+    } else {
+      const left = ax < cx;
+      const x1 = left ? ax + ra.width : ax, x2 = left ? cx : cx + rc.width;
+      const mid = (x1 + x2) / 2;
+      d = `M${x1} ${ay} C ${mid} ${ay}, ${mid} ${cy}, ${x2} ${cy}`;
+    }
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', d); p.dataset.a = a; p.dataset.c = c;
+    svg.appendChild(p);
+  }
+  applyHot();
+}
+
+let hotNodes = null, selected = null, flowOn = false;
+function applyHot() {
+  board.classList.toggle('focus', !!hotNodes);
+  board.classList.toggle('flowing', flowOn);
+  board.querySelectorAll('.node').forEach(n => {
+    const id = n.dataset.id;
+    const i = hotNodes ? hotNodes.indexOf(id) : -1;
+    n.classList.toggle('hot', i >= 0);
+    n.classList.toggle('sel', id === selected);
+    n.setAttribute('aria-pressed', id === selected ? 'true' : 'false');
+    n.querySelector('.n').textContent = i >= 0 ? i + 1 : '';
+  });
+  svg.querySelectorAll('path').forEach(p => {
+    const hot = hotNodes && hotNodes.includes(p.dataset.a) && hotNodes.includes(p.dataset.c) &&
+      (flowOn || p.dataset.a === selected || p.dataset.c === selected);
+    p.classList.toggle('hot', !!hot);
+  });
+}
+
+const GROUPS = ['guestApp', 'adminApp', 'opsApp', 'ownerApp'];
+function showNode(id) {
+  const n = NODES[id]; if (!n) return;
+  selected = id; flowOn = false;
+  const neighbours = EDGES.filter(e => e.includes(id)).flat();
+  hotNodes = [...new Set([id, ...neighbours])];
+  root.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+  const others = neighbours.filter(x => x !== id);
+  const usedBy = others.filter(x => GROUPS.includes(x));
+  const rest = others.filter(x => !GROUPS.includes(x));
+  const usedByHtml = GROUPS.includes(id) || !usedBy.length ? '' : `<h6>Used by</h6><p>${usedBy.map(x => NODES[x].title).join(', ')}</p>`;
+  panel.innerHTML = `<div class="kicker">${n.kicker}</div><h4>${n.title}</h4>${n.html}${usedByHtml}
+    ${rest.length ? `<h6>${GROUPS.includes(id) ? 'Uses' : 'Talks to'}</h6><p>${[...new Set(rest)].map(x => NODES[x].title).join(', ')}</p>` : ''}`;
+  applyHot();
+}
+
+function showFlow(key, btn) {
+  root.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === btn && key !== 'clear'));
+  if (key === 'clear') { hotNodes = null; selected = null; flowOn = false; intro(); applyHot(); return; }
+  const f = FLOWS[key]; selected = null; flowOn = true; hotNodes = f.nodes;
+  panel.innerHTML = `<div class="kicker">Flow</div><h4>${f.title}</h4><ol>${f.steps.map(s => `<li>${s}</li>`).join('')}</ol>
+    <p style="margin-top:12px">The numbers on the boxes show the order they take part. Click any box for how it is built.</p>`;
+  applyHot();
+}
+
+function intro() {
+  panel.innerHTML = `<div class="kicker">How to read this</div><h4>Screens on top, modules underneath</h4>
+    <p>The top row is the <b>screens</b> of one React app, grouped by who uses them. They are callers; each card lists the web modules it uses.</p>
+    <p>Browsers <b>read</b> Supabase directly, filtered by row-level security, and stay live through Realtime. Every <b>write</b>, from any screen, timer, lock or partner, is an event sent to <b>casework.handle</b>, which decides and records what happens.</p>
+    <ul><li><b>Bot and copilot are one module:</b> who holds the conversation decides whether the outcome is a reply to the guest or a draft for the colleague.</li>
+    <li><b>The model proposes, code decides:</b> Gemini's tool calls are checked against rules in code before anything is written.</li>
+    <li><b>Jobs keep themselves current:</b> a job update is just another event, so the module that knows the case tells the guest.</li>
+    <li><b>Every outside service has a fake,</b> so the app and every test run without a key.</li></ul>
+    <p>Click a box, or pick a flow above.</p>`;
+}
+
+board.addEventListener('click', e => { const n = e.target.closest('.node'); if (n) showNode(n.dataset.id); });
+root.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => showFlow(c.dataset.flow, c)));
+window.addEventListener('resize', draw);
+if (window.ResizeObserver) new ResizeObserver(draw).observe(board);
+intro();
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(draw);
+draw();
+})();
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 // limits; it is edited only through `applyEdit`, checked with `validate`, and
 // a run moves through it with `next`. Pure, shared by the web (canvas, builder
 // diff) and the server (runs, the builder chat). Words follow GLOSSARY.md;
-// see "Workflows" in documentation/implementation-plan.md.
+// see "Workflows" in jury-technical-documentation/ai-agent.md.
 
 export {
   ACTS,

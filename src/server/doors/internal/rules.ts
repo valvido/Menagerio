@@ -1,5 +1,5 @@
 // The rules for opening doors remotely and giving out the backup key
-// (documentation/user-scenarios.md, scenario 1). Enforced here, in code, not
+// (jury-technical-documentation/user-scenarios.md, scenario 1). Enforced here, in code, not
 // only in the agent's instructions. Pure: the stay, the request and the time in,
 // a decision out.
 import type { Actor } from '../../../domain/events/index.ts'

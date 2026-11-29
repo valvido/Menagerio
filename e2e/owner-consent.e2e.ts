@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { seedDecisionJob } from './support/jobs.ts'
 
-// Scenario 2, follow-up (documentation/user-scenarios.md, "The owner's written
+// Scenario 2, follow-up (jury-technical-documentation/user-scenarios.md, "The owner's written
 // OK"): Jonas asks the owner about the gas boiler in Lindenhof Loft 31, Frau
 // Weiß (Lindenhof Grundbesitz GmbH) chooses "Repair Monday" in writing on her
 // phone, and Jonas's decision is unblocked. Starts from the repair job waiting

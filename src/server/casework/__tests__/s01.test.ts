@@ -7,7 +7,7 @@ import { admin, ANNA, AYLIN, CAMILLE, event, JONAS, KOWALCZYK, management, needs
 
 // S01, the heating stops on a cold Saturday, end to end through casework.handle
 // with the scripted agent, against the local database (rolled back).
-// documentation/user-scenarios.md and data/SITUATIONS.md.
+// jury-technical-documentation/user-scenarios.md and data/SITUATIONS.md.
 
 const root = createPg()
 afterAll(() => root.end())

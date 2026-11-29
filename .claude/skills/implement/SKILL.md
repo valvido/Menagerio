@@ -1,7 +1,7 @@
 ---
 user-invocable: true
 name: implement
-description: 'Implement a work package from documentation/implementation-plan.md (or any feature) as one PR per package: one git worktree and one branch, logic shipped together with its own tests (written with the write-*-tests skills), pushed to GitHub with a full PR description, merged once the unit tests related to its changes pass and a code review found nothing serious. Never runs the whole test suite on a PR; e2e only for a big feature. Use when the user asks to implement, build or ship a package, a phase or a feature from the plan.'
+description: 'Implement a work package or a feature as one PR per package: one git worktree and one branch, logic shipped together with its own tests (written with the write-*-tests skills), pushed to GitHub with a full PR description, merged once the unit tests related to its changes pass and a code review found nothing serious. Never runs the whole test suite on a PR; e2e only for a big feature. Use when the user asks to implement, build or ship a package, a phase or a feature from the plan.'
 ---
 
 # Implement
@@ -29,8 +29,9 @@ ask the person to commit and push them first (or ask whether to base on local
 `main` instead).
 
 Read, in this order: `CLAUDE.md`, `GLOSSARY.md`,
-`documentation/implementation-plan.md` (the package's row, its **Needs**, and
-the folders it owns), `documentation/user-scenarios.md` for the scenarios it
+what the person asked for (the package, what it needs, the folders it owns;
+what was built so far is in section 10 of
+`jury-technical-documentation/architecture-overview.html`), `jury-technical-documentation/user-scenarios.md` for the scenarios it
 touches, and the screens in `design/screens/` it builds.
 
 ## 1. One PR per package
