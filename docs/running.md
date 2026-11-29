@@ -46,7 +46,6 @@ The server and the scripts that need it read `.env` themselves, and a value alre
 | `npm run build` | Type-checks and builds the web app into `dist/` |
 | `npm run preview` | Serves the built web app from `dist/` with Vite. Run `npm run build` first |
 | `npm run typecheck` · `npm run lint` | Types, and ESLint with the import rules |
-| `npm run check:docs` | Checks that the documentation still matches the repository: links and pictures, the README's test counts, the project layout in [architecture.md](architecture.md), the routes and events in [api.md](api.md), the variables and scripts on this page. Reads files only. Runs on every pull request with types, lint, the tests that need no database and the build (`.github/workflows/checks.yml`) |
 | `npm test` · `npm run test:ui` · `npm run test:db` · `npm run test:e2e` | The four test tiers: unit tests plus the server's tests against the local database, components rendered in jsdom, the SQL tests in `supabase/tests/`, and Playwright in a real browser |
 | `npm run test:watch` | The tests of `npm test` in Vitest's watch mode |
 | `npm run test:e2e:ui` | The end-to-end tests in Playwright's UI mode |
