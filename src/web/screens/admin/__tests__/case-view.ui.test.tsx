@@ -165,6 +165,22 @@ describe('a case', () => {
     expect(within(thread).getByText(GUEST.body)).toHaveAttribute('lang', 'it')
   })
 
+  it('Resolve case asks for a reason first, and closes the case with the reason Aylin typed', async () => {
+    const user = userEvent.setup()
+    const sent: Sent[] = []
+    renderCase(MINE, sent)
+
+    await user.click(screen.getByRole('button', { name: 'Resolve case' }))
+    const confirm = screen.getByRole('button', { name: 'Confirm resolve' })
+    expect(confirm).toBeDisabled()
+
+    await user.type(screen.getByLabelText('Reason for closing'), 'Spoke by phone, guest is inside')
+    await user.click(confirm)
+
+    expect(sent).toEqual([{ type: 'staff.resolved', text: 'Spoke by phone, guest is inside' }])
+    expect(screen.queryByRole('button', { name: 'Resolve case' })).not.toBeInTheDocument()
+  })
+
   it('renders clickable Playbook Brain citation links on knowledge_used timeline entries', () => {
     const used = anEvent({
       id: 42,
