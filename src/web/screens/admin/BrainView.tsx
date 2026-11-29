@@ -32,9 +32,9 @@ const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 
  * checking and who acts. Pick any entry to see where it comes from and what
  * it is linked to.
  */
-export function BrainView({ brain, initialSelect = null }: { brain: Brain; initialSelect?: string | null }) {
+export function BrainView({ brain, initialSelect = null, initialTopic = null }: { brain: Brain; initialSelect?: string | null; initialTopic?: TopicId | null }) {
   const [selectedId, setSelectedId] = useState<string | null>(initialSelect)
-  const [topic, setTopic] = useState<TopicId | null>(null)
+  const [topic, setTopic] = useState<TopicId | null>(initialTopic)
   const [hidden, setHidden] = useState<ReadonlySet<GroupId>>(new Set())
 
   const positions = useMemo(() => layoutBrain(brain.nodes, brain.edges), [brain])
@@ -42,7 +42,11 @@ export function BrainView({ brain, initialSelect = null }: { brain: Brain; initi
   const selected = brain.nodes.find((n) => n.id === selectedId) ?? null
   const isPlace = selected ? isA(selected.class, 'place') : false
   const brief = useMemo(() => (selected && isPlace ? briefFor(brain, { placeId: selected.id, topic }) : null), [brain, selected, isPlace, topic])
-  const lit = useMemo(() => litAround(brain, selected?.id ?? null, isPlace ? topic : null), [brain, selected, isPlace, topic])
+  const lit = useMemo(() => {
+    if (selected) return litAround(brain, selected.id, isPlace ? topic : null)
+    if (topic) return litAround(brain, `topic:${topic}`, null)
+    return null
+  }, [brain, selected, isPlace, topic])
   const flagged = useMemo(() => new Set(brain.findings.flatMap((f) => f.nodeIds)), [brain])
   const places = useMemo(() => placeOptions(brain), [brain])
   const topics = useMemo(() => brain.nodes.filter((n) => n.class === 'topic').map((n) => ({ value: n.source.id, label: n.label })), [brain])
@@ -95,9 +99,9 @@ export function BrainView({ brain, initialSelect = null }: { brain: Brain; initi
 
       <div className="adm-brain-main">
         <Panel className="adm-brain-canvas">
-          <BrainGraph key={`${selected?.id ?? ''}|${isPlace ? (topic ?? '') : ''}`} nodes={shown.nodes} edges={shown.edges} positions={positions} lit={lit} selectedId={selected?.id ?? null} flagged={flagged} onSelect={select} />
+          <BrainGraph nodes={shown.nodes} edges={shown.edges} positions={positions} lit={lit} selectedId={selected?.id ?? null} flagged={flagged} onSelect={select} />
           <Text size="xs" tone="muted" className="adm-brain-hint">
-            {brain.nodes.length} entries · {brain.edges.length} links · a red ring needs checking · dashed red: the sources disagree or one is newer
+            {brain.nodes.length} entries · {brain.edges.length} links · pulses travel across connected knowledge · crimson rings and dashed arcs need checking
           </Text>
         </Panel>
 
