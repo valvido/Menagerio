@@ -1,5 +1,6 @@
 // Turning a request body into an event: is it well formed, and may this sender raise it?
 import type { z } from 'zod'
+import { reservationOfPhoto } from '../photos/index.ts'
 import { eventBodySchema, type actorSchema, type caseEventSchema } from './events.ts'
 
 export type Actor = z.infer<typeof actorSchema>
@@ -62,11 +63,20 @@ export function parseEvent(body: unknown, actor: Actor, at: string): ParsedEvent
     }
   }
   const event = { ...parsed.data, at, actor } as CaseEvent
+  if (event.type === 'guest.said' && !event.text && !event.photos?.length) {
+    return { ok: false, reason: 'invalid', issues: ['text: write something or attach a photo'] }
+  }
   if (!RAISED_BY[event.type].includes(senderOf(actor))) {
     return { ok: false, reason: 'forbidden', issues: [`${senderOf(actor)} may not send ${event.type}`] }
   }
   if (event.type === 'guest.said' && actor.kind === 'guest' && event.reservationId !== actor.reservationId) {
     return { ok: false, reason: 'forbidden', issues: ['a guest speaks only for their own reservation'] }
+  }
+  if (event.type === 'guest.said') {
+    const photos = event.photos ?? []
+    if (photos.some((p) => reservationOfPhoto(p) !== event.reservationId)) {
+      return { ok: false, reason: 'forbidden', issues: ['photos: only photos of this reservation'] }
+    }
   }
   return { ok: true, event }
 }

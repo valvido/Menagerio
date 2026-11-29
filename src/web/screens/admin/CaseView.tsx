@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { brainNodeUrl } from '../../../domain/playbook'
 import { Bubble, Button, ButtonLink, Card, CaseStatusPill, Display, Icon, Input, Orb, Pill, SysLine, Text, TextArea, UrgencyPill } from '../../ui'
 import type { Stay } from './data'
+import { StoredPhotos } from '../../photos'
 import { EmailLetter } from './EmailLetter'
 import { languageLine, languageName } from './logic/calls'
 import type { CaseActions } from './logic/caseActions'
@@ -282,12 +283,15 @@ function TimelineEntry({ item, english, language }: { item: TimelineItem; englis
       <Text size="xs" tone="muted" className="adm-msg-label">
         {label}
       </Text>
-      <Bubble
-        from={item.from === 'guest' ? 'guest' : item.from === 'agent' ? 'agent' : 'human'}
-        className={item.draft ? 'adm-bubble adm-draft' : 'adm-bubble'}
-      >
-        {english ?? item.body}
-      </Bubble>
+      {item.photos.length > 0 && <StoredPhotos paths={item.photos} alt="Guest photo" size={120} />}
+      {(item.body || english) && (
+        <Bubble
+          from={item.from === 'guest' ? 'guest' : item.from === 'agent' ? 'agent' : 'human'}
+          className={item.draft ? 'adm-bubble adm-draft' : 'adm-bubble'}
+        >
+          {english ?? item.body}
+        </Bubble>
+      )}
       {english && (
         <Text size="xs" tone="muted" lang={language ?? undefined}>
           {item.body}

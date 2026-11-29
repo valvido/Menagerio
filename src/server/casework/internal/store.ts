@@ -97,15 +97,17 @@ export async function insertMessage(
     body: string
     draftStatus?: 'open' | null
     draftId?: string | null
+    /** Guest messages only: the photos they attached (storage paths). */
+    photoPaths?: string[]
   },
   at: Date,
 ): Promise<string> {
   const [row] = await tx<{ id: string }[]>`
     insert into messages (reservation_resource_id, case_id, author_kind, author_person_id, author_name, channel,
-                          visibility, body, draft_status, draft_id, created_at)
+                          visibility, body, draft_status, draft_id, photo_paths, created_at)
     values (${input.reservationId}, ${input.caseId}, ${input.author.kind}, ${input.author.personId ?? null},
             ${input.authorName ?? null}, ${input.channel ?? 'chat'}, ${input.visibility}, ${input.body},
-            ${input.draftStatus ?? null}, ${input.draftId ?? null}, ${at})
+            ${input.draftStatus ?? null}, ${input.draftId ?? null}, ${input.photoPaths ?? []}::text[], ${at})
     returning id::text`
   return row.id
 }

@@ -163,13 +163,17 @@ export async function prepare(tx: Tx, wake: AgentWake, now: Date, workflows: Wor
     : []
   const messages = stay
     ? (
-        await tx<AgentContext['messages']>`
-          select case when author_kind = 'partner' then 'system' else author_kind::text end as "from", body as text, created_at as at
+        await tx<(AgentContext['messages'][number] & { photos: number })[]>`
+          select case when author_kind = 'partner' then 'system' else author_kind::text end as "from", body as text, created_at as at,
+                 cardinality(photo_paths) as photos
           from messages
           where reservation_resource_id = ${stay.reservationId} and draft_status is null
             and (${kase?.id ?? null}::text is null or case_id = ${kase?.id ?? null} or case_id is null)
           order by created_at desc limit 20`
-      ).reverse()
+      )
+        .reverse()
+        // How many photos a message had, only where it had some.
+        .map(({ photos, ...m }) => (photos ? { ...m, photos } : m))
     : []
   const channel = stay ? await channelHistory(tx, stay.reservationId, messages[0]?.at ?? now) : []
   const nearbyCases = stay?.buildingId

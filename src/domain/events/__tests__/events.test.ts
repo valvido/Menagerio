@@ -43,6 +43,11 @@ describe('parseEvent', () => {
     expect(parseEvent(said, guest, AT)).toEqual({ ok: true, event: { ...said, at: AT, actor: guest } })
   })
 
+  it('takes a guest message of only photos from their own reservation', () => {
+    const photo = { ...said, text: ' ', photos: [`${ANNA}/0f8b9a52-6d1e-4c3a-9b7e-2a4c6d8e0f12.jpg`] }
+    expect(parseEvent(photo, guest, AT)).toEqual({ ok: true, event: { ...photo, text: '', at: AT, actor: guest } })
+  })
+
   it.each([
     ['an unknown event type', { id: 'e1', type: 'guest.shouted', reservationId: ANNA, text: 'hi', channel: 'chat' }],
     ['a body that is not an object', 'guest.said'],
@@ -50,6 +55,10 @@ describe('parseEvent', () => {
     ['a body that brings its own sender', { ...said, actor: { kind: 'colleague', personId: SOPHIE, teamId: PM_BERLIN, role: 'admin' } }],
     ['a body that brings its own time', { ...said, at: AT }],
     ['a message of only spaces', { ...said, text: '   ' }],
+    ['a message with neither text nor photos', { ...said, text: '', photos: [] }],
+    ['a photo path outside any reservation folder', { ...said, photos: ['../secrets.jpg'] }],
+    ['a photo that is not an image file', { ...said, photos: [`${ANNA}/0f8b9a52-6d1e-4c3a-9b7e-2a4c6d8e0f12.pdf`] }],
+    ['more than four photos on one message', { ...said, photos: Array.from({ length: 5 }, (_, i) => `${ANNA}/0f8b9a52-6d1e-4c3a-9b7e-2a4c6d8e0f1${i}.jpg`) }],
     ['an event id with a space', { ...said, id: 'event 1' }],
     ['an event without an id', { ...said, id: undefined }],
     ['a case id in the wrong format', { ...tookOver, caseId: '2040' }],
@@ -78,6 +87,7 @@ describe('parseEvent', () => {
 
   it.each([
     ['a guest speaking for another reservation', { ...said, reservationId: 'rsv-02979f46a940' }, guest],
+    ['a guest attaching another guest’s photo', { ...said, photos: ['rsv-02979f46a940/0f8b9a52-6d1e-4c3a-9b7e-2a4c6d8e0f12.jpg'] }, guest],
     ['a guest taking over a case', tookOver, guest],
     ['a guest moving a job', take, guest],
     ['Property Management writing to the guest', { id: 'e8', type: 'staff.said', caseId: 'C-2040', text: 'Hi' }, management],

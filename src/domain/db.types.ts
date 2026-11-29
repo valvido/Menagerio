@@ -1210,6 +1210,7 @@ export type Database = {
           draft_id: string | null
           draft_status: Database["public"]["Enums"]["draft_status"] | null
           id: string
+          photo_paths: string[]
           reservation_resource_id: string
           visibility: Database["public"]["Enums"]["visibility"]
         }
@@ -1224,6 +1225,7 @@ export type Database = {
           draft_id?: string | null
           draft_status?: Database["public"]["Enums"]["draft_status"] | null
           id?: string
+          photo_paths?: string[]
           reservation_resource_id: string
           visibility?: Database["public"]["Enums"]["visibility"]
         }
@@ -1238,6 +1240,7 @@ export type Database = {
           draft_id?: string | null
           draft_status?: Database["public"]["Enums"]["draft_status"] | null
           id?: string
+          photo_paths?: string[]
           reservation_resource_id?: string
           visibility?: Database["public"]["Enums"]["visibility"]
         }

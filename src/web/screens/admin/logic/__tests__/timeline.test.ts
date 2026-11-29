@@ -18,10 +18,10 @@ describe('a case timeline', () => {
     const opened = anEvent({ id: 7, occurred_at: '2026-11-28T17:00:00+01:00' })
 
     expect(caseTimeline([sent, draft, guest], [opened])).toEqual([
-      { type: 'message', key: 'm-m1', at: guest.created_at, from: 'guest', author: 'Guest', body: guest.body, internal: false, draft: null, fromDraft: false },
+      { type: 'message', key: 'm-m1', at: guest.created_at, from: 'guest', author: 'Guest', body: guest.body, photos: [], internal: false, draft: null, fromDraft: false },
       { type: 'event', key: 'e-7', at: opened.occurred_at, summary: opened.summary, internal: true, actor: 'agent' },
-      { type: 'message', key: 'm-m2', at: draft.created_at, from: 'agent', author: 'Agent draft', body: 'Hi Anna', internal: true, draft: 'sent', fromDraft: false },
-      { type: 'message', key: 'm-m3', at: sent.created_at, from: 'colleague', author: 'Aylin', body: sent.body, internal: false, draft: null, fromDraft: true },
+      { type: 'message', key: 'm-m2', at: draft.created_at, from: 'agent', author: 'Agent draft', body: 'Hi Anna', photos: [], internal: true, draft: 'sent', fromDraft: false },
+      { type: 'message', key: 'm-m3', at: sent.created_at, from: 'colleague', author: 'Aylin', body: sent.body, photos: [], internal: false, draft: null, fromDraft: true },
     ])
   })
 

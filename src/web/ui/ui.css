@@ -160,3 +160,19 @@ html[data-theme='dark'] { background: #161616; color-scheme: dark; }
 }
 /* High urgency keeps the Arbio look of in-progress (inverse); the bolt marks it, not a colour. */
 .ar .p-high { background: var(--background-button-primary); color: var(--text-inverse); }
+
+/* Photos (PhotoStrip): square tiles, e.g. what a guest attached to a message. */
+.ar .ui-photos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ar .ui-photo { position: relative; border-radius: 12px; overflow: hidden; background: var(--divider); flex: none; }
+.ar .ui-photo a, .ar .ui-photo > span[role='img'] { display: block; width: 100%; height: 100%; }
+.ar .ui-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ar .ui-photo[data-state='uploading'] img { opacity: .5; }
+.ar .ui-photo[data-state='failed'] { box-shadow: inset 0 0 0 2px var(--text-default); }
+.ar .ui-photo[data-state='failed'] img { opacity: .4; }
+.ar .ui-photo-spin {
+  position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; border-radius: 50%;
+  border: 2px solid var(--background); border-top-color: transparent; animation: ui-photo-spin .8s linear infinite;
+}
+@keyframes ui-photo-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ar .ui-photo-spin { animation-duration: 2.4s; } }
+.ar .ui-photo-remove { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; }

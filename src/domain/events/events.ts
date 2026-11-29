@@ -29,6 +29,7 @@ import {
   unitId,
   urgency,
 } from './values.ts'
+import { MAX_PHOTOS_PER_MESSAGE, photoPath } from '../photos/index.ts'
 
 // Who sent an event. Our server sets it from the session or from its own
 // sources; it is never read from a request body. The agent sends no events:
@@ -183,8 +184,18 @@ const atLeastOne = (keys: string[]) => (value: Record<string, unknown>) => keys.
  */
 const eventSchema = <M extends z.core.$ZodLooseShape>(meta: M) =>
   z.discriminatedUnion('type', [
-    /** A guest wrote or spoke to us, in the guest app. */
-    z.strictObject({ ...meta, type: z.literal('guest.said'), reservationId, text, channel: z.enum(['chat', 'voice']) }),
+    /**
+     * A guest wrote or spoke to us, in the guest app. `photos`: what they
+     * attached, uploaded first (POST /api/photos). With photos the text may be empty.
+     */
+    z.strictObject({
+      ...meta,
+      type: z.literal('guest.said'),
+      reservationId,
+      text: z.string().trim().max(4000),
+      channel: z.enum(['chat', 'voice']),
+      photos: z.array(photoPath).max(MAX_PHOTOS_PER_MESSAGE).optional(),
+    }),
     /** The guest says yes or no to the one offer on their request (a move, a hotel, a refund). */
     z.strictObject({ ...meta, type: z.literal('guest.answered'), caseId, offerId: z.uuid(), answer: z.enum(['yes', 'no']) }),
     /** A colleague wrote to the guest directly. */

@@ -32,6 +32,7 @@ The role is in the token: `guest`, `admin` (Guest Communication and Guest Experi
 | Call | Who may call | What it does |
 |---|---|---|
 | `GET /api/stay` | A signed-in guest | The guest's own stay: dates, check-in steps, door codes only while they are valid, wifi. 401 `stay_ended` when the reservation was cancelled, expired or a no-show after sign-in |
+| `POST /api/photos` | A signed-in guest | Stores one photo (the body: a JPEG, PNG or WebP, at most 4 MB) in the guest's folder of the private `guest-photos` bucket and answers `201 { path }`. The guest then sends `guest.said` with up to four paths in `photos`; the agent looks at them. The type comes from the bytes, never the request: 415 `not_an_image`, 413 `too_large`, 403 for a colleague |
 | `GET /api/voice-token` | A signed-in guest, any admin (used for a call with a guest; the server does not check that a call is open), or an anonymous session (the *Can't get in?* chat) | A single-use pass for one Gradium socket. At most 60 passes in 10 minutes per reservation or colleague, 20 per anonymous session, then 429. 503 `voice_off` without a Gradium key |
 
 The guest sign-in, help and voice limits count on the server's clock. With `CLOCK_FIXED_AT` set that clock stands still, so their windows never move: the sign-in count clears only on a successful sign-in, and the help and voice counts only when the server restarts. The SMS code and reply form limits count on the real clock.
@@ -105,7 +106,7 @@ Every event carries an `id` and a `type`. The server adds the time from its cloc
 
 | Group | Events, and who may send them |
 |---|---|
-| Guest | `guest.said`, `guest.answered` (the guest; `guest.said` only for their own reservation) |
+| Guest | `guest.said`, `guest.answered` (the guest; `guest.said` only for their own reservation, and only with photos from its folder) |
 | Staff talking to the guest | `staff.said`, `staff.tookOver`, `staff.handedBack`, `draft.sent`, `draft.dismissed`, `staff.resolved` (`admin`) |
 | Agent control | `agent.paused`, `agent.resumed`, `agent.stoppedAll`, `agent.told`, `agent.levelSet`, `agent.switched`, `tool.set`, `action.approved`, `action.undone` (`admin`) |
 | Jobs and teams | `job.opened` (`admin`, `management`), `job.changed` (`admin`, `management`, `central_ops`), `move.held` (`central_ops`), `owner.answered` (`owner`) |
